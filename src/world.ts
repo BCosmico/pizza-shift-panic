@@ -1,5 +1,6 @@
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Scene } from '@babylonjs/core/scene.js';
+import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera.js';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
@@ -34,6 +35,18 @@ export function createWorld(canvas: HTMLCanvasElement) {
   camera.minZ = 0.3;
   camera.maxZ = 165;
   camera.fov = 0.82;
+  let portrait = false;
+  const displayObserver = new ResizeObserver(([entry]) => {
+    const { width, height } = entry.contentRect;
+    if (!width || !height) return;
+    portrait = height > width;
+    camera.fovMode = portrait ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
+    const renderWidth = portrait ? Math.round(360 * width / height) : 480;
+    const renderHeight = portrait ? 360 : Math.round(480 * height / width);
+    engine.setSize(renderWidth, renderHeight);
+  });
+  displayObserver.observe(canvas);
+  scene.onDisposeObservable.addOnce(() => displayObserver.disconnect());
   const light = new HemisphericLight('evening sky', new Vector3(-0.3, 0.9, -0.5), scene);
   light.intensity = 0.98;
   light.groundColor = new Color3(0.42, 0.32, 0.48);
@@ -342,12 +355,15 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const blend = 1 - Math.exp(-delta * 9);
     const behind = x - (center(distance + 4) - center(distance)) * 0.65;
     camera.position.x += (behind - camera.position.x) * blend;
-    camera.position.y += (y + 4.35 + height * 0.79 - camera.position.y) * blend;
-    camera.position.z = distance - (run.airHeight > 0 ? 11 : 9.4);
+    camera.position.y += (y + (portrait ? 4.9 : 4.35) + height * 0.79 - camera.position.y) * blend;
+    camera.position.z = distance - (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4);
     const shake = run.impact > 0.43 ? Math.sin(run.impact * 107) * (run.impact - 0.43) : 0;
-    target.set(x + (center(distance + 16) - center(distance)) * 0.76 + shake, y + 0.5 + height * 0.48, distance + 17);
+    target.set(x + (center(distance + 16) - center(distance)) * 0.76 + shake,
+      y + (portrait ? -0.5 : 0.5) + height * 0.48, distance + 17);
     camera.setTarget(target);
-    camera.fov += ((run.boost > 0 ? 1.03 : 0.81 + Math.min(run.speed, 36) * 0.002) - camera.fov) * blend;
+    const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
+    const boostFov = portrait ? 1.43 : 1.03;
+    camera.fov += ((run.boost > 0 ? boostFov : normalFov) - camera.fov) * blend;
     pizza.rotation.y = run.elapsed * 0.9;
     scene.render();
   }

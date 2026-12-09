@@ -23,7 +23,7 @@ Open [http://localhost:5173](http://localhost:5173) and select **Start delivery*
 | Boost | Space | X on an Xbox-style layout |
 | Restart | R | Start |
 
-On a phone, the scooter accelerates automatically. Hold either arrow to steer, hold **Brake** to slow down, and press **Boost** when the gauge is ready. Rotate to landscape for a wider view.
+On a phone, portrait mode expands the road vertically and puts the controls at the bottom. The scooter accelerates automatically. Hold either arrow to steer, hold **Brake** to slow down, and press **Boost** when the gauge is ready.
 
 ## Build and test
 

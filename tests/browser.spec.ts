@@ -76,6 +76,15 @@ test.describe('phone controls', () => {
     const right = page.getByRole('button', { name: 'Steer right' });
     const brake = page.getByRole('button', { name: 'Brake', exact: true });
     await expect(right).toBeVisible();
+    const canvas = page.locator('#road');
+    const canvasSize = () => canvas.evaluate((node: HTMLCanvasElement) => ({
+      width: node.width, height: node.height, visibleRatio: node.clientWidth / node.clientHeight,
+      visibleHeight: node.clientHeight,
+    }));
+    await expect.poll(async () => {
+      const { width, height, visibleRatio, visibleHeight } = await canvasSize();
+      return height > width && Math.abs(width / height - visibleRatio) < 0.02 && visibleHeight > 844 * 0.7;
+    }).toBe(true);
     await expect.poll(async () => Number(await page.locator('#speed').textContent()),
       { timeout: 12_000 }).toBeGreaterThan(20);
     const center = async (control: typeof right, id: number) => {
@@ -96,7 +105,17 @@ test.describe('phone controls', () => {
     await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(20);
     await page.getByRole('button', { name: 'Restart', exact: true }).tap();
     await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
+    await page.setViewportSize({ width: 360, height: 565 });
+    await expect(brake).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => {
+      const { width, height } = await canvasSize();
+      return height > width;
+    }).toBe(true);
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(brake).toBeInViewport();
+    await expect.poll(async () => {
+      const { width, height } = await canvasSize();
+      return width > height;
+    }).toBe(true);
   });
 });

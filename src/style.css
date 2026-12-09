@@ -64,6 +64,15 @@ kbd + kbd { margin-left: 2px; }
   -webkit-touch-callout: none;
 }
 .touch-button[data-held] { background: var(--cream); color: var(--ink); }
+.steer-arrow {
+  display: inline-block;
+  width: 18px;
+  height: 22px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  vertical-align: middle;
+}
+[data-drive='left'] .steer-arrow { transform: scaleX(-1); }
 .touch-brake { border-color: var(--heat); color: #ff9a86; }
 .touch-boost { border-color: var(--mint); color: var(--mint); }
 .touch-caption { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11px; }
@@ -115,4 +124,43 @@ progress::-moz-progress-bar { background: var(--gold); }
   .touch-mode .overlay { padding: 12px 20px; }
   .touch-mode #cabinet + .touch-controls { margin-top: 6px; gap: 4px 20px; }
   .touch-mode .touch-button { min-height: 44px; }
+}
+@media (orientation: portrait) {
+  .touch-mode main {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: 100%;
+    max-width: 520px;
+    height: 100dvh;
+    min-height: 390px;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .touch-mode .masthead { margin-bottom: 8px; }
+  .touch-mode #cabinet {
+    aspect-ratio: auto;
+    min-height: 0;
+  }
+  .touch-mode .hud-top { top: 3%; }
+  .touch-mode .hud-bottom { bottom: 3%; }
+  .touch-mode .readout strong { font-size: clamp(32px, 9vw, 48px); }
+  .touch-mode .readout span, .touch-mode .gauges label { font-size: 10px; }
+  .touch-mode .gauges { width: min(45%, 220px); }
+  .touch-mode .overlay {
+    align-items: flex-end;
+    padding: clamp(16px, 5vw, 30px);
+    background: linear-gradient(0deg, #160f1ef9, #211325ee 28%, #21132542 80%, #21132512);
+  }
+  .touch-mode .panel { width: 100%; }
+  .touch-mode h1 { font-size: clamp(48px, 13vw, 76px); }
+  .touch-mode .panel > p:not(.eyebrow) { font-size: 13px; }
+  .touch-mode .play { min-height: 46px; }
+  .touch-mode #cabinet:is([data-phase='countdown'], [data-phase='run']) + .touch-controls {
+    margin-top: 8px;
+    gap: 6px clamp(10px, 4vw, 20px);
+  }
+  .touch-mode .touch-button {
+    min-height: clamp(58px, 10dvh, 78px);
+    font-size: clamp(16px, 5vw, 24px);
+  }
 }
