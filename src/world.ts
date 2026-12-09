@@ -15,6 +15,7 @@ import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_START, hazardOffset, mak
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { DELIVERY_CUT } from './game.ts';
+import { createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 
 type Width = number | ((distance: number) => number);
 const offsetAt = (value: Width, distance: number) => typeof value === 'number' ? value : value(distance);
@@ -397,6 +398,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
 
   const target = Vector3.Zero();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const wipeout = createWipeout(scene, material);
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
@@ -477,6 +479,14 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const sweep = cutting && !reducedMotion.matches
       ? ease(run.deliveryTime / 1.6) * ease((DELIVERY_CUT - run.deliveryTime) / 1.1) : 0;
     bike.position.set(x, y + height + 0.02, z);
+    const crash = run.crash;
+    const crashAge = crash ? run.totalTime - crash.time : Infinity;
+    const showingCrash = crash?.section === run.section && run.phase === 'run'
+      && crashAge < WIPEOUT_DURATION && !reducedMotion.matches;
+    rider.setEnabled(!showingCrash || crashAge > 0.48);
+    rider.scaling.setAll(showingCrash ? Math.min(1, 0.15 + Math.max(0, crashAge - 0.48) * 7) : 1);
+    if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation);
+    else wipeout.hide();
     shadow.position.set(x, y + 0.04, z);
     shadow.setEnabled(run.airHeight > 0.7);
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
@@ -500,7 +510,8 @@ export function createWorld(canvas: HTMLCanvasElement) {
     camera.position.x += (behind + Math.sin(orbit) * reach - camera.position.x) * blend;
     camera.position.y += (y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * 2.3 - camera.position.y) * blend;
     camera.position.z = z - Math.cos(orbit) * reach;
-    const shake = run.impact > 0.43 ? Math.sin(run.impact * 107) * (run.impact - 0.43) : 0;
+    const shake = !reducedMotion.matches && run.impact > 0.43
+      ? Math.sin(run.impact * 107) * (run.impact - 0.43) : 0;
     target.set(x + ((center(distance + 16) - center(distance)) * 0.76 + shake) * (1 - sweep),
       y + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * 1.6, z + 17 * (1 - sweep));
     camera.setTarget(target);

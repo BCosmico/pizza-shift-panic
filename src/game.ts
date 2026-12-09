@@ -31,6 +31,16 @@ export interface Input {
   steer: number;
 }
 
+export interface Crash {
+  section: number;
+  distance: number;
+  offset: number;
+  height: number;
+  speed: number;
+  side: number;
+  time: number;
+}
+
 export interface Run {
   phase: Phase;
   section: number;
@@ -61,6 +71,7 @@ export interface Run {
   alley: boolean;
   drift: boolean;
   impact: number;
+  crash?: Crash;
   checkpoint: number;
   hazardAges: number[];
   hazardGaps: number[];
@@ -81,8 +92,12 @@ export function createRun(phase: Phase = 'menu'): Run {
   };
 }
 
-function hit(run: Run, emit: (cue: Cue) => void) {
+function hit(run: Run, direction: number, emit: (cue: Cue) => void) {
   if (run.impact > 0) return;
+  run.crash = {
+    section: run.section, distance: run.distance, offset: run.offset, height: run.airHeight,
+    speed: run.speed, side: Math.sign(direction || -run.lateral || 1), time: run.totalTime,
+  };
   run.impact = 0.65;
   run.speed *= 0.65;
   run.boost = 0;
@@ -191,7 +206,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   if (Math.abs(run.offset) > edge) {
     run.offset = clamp(run.offset, -edge, edge);
     run.lateral = 0;
-    hit(run, emit);
+    hit(run, -run.offset, emit);
   }
 
   if (run.drift) {
@@ -221,7 +236,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
           run.score += 110;
           emit('smash');
         } else {
-          hit(run, emit);
+          hit(run, run.offset - hazardOffset(hazard, run.hazardAges[index]), emit);
         }
       }
     } else if (gap < -halfDepth - 0.75) {

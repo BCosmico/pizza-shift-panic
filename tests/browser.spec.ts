@@ -41,6 +41,10 @@ test('production build renders the stage, accepts keyboard input and restarts', 
   await page.keyboard.down('ArrowDown');
   await expect(page.locator('#speed')).toHaveText('0');
   await page.keyboard.up('ArrowDown');
+  await page.keyboard.down('ArrowRight');
+  await expect(page.locator('#callout')).toHaveText('WIPEOUT!');
+  await page.keyboard.up('ArrowRight');
+  await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   await page.keyboard.up('ArrowUp');
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');

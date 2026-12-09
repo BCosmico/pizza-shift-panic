@@ -98,10 +98,14 @@ test('a scrape slows the bike without taking away steering', () => {
   run.speed = TOP_SPEED;
   step(run, throttle, silence);
   assert.equal(run.hits, 1);
+  assert.ok(run.crash && run.crash.speed > run.speed);
+  assert.equal(run.crash.offset, 2.9);
+  assert.equal(run.crash.time, run.totalTime);
   assert.ok(run.speed < TOP_SPEED * 0.7);
   advance(run, 0.2, { ...throttle, steer: -1 });
   assert.ok(run.offset < 2.9);
   assert.equal(run.hits, 1);
+  assert.equal(createRun().crash, undefined);
 });
 
 test('crossing cues precede motion and reset between attempts', () => {

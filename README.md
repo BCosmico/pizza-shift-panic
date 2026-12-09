@@ -57,7 +57,7 @@ Start outside the shop and launch off the first ramp, choose the main street or 
 3. Enter the gold zone to brake automatically and trigger the five-second **PIZZA!** camera move. The score tally adds 500 delivery points and 25 points per whole second left. If you miss the zone, roll on to reset to the approach.
 4. Ride through the connector into the next generated stretch. The route bends, traffic, ramps, and boost strips change with each delivery. Your score carries over, and the shift keeps going until you run out of time.
 
-Light hits scrub speed. After overshooting the delivery zone, keep rolling to return to the approach with a four-second penalty. The bike follows the road’s bends while the rider controls lane position, braking, and boost.
+Crashes scrub speed and send the rider, wheels, and pizza flying. The scooter snaps back together quickly, and you can keep steering through the wipeout. After overshooting the delivery zone, keep rolling to return to the approach with a four-second penalty.
 
 ## Controls and presentation
 
