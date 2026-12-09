@@ -6,7 +6,7 @@ import './style.css';
 import { createAudio } from './audio.ts';
 import { createRun, deliveryTally, LIMIT, step } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
-import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_START, STEP } from './stage.ts';
+import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 
 function element<T extends HTMLElement>(id: string) {
@@ -134,7 +134,6 @@ function boot() {
     'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'KeyR',
   ]);
   let run = createRun();
-  let visibleSection = 0;
   let shownPhase: Phase = 'menu';
   let cueText = '';
   let cueUntil = 0;
@@ -283,11 +282,15 @@ function boot() {
       const input = readInput();
       accumulator += delta;
       while (accumulator >= STEP) {
+        const section = run.section;
         previousDistance = run.distance;
         previousOffset = run.offset;
         previousHeight = run.airHeight;
         step(run, input, emit);
-        if (run.distance < previousDistance) {
+        if (run.section !== section) {
+          previousDistance -= TRACK_END;
+          cueUntil = 0;
+        } else if (run.distance < previousDistance) {
           previousDistance = run.distance;
           previousOffset = run.offset;
           previousHeight = run.airHeight;
@@ -299,15 +302,7 @@ function boot() {
     renderHud();
     audio.update(run, paused);
     const fraction = accumulator / STEP;
-    const changedSection = visibleSection !== run.section;
-    if (changedSection) {
-      const engine = world.engine;
-      world.dispose();
-      world = createWorld(canvas, run.course, engine);
-      visibleSection = run.section;
-      cueUntil = 0;
-    }
-    world.draw(run, changedSection ? 1 : delta, previousDistance + (run.distance - previousDistance) * fraction,
+    world.draw(run, delta, previousDistance + (run.distance - previousDistance) * fraction,
       previousOffset + (run.offset - previousOffset) * fraction,
       previousHeight + (run.airHeight - previousHeight) * fraction);
   });

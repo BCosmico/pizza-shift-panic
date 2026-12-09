@@ -19,67 +19,39 @@ import { DELIVERY_CUT } from './game.ts';
 type Width = number | ((distance: number) => number);
 const offsetAt = (value: Width, distance: number) => typeof value === 'number' ? value : value(distance);
 
-export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCourse(0), existingEngine?: Engine) {
-  const { center, elevation, hazards, pads, ramps } = course;
-  const engine = existingEngine ?? new Engine(canvas, false, { preserveDrawingBuffer: false, disableWebGL2Support: false }, false);
-  if (engine.webGLVersion < 2) {
-    engine.dispose();
-    throw new Error('WebGL 2 is required.');
-  }
-  if (!existingEngine) engine.setSize(480, 270, true);
-  const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.35, 0.25, 0.38, 1);
-  scene.fogMode = Scene.FOGMODE_LINEAR;
-  scene.fogColor = new Color3(0.35, 0.25, 0.38);
-  scene.fogStart = 47;
-  scene.fogEnd = 145;
-  scene.skipPointerMovePicking = true;
-  const camera = new UniversalCamera('chase', Vector3.Zero(), scene);
-  camera.minZ = 0.3;
-  camera.maxZ = 165;
-  camera.fov = 0.82;
-  let portrait = false;
-  function resize(width: number, height: number) {
-    if (!width || !height) return;
-    portrait = height > width;
-    camera.fovMode = portrait ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
-    const renderWidth = portrait ? Math.round(360 * width / height) : 480;
-    const renderHeight = portrait ? 360 : Math.round(480 * height / width);
-    engine.setSize(renderWidth, renderHeight);
-  }
-  const displayObserver = new ResizeObserver(([entry]) => resize(entry.contentRect.width, entry.contentRect.height));
-  resize(canvas.clientWidth, canvas.clientHeight);
-  displayObserver.observe(canvas);
-  scene.onDisposeObservable.addOnce(() => displayObserver.disconnect());
-  const light = new HemisphericLight('evening sky', new Vector3(-0.3, 0.9, -0.5), scene);
-  light.intensity = 0.98;
-  light.groundColor = new Color3(0.42, 0.32, 0.48);
-  const materials = new Map<string, StandardMaterial>();
-  const scenery = new Map<StandardMaterial, Mesh[]>();
+interface Stretch {
+  origin: Vector3;
+  course: Course;
+  root: TransformNode;
+  update(run: Run, distance: number): void;
+}
 
-  function material(color: string) {
-    const cached = materials.get(color);
-    if (cached) return cached;
-    const mat = new StandardMaterial(color, scene);
-    mat.diffuseColor = Color3.FromHexString(color);
-    mat.emissiveColor = mat.diffuseColor.scale(0.26);
-    mat.specularColor = Color3.Black();
-    materials.set(color, mat);
-    return mat;
+function boxMesh(scene: Scene, material: StandardMaterial, width: number, height: number, depth: number,
+  x: number, y: number, z: number, parent?: TransformNode) {
+  const mesh = CreateBox('block', { width, height, depth }, scene);
+  mesh.material = material;
+  mesh.position.set(x, y, z);
+  mesh.isPickable = false;
+  if (parent) mesh.parent = parent;
+  return mesh;
+}
+
+function* buildStretch(scene: Scene, material: (color: string) => StandardMaterial,
+  course: Course, origin: Vector3, root: TransformNode): Generator<void, Stretch> {
+  const { center, elevation, hazards, pads, ramps } = course;
+  const scenery = new Map<string, Mesh[]>();
+
+  function batchMesh(mesh: Mesh, mat: StandardMaterial, distance: number) {
+    const key = `${Math.floor(distance / 120)}:${mat.name}`;
+    const batch = scenery.get(key) ?? [];
+    batch.push(mesh);
+    scenery.set(key, batch);
   }
 
   function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent?: TransformNode) {
-    const mesh = CreateBox('block', { width, height, depth }, scene);
     const mat = material(color);
-    mesh.material = mat;
-    mesh.position.set(x, y, z);
-    mesh.isPickable = false;
-    if (parent) mesh.parent = parent;
-    else {
-      const batch = scenery.get(mat) ?? [];
-      batch.push(mesh);
-      scenery.set(mat, batch);
-    }
+    const mesh = boxMesh(scene, mat, width, height, depth, x, y, z, parent ?? root);
+    if (!parent) batchMesh(mesh, mat, z);
     return mesh;
   }
 
@@ -108,16 +80,16 @@ export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCour
     const mat = material(color);
     mesh.material = mat;
     mesh.isPickable = false;
-    const batch = scenery.get(mat) ?? [];
-    batch.push(mesh);
-    scenery.set(mat, batch);
+    mesh.parent = root;
+    batchMesh(mesh, mat, (from + to) / 2);
   }
 
-  strip('ground', -40, TRACK_END + 95, -110, 110, '#282437', -0.44);
-  strip('road', -35, TRACK_END + 90, (s) => -roadWidth(s), roadWidth, '#454356');
+  const from = course.section === 0 ? -35 : 0;
+  strip('ground', from, TRACK_END, -110, 110, '#282437', -0.44);
+  strip('road', from, TRACK_END, (s) => -roadWidth(s), roadWidth, '#454356');
   for (const sign of [-1, 1]) {
-    strip('curb', -35, TRACK_END + 90, (s) => sign * roadWidth(s) - 0.22, (s) => sign * roadWidth(s) + 0.22, '#e48776', 0.06);
-    strip('sidewalk', -35, TRACK_END + 90,
+    strip('curb', from, TRACK_END, (s) => sign * roadWidth(s) - 0.22, (s) => sign * roadWidth(s) + 0.22, '#e48776', 0.06);
+    strip('sidewalk', from, TRACK_END,
       (s) => sign * roadWidth(s) + (sign < 0 ? -3.2 : 0.2),
       (s) => sign * roadWidth(s) + (sign < 0 ? -0.2 : 3.2), '#62526e', 0.03);
   }
@@ -127,13 +99,15 @@ export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCour
   for (const side of [-1, 1]) {
     strip('delivery rail', DELIVERY_START, DELIVERY_END, side * 6.55 - 0.16, side * 6.55 + 0.16, '#ffd04a', 0.045);
   }
-  for (let s = -18; s < TRACK_END; s += 11) {
+  yield;
+  for (let s = course.section === 0 ? -18 : 26; s < TRACK_END - 22; s += 11) {
     const color = s >= DELIVERY_START && s < DELIVERY_END ? '#ffd04a' : '#b59684';
     strip('lane mark', s, s + 3.4, -0.07, 0.07, color, 0.029);
     if (s < DELIVERY_START) {
       strip('road seam', s + 5, s + 8.5, (s) => Math.sin(s * 0.05) * 2.5,
         (s) => Math.sin(s * 0.05) * 2.5 + 0.09, '#3c3a4e', 0.012);
     }
+    if (Math.floor(s / 11) % 12 === 0) yield;
   }
   for (const pad of pads) {
     for (let i = 0; i < 4; i++) {
@@ -157,6 +131,7 @@ export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCour
       const s = start + 1.65 + mark * 2.45;
       strip('ramp tread', s, s + 0.5, left + 0.4, right - 0.4, '#ffd378', (distance) => surface(distance) + 0.031);
     }
+    yield;
   }
   for (const hazard of hazards) {
     if (!hazard.crossing) continue;
@@ -189,7 +164,6 @@ export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCour
     }
   }
   connector(TRACK_END);
-  if (course.section > 0) connector(0);
   for (let s = -12; s < TRACK_END + 8; s += 9) {
     if (s >= TRACK_END - 25 || (course.section > 0 && s < 25)) continue;
     for (const sign of [-1, 1]) {
@@ -225,6 +199,7 @@ export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCour
         box('#ffce72', 1.18, 0.2, 0.44, pole - sign * 0.54, y + 5.12, z);
       }
     }
+    if (Math.floor(s / 9) % 5 === 0) yield;
   }
 
   const glyphs: Record<string, readonly string[]> = {
@@ -273,36 +248,118 @@ export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCour
   pizza.position.set(shop, shopY + 8.4, DELIVERY_START + 3);
   pizza.rotation.set(Math.PI / 2, 0, Math.PI);
   pizza.material = material('#ffc555');
+  pizza.parent = root;
 
   const hazardNodes = hazards.map((hazard) => {
-    const root = new TransformNode(hazard.kind, scene);
+    const node = new TransformNode(hazard.kind, scene);
+    node.parent = root;
+    node.position.set(center(hazard.distance) + hazard.offset, elevation(hazard.distance), hazard.distance);
     if (hazard.kind === 'crates') {
       for (const side of [-1, 1]) {
         const x = side * hazard.width * 0.48;
-        box('#d28d55', hazard.width * 0.9, 1.15, 1.18, x, 0.58, 0, root);
-        const brace = box('#82533d', 0.17, 1.25, 0.09, x, 0.58, -0.61, root);
+        box('#d28d55', hazard.width * 0.9, 1.15, 1.18, x, 0.58, 0, node);
+        const brace = box('#82533d', 0.17, 1.25, 0.09, x, 0.58, -0.61, node);
         brace.rotation.z = side * 0.62;
-        box('#e4aa71', hazard.width * 0.93, 0.16, 1.24, x, 1.13, 0, root);
+        box('#e4aa71', hazard.width * 0.93, 0.16, 1.24, x, 1.13, 0, node);
       }
     } else if (hazard.kind === 'barrels') {
       for (const side of [-1, 1]) {
-        box('#e87250', hazard.width * 0.88, 1.35, 1.18, side * hazard.width * 0.48, 0.68, 0, root);
-        box('#ffd58d', hazard.width * 0.89, 0.23, 1.2, side * hazard.width * 0.48, 0.91, 0, root);
+        box('#e87250', hazard.width * 0.88, 1.35, 1.18, side * hazard.width * 0.48, 0.68, 0, node);
+        box('#ffd58d', hazard.width * 0.89, 0.23, 1.2, side * hazard.width * 0.48, 0.91, 0, node);
       }
     } else {
       const color = hazard.kind === 'van' ? '#e5c4a0' : hazard.kind === 'cart' ? '#4ac6a0' : '#ffba50';
-      box(color, hazard.width * 1.9, 0.85, hazard.length * 1.9, 0, 0.85, 0, root);
+      box(color, hazard.width * 1.9, 0.85, hazard.length * 1.9, 0, 0.85, 0, node);
       box(hazard.kind === 'van' ? color : '#3b415e', hazard.width * 1.66, hazard.kind === 'van' ? 1.48 : 0.64,
-        hazard.length * 1.18, 0, hazard.kind === 'van' ? 1.73 : 1.58, 0.27, root);
+        hazard.length * 1.18, 0, hazard.kind === 'van' ? 1.73 : 1.58, 0.27, node);
       for (const side of [-1, 1]) {
-        box('#1b1a2c', 0.45, 0.63, 0.73, side * hazard.width * 0.85, 0.37, -hazard.length * 0.55, root);
-        box('#1b1a2c', 0.45, 0.63, 0.73, side * hazard.width * 0.85, 0.37, hazard.length * 0.55, root);
-        box('#f96769', 0.25, 0.25, 0.13, side * hazard.width * 0.75, 0.88, -hazard.length * 0.97, root);
+        box('#1b1a2c', 0.45, 0.63, 0.73, side * hazard.width * 0.85, 0.37, -hazard.length * 0.55, node);
+        box('#1b1a2c', 0.45, 0.63, 0.73, side * hazard.width * 0.85, 0.37, hazard.length * 0.55, node);
+        box('#f96769', 0.25, 0.25, 0.13, side * hazard.width * 0.75, 0.88, -hazard.length * 0.97, node);
       }
-      if (hazard.crossing) root.rotation.y = Math.sign(hazard.crossing) * Math.PI / 2;
+      if (hazard.crossing) node.rotation.y = Math.sign(hazard.crossing) * Math.PI / 2;
     }
-    return root;
+    return node;
   });
+
+  for (const batch of scenery.values()) {
+    const merged = Mesh.MergeMeshes(batch, true, true);
+    if (merged) {
+      merged.parent = root;
+      merged.isPickable = false;
+    }
+    yield;
+  }
+  scenery.clear();
+  root.position.copyFrom(origin);
+  root.setEnabled(true);
+  return {
+    origin, course, root,
+    update(run, distance) {
+      hazardNodes.forEach((node, index) => {
+        const hazard = hazards[index];
+        node.position.set(center(hazard.distance) + hazardOffset(hazard, run.hazardAges[index]),
+          elevation(hazard.distance), hazard.distance);
+        if (hazard.kind === 'crates') {
+          const smashed = run.smashedHazards.has(index);
+          const scatter = Math.max(0, (distance - hazard.distance + 2.25) / 18);
+          node.setEnabled(!smashed || scatter < 1);
+          node.position.x += smashed ? scatter * 4.2 : 0;
+          node.position.y += smashed ? Math.sin(Math.min(1, scatter) * Math.PI) * 2.25 : 0;
+          node.rotation.z = smashed ? scatter * 4.4 : 0;
+        }
+      });
+      pizza.rotation.y = run.elapsed * 0.9;
+    },
+  };
+}
+
+export function createWorld(canvas: HTMLCanvasElement) {
+  const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, disableWebGL2Support: false }, false);
+  if (engine.webGLVersion < 2) {
+    engine.dispose();
+    throw new Error('WebGL 2 is required.');
+  }
+  const scene = new Scene(engine);
+  scene.clearColor = new Color4(0.35, 0.25, 0.38, 1);
+  scene.fogMode = Scene.FOGMODE_LINEAR;
+  scene.fogColor = new Color3(0.35, 0.25, 0.38);
+  scene.fogStart = 47;
+  scene.fogEnd = 145;
+  scene.skipPointerMovePicking = true;
+  const camera = new UniversalCamera('chase', Vector3.Zero(), scene);
+  camera.minZ = 0.3;
+  camera.maxZ = 165;
+  camera.fov = 0.82;
+  let portrait = false;
+  function resize(width: number, height: number) {
+    if (!width || !height) return;
+    portrait = height > width;
+    camera.fovMode = portrait ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
+    engine.setSize(portrait ? Math.round(360 * width / height) : 480,
+      portrait ? 360 : Math.round(480 * height / width));
+  }
+  const displayObserver = new ResizeObserver(([entry]) => resize(entry.contentRect.width, entry.contentRect.height));
+  resize(canvas.clientWidth, canvas.clientHeight);
+  displayObserver.observe(canvas);
+  scene.onDisposeObservable.addOnce(() => displayObserver.disconnect());
+  const light = new HemisphericLight('evening sky', new Vector3(-0.3, 0.9, -0.5), scene);
+  light.intensity = 0.98;
+  light.groundColor = new Color3(0.42, 0.32, 0.48);
+  const materials = new Map<string, StandardMaterial>();
+  function material(color: string) {
+    const cached = materials.get(color);
+    if (cached) return cached;
+    const mat = new StandardMaterial(color, scene);
+    mat.diffuseColor = Color3.FromHexString(color);
+    mat.emissiveColor = mat.diffuseColor.scale(0.26);
+    mat.specularColor = Color3.Black();
+    materials.set(color, mat);
+    return mat;
+  }
+  function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent: TransformNode) {
+    return boxMesh(scene, material(color), width, height, depth, x, y, z, parent);
+  }
 
   const bike = new TransformNode('scooter', scene);
   const shadow = CreateCylinder('scooter shadow', { diameter: 1.25, height: 0.012, tessellation: 8 }, scene);
@@ -338,20 +395,79 @@ export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCour
   const sparks = Array.from({ length: 10 }, (_, index) =>
     box(index % 2 ? '#ffcc61' : '#f48548', 0.07, 0.075, 0.16, 0, 0, 0, bike));
 
-  for (const batch of scenery.values()) {
-    const merged = Mesh.MergeMeshes(batch, true, true);
-    if (merged) {
-      merged.freezeWorldMatrix();
-      merged.alwaysSelectAsActiveMesh = true;
-      merged.isPickable = false;
-    }
-  }
-
   const target = Vector3.Zero();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  function prepare(course: Course, origin: Vector3) {
+    const root = new TransformNode(`stretch-${course.section}`, scene);
+    root.setEnabled(false);
+    return { root, work: buildStretch(scene, material, course, origin, root) };
+  }
+
+  function finish(work: Generator<void, Stretch>) {
+    let result = work.next();
+    while (!result.done) result = work.next();
+    return result.value;
+  }
+
+  let active = finish(prepare(makeCourse(0), Vector3.Zero()).work);
+  let outgoing: Stretch | undefined;
+  let upcoming: Stretch | undefined;
+  let pending: ReturnType<typeof prepare> | undefined;
+
+  function prepareNext() {
+    const course = makeCourse(active.course.section + 1);
+    const origin = active.origin.add(new Vector3(
+      active.course.center(TRACK_END) - course.center(0),
+      active.course.elevation(TRACK_END) - course.elevation(0),
+      TRACK_END,
+    ));
+    return prepare(course, origin);
+  }
+
   function draw(run: Run, delta: number, distance = run.distance, offset = run.offset, airHeight = run.airHeight) {
-    const x = center(distance) + offset;
-    const y = elevation(distance);
+    if (run.section < active.course.section) {
+      active.root.dispose();
+      outgoing?.root.dispose();
+      upcoming?.root.dispose();
+      pending?.root.dispose();
+      outgoing = upcoming = pending = undefined;
+      active = finish(prepare(run.course, Vector3.Zero()).work);
+      delta = 1;
+    } else if (run.section > active.course.section) {
+      outgoing?.root.dispose();
+      outgoing = active;
+      active = upcoming ?? finish((pending ?? prepareNext()).work);
+      upcoming = pending = undefined;
+    }
+
+    if (outgoing && distance > 45) {
+      outgoing.root.dispose();
+      outgoing = undefined;
+    }
+    if (run.deliveries > run.section && !upcoming) {
+      pending ??= prepareNext();
+      // Spread geometry creation and merges across frames during the delivery tally.
+      const deadline = run.phase === 'delivery' && run.deliveryTime >= DELIVERY_CUT - 0.35
+        ? Infinity : performance.now() + 2.5;
+      do {
+        const result = pending.work.next();
+        if (result.done) {
+          upcoming = result.value;
+          pending = undefined;
+          break;
+        }
+      } while (performance.now() < deadline);
+    } else if (run.deliveries <= run.section) {
+      // Retrying the first stretch while its successor is still queued clears that work.
+      upcoming?.root.dispose();
+      pending?.root.dispose();
+      upcoming = pending = undefined;
+    }
+
+    const { center, elevation, ramps } = active.course;
+    const x = active.origin.x + center(distance) + offset;
+    const y = active.origin.y + elevation(distance);
+    const z = active.origin.z + distance;
     const height = Math.max(airHeight, rampSurface(distance, offset, ramps));
     const cutting = run.phase === 'delivery';
     const ease = (value: number) => {
@@ -360,8 +476,8 @@ export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCour
     };
     const sweep = cutting && !reducedMotion.matches
       ? ease(run.deliveryTime / 1.6) * ease((DELIVERY_CUT - run.deliveryTime) / 1.1) : 0;
-    bike.position.set(x, y + height + 0.02, distance);
-    shadow.position.set(x, y + 0.04, distance);
+    bike.position.set(x, y + height + 0.02, z);
+    shadow.position.set(x, y + 0.04, z);
     shadow.setEnabled(run.airHeight > 0.7);
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
     rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72);
@@ -376,36 +492,23 @@ export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCour
       spark.position.set(-run.skid * age * 0.85, 0.1 + Math.sin(age * Math.PI) * 0.42, -0.7 - 2.45 * age);
       spark.scaling.setAll(1.3 - age);
     });
-    hazardNodes.forEach((node, index) => {
-      const hazard = hazards[index];
-      node.position.set(center(hazard.distance) + hazardOffset(hazard, run.hazardAges[index]),
-        elevation(hazard.distance), hazard.distance);
-      if (hazard.kind === 'crates') {
-        const smashed = run.smashedHazards.has(index);
-        const scatter = Math.max(0, (distance - hazard.distance + 2.25) / 18);
-        node.setEnabled(!smashed || scatter < 1);
-        node.position.x += smashed ? scatter * 4.2 : 0;
-        node.position.y += smashed ? Math.sin(Math.min(1, scatter) * Math.PI) * 2.25 : 0;
-        node.rotation.z = smashed ? scatter * 4.4 : 0;
-      }
-    });
+    active.update(run, distance);
     const blend = 1 - Math.exp(-delta * 9);
     const behind = x - (center(distance + 4) - center(distance)) * 0.65;
     const orbit = sweep * 1.7 * -Math.sign(offset || run.skid || 1);
     const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * 3.2;
     camera.position.x += (behind + Math.sin(orbit) * reach - camera.position.x) * blend;
     camera.position.y += (y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * 2.3 - camera.position.y) * blend;
-    camera.position.z = distance - Math.cos(orbit) * reach;
+    camera.position.z = z - Math.cos(orbit) * reach;
     const shake = run.impact > 0.43 ? Math.sin(run.impact * 107) * (run.impact - 0.43) : 0;
     target.set(x + ((center(distance + 16) - center(distance)) * 0.76 + shake) * (1 - sweep),
-      y + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * 1.6, distance + 17 * (1 - sweep));
+      y + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * 1.6, z + 17 * (1 - sweep));
     camera.setTarget(target);
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;
     camera.fov += ((run.boost > 0 ? boostFov : normalFov) - sweep * 0.19 - camera.fov) * blend;
-    pizza.rotation.y = run.elapsed * 0.9;
     scene.render();
   }
 
-  return { engine, draw, dispose: () => scene.dispose() };
+  return { engine, draw };
 }

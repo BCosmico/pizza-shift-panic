@@ -1,18 +1,9 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { LIMIT } from '../src/game.ts';
 
-test('production build renders the stage, accepts keyboard input and restarts', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
-  await page.goto('/');
-  const play = page.getByRole('button', { name: 'Start delivery' });
-  await expect(play).toBeEnabled();
-  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'menu');
-  // Sample the canvas during a frame and confirm the city and road draw beyond the clear color.
-  await expect.poll(() => page.locator('#road').evaluate((node: HTMLCanvasElement) =>
+function roadColors(page: Page) {
+  return page.locator('#road').evaluate((node: HTMLCanvasElement) =>
     new Promise<number>((resolve) => requestAnimationFrame(() => {
       const gl = node.getContext('webgl2');
       if (!gl) {
@@ -27,7 +18,21 @@ test('production build renders the stage, accepts keyboard input and restarts', 
         colors.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]);
       }
       resolve(colors.size);
-    }))), { timeout: 10_000 }).toBeGreaterThan(35);
+    })));
+}
+
+test('production build renders the stage, accepts keyboard input and restarts', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.goto('/');
+  const play = page.getByRole('button', { name: 'Start delivery' });
+  await expect(play).toBeEnabled();
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'menu');
+  // Sample the canvas during a frame and confirm the city and road draw beyond the clear color.
+  await expect.poll(() => roadColors(page), { timeout: 10_000 }).toBeGreaterThan(35);
   await play.click();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await page.keyboard.down('ArrowUp');
@@ -48,6 +53,8 @@ test('production build renders the stage, accepts keyboard input and restarts', 
 test('a complete keyboard delivery plays the pizza beat and continues into the next course', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'The full real-time run is covered in Chromium.');
   test.setTimeout(110_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await page.getByRole('button', { name: 'Start delivery' }).click();
   await page.keyboard.down('ArrowUp');
@@ -63,10 +70,14 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
   await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
     .toBeLessThan(150);
+  await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) > 60);
+  await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   await page.keyboard.up('ArrowUp');
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await expect(page.locator('#score')).toHaveText('00000');
+  await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
+  expect(errors).toEqual([]);
 });
 
 test.describe('phone controls', () => {
