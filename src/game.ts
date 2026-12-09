@@ -22,7 +22,7 @@ export function deliveryTally(run: Run) {
   };
 }
 export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
-export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
+export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
   | 'smash' | 'deliver' | 'timeout' | 'recovery';
 
 export interface Input {
@@ -229,7 +229,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   run.course.hazards.forEach((hazard, index) => {
     const gap = hazard.distance - run.distance;
     if (hazard.crossing && gap < 70) {
-      if (run.hazardAges[index] < 0) emit('warning');
+      if (run.hazardAges[index] < 0) emit(hazard.kind === 'pedestrian' ? 'crosswalk' : 'warning');
       run.hazardAges[index] = Math.max(0, run.hazardAges[index]) + STEP;
     }
     if (run.passedHazards.has(index)) return;

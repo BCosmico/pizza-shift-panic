@@ -11,7 +11,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
-import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_START, hazardOffset, makeCourse, rampSurface, roadWidth, TRACK_END } from './stage.ts';
+import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_START, hazardOffset, makeCourse, rampSurface, roadWidth, TRACK_END } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { DELIVERY_CUT } from './game.ts';
@@ -110,6 +110,13 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     }
     if (Math.floor(s / 11) % 12 === 0) yield;
   }
+  for (let s = 170; s < DELIVERY_START - 20; s += 15) {
+    if (elevation(s + 5) > elevation(s) - 1.6) continue;
+    for (const side of [-1, 1]) {
+      const shoulder = side * (roadWidth(s) - 0.8);
+      strip('grade marker', s, s + 0.55, shoulder - 0.32, shoulder + 0.32, '#febe62', 0.04);
+    }
+  }
   for (const pad of pads) {
     for (let i = 0; i < 4; i++) {
       strip('boost strip', pad.distance - 2 + i * 0.9, pad.distance - 1.55 + i * 0.9,
@@ -136,9 +143,10 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   }
   for (const hazard of hazards) {
     if (!hazard.crossing) continue;
-    for (const approach of [-7, 7]) {
+    for (const approach of hazard.kind === 'pedestrian' ? [0] : [-7, 7]) {
+      const depth = hazard.kind === 'pedestrian' ? 1.7 : 0.54;
       for (let lane = -6; lane <= 6; lane += 2) {
-        strip('crosswalk', hazard.distance + approach - 0.54, hazard.distance + approach + 0.54,
+        strip('crosswalk', hazard.distance + approach - depth, hazard.distance + approach + depth,
           lane - 0.64, lane + 0.64, '#b8a99d', 0.032);
       }
     }
@@ -178,7 +186,8 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       const wall = center(z) + sign * (roadWidth(z) + 3.1);
       const x = wall + sign * width / 2;
       const color = facades[Math.floor(random() * facades.length)];
-      box(color, width, height, depth, x, y + height / 2 - 0.5, z);
+      const foundation = y - Math.min(y, elevation(z - depth / 2), elevation(z + depth / 2));
+      box(color, width, height + foundation, depth, x, y + (height - foundation) / 2 - 0.5, z);
       box('#29263e', width + 0.25, 0.38, depth + 0.3, x, y + height - 0.45, z);
       for (let floor = 3; floor < height - 0.7; floor += 3.2) {
         for (const shift of [-1.6, 1.6]) {
@@ -251,12 +260,34 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   pizza.material = material('#ffc555');
   pizza.parent = root;
 
-  const hazardNodes = hazards.map((hazard) => {
+  const walkingLimbs = new Map<number, TransformNode[]>();
+  const hazardNodes = hazards.map((hazard, index) => {
     const node = new TransformNode(hazard.kind, scene);
     node.parent = root;
     node.position.set(center(hazard.distance) + hazard.offset, elevation(hazard.distance), hazard.distance);
     if (hazard.crossing) node.rotation.y = Math.sign(hazard.crossing) * Math.PI / 2;
-    if (hazard.kind === 'crates') {
+    if (hazard.kind === 'pedestrian') {
+      const jacket = ['#d46891', '#69e6af', '#ffd378'][index % 3];
+      box(jacket, 0.52, 0.58, 0.32, 0, 1.15, 0, node);
+      box('#d79c73', 0.34, 0.36, 0.34, 0, 1.63, 0, node);
+      box('#443547', 0.4, 0.13, 0.44, 0, 1.81, 0.035, node);
+      box('#f0b376', 0.25, 0.34, 0.19, 0.13, 1.05, -0.23, node);
+      const limbs: TransformNode[] = [];
+      for (const side of [-1, 1]) {
+        const leg = new TransformNode('pedestrian hip', scene);
+        const arm = new TransformNode('pedestrian shoulder', scene);
+        leg.parent = node;
+        arm.parent = node;
+        leg.position.set(side * 0.13, 0.89, 0);
+        arm.position.set(side * 0.32, 1.38, 0);
+        box('#363451', 0.18, 0.72, 0.19, 0, -0.36, 0, leg);
+        box('#201c31', 0.2, 0.14, 0.34, 0, -0.79, 0.07, leg);
+        box(jacket, 0.14, 0.46, 0.17, 0, -0.24, 0, arm);
+        box('#d79c73', 0.12, 0.12, 0.13, 0, -0.51, 0, arm);
+        limbs.push(leg, arm);
+      }
+      walkingLimbs.set(index, limbs);
+    } else if (hazard.kind === 'crates') {
       for (const side of [-1, 1]) {
         const x = side * hazard.width * 0.48;
         box('#d28d55', hazard.width * 0.9, 1.15, 1.18, x, 0.58, 0, node);
@@ -313,10 +344,21 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
             elevation(distance) + lift + Math.min(age * 4, 1) * 0.8, distance);
           return;
         }
-        node.rotation.set(0, yaw, 0);
+        const pitch = hazard.kind === 'taxi'
+          ? -Math.atan((elevation(hazard.distance + 1) - elevation(hazard.distance - 1)) / 2) : 0;
+        node.rotation.set(pitch, yaw, 0);
         node.setEnabled(true);
         node.position.set(center(hazard.distance) + hazardOffset(hazard, run.hazardAges[index]),
           elevation(hazard.distance), hazard.distance);
+        if (hazard.kind === 'pedestrian') {
+          const age = run.hazardAges[index];
+          const progress = crossingProgress(hazard, age);
+          const stride = progress > 0 && progress < 1 ? Math.sin(age * 16) : 0;
+          node.position.y += Math.abs(stride) * 0.065;
+          walkingLimbs.get(index)?.forEach((limb, joint) => {
+            limb.rotation.x = stride * (joint === 0 || joint === 3 ? 0.65 : -0.65);
+          });
+        }
         if (hazard.kind === 'crates') {
           const smashed = run.smashedHazards.has(index);
           const scatter = Math.max(0, (distance - hazard.distance + 2.25) / 18);
@@ -508,8 +550,9 @@ export function createWorld(canvas: HTMLCanvasElement) {
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
     rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72);
     rider.rotation.z = -run.lateral * (run.drift ? 0.065 : 0.044) - run.skid * 0.22;
+    const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1)) / 2);
     rider.rotation.x = run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
-      : rampSurface(distance + 0.22, offset, ramps) > height ? -0.2 : 0;
+      : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0);
     trail.setEnabled(run.boost > 0);
     trail.scaling.z = 1 + 0.33 * Math.sin(run.elapsed * 49);
     sparks.forEach((spark, index) => {
@@ -524,12 +567,15 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const orbit = sweep * 1.7 * -Math.sign(offset || run.skid || 1);
     const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * 3.2;
     camera.position.x += (behind + Math.sin(orbit) * reach - camera.position.x) * blend;
-    camera.position.y += (y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * 2.3 - camera.position.y) * blend;
+    const cameraGround = active.origin.y + elevation(distance - Math.cos(orbit) * reach);
+    const desiredY = y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * 2.3;
+    camera.position.y += (Math.max(desiredY, cameraGround + 1.75) - camera.position.y) * blend;
     camera.position.z = z - Math.cos(orbit) * reach;
     const shake = !reducedMotion.matches && run.impact > 0.43
       ? Math.sin(run.impact * 107) * (run.impact - 0.43) : 0;
+    const lookElevation = (elevation(distance + 13) - elevation(distance)) * 0.72 * (1 - sweep);
     target.set(x + ((center(distance + 16) - center(distance)) * 0.76 + shake) * (1 - sweep),
-      y + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * 1.6, z + 17 * (1 - sweep));
+      y + lookElevation + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * 1.6, z + 17 * (1 - sweep));
     camera.setTarget(target);
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;

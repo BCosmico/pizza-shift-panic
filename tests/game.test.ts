@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRun, DELIVERY_CUT, deliveryTally, LIMIT, step, TOP_SPEED } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
-import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazards, makeCourse, ramps, STEP } from '../src/stage.ts';
+import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END } from '../src/stage.ts';
 
 const idle: Input = { throttle: 0, brake: 0, steer: 0 };
 const throttle = { ...idle, throttle: 1 };
@@ -57,6 +57,20 @@ test('a hard brake bites quickly while a steering brake skids and changes lanes'
   assert.ok(straight.distance < 6 && straight.speed < TOP_SPEED / 2);
   assert.ok(drift.drift && drift.skid > 0.6 && drift.offset > 0);
   assert.ok(drift.speed > straight.speed);
+});
+
+test('hills vary across courses and leave a flat, matching connector', () => {
+  const first = makeCourse(0);
+  const next = makeCourse(1);
+  assert.ok(first.elevation(156) - first.elevation(72) > 20);
+  assert.ok(first.elevation(170) - first.elevation(274) >= 35);
+  assert.notEqual(first.elevation(450), next.elevation(450));
+  assert.ok(roadWidth(145) > roadWidth(660));
+  for (const course of [first, next, makeCourse(2)]) {
+    assert.equal(course.elevation(0), course.elevation(12));
+    assert.equal(course.elevation(TRACK_END - 12), course.elevation(TRACK_END));
+  }
+  assert.equal(roadWidth(0), roadWidth(TRACK_END));
 });
 
 test('entering the gold zone triggers one automatic stop and delivery', () => {
@@ -130,13 +144,30 @@ test('a taxi launches away once on contact and stays put when cleared by a jump'
 
 test('crossing cues precede motion and reset between attempts', () => {
   const run = createRun('run');
-  const crossing = hazards.findIndex((hazard) => hazard.crossing);
+  const crossing = hazards.findIndex((hazard) => hazard.kind === 'pedestrian');
   run.distance = hazards[crossing].distance - 60;
   const events: Cue[] = [];
   for (let frame = 0; frame < 60; frame++) step(run, idle, (event) => events.push(event));
-  assert.deepEqual(events, ['warning']);
+  assert.deepEqual(events, ['crosswalk']);
   assert.ok(run.hazardAges[crossing] > 0.9);
   assert.equal(createRun('countdown').hazardAges[crossing], -1);
+});
+
+test('a crossing pedestrian causes a wipeout on contact and can be dodged or jumped', () => {
+  const index = hazards.findIndex((hazard) => hazard.kind === 'pedestrian');
+  const pedestrian = hazards[index];
+  for (const [offset, height, hits] of [[0, 0, 1], [3, 0, 0], [0, 4, 0]]) {
+    const run = createRun('run');
+    run.distance = pedestrian.distance - 0.6;
+    run.hazardAges[index] = 2.45;
+    run.offset = hazardOffset(pedestrian, run.hazardAges[index]) + offset;
+    run.airHeight = height;
+    run.speed = TOP_SPEED;
+    step(run, throttle, silence);
+    assert.equal(run.hits, hits);
+    assert.equal(run.struckTraffic.size, 0);
+    if (hits) assert.ok(run.crash);
+  }
 });
 
 test('close calls trigger charged boost automatically and manual braking cancels it', () => {

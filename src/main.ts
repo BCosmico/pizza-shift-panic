@@ -43,7 +43,7 @@ const timeBonus = element('time-bonus');
 const deliveryTotal = element('delivery-total');
 
 const messages: Record<Cue, string> = {
-  go: 'GO!', hit: 'WIPEOUT!', traffic: 'TRAFFIC FLIP!', warning: 'CROSS TRAFFIC!', pad: 'HOT STRIP!',
+  go: 'GO!', hit: 'WIPEOUT!', traffic: 'TRAFFIC FLIP!', warning: 'CROSS TRAFFIC!', crosswalk: 'CROSSWALK!', pad: 'HOT STRIP!',
   near: 'CLOSE CALL +150', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
   smash: 'CRATE SMASH +110', deliver: 'PIZZA!', timeout: '',
   recovery: 'MISSED IT! −4 SEC',
@@ -220,7 +220,7 @@ function boot() {
 
   function emit(cue: Cue) {
     cueText = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!` : messages[cue];
-    cueUntil = run.elapsed + (cue === 'warning' ? 1.65 : 1.05);
+    cueUntil = run.elapsed + (cue === 'warning' || cue === 'crosswalk' ? 1.65 : 1.05);
     audio.play(cue);
   }
 
@@ -258,13 +258,14 @@ function boot() {
     setText(boostState, run.boost > 0 ? 'FIRING' : run.charge >= 50 ? 'CHARGED' : 'AUTO');
     progress.value = Math.min(DELIVERY_START, run.distance);
     boost.value = run.charge;
+    const steepDrop = run.course.elevation(run.distance + 18) < run.course.elevation(run.distance) - 6;
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
       : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
       : run.distance > DELIVERY_END ? 'OVERSHOT · ROLL ON TO RETRY'
       : run.distance > 892 ? 'AIM FOR THE GOLD ZONE'
         : run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
           : run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'
-            : run.drift ? 'SLIDE · BOOST CHARGING' : '';
+            : run.drift ? 'SLIDE · BOOST CHARGING' : steepDrop ? 'STEEP DESCENT ↓' : '';
     setText(route, hint);
     const banner = run.phase === 'delivery' ? 'PIZZA!'
       : run.phase === 'countdown' ? String(Math.ceil(run.countdown))

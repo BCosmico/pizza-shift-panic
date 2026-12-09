@@ -45,12 +45,12 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 ## What makes a run work
 
 - **A bike you want to ride twice.** Quick turn-in, speed-sensitive steering, hard braking, and a short, controllable slide give every corner a rhythm. The chase camera looks ahead into turns and steadies quickly after bumps.
-- **Chaos you can read at speed.** Crossing traffic, parked taxis, barrels, and breakable crates are packed between seven ramps. Clear cues and repeatable timing give players a chance to dodge, smash, or jump the next obstacle.
+- **Chaos you can read at speed.** Pedestrians at marked crosswalks, crossing traffic, parked taxis, barrels, and breakable crates are packed between seven ramps. Crosswalk cues give you time to steer or clear pedestrians with a jump.
 - **A reason to take the risky line.** The main street gives you room to brake. The alley cuts distance but ends in a blind right with a clear warning sign and a visible exit once you commit. Clean cornering and clean deliveries drive repeat attempts.
 
 ## First stage · Market Mile
 
-Start outside the shop and launch off the first ramp, choose the main street or the service alley, and reunite for a high jump into the final straight. The first stretch takes about **22–24 seconds** in automated runs. Each stretch gives you **47 seconds** to deliver.
+Start outside the shop and launch off the first ramp into a hill climb. Drop into the market, choose the main street or the service alley, then thread a narrow stretch before the road opens into a downhill finish. The first stretch takes about **22–24 seconds** in automated runs. Each stretch gives you **47 seconds** to deliver.
 
 1. Launch from a short countdown and hit the center ramp. Watch the air-height readout and feel the boost on touchdown.
 2. Read the crossing van and choose a route at the market. The alley trades braking room for a taller jump and a faster exit.

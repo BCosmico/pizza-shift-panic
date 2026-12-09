@@ -23,11 +23,17 @@ export function center(distance: number) {
 }
 
 export function elevation(distance: number) {
-  return 7 * smooth(465, 580, distance) - 13 * smooth(815, 925, distance);
+  return 21 * smooth(72, 152, distance) - 35 * smooth(170, 274, distance)
+    + 14 * smooth(290, 362, distance) + 17 * smooth(465, 565, distance)
+    - 13 * smooth(630, 699, distance) + 18 * smooth(705, 790, distance)
+    - 24 * smooth(818, 928, distance);
 }
 
 export function roadWidth(distance: number) {
-  return 8 + 5 * (smooth(310, ALLEY_START, distance) - smooth(ALLEY_END, 558, distance));
+  return 8 + 5 * (smooth(310, ALLEY_START, distance) - smooth(ALLEY_END, 558, distance))
+    + 1.6 * (smooth(105, 130, distance) - smooth(173, 194, distance))
+    - 1.25 * (smooth(618, 640, distance) - smooth(688, 706, distance))
+    + 1.4 * (smooth(774, 800, distance) - smooth(867, 902, distance));
 }
 
 export function inAlley(distance: number, offset: number) {
@@ -39,7 +45,7 @@ export interface Hazard {
   offset: number;
   width: number;
   length: number;
-  kind: 'van' | 'cart' | 'barrels' | 'taxi' | 'crates';
+  kind: 'van' | 'cart' | 'barrels' | 'taxi' | 'crates' | 'pedestrian';
   crossing?: number;
 }
 
@@ -47,11 +53,13 @@ export const hazards: readonly Hazard[] = [
   { distance: 72, offset: 0, width: 1.65, length: 1.25, kind: 'crates' },
   { distance: 95, offset: 4.1, width: 1.5, length: 2.8, kind: 'taxi' },
   { distance: 129, offset: -3.2, width: 1.5, length: 2.8, kind: 'taxi' },
+  { distance: 149, offset: -9.8, width: 0.34, length: 0.34, kind: 'pedestrian', crossing: 19.6 },
   { distance: 176, offset: 4.6, width: 1.7, length: 1.1, kind: 'crates' },
   { distance: 207, offset: -11, width: 1.65, length: 2.9, kind: 'van', crossing: 22 },
   { distance: 235, offset: -4.5, width: 1.5, length: 2.8, kind: 'taxi' },
   { distance: 267, offset: 2.9, width: 1.6, length: 1, kind: 'barrels' },
   { distance: 301, offset: -3.4, width: 1.8, length: 1.1, kind: 'crates' },
+  { distance: 325, offset: -10, width: 0.34, length: 0.34, kind: 'pedestrian', crossing: 20 },
   { distance: 350, offset: 1.4, width: 1.2, length: 1.8, kind: 'cart' },
   { distance: 389, offset: -2.9, width: 1.5, length: 2.6, kind: 'taxi' },
   { distance: 411, offset: 9.1, width: 0.85, length: 1, kind: 'barrels' },
@@ -59,12 +67,15 @@ export const hazards: readonly Hazard[] = [
   { distance: 457, offset: 1, width: 1.55, length: 1.05, kind: 'crates' },
   { distance: 514, offset: -2.6, width: 1.5, length: 2.8, kind: 'taxi' },
   { distance: 544, offset: 10, width: 1.1, length: 1.6, kind: 'cart', crossing: -20 },
+  { distance: 573, offset: 10, width: 0.34, length: 0.34, kind: 'pedestrian', crossing: -20 },
   { distance: 622, offset: -3.7, width: 1.6, length: 2.8, kind: 'taxi' },
   { distance: 657, offset: 3.8, width: 1.8, length: 1.2, kind: 'crates' },
   { distance: 697, offset: 3, width: 1.55, length: 1.25, kind: 'barrels' },
+  { distance: 721, offset: -10, width: 0.34, length: 0.34, kind: 'pedestrian', crossing: 20 },
   { distance: 766, offset: -10, width: 1.6, length: 2.9, kind: 'van', crossing: 20 },
   { distance: 836, offset: -3, width: 1.6, length: 1.2, kind: 'barrels' },
   { distance: 866, offset: 4.5, width: 1.5, length: 2.6, kind: 'taxi' },
+  { distance: 885, offset: 10, width: 0.34, length: 0.34, kind: 'pedestrian', crossing: -20 },
 ];
 
 export const ramps = [
@@ -92,7 +103,11 @@ export const pads = [
 ];
 
 export function hazardOffset(hazard: Hazard, age: number) {
-  return hazard.offset + (hazard.crossing ?? 0) * clamp((age - 0.7) / 2.6, 0, 1);
+  return hazard.offset + (hazard.crossing ?? 0) * crossingProgress(hazard, age);
+}
+
+export function crossingProgress(hazard: Hazard, age: number) {
+  return hazard.kind === 'pedestrian' ? clamp((age - 0.35) / 4.2, 0, 1) : clamp((age - 0.7) / 2.6, 0, 1);
 }
 
 export function makeCourse(section: number) {
@@ -105,7 +120,8 @@ export function makeCourse(section: number) {
   };
   // Keep the approaches flat and clear. Vary the bends and positions within their existing road sections.
   const bends = [38, -82, 74, -55].map((turn) => turn * (0.72 + random() * 0.52));
-  const slope = 0.65 + random() * 0.55;
+  const slope = 0.72 + random() * 0.34;
+  const rollers = (random() - 0.5) * 13;
   const lane = (distance: number, offset: number) => {
     const side = offset > 8 ? 1 : random() < 0.5 ? -1 : 1;
     return clamp(offset * side + (random() - 0.5) * 2, -roadWidth(distance) + 1.5, roadWidth(distance) - 1.5);
@@ -115,7 +131,9 @@ export function makeCourse(section: number) {
     center: (distance: number) => bends[0] * smooth(70, 180, distance)
       + bends[1] * smooth(225, 390, distance) + bends[2] * smooth(460, 615, distance)
       + bends[3] * smooth(668, 805, distance) + 30 * smooth(859, 950, distance),
-    elevation: (distance: number) => slope * elevation(distance),
+    elevation: (distance: number) => slope * elevation(distance)
+      + rollers * (smooth(362, 425, distance) - smooth(531, 584, distance))
+      - rollers * (smooth(688, 745, distance) - smooth(841, 902, distance)),
     hazards: hazards.map((hazard) => {
       const distance = hazard.distance + (random() - 0.5) * 16;
       if (hazard.crossing) {
