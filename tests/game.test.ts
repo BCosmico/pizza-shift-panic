@@ -4,8 +4,8 @@ import { createRun, DELIVERY_CUT, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY,
 import type { Cue, Input, Run } from '../src/game.ts';
 import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END } from '../src/stage.ts';
 
-const idle: Input = { throttle: 0, brake: 0, steer: 0 };
-const throttle = { ...idle, throttle: 1 };
+const idle: Input = { steer: 0 };
+const straight = idle;
 const silence = () => {};
 
 function advance(run: Run, seconds: number, input: Input = idle, emit = silence) {
@@ -18,7 +18,7 @@ function drive(alley: boolean) {
     const target = run.distance > 900 ? run.course.deliveryOffset
       : alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : 0;
     const steer = clamp((target - run.offset) * 1.4, -1, 1);
-    step(run, { ...throttle, steer }, silence);
+    step(run, { ...straight, steer }, silence);
   }
   return run;
 }
@@ -26,10 +26,10 @@ function drive(alley: boolean) {
 test('countdown holds bike and timer, then starts the shift', () => {
   const run = createRun('countdown');
   const cues: Cue[] = [];
-  advance(run, 2, throttle);
+  advance(run, 2, straight);
   assert.equal(run.distance, 0);
   assert.equal(run.elapsed, 0);
-  for (let i = 0; i < 36; i++) step(run, throttle, (cue) => cues.push(cue));
+  for (let i = 0; i < 36; i++) step(run, straight, (cue) => cues.push(cue));
   assert.equal(run.phase, 'run');
   assert.ok(run.distance > 0);
   assert.deepEqual(cues, ['go']);
@@ -48,16 +48,15 @@ test('both routes deliver after lining up with the bay and the alley saves time'
   assert.ok(alley.score > 500);
 });
 
-test('a hard brake bites quickly while a steering brake skids and changes lanes', () => {
-  const straight = createRun('run');
-  straight.speed = TOP_SPEED;
-  const drift = createRun('run');
-  drift.speed = TOP_SPEED;
-  advance(straight, 0.25, { ...idle, brake: 1 });
-  advance(drift, 0.25, { ...idle, brake: 1, steer: 1 });
-  assert.ok(straight.distance < 6 && straight.speed < TOP_SPEED / 2);
-  assert.ok(drift.drift && drift.skid > 0.6 && drift.offset > 0);
-  assert.ok(drift.speed > straight.speed);
+test('acceleration is automatic and steering is the only control', () => {
+  const run = createRun('run');
+  advance(run, 0.5, idle);
+  assert.ok(run.speed > 0);
+  assert.ok(run.distance > 0);
+  const distance = run.distance;
+  advance(run, 0.2, { steer: 1 });
+  assert.ok(run.offset > 0);
+  assert.ok(run.distance > distance);
 });
 
 test('hills vary across courses and leave a flat, matching connector', () => {
@@ -82,22 +81,22 @@ test('entering the gold zone triggers one automatic stop and delivery', () => {
   run.offset = run.course.deliveryOffset;
   run.speed = TOP_SPEED;
   run.elapsed = 27;
-  step(run, throttle, emit);
+  step(run, straight, emit);
   assert.equal(run.phase, 'delivery');
   const clock = run.elapsed;
   const first = deliveryTally(run);
   assert.equal(first.counted, 0);
   assert.equal(first.total, 500);
-  advance(run, 3.6, throttle, emit);
+  advance(run, 3.6, straight, emit);
   assert.equal(run.phase, 'delivery');
   const last = deliveryTally(run);
   assert.equal(last.counted, first.seconds * 25);
   assert.equal(last.total, Math.floor(run.score));
-  advance(run, DELIVERY_CUT - 3.6 + 0.04, throttle, emit);
+  advance(run, DELIVERY_CUT - 3.6 + 0.04, straight, emit);
   assert.equal(run.phase, 'run');
   assert.equal(run.elapsed, clock);
   const score = run.score;
-  advance(run, 4, throttle, emit);
+  advance(run, 4, straight, emit);
   assert.equal(run.section, 1);
   assert.equal(run.deliveries, 1);
   assert.equal(cues.filter((cue) => cue === 'deliver').length, 1);
@@ -112,13 +111,13 @@ test('a scrape slows the bike without taking away steering', () => {
   run.distance = 265;
   run.offset = 2.9;
   run.speed = TOP_SPEED;
-  step(run, throttle, silence);
+  step(run, straight, silence);
   assert.equal(run.hits, 1);
   assert.ok(run.crash && run.crash.speed > run.speed);
   assert.equal(run.crash.offset, 2.9);
   assert.equal(run.crash.time, run.totalTime);
   assert.ok(run.speed < TOP_SPEED * 0.7);
-  advance(run, 0.2, { ...throttle, steer: -1 });
+  advance(run, 0.2, { ...straight, steer: -1 });
   assert.ok(run.offset < 2.9);
   assert.equal(run.hits, 1);
   assert.equal(createRun().crash, undefined);
@@ -134,13 +133,13 @@ test('a taxi launches away once on contact and stays put when cleared by a jump'
   const airborne = { ...createRun('run'), distance: ground.distance, offset: ground.offset,
     speed: ground.speed, airHeight: 4 };
   const cues: Cue[] = [];
-  step(ground, throttle, (cue) => cues.push(cue));
+  step(ground, straight, (cue) => cues.push(cue));
   const impact = ground.struckTraffic.get(index);
   assert.deepEqual(impact, { offset: taxi.offset, side: 1, speed: TOP_SPEED, time: ground.totalTime });
-  advance(ground, 0.2, throttle, (cue) => cues.push(cue));
+  advance(ground, 0.2, straight, (cue) => cues.push(cue));
   assert.deepEqual(cues.filter((cue) => cue === 'traffic'), ['traffic']);
   assert.equal(ground.struckTraffic.get(index), impact);
-  step(airborne, throttle, silence);
+  step(airborne, straight, silence);
   assert.equal(airborne.struckTraffic.size, 0);
 });
 
@@ -165,36 +164,34 @@ test('a crossing pedestrian causes a wipeout on contact and can be dodged or jum
     run.offset = hazardOffset(pedestrian, run.hazardAges[index]) + offset;
     run.airHeight = height;
     run.speed = TOP_SPEED;
-    step(run, throttle, silence);
+    step(run, straight, silence);
     assert.equal(run.hits, hits);
     assert.equal(run.struckTraffic.size, 0);
     if (hits) assert.ok(run.crash);
   }
 });
 
-test('close calls trigger charged boost automatically and manual braking cancels it', () => {
+test('close calls trigger charged boost automatically', () => {
   const run = createRun('run');
   run.distance = 264;
   run.offset = 0;
   run.speed = TOP_SPEED;
-  advance(run, 0.5, throttle);
+  advance(run, 0.5, straight);
   assert.equal(run.closeCalls, 1);
   assert.equal(run.hits, 0);
   assert.equal(run.score, 150);
   assert.ok(run.boost > 0);
   assert.equal(run.charge, 7);
-  step(run, { ...idle, brake: 1 }, silence);
-  assert.equal(run.boost, 0);
 });
 
 test('riding straight down the middle misses the bay and costs time', () => {
   const run = createRun('run');
   run.distance = DELIVERY_START;
   run.speed = TOP_SPEED;
-  advance(run, 0.35, throttle);
+  advance(run, 0.35, straight);
   assert.equal(run.phase, 'run');
   assert.ok(run.distance < DELIVERY_END);
-  advance(run, 0.55, throttle);
+  advance(run, 0.55, straight);
   assert.ok(run.distance >= 900 && run.distance < 905);
   assert.ok(run.elapsed >= MISSED_DELIVERY_PENALTY + 0.9 - STEP);
   assert.equal(run.deliveries, 0);
@@ -206,7 +203,7 @@ test('repeated missed bays can end the shift', () => {
   run.distance = DELIVERY_START - 1;
   run.speed = TOP_SPEED;
   run.elapsed = LIMIT - 15;
-  advance(run, 16, throttle);
+  advance(run, 16, straight);
   assert.equal(run.phase, 'timeout');
   assert.equal(run.deliveries, 0);
 });
@@ -219,10 +216,10 @@ test('ramps launch once and higher jumps give faster and longer automatic landin
     run.speed = TOP_SPEED;
     const events: Cue[] = [];
     const emit = (event: Cue) => events.push(event);
-    step(run, throttle, emit);
+    step(run, straight, emit);
     assert.ok(run.airHeight >= ramp.rise);
     assert.equal(run.boost, 0);
-    for (let frame = 0; frame < 180 && run.airHeight > 0; frame++) step(run, throttle, emit);
+    for (let frame = 0; frame < 180 && run.airHeight > 0; frame++) step(run, straight, emit);
     assert.equal(run.airHeight, 0);
     assert.equal(run.jumps, 1);
     assert.deepEqual(events.filter((event) => event === 'launch' || event === 'land'), ['launch', 'land']);
@@ -244,7 +241,7 @@ test('airborne riders clear crates while grounded riders smash them for points',
     run.offset = crate.offset;
     run.speed = TOP_SPEED;
     run.airHeight = height;
-    step(run, throttle, silence);
+    step(run, straight, silence);
     assert.equal(run.hits, 0);
     assert.equal(run.smashedHazards.has(index), height === 0);
     assert.equal(run.score, height === 0 ? 110 : 0);
@@ -257,7 +254,7 @@ test('timeout stops the run and retry gets a fresh timer and pads', () => {
   run.usedPads.add(1);
   advance(run, 0.05, idle);
   const elapsed = run.elapsed;
-  advance(run, 1, throttle);
+  advance(run, 1, straight);
   assert.equal(run.phase, 'timeout');
   assert.equal(run.elapsed, elapsed);
   const retry = createRun('countdown');

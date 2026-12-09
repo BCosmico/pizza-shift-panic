@@ -35,17 +35,14 @@ test('production build renders the stage, accepts keyboard input and restarts', 
   await expect.poll(() => roadColors(page), { timeout: 10_000 }).toBeGreaterThan(35);
   await play.click();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
-  await page.keyboard.down('ArrowUp');
+  await expect(page.getByRole('button', { name: 'Steer left' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Steer right' })).toBeVisible();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 10_000 });
   await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(20);
-  await page.keyboard.down('ArrowDown');
-  await expect(page.locator('#speed')).toHaveText('0');
-  await page.keyboard.up('ArrowDown');
   await page.keyboard.down('ArrowRight');
   await expect(page.locator('#callout')).toHaveText('WIPEOUT!');
   await page.keyboard.up('ArrowRight');
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
-  await page.keyboard.up('ArrowUp');
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await expect(page.locator('#clock')).toHaveText(LIMIT.toFixed(1));
@@ -61,7 +58,6 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await page.getByRole('button', { name: 'Start delivery' }).click();
-  await page.keyboard.down('ArrowUp');
   await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/, { timeout: 14_000 });
   await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
@@ -84,7 +80,6 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
     .toBeLessThan(150);
   await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) > 60);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
-  await page.keyboard.up('ArrowUp');
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await expect(page.locator('#score')).toHaveText('00000');

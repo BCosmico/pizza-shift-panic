@@ -71,7 +71,7 @@ export function createAudio() {
 
   function update(run: Run, paused: boolean) {
     if (!context || !motor || !motorGain) return;
-    motor.frequency.setTargetAtTime(45 + run.speed * 3.2 + (run.drift ? 18 : 0), context.currentTime, 0.05);
+    motor.frequency.setTargetAtTime(45 + run.speed * 3.2, context.currentTime, 0.05);
     motorGain.gain.setTargetAtTime(run.phase === 'run' && !paused ? 0.07 + run.speed * 0.0025 : 0,
       context.currentTime, 0.03);
   }

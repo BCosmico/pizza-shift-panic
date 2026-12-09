@@ -13,16 +13,14 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) and select **Start delivery**. Line up with the amber-edged ramps and stay on the throttle. High landings give stronger and longer boosts. Close calls, slides, and smashed crates charge a boost that fires automatically while accelerating. Green road strips give the scooter another burst of speed.
+Open [http://localhost:5173](http://localhost:5173) and select **Start delivery**. Line up with the amber-edged ramps and steer through the traffic. High landings give stronger and longer boosts. Close calls and smashed crates charge a boost that fires automatically. Green road strips give the scooter another burst of speed.
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
-| Throttle | W or ↑ | RT |
 | Steer | A/D or ←/→ | Left stick or D-pad |
-| Optional brake and drift | S or ↓ | LT |
 | Restart | R | Start |
 
-On a phone, hold either arrow to steer. Acceleration, boost, and delivery braking are automatic.
+The scooter accelerates on its own. On every device, hold either arrow to steer — the keyboard, the on-screen buttons, and a gamepad all work the same way. Acceleration, boost, and delivery braking are automatic.
 
 ## Build and test
 
@@ -44,16 +42,16 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## What makes a run work
 
-- **A bike you want to ride twice.** Quick turn-in, speed-sensitive steering, hard braking, and a short, controllable slide give every corner a rhythm. The chase camera looks ahead into turns and steadies quickly after bumps.
+- **A bike you want to ride twice.** Quick turn-in and speed-sensitive steering give every corner a rhythm. The chase camera looks ahead into turns and steadies quickly after bumps.
 - **Chaos you can read at speed.** Pedestrians at marked crosswalks, crossing traffic, parked taxis, barrels, and breakable crates are packed between seven ramps. Crosswalk cues give you time to steer or clear pedestrians with a jump.
-- **A reason to take the risky line.** The main street gives you room to brake. The alley cuts distance but ends in a blind right with a clear warning sign and a visible exit once you commit. Clean cornering and clean deliveries drive repeat attempts.
+- **A reason to take the risky line.** The main street gives you a wide, forgiving line. The alley cuts distance but ends in a blind right with a clear warning sign and a visible exit once you commit. Clean cornering and clean deliveries drive repeat attempts.
 
 ## First stage · Market Mile
 
 Start outside the shop and launch off the first ramp into a hill climb. Drop into the market, choose the main street or the service alley, then thread a narrow stretch before the road opens into a downhill finish. The first stretch takes about **22–24 seconds** in automated runs. Each stretch gives you **47 seconds** to deliver.
 
 1. Launch from a short countdown and hit the center ramp. Watch the air-height readout and feel the boost on touchdown.
-2. Read the crossing van and choose a route at the market. The alley trades braking room for a taller jump and a faster exit.
+2. Read the crossing van and choose a route at the market. The alley trades a wide line for a taller jump and a faster exit.
 3. Steer between the gold lines into the delivery bay. It alternates sides on successive stretches. The scooter brakes automatically in the bay and the score tally adds 500 delivery points plus 25 points per whole second left.
 4. Ride through the connector into the next generated stretch. The route bends, traffic, ramps, and boost strips change with each delivery. Your score carries over, and the shift keeps going until you run out of time.
 
@@ -61,7 +59,7 @@ Crashes scrub speed and send the rider, wheels, and pizza flying. The scooter sn
 
 ## Controls and presentation
 
-Braking and steering together at speed initiates a slide. Release the brake to restore grip. Building boost through a slide gives riders a way to turn controlled braking into an advantage on the next straight.
+Steering is the only control. Lean into the bends, thread the gaps, and let the automatic throttle carry you through the shift.
 
 Build the stage with chunky geometry, flat lighting, high-contrast road markings, low-resolution textures, and a few bright shop signs. Keep the timer and route cues crisp. Use engine pitch, tire scrub, a crossing cue, and a delivery bell before investing in music or elaborate effects.
 
