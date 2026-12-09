@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, DELIVERY_CUT, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, step, TOP_SPEED } from '../src/game.ts';
+import { createRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
 import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END } from '../src/stage.ts';
 
@@ -12,8 +12,7 @@ function advance(run: Run, seconds: number, input: Input = idle, emit = silence)
   for (let frame = 0; frame < Math.ceil(seconds / STEP); frame++) step(run, input, emit);
 }
 
-function drive(alley: boolean) {
-  const run = createRun('run');
+function drive(alley: boolean, run = createRun('run')) {
   for (let frame = 0; frame < 60 * LIMIT + 2 && run.phase === 'run'; frame++) {
     const target = run.distance > 900 ? run.course.deliveryOffset
       : alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : 0;
@@ -33,6 +32,22 @@ test('countdown holds bike and timer, then starts the shift', () => {
   assert.equal(run.phase, 'run');
   assert.ok(run.distance > 0);
   assert.deepEqual(cues, ['go']);
+});
+
+test('successive courses shorten the clock and the alley can deliver at the minimum limit', () => {
+  const run = createRun('run');
+  for (const limit of [32, 31, 30, 29, 29]) {
+    assert.equal(deliveryLimit(run.section), limit);
+    drive(true, run);
+    assert.equal(run.phase, 'delivery', `section ${run.section}`);
+    const seconds = Math.floor(limit - run.elapsed);
+    assert.equal(deliveryTally(run).seconds, seconds);
+    assert.ok(seconds >= 1);
+    const deliveredSection = run.section;
+    for (let frame = 0; frame < 600 && run.section === deliveredSection; frame++) step(run, idle, silence);
+    assert.equal(run.section, deliveredSection + 1);
+    assert.equal(deliverySecondsLeft(run), deliveryLimit(run.section));
+  }
 });
 
 test('both routes deliver after lining up with the bay and the alley saves time', (context) => {
@@ -113,6 +128,7 @@ test('a scrape slows the bike without taking away steering', () => {
   run.speed = TOP_SPEED;
   step(run, straight, silence);
   assert.equal(run.hits, 1);
+  assert.equal(run.elapsed, STEP + WIPEOUT_PENALTY);
   assert.ok(run.crash && run.crash.speed > run.speed);
   assert.equal(run.crash.offset, 2.9);
   assert.equal(run.crash.time, run.totalTime);
@@ -120,6 +136,7 @@ test('a scrape slows the bike without taking away steering', () => {
   advance(run, 0.2, { ...straight, steer: -1 });
   assert.ok(run.offset < 2.9);
   assert.equal(run.hits, 1);
+  assert.ok(run.elapsed < WIPEOUT_PENALTY * 2);
   assert.equal(createRun().crash, undefined);
 });
 
@@ -198,14 +215,12 @@ test('riding straight down the middle misses the bay and costs time', () => {
   assert.ok(makeCourse(1).deliveryOffset < 0);
 });
 
-test('repeated missed bays can end the shift', () => {
+test('a hands-off shift runs out of time at the first missed bay', () => {
   const run = createRun('run');
-  run.distance = DELIVERY_START - 1;
-  run.speed = TOP_SPEED;
-  run.elapsed = LIMIT - 15;
-  advance(run, 16, straight);
+  advance(run, LIMIT, straight);
   assert.equal(run.phase, 'timeout');
   assert.equal(run.deliveries, 0);
+  assert.ok(run.distance > DELIVERY_END);
 });
 
 test('ramps launch once and higher jumps give faster and longer automatic landing boosts', () => {

@@ -48,7 +48,7 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## First stage · Market Mile
 
-Start outside the shop and launch off the first ramp into a hill climb. Drop into the market, choose the main street or the service alley, then thread a narrow stretch before the road opens into a downhill finish. The first stretch takes about **22–24 seconds** in automated runs. Each stretch gives you **47 seconds** to deliver.
+Start outside the shop and launch off the first ramp into a hill climb. Drop into the market, choose the main street or the service alley, then thread a narrow stretch before the road opens into a downhill finish. Market Mile starts with **32 seconds** on the clock. Each delivery takes a second off the next course’s starting clock until it reaches **29 seconds**. Wipeouts cost **2 seconds** and slow the scooter. Missing the gold bay costs **6 seconds** and sends you back for another approach if time remains.
 
 1. Launch from a short countdown and hit the center ramp. Watch the air-height readout and feel the boost on touchdown.
 2. Read the crossing van and choose a route at the market. The alley trades a wide line for a taller jump and a faster exit.

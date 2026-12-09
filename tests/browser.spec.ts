@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { LIMIT } from '../src/game.ts';
+import { LIMIT, WIPEOUT_PENALTY } from '../src/game.ts';
 
 function roadColors(page: Page) {
   return page.locator('#road').evaluate((node: HTMLCanvasElement) =>
@@ -40,7 +40,7 @@ test('production build renders the stage, accepts keyboard input and restarts', 
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 10_000 });
   await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(20);
   await page.keyboard.down('ArrowRight');
-  await expect(page.locator('#callout')).toHaveText('WIPEOUT!');
+  await expect(page.locator('#callout')).toHaveText(`WIPEOUT! −${WIPEOUT_PENALTY} SEC`);
   await page.keyboard.up('ArrowRight');
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   await page.keyboard.press('r');
@@ -63,11 +63,10 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
   const reach = (distance: number) => page.waitForFunction((meters) =>
     Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance);
-  await expect(page.locator('#callout')).toHaveText('MISSED IT! −6 SEC', { timeout: 90_000 });
+  await reach(905);
   await expect(page.locator('#route')).toHaveText('DELIVERY BAY →');
-  await reach(908);
   await page.keyboard.down('ArrowRight');
-  await reach(916);
+  await reach(920);
   await page.keyboard.up('ArrowRight');
   await expect(page.locator('#callout')).toHaveText('PIZZA!', { timeout: 90_000 });
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery');

@@ -1,6 +1,6 @@
 # Pizza Panic Shift
 
-Single-player browser arcade game. The scooter drives automatically and the player steers. Market Mile is the authored first course. Each delivery leads into a deterministic generated course with a fresh 47-second clock and a running score. The narrow gold bay alternates sides. Lining up triggers automatic braking, while missing it costs time and resets the approach.
+Single-player browser arcade game. The scooter drives automatically and the player steers. Market Mile is the authored first course. Each delivery leads into a deterministic generated course with a fresh clock and a running score. The clock starts at 32 seconds and drops by one second per course to a minimum of 29 seconds. Wipeouts cost time. The narrow gold bay alternates sides. Lining up triggers automatic braking, while missing it costs time and resets the approach if time remains.
 
 ## Where to start
 

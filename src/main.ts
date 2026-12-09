@@ -4,7 +4,7 @@ import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-600.css';
 import './style.css';
 import { createAudio } from './audio.ts';
-import { createRun, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, step } from './game.ts';
+import { createRun, deliverySecondsLeft, deliveryTally, MISSED_DELIVERY_PENALTY, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
 import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
@@ -43,7 +43,8 @@ const timeBonus = element('time-bonus');
 const deliveryTotal = element('delivery-total');
 
 const messages: Record<Cue, string> = {
-  go: 'GO!', hit: 'WIPEOUT!', traffic: 'TRAFFIC FLIP!', warning: 'CROSS TRAFFIC!', crosswalk: 'CROSSWALK!', pad: 'HOT STRIP!',
+  go: 'GO!', hit: `WIPEOUT! −${WIPEOUT_PENALTY} SEC`, traffic: `TRAFFIC FLIP! −${WIPEOUT_PENALTY} SEC`,
+  warning: 'CROSS TRAFFIC!', crosswalk: 'CROSSWALK!', pad: 'HOT STRIP!',
   near: 'CLOSE CALL +150', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
   smash: 'CRATE SMASH +110', deliver: 'PIZZA!', timeout: '',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
@@ -236,7 +237,7 @@ function boot() {
 
   function renderHud() {
     if (hud.hidden) return;
-    setText(clock, Math.max(0, LIMIT - run.elapsed).toFixed(1));
+    setText(clock, deliverySecondsLeft(run).toFixed(1));
     if (run.phase === 'delivery') {
       const points = deliveryTally(run);
       setText(deliveryPoints, `+${points.deliveryPoints}`);

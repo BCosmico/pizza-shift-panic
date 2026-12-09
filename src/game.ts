@@ -3,16 +3,26 @@ import {
 } from './stage.ts';
 import type { Course } from './stage.ts';
 
-export const LIMIT = 47;
+export const LIMIT = 32;
+const MIN_LIMIT = 29;
 export const TOP_SPEED = 32;
 export const PAD_SPEED = 44;
 export const DELIVERY_CUT = 5;
 export const MISSED_DELIVERY_PENALTY = 6;
+export const WIPEOUT_PENALTY = 2;
 const DELIVERY_POINTS = 500;
 const POINTS_PER_SECOND = 25;
 
+export function deliveryLimit(section: number) {
+  return Math.max(MIN_LIMIT, LIMIT - section);
+}
+
+export function deliverySecondsLeft(run: Run) {
+  return Math.max(0, deliveryLimit(run.section) - run.elapsed);
+}
+
 export function deliveryTally(run: Run) {
-  const seconds = Math.max(0, Math.floor(LIMIT - run.elapsed));
+  const seconds = Math.floor(deliverySecondsLeft(run));
   const timePoints = seconds * POINTS_PER_SECOND;
   const progress = clamp((run.deliveryTime - 1.25) / 2.25, 0, 1);
   const counted = Math.floor(timePoints * progress);
@@ -110,6 +120,9 @@ function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' |
   run.boost = 0;
   run.hits++;
   run.score = Math.max(0, run.score - 75);
+  if (run.deliveries === run.section) {
+    run.elapsed = Math.min(deliveryLimit(run.section), run.elapsed + WIPEOUT_PENALTY);
+  }
   emit(cue);
 }
 
@@ -169,7 +182,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   if (run.phase !== 'run') return;
 
   const continuing = run.deliveries > run.section;
-  if (!continuing) run.elapsed += STEP;
+  if (!continuing) run.elapsed = Math.min(deliveryLimit(run.section), run.elapsed + STEP);
   run.totalTime += STEP;
   run.impact = Math.max(0, run.impact - STEP);
   run.boost = Math.max(0, run.boost - STEP);
@@ -272,7 +285,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.smashedHazards.clear();
     run.struckTraffic.clear();
     run.usedPads.clear();
-  } else if (!continuing && run.elapsed >= LIMIT) {
+  } else if (!continuing && deliverySecondsLeft(run) === 0) {
     run.phase = 'timeout';
     emit('timeout');
   } else if (!continuing && atCustomer && run.airHeight === 0) {
@@ -281,10 +294,15 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.deliveries++;
     run.skid = skidDirection;
     run.boost = 0;
-    run.score += DELIVERY_POINTS + Math.max(0, Math.floor(LIMIT - run.elapsed)) * POINTS_PER_SECOND;
+    run.score += DELIVERY_POINTS + Math.floor(deliverySecondsLeft(run)) * POINTS_PER_SECOND;
     emit('deliver');
   } else if (!continuing && run.distance > DELIVERY_END + 12) {
-    run.elapsed = Math.min(LIMIT, run.elapsed + MISSED_DELIVERY_PENALTY);
+    run.elapsed = Math.min(deliveryLimit(run.section), run.elapsed + MISSED_DELIVERY_PENALTY);
+    if (deliverySecondsLeft(run) === 0) {
+      run.phase = 'timeout';
+      emit('timeout');
+      return;
+    }
     run.distance = run.checkpoint;
     run.offset = 0;
     run.speed = 7;
