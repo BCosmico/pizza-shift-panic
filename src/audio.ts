@@ -5,6 +5,7 @@ const notes: Record<Cue, readonly number[]> = {
   crosswalk: [520, 660],
   pad: [300, 450, 600], near: [622, 880], boost: [185, 294, 440],
   launch: [220, 330, 490], land: [110, 329, 523, 784], smash: [175, 95, 55],
+  rooftop: [220, 440, 659, 880, 1175],
   deliver: [392, 523, 659, 784, 1047], timeout: [392, 330, 220],
   recovery: [210, 165, 210],
 };
