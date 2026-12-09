@@ -17,6 +17,11 @@
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100svh; background: radial-gradient(ellipse at 70% 22%, #332737, var(--ink) 70%); }
 main { max-width: 1240px; margin: auto; padding: 22px clamp(10px, 3vw, 42px) 25px; }
+main, main * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 .masthead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .wordmark { font: 800 24px/1 var(--display); text-transform: uppercase; letter-spacing: .08em; }
 .wordmark span { color: var(--heat); font-size: .85em; }
@@ -41,7 +46,7 @@ kbd + kbd { margin-left: 2px; }
 .pad-controls { flex-basis: 100%; }
 .touch-controls { display: none; }
 .touch-mode .controls { display: none; }
-.touch-mode #cabinet:is([data-phase='countdown'], [data-phase='run']) + .touch-controls {
+.touch-mode #cabinet:is([data-phase='countdown'], [data-phase='run'], [data-phase='delivery']) + .touch-controls {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px clamp(14px, 5vw, 36px);
@@ -96,11 +101,20 @@ progress::-moz-progress-bar { background: var(--gold); }
 .hud-messages > :empty { display: none; }
 .route { color: var(--mint); font: 800 clamp(11px, 2vw, 24px)/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
 .callout { color: var(--gold); font: italic 900 clamp(17px, 3.2vw, 42px)/1 var(--display); text-transform: uppercase; text-shadow: 2px 2px #7f3347, 3px 4px #221626; }
+#cabinet[data-phase='delivery'] .callout { font-size: clamp(29px, 5.4vw, 66px); }
+@media (prefers-reduced-motion: no-preference) {
+  #cabinet[data-phase='delivery'] .callout { animation: pizza-stamp 240ms ease-out; }
+  @keyframes pizza-stamp {
+    from { opacity: 0; transform: scale(0.7) rotate(-7deg); }
+    70% { opacity: 1; transform: scale(1.09) rotate(2deg); }
+    to { opacity: 1; transform: none; }
+  }
+}
 .results { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; margin: .5rem 0 1rem; }
 .results div { display: grid; gap: 2px; }
 .results dt { font-size: 11px; color: var(--muted); }
 .results dd { margin: 0; font-weight: 600; color: var(--gold); }
-#cabinet[data-phase='delivered'] h1, #cabinet[data-phase='timeout'] h1 { font-size: clamp(32px, 7vw, 91px); }
+#cabinet[data-phase='timeout'] h1 { font-size: clamp(32px, 7vw, 91px); }
 
 @media (max-width: 620px) {
   main { padding-top: 12px; }
@@ -155,7 +169,7 @@ progress::-moz-progress-bar { background: var(--gold); }
   .touch-mode h1 { font-size: clamp(48px, 13vw, 76px); }
   .touch-mode .panel > p:not(.eyebrow) { font-size: 13px; }
   .touch-mode .play { min-height: 46px; }
-  .touch-mode #cabinet:is([data-phase='countdown'], [data-phase='run']) + .touch-controls {
+  .touch-mode #cabinet:is([data-phase='countdown'], [data-phase='run'], [data-phase='delivery']) + .touch-controls {
     margin-top: 8px;
     gap: 6px clamp(10px, 4vw, 20px);
   }

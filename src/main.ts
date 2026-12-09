@@ -4,7 +4,7 @@ import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-600.css';
 import './style.css';
 import { createAudio } from './audio.ts';
-import { createRun, LIMIT, medal, step } from './game.ts';
+import { createRun, LIMIT, step } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
 import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_START, STEP } from './stage.ts';
 import { createWorld } from './world.ts';
@@ -16,6 +16,9 @@ function element<T extends HTMLElement>(id: string) {
 }
 
 const cabinet = element('cabinet');
+const gameSurface = cabinet.closest('main');
+gameSurface?.addEventListener('selectstart', (event) => event.preventDefault());
+gameSurface?.addEventListener('contextmenu', (event) => event.preventDefault());
 const overlay = element('overlay');
 const hud = element('hud');
 const eyebrow = element('eyebrow');
@@ -37,7 +40,7 @@ const callout = element('callout');
 const messages: Record<Cue, string> = {
   go: 'GO!', hit: 'WIPEOUT!', warning: 'CROSS TRAFFIC!', pad: 'HOT STRIP!',
   near: 'CLOSE CALL +150', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
-  smash: 'CRATE SMASH +110', deliver: '', timeout: '',
+  smash: 'CRATE SMASH +110', deliver: 'PIZZA!', timeout: '',
   recovery: 'MISSED IT! −4 SEC',
 };
 
@@ -46,9 +49,10 @@ function setText(node: HTMLElement, value: string) {
 }
 
 function boot() {
-  let world;
+  const canvas = element<HTMLCanvasElement>('road');
+  let world: ReturnType<typeof createWorld>;
   try {
-    world = createWorld(element<HTMLCanvasElement>('road'));
+    world = createWorld(canvas);
   } catch (error) {
     console.error(error);
     setText(summary, 'This game needs a browser with WebGL 2 and hardware acceleration enabled.');
@@ -100,6 +104,7 @@ function boot() {
     'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space', 'KeyR',
   ]);
   let run = createRun();
+  let visibleSection = 0;
   let shownPhase: Phase = 'menu';
   let cueText = '';
   let cueUntil = 0;
@@ -156,20 +161,19 @@ function boot() {
     if (shownPhase === run.phase) return;
     shownPhase = run.phase;
     cabinet.dataset.phase = shownPhase;
-    const live = shownPhase === 'countdown' || shownPhase === 'run';
+    const live = shownPhase === 'countdown' || shownPhase === 'run' || shownPhase === 'delivery';
     hud.hidden = !live;
     overlay.hidden = live;
     if (!live) cabinet.classList.remove('boosting', 'impact');
     if (live) return;
-    const delivered = run.phase === 'delivered';
-    setText(eyebrow, delivered ? `Market Mile · ${medal(run)}` : 'Market Mile');
-    setText(headline, delivered ? 'Pie delivered!' : 'Time’s up!');
-    setText(summary, delivered ? 'Hot pizza. Happy customer.' : 'The dinner rush got away from you.');
+    setText(eyebrow, 'Shift complete');
+    setText(headline, 'Time’s up!');
+    setText(summary, 'Start another shift to beat your delivery count.');
     results.hidden = false;
     results.replaceChildren();
     const stats = [
-      ['Time', `${run.elapsed.toFixed(1)} s`], ['Score', String(Math.floor(run.score))],
-      ['Hits', String(run.hits)], ['Route', run.alley ? 'Market alley' : 'Main street'],
+      ['Pizzas', String(run.deliveries)], ['Score', String(Math.floor(run.score))],
+      ['Hits', String(run.hits)], ['Time', `${run.totalTime.toFixed(1)} s`],
       ['Biggest jump', `${run.bestJump.toFixed(1)} m`],
     ];
     for (const [label, value] of stats) {
@@ -213,18 +217,22 @@ function boot() {
     setText(clock, Math.max(0, LIMIT - run.elapsed).toFixed(1));
     setText(score, String(Math.floor(run.score)).padStart(5, '0'));
     setText(speed, String(Math.round(run.speed * 3.6)));
-    setText(remaining, `${Math.max(0, Math.ceil(DELIVERY_START - run.distance))} m`);
+    const continuing = run.deliveries > run.section;
+    setText(remaining, continuing ? 'DELIVERED' : `${Math.max(0, Math.ceil(DELIVERY_START - run.distance))} m`);
     setText(boostState, run.boost > 0 ? 'FIRING' : run.charge >= 50 ? 'READY' : '');
     progress.value = Math.min(DELIVERY_START, run.distance);
     boost.value = run.charge;
-    const hint = run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
+    const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
+      : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
       : run.distance > DELIVERY_END ? 'OVERSHOT · ROLL ON TO RETRY'
       : run.distance > 892 ? 'BRAKE IN GOLD ZONE'
         : run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
           : run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'
             : run.drift ? 'SLIDE · BOOST CHARGING' : '';
     setText(route, hint);
-    const banner = run.phase === 'countdown' ? String(Math.ceil(run.countdown)) : run.elapsed < cueUntil ? cueText : '';
+    const banner = run.phase === 'delivery' ? 'PIZZA!'
+      : run.phase === 'countdown' ? String(Math.ceil(run.countdown))
+        : !continuing && run.elapsed < cueUntil ? cueText : '';
     setText(callout, paused ? 'PAUSED' : banner);
     cabinet.classList.toggle('boosting', run.boost > 0);
     cabinet.classList.toggle('impact', run.impact > 0.47);
@@ -254,7 +262,15 @@ function boot() {
     renderHud();
     audio.update(run, paused);
     const fraction = accumulator / STEP;
-    world.draw(run, delta, previousDistance + (run.distance - previousDistance) * fraction,
+    const changedSection = visibleSection !== run.section;
+    if (changedSection) {
+      const engine = world.engine;
+      world.dispose();
+      world = createWorld(canvas, run.course, engine);
+      visibleSection = run.section;
+      cueUntil = 0;
+    }
+    world.draw(run, changedSection ? 1 : delta, previousDistance + (run.distance - previousDistance) * fraction,
       previousOffset + (run.offset - previousOffset) * fraction,
       previousHeight + (run.airHeight - previousHeight) * fraction);
   });

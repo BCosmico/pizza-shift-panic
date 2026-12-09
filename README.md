@@ -2,7 +2,7 @@
 
 *Working title · 90s-style 3D arcade delivery game*
 
-You’re on the dinner shift at a corner pizzeria when the neighborhood’s night market spills into the street. Thread a delivery scooter through traffic, duck down a service alley, and get a hot pie to a giant blinking rooftop sign before the clock runs out. The original hook is a delivery that ends with a precise stop: the faster you enter the final stretch, the better you have to judge your braking.
+You’re on the dinner shift at a corner pizzeria when the neighborhood’s night market spills into the street. Thread a delivery scooter through traffic, duck down a service alley, and brake into the gold zone before the clock runs out. Each delivery sends you into another generated street with a fresh clock.
 
 ## Play locally
 
@@ -51,12 +51,12 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## First stage · Market Mile
 
-One rider, one scooter, one pizza, one customer. Start outside the shop and launch off the first ramp, choose the main street or the service alley, and reunite for a high jump into the final straight. Slow inside the marked gold zone to deliver automatically. Automated runs take about **28–29 seconds** with a **47-second** delivery clock.
+Start outside the shop and launch off the first ramp, choose the main street or the service alley, and reunite for a high jump into the final straight. The first stretch takes about **28–29 seconds** in automated runs. Each stretch gives you **47 seconds** to deliver.
 
 1. Launch from a short countdown and hit the center ramp. Watch the air-height readout and feel the boost on touchdown.
 2. Read the crossing van and choose a route at the market. The alley trades braking room for a taller jump and a faster exit.
-3. Brake into the delivery zone. If you cross it at speed, roll on to reset to the approach and try braking again while time remains.
-4. See delivery time, hits, and a medal. A single input restarts from the countdown. On timeout, show the result and offer the same restart.
+3. Hit **Brake** in the gold delivery zone for a shower of sparks and a short **PIZZA!** camera orbit. If you overshoot, roll on to reset to the approach.
+4. Ride through the connector into the next generated stretch. The route bends, traffic, ramps, and boost strips change with each delivery. Your score carries over, and the shift keeps going until you run out of time.
 
 Light hits scrub speed. After overshooting the delivery zone, keep rolling to return to the approach with a four-second penalty. The bike follows the road’s bends while the rider controls lane position, braking, and boost.
 
@@ -66,7 +66,7 @@ Braking and steering together at speed initiates a slide. Release the brake to r
 
 Build the stage with chunky geometry, flat lighting, high-contrast road markings, low-resolution textures, and a few bright shop signs. Keep the timer and route cues crisp. Use engine pitch, tire scrub, a crossing cue, and a delivery bell before investing in music or elaborate effects.
 
-The first slice is a single-player browser game with keyboard, gamepad, and touch controls. Additional stages, vehicles, campaign progression, multiplayer, and advanced retro shaders are deferred. Stage layout, characters, signage, and audio are original.
+The first slice is a single-player browser game with keyboard, gamepad, and touch controls. The generated stretches use the same neighborhood scenery. Vehicles, campaign progression, multiplayer, and advanced retro shaders are deferred.
 
 - [Proposed tech stack](TECH_STACK.md)
 - [Pending tasks and playtest targets](TASKS.md)

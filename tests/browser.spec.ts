@@ -45,7 +45,7 @@ test('production build renders the stage, accepts keyboard input and restarts', 
   expect(errors).toEqual([]);
 });
 
-test('a complete keyboard delivery shows results and can be replayed', async ({ page, browserName }) => {
+test('a complete keyboard delivery plays the pizza beat and continues into the next course', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'The full real-time run is covered in Chromium.');
   test.setTimeout(110_000);
   await page.goto('/');
@@ -54,14 +54,19 @@ test('a complete keyboard delivery shows results and can be replayed', async ({ 
   await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/, { timeout: 14_000 });
   await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
-  await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= 935,
+  await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= 940,
     null, { timeout: 90_000 });
   await page.keyboard.up('ArrowUp');
   await page.keyboard.down('ArrowDown');
-  await expect(page.getByRole('heading', { name: 'Pie delivered!' })).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('#callout')).toHaveText('PIZZA!');
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery');
   await page.keyboard.up('ArrowDown');
-  await expect(page.locator('#results')).toContainText('Main street');
-  await page.getByRole('button', { name: 'Retry delivery' }).click();
+  await page.keyboard.down('ArrowUp');
+  await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
+  await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
+    .toBeLessThan(150);
+  await page.keyboard.up('ArrowUp');
+  await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await expect(page.locator('#score')).toHaveText('00000');
 });
@@ -73,6 +78,12 @@ test.describe('phone controls', () => {
   test('auto throttle, simultaneous touch input, and restart work', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Start delivery' }).tap();
+    const selection = await page.locator('.hud-top').evaluate((node) => ({
+      style: getComputedStyle(node).userSelect,
+      blocked: !node.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true })),
+      calloutBlocked: !node.dispatchEvent(new Event('contextmenu', { bubbles: true, cancelable: true })),
+    }));
+    expect(selection).toEqual({ style: 'none', blocked: true, calloutBlocked: true });
     const right = page.getByRole('button', { name: 'Steer right' });
     const brake = page.getByRole('button', { name: 'Brake', exact: true });
     await expect(right).toBeVisible();

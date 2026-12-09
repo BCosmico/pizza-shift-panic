@@ -11,19 +11,22 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
-import { ALLEY_END, ALLEY_START, center, DELIVERY_END, DELIVERY_START, elevation, hazardOffset, hazards, pads, ramps, rampSurface, roadWidth, TRACK_END } from './stage.ts';
+import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_START, hazardOffset, makeCourse, rampSurface, roadWidth, TRACK_END } from './stage.ts';
+import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
+import { DELIVERY_CUT } from './game.ts';
 
 type Width = number | ((distance: number) => number);
 const offsetAt = (value: Width, distance: number) => typeof value === 'number' ? value : value(distance);
 
-export function createWorld(canvas: HTMLCanvasElement) {
-  const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, disableWebGL2Support: false }, false);
+export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCourse(0), existingEngine?: Engine) {
+  const { center, elevation, hazards, pads, ramps } = course;
+  const engine = existingEngine ?? new Engine(canvas, false, { preserveDrawingBuffer: false, disableWebGL2Support: false }, false);
   if (engine.webGLVersion < 2) {
     engine.dispose();
     throw new Error('WebGL 2 is required.');
   }
-  engine.setSize(480, 270, true);
+  if (!existingEngine) engine.setSize(480, 270, true);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.25, 0.38, 1);
   scene.fogMode = Scene.FOGMODE_LINEAR;
@@ -36,15 +39,16 @@ export function createWorld(canvas: HTMLCanvasElement) {
   camera.maxZ = 165;
   camera.fov = 0.82;
   let portrait = false;
-  const displayObserver = new ResizeObserver(([entry]) => {
-    const { width, height } = entry.contentRect;
+  function resize(width: number, height: number) {
     if (!width || !height) return;
     portrait = height > width;
     camera.fovMode = portrait ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
     const renderWidth = portrait ? Math.round(360 * width / height) : 480;
     const renderHeight = portrait ? 360 : Math.round(480 * height / width);
     engine.setSize(renderWidth, renderHeight);
-  });
+  }
+  const displayObserver = new ResizeObserver(([entry]) => resize(entry.contentRect.width, entry.contentRect.height));
+  resize(canvas.clientWidth, canvas.clientHeight);
   displayObserver.observe(canvas);
   scene.onDisposeObservable.addOnce(() => displayObserver.disconnect());
   const light = new HemisphericLight('evening sky', new Vector3(-0.3, 0.9, -0.5), scene);
@@ -109,11 +113,11 @@ export function createWorld(canvas: HTMLCanvasElement) {
     scenery.set(mat, batch);
   }
 
-  strip('ground', -30, TRACK_END + 35, -110, 110, '#282437', -0.44);
-  strip('road', -25, TRACK_END + 10, (s) => -roadWidth(s), roadWidth, '#454356');
+  strip('ground', -40, TRACK_END + 95, -110, 110, '#282437', -0.44);
+  strip('road', -35, TRACK_END + 90, (s) => -roadWidth(s), roadWidth, '#454356');
   for (const sign of [-1, 1]) {
-    strip('curb', -25, TRACK_END + 10, (s) => sign * roadWidth(s) - 0.22, (s) => sign * roadWidth(s) + 0.22, '#e48776', 0.06);
-    strip('sidewalk', -25, TRACK_END + 10,
+    strip('curb', -35, TRACK_END + 90, (s) => sign * roadWidth(s) - 0.22, (s) => sign * roadWidth(s) + 0.22, '#e48776', 0.06);
+    strip('sidewalk', -35, TRACK_END + 90,
       (s) => sign * roadWidth(s) + (sign < 0 ? -3.2 : 0.2),
       (s) => sign * roadWidth(s) + (sign < 0 ? -0.2 : 3.2), '#62526e', 0.03);
   }
@@ -171,7 +175,23 @@ export function createWorld(canvas: HTMLCanvasElement) {
   }
 
   const facades = ['#713c52', '#544871', '#78627b', '#a65457', '#435d6b', '#98705e'];
+  function connector(seam: number) {
+    const x = center(seam);
+    const y = elevation(seam);
+    const width = 17.8;
+    box('#343247', width + 1, 0.6, 40, x, y + 6.5, seam);
+    for (const side of [-1, 1]) {
+      box('#4b445a', 0.55, 6.3, 40, x + side * width / 2, y + 3.05, seam);
+      box('#aa7768', 0.1, 0.17, 40, x + side * (width / 2 - 0.29), y + 1.05, seam);
+    }
+    for (const offset of [-16, -8, 0, 8, 16]) {
+      box('#eec387', 4.2, 0.1, 0.36, x, y + 6.15, seam + offset);
+    }
+  }
+  connector(TRACK_END);
+  if (course.section > 0) connector(0);
   for (let s = -12; s < TRACK_END + 8; s += 9) {
+    if (s >= TRACK_END - 25 || (course.section > 0 && s < 25)) continue;
     for (const sign of [-1, 1]) {
       const z = s + random() * 2;
       const y = elevation(z);
@@ -242,7 +262,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
       left += pixel * (rows[0].length + 1);
     }
   }
-  arch(9, '#f76c6f', 7.75, 'PIZZA');
+  if (course.section === 0) arch(9, '#f76c6f', 7.75, 'PIZZA');
   arch(336, '#69e6af', 9.9, 'ALLEY >');
   arch(DELIVERY_START, '#ffcb57', 7.75, 'BRAKE');
   const shop = center(DELIVERY_START) + 12;
@@ -315,6 +335,8 @@ export function createWorld(canvas: HTMLCanvasElement) {
   helmet.parent = rider;
   box('#a2e8c1', 0.36, 0.1, 0.13, 0, 1.99, -0.23, rider);
   const trail = box('#ff9651', 0.38, 0.27, 1.15, 0, 0.59, -1.63, rider);
+  const sparks = Array.from({ length: 10 }, (_, index) =>
+    box(index % 2 ? '#ffcc61' : '#f48548', 0.07, 0.075, 0.16, 0, 0, 0, bike));
 
   for (const batch of scenery.values()) {
     const merged = Mesh.MergeMeshes(batch, true, true);
@@ -326,19 +348,30 @@ export function createWorld(canvas: HTMLCanvasElement) {
   }
 
   const target = Vector3.Zero();
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function draw(run: Run, delta: number, distance = run.distance, offset = run.offset, airHeight = run.airHeight) {
     const x = center(distance) + offset;
     const y = elevation(distance);
-    const height = Math.max(airHeight, rampSurface(distance, offset));
+    const height = Math.max(airHeight, rampSurface(distance, offset, ramps));
+    const cutting = run.phase === 'delivery';
+    const cutProgress = cutting ? Math.min(1, run.deliveryTime / DELIVERY_CUT) : 0;
+    const sweep = reducedMotion.matches ? 0 : Math.sin(cutProgress * Math.PI) ** 2;
     bike.position.set(x, y + height + 0.02, distance);
     shadow.position.set(x, y + 0.04, distance);
     shadow.setEnabled(run.airHeight > 0.7);
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
-    rider.rotation.z = -run.lateral * (run.drift ? 0.065 : 0.044);
+    rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72);
+    rider.rotation.z = -run.lateral * (run.drift ? 0.065 : 0.044) - run.skid * 0.22;
     rider.rotation.x = run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
-      : rampSurface(distance + 0.22, offset) > height ? -0.2 : 0;
+      : rampSurface(distance + 0.22, offset, ramps) > height ? -0.2 : 0;
     trail.setEnabled(run.boost > 0);
     trail.scaling.z = 1 + 0.33 * Math.sin(run.elapsed * 49);
+    sparks.forEach((spark, index) => {
+      const age = (run.totalTime * 6 + run.deliveryTime * 6 + index / sparks.length) % 1;
+      spark.setEnabled(Math.abs(run.skid) > 0.18 && run.speed > 2 && airHeight < 0.15);
+      spark.position.set(-run.skid * age * 0.85, 0.1 + Math.sin(age * Math.PI) * 0.42, -0.7 - 2.45 * age);
+      spark.scaling.setAll(1.3 - age);
+    });
     hazardNodes.forEach((node, index) => {
       const hazard = hazards[index];
       node.position.set(center(hazard.distance) + hazardOffset(hazard, run.hazardAges[index]),
@@ -354,19 +387,21 @@ export function createWorld(canvas: HTMLCanvasElement) {
     });
     const blend = 1 - Math.exp(-delta * 9);
     const behind = x - (center(distance + 4) - center(distance)) * 0.65;
-    camera.position.x += (behind - camera.position.x) * blend;
-    camera.position.y += (y + (portrait ? 4.9 : 4.35) + height * 0.79 - camera.position.y) * blend;
-    camera.position.z = distance - (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4);
+    const orbit = sweep * 1.45 * -Math.sign(offset || run.skid || 1);
+    const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * 3.2;
+    camera.position.x += (behind + Math.sin(orbit) * reach - camera.position.x) * blend;
+    camera.position.y += (y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * 2.3 - camera.position.y) * blend;
+    camera.position.z = distance - Math.cos(orbit) * reach;
     const shake = run.impact > 0.43 ? Math.sin(run.impact * 107) * (run.impact - 0.43) : 0;
-    target.set(x + (center(distance + 16) - center(distance)) * 0.76 + shake,
-      y + (portrait ? -0.5 : 0.5) + height * 0.48, distance + 17);
+    target.set(x + ((center(distance + 16) - center(distance)) * 0.76 + shake) * (1 - sweep),
+      y + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * 1.6, distance + 17 * (1 - sweep));
     camera.setTarget(target);
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;
-    camera.fov += ((run.boost > 0 ? boostFov : normalFov) - camera.fov) * blend;
+    camera.fov += ((run.boost > 0 ? boostFov : normalFov) - sweep * 0.19 - camera.fov) * blend;
     pizza.rotation.y = run.elapsed * 0.9;
     scene.render();
   }
 
-  return { engine, draw };
+  return { engine, draw, dispose: () => scene.dispose() };
 }

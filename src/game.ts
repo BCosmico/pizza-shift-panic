@@ -1,12 +1,14 @@
 import {
-  clamp, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, inAlley, pads, ramps, roadWidth, STEP,
+  clamp, DELIVERY_END, DELIVERY_START, hazardOffset, inAlley, makeCourse, roadWidth, STEP, TRACK_END,
 } from './stage.ts';
+import type { Course } from './stage.ts';
 
 export const LIMIT = 47;
 export const TOP_SPEED = 32;
 export const PAD_SPEED = 44;
-export const BRAKE_POWER = 33;
-export type Phase = 'menu' | 'countdown' | 'run' | 'delivered' | 'timeout';
+export const BRAKE_POWER = 63;
+export const DELIVERY_CUT = 1.2;
+export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
 export type Cue = 'go' | 'hit' | 'warning' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
   | 'smash' | 'deliver' | 'timeout' | 'recovery';
 
@@ -19,6 +21,14 @@ export interface Input {
 
 export interface Run {
   phase: Phase;
+  section: number;
+  course: Course;
+  deliveries: number;
+  deliveryTime: number;
+  totalTime: number;
+  skid: number;
+  brakeHeld: boolean;
+  bite: number;
   distance: number;
   offset: number;
   speed: number;
@@ -48,12 +58,14 @@ export interface Run {
 }
 
 export function createRun(phase: Phase = 'menu'): Run {
+  const course = makeCourse(0);
   return {
-    phase, distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: 2.5,
+    phase, section: 0, course, deliveries: 0, deliveryTime: 0, totalTime: 0, skid: 0, brakeHeld: false, bite: 0,
+    distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: 2.5,
     charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, peakHeight: 0,
     bestJump: 0, jumps: 0, score: 0, hits: 0, closeCalls: 0, alley: false, drift: false,
-    impact: 0, checkpoint: 0, hazardAges: hazards.map(() => -1),
-    hazardGaps: hazards.map(() => Infinity), passedHazards: new Set(), smashedHazards: new Set(), usedPads: new Set(),
+    impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
+    hazardGaps: course.hazards.map(() => Infinity), passedHazards: new Set(), smashedHazards: new Set(), usedPads: new Set(),
   };
 }
 
@@ -91,7 +103,7 @@ function updateJump(run: Run, previousDistance: number, emit: (cue: Cue) => void
     emit('land');
     return;
   }
-  const ramp = ramps.find(({ lip, offset, halfWidth }) =>
+  const ramp = run.course.ramps.find(({ lip, offset, halfWidth }) =>
     previousDistance < lip && run.distance >= lip && Math.abs(run.offset - offset) <= halfWidth);
   if (!ramp) return;
   run.airHeight = ramp.rise;
@@ -109,17 +121,37 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     }
     return;
   }
+  if (run.phase === 'delivery') {
+    run.deliveryTime += STEP;
+    run.speed = Math.max(0, run.speed - 58 * STEP);
+    run.distance = Math.min(DELIVERY_END + 3, run.distance + run.speed * STEP);
+    if (run.deliveryTime >= DELIVERY_CUT) {
+      run.phase = 'run';
+      run.speed = 13;
+      run.skid = 0;
+    }
+    return;
+  }
   if (run.phase !== 'run') return;
 
-  run.elapsed += STEP;
+  const continuing = run.deliveries > run.section;
+  if (!continuing) run.elapsed += STEP;
+  run.totalTime += STEP;
   run.impact = Math.max(0, run.impact - STEP);
   run.boost = Math.max(0, run.boost - STEP);
   const previousDistance = run.distance;
   const airborne = run.airHeight > 0;
   const brake = airborne ? input.brake * 0.14 : input.brake;
+  const hardBrake = !airborne && brake > 0.45;
+  if (hardBrake && !run.brakeHeld && run.speed > 9) run.bite = 0.16;
+  run.brakeHeld = hardBrake;
+  run.bite = Math.max(0, run.bite - STEP);
   const alley = inAlley(run.distance, run.offset);
   run.alley ||= alley;
-  run.drift = !airborne && input.brake > 0.2 && run.speed > 12 && Math.abs(input.steer) > 0.3;
+  run.drift = !airborne && input.brake > 0.2 && run.speed > 8 && Math.abs(input.steer) > 0.22;
+  const skidDirection = Math.sign(input.steer || run.skid || (run.offset > 0 ? 1 : -1));
+  const skidTarget = hardBrake && run.speed > 5 ? skidDirection * (run.drift ? 1 : 0.65) : 0;
+  run.skid += (skidTarget - run.skid) * Math.min(1, STEP * (hardBrake ? 19 : 10));
   if (input.boost && run.charge >= 50 && run.boost === 0 && !airborne && brake < 0.1) {
     run.charge -= 50;
     startBoost(run, PAD_SPEED + 4, 2.05);
@@ -128,10 +160,13 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   if (!airborne && brake >= 0.35) run.boost = 0;
   const speedLimit = run.boost > 0 ? run.boostSpeed : alley ? 39 : TOP_SPEED;
   const acceleration = brake > 0.1
-    ? -(run.drift ? 11 : BRAKE_POWER) * brake
+    ? -((run.drift ? 34 : BRAKE_POWER) + (run.bite > 0 ? 25 : 0)) * brake
     : input.throttle * (run.boost > 0 ? 25 : 15) - (1 - input.throttle) * 4.7;
   const speedCap = Math.max(speedLimit, run.speed - (airborne ? 2 : 19) * STEP);
   run.speed = clamp(run.speed + acceleration * STEP, 0, speedCap);
+  if (hardBrake && run.distance > DELIVERY_START - 7 && run.distance < DELIVERY_START) {
+    run.speed = Math.max(7, run.speed);
+  }
   const steeringSpeed = Math.min(11.5, 2.5 + run.speed * 0.35);
   const targetLateral = input.steer * steeringSpeed * (airborne ? 0.55 : run.drift ? 1.32 : 1);
   run.lateral += (targetLateral - run.lateral) * (run.drift ? 4.5 : 10) * STEP;
@@ -151,7 +186,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.score += 22 * STEP;
   }
 
-  hazards.forEach((hazard, index) => {
+  run.course.hazards.forEach((hazard, index) => {
     const gap = hazard.distance - run.distance;
     if (hazard.crossing && gap < 70) {
       if (run.hazardAges[index] < 0) emit('warning');
@@ -187,7 +222,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     }
   });
 
-  pads.forEach((pad, index) => {
+  run.course.pads.forEach((pad, index) => {
     if (run.airHeight > 0 || run.usedPads.has(index) || run.distance < pad.distance - 2 || previousDistance > pad.distance + 2
       || Math.abs(run.offset - pad.offset) > pad.width) return;
     run.usedPads.add(index);
@@ -200,14 +235,29 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
 
   if (run.distance >= 800) run.checkpoint = 900;
   const atCustomer = run.distance >= DELIVERY_START && run.distance <= DELIVERY_END && Math.abs(run.offset) <= 6.8;
-  if (run.elapsed >= LIMIT) {
+  if (continuing && run.distance >= TRACK_END) {
+    run.distance -= TRACK_END;
+    run.section++;
+    run.course = makeCourse(run.section);
+    run.elapsed = 0;
+    run.checkpoint = 0;
+    run.hazardAges = run.course.hazards.map(() => -1);
+    run.hazardGaps = run.course.hazards.map(() => Infinity);
+    run.passedHazards.clear();
+    run.smashedHazards.clear();
+    run.usedPads.clear();
+  } else if (!continuing && run.elapsed >= LIMIT) {
     run.phase = 'timeout';
     emit('timeout');
-  } else if (atCustomer && run.speed <= 6.5 && run.airHeight === 0) {
-    run.phase = 'delivered';
+  } else if (!continuing && atCustomer && run.airHeight === 0 && (hardBrake || run.speed <= 6.5)) {
+    run.phase = 'delivery';
+    run.deliveryTime = 0;
+    run.deliveries++;
+    run.skid = skidDirection;
+    run.boost = 0;
     run.score += 500 + Math.floor(LIMIT - run.elapsed) * 25;
     emit('deliver');
-  } else if (run.distance > DELIVERY_END + 12) {
+  } else if (!continuing && run.distance > DELIVERY_END + 12) {
     run.elapsed = Math.min(LIMIT, run.elapsed + 4);
     run.distance = run.checkpoint;
     run.offset = 0;
@@ -218,10 +268,4 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.airVelocity = 0;
     emit('recovery');
   }
-}
-
-export function medal(run: Run) {
-  if (run.elapsed <= 29 && run.hits <= 1) return 'GOLD';
-  if (run.elapsed <= 35 && run.hits <= 3) return 'SILVER';
-  return 'BRONZE';
 }

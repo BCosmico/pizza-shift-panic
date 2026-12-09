@@ -14,6 +14,7 @@ export function createAudio() {
   let motor: OscillatorNode | undefined;
   let motorGain: GainNode | undefined;
   let muted = false;
+  const speech = window.speechSynthesis;
 
   function unlock() {
     try {
@@ -30,6 +31,7 @@ export function createAudio() {
         motor.start();
       }
       if (context.state !== 'running') void context.resume().catch(() => {});
+      speech?.getVoices();
     } catch {
       // The game can run in browser profiles where audio is unavailable.
     }
@@ -37,6 +39,17 @@ export function createAudio() {
 
   function play(cue: Cue) {
     if (!context || !master || muted || context.state !== 'running') return;
+    if (cue === 'deliver') {
+      const voice = speech?.getVoices().find((candidate) => candidate.localService && /^en\b/i.test(candidate.lang));
+      if (voice) {
+        const line = new SpeechSynthesisUtterance('Pizza!');
+        line.voice = voice;
+        line.rate = 1.15;
+        line.pitch = 1.18;
+        line.volume = 0.65;
+        speech.speak(line);
+      }
+    }
     const audio = context;
     const output = master;
     const noteLength = cue === 'deliver' ? 0.115 : 0.075;
@@ -64,6 +77,7 @@ export function createAudio() {
 
   function toggle() {
     muted = !muted;
+    if (muted) speech?.cancel();
     if (context && master) master.gain.setTargetAtTime(muted ? 0 : 0.4, context.currentTime, 0.025);
     return muted;
   }

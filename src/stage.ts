@@ -77,8 +77,8 @@ export const ramps = [
   { lip: 745, offset: 0.7, halfWidth: 2.45, length: 13, rise: 3.2, kick: 17 },
 ];
 
-export function rampSurface(distance: number, offset: number) {
-  const ramp = ramps.find(({ lip, halfWidth, length, offset: lane }) =>
+export function rampSurface(distance: number, offset: number, courseRamps = ramps) {
+  const ramp = courseRamps.find(({ lip, halfWidth, length, offset: lane }) =>
     distance >= lip - length && distance < lip && Math.abs(offset - lane) <= halfWidth);
   return ramp ? ramp.rise * (distance - (ramp.lip - ramp.length)) / ramp.length : 0;
 }
@@ -94,3 +94,42 @@ export const pads = [
 export function hazardOffset(hazard: Hazard, age: number) {
   return hazard.offset + (hazard.crossing ?? 0) * clamp((age - 0.7) / 2.6, 0, 1);
 }
+
+export function makeCourse(section: number) {
+  if (section === 0) return { section, center, elevation, hazards, ramps, pads };
+
+  let seed = Math.imul(section, 0x9e3779b1);
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+    return (seed >>> 0) / 4294967296;
+  };
+  // Keep the approaches flat and clear. Vary the bends and positions within their existing road sections.
+  const bends = [38, -82, 74, -55].map((turn) => turn * (0.72 + random() * 0.52));
+  const slope = 0.65 + random() * 0.55;
+  const lane = (distance: number, offset: number) => {
+    const side = offset > 8 ? 1 : random() < 0.5 ? -1 : 1;
+    return clamp(offset * side + (random() - 0.5) * 2, -roadWidth(distance) + 1.5, roadWidth(distance) - 1.5);
+  };
+  return {
+    section,
+    center: (distance: number) => bends[0] * smooth(70, 180, distance)
+      + bends[1] * smooth(225, 390, distance) + bends[2] * smooth(460, 615, distance)
+      + bends[3] * smooth(668, 805, distance) + 30 * smooth(859, 950, distance),
+    elevation: (distance: number) => slope * elevation(distance),
+    hazards: hazards.map((hazard) => {
+      const distance = hazard.distance + (random() - 0.5) * 16;
+      if (hazard.crossing) {
+        const side = random() < 0.5 ? -1 : 1;
+        return { ...hazard, distance, offset: side * hazard.offset, crossing: side * hazard.crossing };
+      }
+      return { ...hazard, distance, offset: lane(distance, hazard.offset) };
+    }),
+    ramps: ramps.map((ramp, index) => {
+      const lip = ramp.lip + (random() - 0.5) * 10;
+      return { ...ramp, lip, offset: index === 0 ? 0 : lane(lip, ramp.offset) };
+    }),
+    pads: pads.map((pad) => ({ ...pad, offset: lane(pad.distance, pad.offset) })),
+  };
+}
+
+export type Course = ReturnType<typeof makeCourse>;

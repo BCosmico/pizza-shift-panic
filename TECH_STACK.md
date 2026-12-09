@@ -14,6 +14,7 @@
 - Map keyboard events and analog Gamepad API input to the same actions. Unlock audio on the Play gesture, clear held inputs when focus is lost, and pause the simulation and delivery timer when the tab is hidden. Keep camera damping, look-ahead, and field of view independently tunable.
 - Trigger crossing traffic as the player approaches and reset vehicle phase, timer, and bike state on each retry. Keep timer, collisions, and finish rules in a pure simulation that can run in Node.js.
 - Share ramp locations and profiles between the simulation and renderer. Integrate the jump at the same fixed rate as the bike. Peak height controls the landing speed kick and boost duration, and obstacle checks use the rider’s height above the road.
+- Generate each new stretch from its delivery number. Swap the scene at a matching road connector and dispose the previous stretch so scenery and obstacles stay bounded across an endless shift.
 - Start the 3D canvas at 480 × 270 and scale it with CSS pixelated filtering. Preserve the aspect ratio and render the HTML HUD independently. Tune resolution against hazard readability. Revisit vertex jitter or dithering after the stage passes playtesting.
 - Report finish time, route choice, and hits on the results screen. Use deterministic inputs in simulation tests to compare route timings when handling changes.
 

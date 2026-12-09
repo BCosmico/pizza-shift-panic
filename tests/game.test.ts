@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, LIMIT, medal, step, TOP_SPEED } from '../src/game.ts';
+import { createRun, DELIVERY_CUT, LIMIT, step, TOP_SPEED } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
-import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazards, ramps, STEP } from '../src/stage.ts';
+import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazards, makeCourse, ramps, STEP } from '../src/stage.ts';
 
 const idle: Input = { throttle: 0, brake: 0, steer: 0, boost: false };
 const throttle = { ...idle, throttle: 1 };
@@ -16,7 +16,7 @@ function drive(alley: boolean) {
   const run = createRun('run');
   for (let frame = 0; frame < 60 * LIMIT + 2 && run.phase === 'run'; frame++) {
     const target = alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : 0;
-    const braking = run.distance > 934;
+    const braking = run.distance >= DELIVERY_START;
     const steer = clamp((target - run.offset) * 1.4, -1, 1);
     step(run, { throttle: braking && run.speed > 5.2 ? 0 : 1,
       brake: braking && run.speed > 5.2 ? 1 : 0, steer, boost: false }, silence);
@@ -36,18 +36,53 @@ test('countdown holds bike and timer, then starts the shift', () => {
   assert.deepEqual(cues, ['go']);
 });
 
-test('both routes finish with a low-speed delivery and the alley saves time', (context) => {
+test('both routes can brake into a delivery and the alley saves time', (context) => {
   const main = drive(false);
   const alley = drive(true);
   context.diagnostic(`Main ${main.elapsed.toFixed(2)} s (${main.hits} hits), alley ${alley.elapsed.toFixed(2)} s (${alley.hits} hits)`);
-  assert.equal(main.phase, 'delivered');
-  assert.equal(alley.phase, 'delivered');
+  assert.equal(main.phase, 'delivery');
+  assert.equal(alley.phase, 'delivery');
   assert.equal(main.alley, false);
   assert.equal(alley.alley, true);
   assert.ok(main.elapsed >= 24 && main.elapsed < 34);
   assert.ok(main.elapsed - alley.elapsed >= 1);
-  assert.ok(alley.speed <= 6.5 && alley.score > 500);
-  assert.ok(['GOLD', 'SILVER', 'BRONZE'].includes(medal(alley)));
+  assert.ok(alley.score > 500);
+});
+
+test('a hard brake bites quickly while a steering brake skids and changes lanes', () => {
+  const straight = createRun('run');
+  straight.speed = TOP_SPEED;
+  const drift = createRun('run');
+  drift.speed = TOP_SPEED;
+  advance(straight, 0.25, { ...idle, brake: 1 });
+  advance(drift, 0.25, { ...idle, brake: 1, steer: 1 });
+  assert.ok(straight.distance < 6 && straight.speed < TOP_SPEED / 2);
+  assert.ok(drift.drift && drift.skid > 0.6 && drift.offset > 0);
+  assert.ok(drift.speed > straight.speed);
+});
+
+test('braking at speed triggers one delivery, then a new course with carried score', () => {
+  const run = createRun('run');
+  const cues: Cue[] = [];
+  const emit = (cue: Cue) => cues.push(cue);
+  run.distance = DELIVERY_START + 1;
+  run.speed = TOP_SPEED;
+  run.elapsed = 27;
+  step(run, { ...idle, brake: 1 }, emit);
+  assert.equal(run.phase, 'delivery');
+  const clock = run.elapsed;
+  advance(run, DELIVERY_CUT + 0.04, throttle, emit);
+  assert.equal(run.phase, 'run');
+  assert.equal(run.elapsed, clock);
+  const score = run.score;
+  advance(run, 4, throttle, emit);
+  assert.equal(run.section, 1);
+  assert.equal(run.deliveries, 1);
+  assert.equal(cues.filter((cue) => cue === 'deliver').length, 1);
+  assert.ok(run.score >= score);
+  assert.ok(run.elapsed < 4);
+  assert.deepEqual(run.course.hazards, makeCourse(1).hazards);
+  assert.notDeepEqual(run.course.hazards, makeCourse(2).hazards);
 });
 
 test('a scrape slows the bike without taking away steering', () => {
