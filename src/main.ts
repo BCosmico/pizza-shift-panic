@@ -63,8 +63,8 @@ function boot() {
   const audio = createAudio();
   const held = new Set<string>();
   const touchMode = matchMedia('(pointer: coarse)');
-  const touchButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-drive]'));
-  const touchHeld = new Map<number, HTMLButtonElement>();
+  const touchButtons = Array.from(document.querySelectorAll<HTMLElement>('[data-drive]'));
+  const touchHeld = new Map<string, HTMLElement>();
   const updateTouchMode = () => {
     document.documentElement.classList.toggle('touch-mode', touchMode.matches);
     clearTouch();
@@ -72,9 +72,14 @@ function boot() {
   touchMode.addEventListener('change', updateTouchMode);
   updateTouchMode();
 
-  function releaseTouch(pointerId: number) {
-    const button = touchHeld.get(pointerId);
-    touchHeld.delete(pointerId);
+  function holdTouch(id: string, button: HTMLElement) {
+    touchHeld.set(id, button);
+    button.dataset.held = '';
+  }
+
+  function releaseTouch(id: string) {
+    const button = touchHeld.get(id);
+    touchHeld.delete(id);
     if (button && !Array.from(touchHeld.values()).includes(button)) delete button.dataset.held;
   }
 
@@ -84,17 +89,37 @@ function boot() {
   }
 
   for (const button of touchButtons) {
+    // Cancel the native touch gesture before WebKit can start a long press.
+    button.addEventListener('touchstart', (event) => {
+      event.preventDefault();
+      for (const touch of Array.from(event.changedTouches)) holdTouch(`touch:${touch.identifier}`, button);
+    }, { passive: false });
+    for (const name of ['touchend', 'touchcancel'] as const) {
+      button.addEventListener(name, (event) => {
+        event.preventDefault();
+        for (const touch of Array.from(event.changedTouches)) releaseTouch(`touch:${touch.identifier}`);
+      }, { passive: false });
+    }
     button.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) return;
+      if (event.pointerType === 'touch' || event.button !== 0) return;
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
-      touchHeld.set(event.pointerId, button);
-      button.dataset.held = '';
+      holdTouch(`pointer:${event.pointerId}`, button);
     });
     for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-      button.addEventListener(event, (pointerEvent) => releaseTouch(pointerEvent.pointerId));
+      button.addEventListener(event, (pointerEvent) => releaseTouch(`pointer:${pointerEvent.pointerId}`));
     }
-    button.addEventListener('contextmenu', (event) => event.preventDefault());
+    const keyId = `key:${button.dataset.drive}`;
+    button.addEventListener('keydown', (event) => {
+      if (event.code !== 'Enter' && event.code !== 'Space') return;
+      event.preventDefault();
+      event.stopPropagation();
+      holdTouch(keyId, button);
+    });
+    button.addEventListener('keyup', (event) => {
+      if (event.code === 'Enter' || event.code === 'Space') releaseTouch(keyId);
+    });
+    button.addEventListener('blur', () => releaseTouch(keyId));
   }
 
   const touchPressed = (action: string) => touchButtons.some(

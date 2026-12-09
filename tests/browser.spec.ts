@@ -105,13 +105,24 @@ test.describe('phone controls', () => {
     };
     const steeringTouch = await center(right, 1);
     const brakingTouch = await center(brake, 2);
+    await right.evaluate((node) => {
+      document.addEventListener('touchstart', (event) => {
+        node.setAttribute('data-native-gesture-canceled', String(event.defaultPrevented));
+      }, { once: true });
+    });
     const session = await page.context().newCDPSession(page);
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [steeringTouch] });
+    await expect(right).toHaveAttribute('data-native-gesture-canceled', 'true');
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [steeringTouch, brakingTouch] });
     await expect(right).toHaveAttribute('data-held', '');
     await expect(brake).toHaveAttribute('data-held', '');
     await expect(page.locator('#speed')).toHaveText('0');
+    // Keep both contacts down beyond the native long-press threshold.
+    await page.waitForTimeout(800);
+    await expect(right).toHaveAttribute('data-held', '');
+    await expect(brake).toHaveAttribute('data-held', '');
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(right).not.toHaveAttribute('data-held', '');
     await expect(brake).not.toHaveAttribute('data-held', '');
     await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(20);
     await page.getByRole('button', { name: 'Restart', exact: true }).tap();
