@@ -54,16 +54,10 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/, { timeout: 14_000 });
   await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
-  await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= 940,
-    null, { timeout: 90_000 });
-  await page.keyboard.up('ArrowUp');
-  await page.keyboard.down('ArrowDown');
-  await expect(page.locator('#callout')).toHaveText('PIZZA!');
+  await expect(page.locator('#callout')).toHaveText('PIZZA!', { timeout: 90_000 });
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery');
   await expect(page.locator('#time-bonus-label')).toHaveText(/Time bonus · \d+s × 25/);
   const firstTotal = Number(await page.locator('#delivery-total').textContent());
-  await page.keyboard.up('ArrowDown');
-  await page.keyboard.down('ArrowUp');
   await expect.poll(async () => Number(await page.locator('#delivery-total').textContent())).toBeGreaterThan(firstTotal);
   await expect(page.locator('#time-bonus')).toHaveText(/^\+(\d+) \/ \1$/);
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
@@ -89,8 +83,9 @@ test.describe('phone controls', () => {
     }));
     expect(selection).toEqual({ style: 'none', blocked: true, calloutBlocked: true });
     const right = page.getByRole('button', { name: 'Steer right' });
-    const brake = page.getByRole('button', { name: 'Brake', exact: true });
+    const left = page.getByRole('button', { name: 'Steer left' });
     await expect(right).toBeVisible();
+    await expect(page.locator('[data-drive]')).toHaveCount(2);
     const canvas = page.locator('#road');
     const canvasSize = () => canvas.evaluate((node: HTMLCanvasElement) => ({
       width: node.width, height: node.height, visibleRatio: node.clientWidth / node.clientHeight,
@@ -108,7 +103,7 @@ test.describe('phone controls', () => {
       return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2, id };
     };
     const steeringTouch = await center(right, 1);
-    const brakingTouch = await center(brake, 2);
+    const otherTouch = await center(left, 2);
     await right.evaluate((node) => {
       document.addEventListener('touchstart', (event) => {
         node.setAttribute('data-native-gesture-canceled', String(event.defaultPrevented));
@@ -117,28 +112,27 @@ test.describe('phone controls', () => {
     const session = await page.context().newCDPSession(page);
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [steeringTouch] });
     await expect(right).toHaveAttribute('data-native-gesture-canceled', 'true');
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [steeringTouch, brakingTouch] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [steeringTouch, otherTouch] });
     await expect(right).toHaveAttribute('data-held', '');
-    await expect(brake).toHaveAttribute('data-held', '');
-    await expect(page.locator('#speed')).toHaveText('0');
+    await expect(left).toHaveAttribute('data-held', '');
     // Keep both contacts down beyond the native long-press threshold.
     await page.waitForTimeout(800);
     await expect(right).toHaveAttribute('data-held', '');
-    await expect(brake).toHaveAttribute('data-held', '');
+    await expect(left).toHaveAttribute('data-held', '');
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(right).not.toHaveAttribute('data-held', '');
-    await expect(brake).not.toHaveAttribute('data-held', '');
+    await expect(left).not.toHaveAttribute('data-held', '');
     await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(20);
     await page.getByRole('button', { name: 'Restart', exact: true }).tap();
     await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
     await page.setViewportSize({ width: 360, height: 565 });
-    await expect(brake).toBeInViewport({ ratio: 1 });
+    await expect(left).toBeInViewport({ ratio: 1 });
     await expect.poll(async () => {
       const { width, height } = await canvasSize();
       return height > width;
     }).toBe(true);
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(brake).toBeInViewport();
+    await expect(left).toBeInViewport();
     await expect.poll(async () => {
       const { width, height } = await canvasSize();
       return width > height;

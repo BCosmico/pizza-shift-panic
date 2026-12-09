@@ -4,7 +4,7 @@ import { createRun, DELIVERY_CUT, deliveryTally, LIMIT, step, TOP_SPEED } from '
 import type { Cue, Input, Run } from '../src/game.ts';
 import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazards, makeCourse, ramps, STEP } from '../src/stage.ts';
 
-const idle: Input = { throttle: 0, brake: 0, steer: 0, boost: false };
+const idle: Input = { throttle: 0, brake: 0, steer: 0 };
 const throttle = { ...idle, throttle: 1 };
 const silence = () => {};
 
@@ -16,10 +16,8 @@ function drive(alley: boolean) {
   const run = createRun('run');
   for (let frame = 0; frame < 60 * LIMIT + 2 && run.phase === 'run'; frame++) {
     const target = alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : 0;
-    const braking = run.distance >= DELIVERY_START;
     const steer = clamp((target - run.offset) * 1.4, -1, 1);
-    step(run, { throttle: braking && run.speed > 5.2 ? 0 : 1,
-      brake: braking && run.speed > 5.2 ? 1 : 0, steer, boost: false }, silence);
+    step(run, { ...throttle, steer }, silence);
   }
   return run;
 }
@@ -36,7 +34,7 @@ test('countdown holds bike and timer, then starts the shift', () => {
   assert.deepEqual(cues, ['go']);
 });
 
-test('both routes can brake into a delivery and the alley saves time', (context) => {
+test('both routes deliver automatically and the alley saves time', (context) => {
   const main = drive(false);
   const alley = drive(true);
   context.diagnostic(`Main ${main.elapsed.toFixed(2)} s (${main.hits} hits), alley ${alley.elapsed.toFixed(2)} s (${alley.hits} hits)`);
@@ -44,7 +42,7 @@ test('both routes can brake into a delivery and the alley saves time', (context)
   assert.equal(alley.phase, 'delivery');
   assert.equal(main.alley, false);
   assert.equal(alley.alley, true);
-  assert.ok(main.elapsed >= 24 && main.elapsed < 34);
+  assert.ok(main.elapsed >= 20 && main.elapsed < 30);
   assert.ok(main.elapsed - alley.elapsed >= 1);
   assert.ok(alley.score > 500);
 });
@@ -61,14 +59,14 @@ test('a hard brake bites quickly while a steering brake skids and changes lanes'
   assert.ok(drift.speed > straight.speed);
 });
 
-test('braking at speed triggers one delivery, then a new course with carried score', () => {
+test('entering the gold zone triggers one automatic stop and delivery', () => {
   const run = createRun('run');
   const cues: Cue[] = [];
   const emit = (cue: Cue) => cues.push(cue);
   run.distance = DELIVERY_START + 1;
   run.speed = TOP_SPEED;
   run.elapsed = 27;
-  step(run, { ...idle, brake: 1 }, emit);
+  step(run, throttle, emit);
   assert.equal(run.phase, 'delivery');
   const clock = run.elapsed;
   const first = deliveryTally(run);
@@ -117,7 +115,7 @@ test('crossing cues precede motion and reset between attempts', () => {
   assert.equal(createRun('countdown').hazardAges[crossing], -1);
 });
 
-test('close calls charge boost once and braking cancels boost', () => {
+test('close calls trigger charged boost automatically and manual braking cancels it', () => {
   const run = createRun('run');
   run.distance = 264;
   run.offset = 0;
@@ -126,7 +124,6 @@ test('close calls charge boost once and braking cancels boost', () => {
   assert.equal(run.closeCalls, 1);
   assert.equal(run.hits, 0);
   assert.equal(run.score, 150);
-  step(run, { ...throttle, boost: true }, silence);
   assert.ok(run.boost > 0);
   assert.equal(run.charge, 7);
   step(run, { ...idle, brake: 1 }, silence);
@@ -136,6 +133,7 @@ test('close calls charge boost once and braking cancels boost', () => {
 test('high-speed overshoot goes back to the approach with a time penalty', () => {
   const run = createRun('run');
   run.distance = DELIVERY_START;
+  run.offset = 7.1;
   run.speed = TOP_SPEED;
   advance(run, 0.65, throttle);
   assert.equal(run.phase, 'run');

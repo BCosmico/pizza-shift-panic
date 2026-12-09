@@ -54,7 +54,6 @@ kbd + kbd { margin-left: 2px; }
   user-select: none;
   -webkit-user-select: none;
 }
-.touch-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .touch-button {
   display: grid;
   place-items: center;
@@ -83,9 +82,7 @@ kbd + kbd { margin-left: 2px; }
   vertical-align: middle;
 }
 [data-drive='left'] .steer-arrow { transform: scaleX(-1); }
-.touch-brake { border-color: var(--heat); color: #ff9a86; }
-.touch-boost { border-color: var(--mint); color: var(--mint); }
-.touch-caption { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11px; }
+.touch-caption { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
 #hud { pointer-events: none; position: absolute; inset: 0; text-shadow: 2px 2px #1c1323; }
 .hud-top, .hud-bottom { position: absolute; left: 3%; right: 3%; display: flex; justify-content: space-between; }
 .hud-top { top: 4%; display: grid; grid-template-columns: 1fr minmax(0, 3fr) 1fr; gap: 6px; align-items: start; }

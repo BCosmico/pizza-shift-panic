@@ -13,17 +13,16 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) and select **Start delivery**. Line up with the amber-edged ramps and stay on the throttle. Every landing triggers an automatic boost, with a stronger and longer burst for a higher peak. Close calls, slides, and smashed crates charge the manual boost. Green road strips give the scooter another burst of speed.
+Open [http://localhost:5173](http://localhost:5173) and select **Start delivery**. Line up with the amber-edged ramps and stay on the throttle. High landings give stronger and longer boosts. Close calls, slides, and smashed crates charge a boost that fires automatically while accelerating. Green road strips give the scooter another burst of speed.
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
 | Throttle | W or ↑ | RT |
 | Steer | A/D or ←/→ | Left stick or D-pad |
-| Brake | S or ↓ | LT |
-| Boost | Space | X on an Xbox-style layout |
+| Optional brake and drift | S or ↓ | LT |
 | Restart | R | Start |
 
-On a phone, portrait mode expands the road vertically and puts the controls at the bottom. The scooter accelerates automatically. Hold either arrow to steer, hold **Brake** to slow down, and press **Boost** when the gauge is ready.
+On a phone, hold either arrow to steer. Acceleration, boost, and delivery braking are automatic.
 
 ## Build and test
 
@@ -51,11 +50,11 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## First stage · Market Mile
 
-Start outside the shop and launch off the first ramp, choose the main street or the service alley, and reunite for a high jump into the final straight. The first stretch takes about **28–29 seconds** in automated runs. Each stretch gives you **47 seconds** to deliver.
+Start outside the shop and launch off the first ramp, choose the main street or the service alley, and reunite for a high jump into the final straight. The first stretch takes about **22–24 seconds** in automated runs. Each stretch gives you **47 seconds** to deliver.
 
 1. Launch from a short countdown and hit the center ramp. Watch the air-height readout and feel the boost on touchdown.
 2. Read the crossing van and choose a route at the market. The alley trades braking room for a taller jump and a faster exit.
-3. Hit **Brake** in the gold delivery zone for a shower of sparks and a five-second **PIZZA!** camera move. The score tally adds 500 delivery points and 25 points per whole second left. If you overshoot, roll on to reset to the approach.
+3. Enter the gold zone to brake automatically and trigger the five-second **PIZZA!** camera move. The score tally adds 500 delivery points and 25 points per whole second left. If you miss the zone, roll on to reset to the approach.
 4. Ride through the connector into the next generated stretch. The route bends, traffic, ramps, and boost strips change with each delivery. Your score carries over, and the shift keeps going until you run out of time.
 
 Light hits scrub speed. After overshooting the delivery zone, keep rolling to return to the approach with a four-second penalty. The bike follows the road’s bends while the rider controls lane position, braking, and boost.

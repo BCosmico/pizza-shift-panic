@@ -131,7 +131,7 @@ function boot() {
     (button) => button.dataset.drive === action && button.dataset.held !== undefined,
   );
   const acceptedKeys = new Set([
-    'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space', 'KeyR',
+    'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'KeyR',
   ]);
   let run = createRun();
   let visibleSection = 0;
@@ -155,7 +155,6 @@ function boot() {
 
   window.addEventListener('keydown', (event) => {
     if (!acceptedKeys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
     event.preventDefault();
     held.add(event.code);
     if (event.code === 'KeyR' && !event.repeat && run.phase !== 'menu') start();
@@ -237,9 +236,8 @@ function boot() {
       - Number(held.has('KeyA') || held.has('ArrowLeft') || pressed(14) || touchPressed('left'));
     return {
       throttle: Math.max(Number(touchMode.matches || held.has('KeyW') || held.has('ArrowUp')), pad?.buttons[7]?.value ?? 0),
-      brake: Math.max(Number(touchPressed('brake') || held.has('KeyS') || held.has('ArrowDown')), pad?.buttons[6]?.value ?? 0),
+      brake: Math.max(Number(held.has('KeyS') || held.has('ArrowDown')), pad?.buttons[6]?.value ?? 0),
       steer: steer || (Math.abs(axis) > 0.16 ? axis : 0),
-      boost: touchPressed('boost') || held.has('Space') || pressed(2),
     };
   }
 
@@ -258,13 +256,13 @@ function boot() {
     setText(speed, String(Math.round(run.speed * 3.6)));
     const continuing = run.deliveries > run.section;
     setText(remaining, continuing ? 'DELIVERED' : `${Math.max(0, Math.ceil(DELIVERY_START - run.distance))} m`);
-    setText(boostState, run.boost > 0 ? 'FIRING' : run.charge >= 50 ? 'READY' : '');
+    setText(boostState, run.boost > 0 ? 'FIRING' : run.charge >= 50 ? 'CHARGED' : 'AUTO');
     progress.value = Math.min(DELIVERY_START, run.distance);
     boost.value = run.charge;
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
       : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
       : run.distance > DELIVERY_END ? 'OVERSHOT · ROLL ON TO RETRY'
-      : run.distance > 892 ? 'BRAKE IN GOLD ZONE'
+      : run.distance > 892 ? 'AIM FOR THE GOLD ZONE'
         : run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
           : run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'
             : run.drift ? 'SLIDE · BOOST CHARGING' : '';

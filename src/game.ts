@@ -29,7 +29,6 @@ export interface Input {
   throttle: number;
   brake: number;
   steer: number;
-  boost: boolean;
 }
 
 export interface Run {
@@ -165,7 +164,8 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   const skidDirection = Math.sign(input.steer || run.skid || (run.offset > 0 ? 1 : -1));
   const skidTarget = hardBrake && run.speed > 5 ? skidDirection * (run.drift ? 1 : 0.65) : 0;
   run.skid += (skidTarget - run.skid) * Math.min(1, STEP * (hardBrake ? 19 : 10));
-  if (input.boost && run.charge >= 50 && run.boost === 0 && !airborne && brake < 0.1) {
+  if (input.throttle > 0.3 && run.charge >= 50 && run.boost === 0 && !airborne && brake < 0.1
+      && !continuing && run.distance < DELIVERY_START - 55) {
     run.charge -= 50;
     startBoost(run, PAD_SPEED + 4, 2.05);
     emit('boost');
@@ -262,7 +262,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   } else if (!continuing && run.elapsed >= LIMIT) {
     run.phase = 'timeout';
     emit('timeout');
-  } else if (!continuing && atCustomer && run.airHeight === 0 && (hardBrake || run.speed <= 6.5)) {
+  } else if (!continuing && atCustomer && run.airHeight === 0) {
     run.phase = 'delivery';
     run.deliveryTime = 0;
     run.deliveries++;

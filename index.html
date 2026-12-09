@@ -42,30 +42,23 @@
           <div class="panel">
             <p id="eyebrow" class="eyebrow">Market Mile</p>
             <h1 id="headline">Pizza Panic<br />Shift</h1>
-            <p id="summary">Hit the ramps, land for a boost, and blast through the night market. Brake in the gold delivery zone.</p>
+            <p id="summary">Hit the ramps, land for a boost, and blast through the night market. Ride into the gold zone to deliver.</p>
             <dl id="results" class="results" hidden></dl>
             <button type="button" id="play" class="play">Start delivery <span aria-hidden="true">→</span></button>
           </div>
         </div>
       </section>
       <div class="touch-controls" aria-label="Touch controls">
-        <div class="touch-group">
-          <div class="touch-button" role="button" tabindex="0" data-drive="left" aria-label="Steer left"><span class="steer-arrow" aria-hidden="true"></span></div>
-          <div class="touch-button" role="button" tabindex="0" data-drive="right" aria-label="Steer right"><span class="steer-arrow" aria-hidden="true"></span></div>
-        </div>
-        <div class="touch-group">
-          <div class="touch-button touch-brake" role="button" tabindex="0" data-drive="brake">Brake</div>
-          <div class="touch-button touch-boost" role="button" tabindex="0" data-drive="boost">Boost</div>
-        </div>
-        <div class="touch-caption"><span>Auto throttle</span><button id="touch-retry" type="button" class="quiet">Restart</button></div>
+        <div class="touch-button" role="button" tabindex="0" data-drive="left" aria-label="Steer left"><span class="steer-arrow" aria-hidden="true"></span></div>
+        <div class="touch-button" role="button" tabindex="0" data-drive="right" aria-label="Steer right"><span class="steer-arrow" aria-hidden="true"></span></div>
+        <div class="touch-caption"><button id="touch-retry" type="button" class="quiet">Restart</button></div>
       </div>
       <footer class="controls" aria-label="Game controls">
         <div><kbd>W</kbd> / <kbd>↑</kbd> <span>Throttle</span></div>
         <div><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Steer</span></div>
         <div><kbd>S</kbd> / <kbd>↓</kbd> <span>Brake</span></div>
-        <div><kbd>Space</kbd> <span>Boost</span></div>
         <div><kbd>R</kbd> <span>Restart</span></div>
-        <div class="pad-controls">Gamepad: stick · RT throttle · LT brake · X boost · Start retry</div>
+        <div class="pad-controls">Gamepad: stick · RT throttle · LT brake · Start retry</div>
       </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>
