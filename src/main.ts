@@ -4,7 +4,7 @@ import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-600.css';
 import './style.css';
 import { createAudio } from './audio.ts';
-import { createRun, LIMIT, step } from './game.ts';
+import { createRun, deliveryTally, LIMIT, step } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
 import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_START, STEP } from './stage.ts';
 import { createWorld } from './world.ts';
@@ -36,6 +36,11 @@ const boost = element<HTMLProgressElement>('boost');
 const boostState = element('boost-state');
 const route = element('route');
 const callout = element('callout');
+const tally = element('delivery-tally');
+const deliveryPoints = element('delivery-points');
+const timeBonusLabel = element('time-bonus-label');
+const timeBonus = element('time-bonus');
+const deliveryTotal = element('delivery-total');
 
 const messages: Record<Cue, string> = {
   go: 'GO!', hit: 'WIPEOUT!', warning: 'CROSS TRAFFIC!', pad: 'HOT STRIP!',
@@ -186,6 +191,7 @@ function boot() {
     if (shownPhase === run.phase) return;
     shownPhase = run.phase;
     cabinet.dataset.phase = shownPhase;
+    tally.hidden = shownPhase !== 'delivery';
     const live = shownPhase === 'countdown' || shownPhase === 'run' || shownPhase === 'delivery';
     hud.hidden = !live;
     overlay.hidden = live;
@@ -240,7 +246,15 @@ function boot() {
   function renderHud() {
     if (hud.hidden) return;
     setText(clock, Math.max(0, LIMIT - run.elapsed).toFixed(1));
-    setText(score, String(Math.floor(run.score)).padStart(5, '0'));
+    if (run.phase === 'delivery') {
+      const points = deliveryTally(run);
+      setText(deliveryPoints, `+${points.deliveryPoints}`);
+      setText(timeBonusLabel, `Time bonus · ${points.seconds}s × ${points.pointsPerSecond}`);
+      setText(timeBonus, `+${points.counted} / ${points.timePoints}`);
+      setText(deliveryTotal, String(points.total).padStart(5, '0'));
+    } else {
+      setText(score, String(Math.floor(run.score)).padStart(5, '0'));
+    }
     setText(speed, String(Math.round(run.speed * 3.6)));
     const continuing = run.deliveries > run.section;
     setText(remaining, continuing ? 'DELIVERED' : `${Math.max(0, Math.ceil(DELIVERY_START - run.distance))} m`);

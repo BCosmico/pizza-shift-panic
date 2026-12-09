@@ -354,8 +354,12 @@ export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCour
     const y = elevation(distance);
     const height = Math.max(airHeight, rampSurface(distance, offset, ramps));
     const cutting = run.phase === 'delivery';
-    const cutProgress = cutting ? Math.min(1, run.deliveryTime / DELIVERY_CUT) : 0;
-    const sweep = reducedMotion.matches ? 0 : Math.sin(cutProgress * Math.PI) ** 2;
+    const ease = (value: number) => {
+      const time = Math.min(1, Math.max(0, value));
+      return time * time * (3 - 2 * time);
+    };
+    const sweep = cutting && !reducedMotion.matches
+      ? ease(run.deliveryTime / 1.6) * ease((DELIVERY_CUT - run.deliveryTime) / 1.1) : 0;
     bike.position.set(x, y + height + 0.02, distance);
     shadow.position.set(x, y + 0.04, distance);
     shadow.setEnabled(run.airHeight > 0.7);
@@ -387,7 +391,7 @@ export function createWorld(canvas: HTMLCanvasElement, course: Course = makeCour
     });
     const blend = 1 - Math.exp(-delta * 9);
     const behind = x - (center(distance + 4) - center(distance)) * 0.65;
-    const orbit = sweep * 1.45 * -Math.sign(offset || run.skid || 1);
+    const orbit = sweep * 1.7 * -Math.sign(offset || run.skid || 1);
     const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * 3.2;
     camera.position.x += (behind + Math.sin(orbit) * reach - camera.position.x) * blend;
     camera.position.y += (y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * 2.3 - camera.position.y) * blend;

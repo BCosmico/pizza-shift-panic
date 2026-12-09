@@ -7,7 +7,20 @@ export const LIMIT = 47;
 export const TOP_SPEED = 32;
 export const PAD_SPEED = 44;
 export const BRAKE_POWER = 63;
-export const DELIVERY_CUT = 1.2;
+export const DELIVERY_CUT = 5;
+const DELIVERY_POINTS = 500;
+const POINTS_PER_SECOND = 25;
+
+export function deliveryTally(run: Run) {
+  const seconds = Math.max(0, Math.floor(LIMIT - run.elapsed));
+  const timePoints = seconds * POINTS_PER_SECOND;
+  const progress = clamp((run.deliveryTime - 1.25) / 2.25, 0, 1);
+  const counted = Math.floor(timePoints * progress);
+  return {
+    seconds, timePoints, counted, pointsPerSecond: POINTS_PER_SECOND,
+    deliveryPoints: DELIVERY_POINTS, total: Math.floor(run.score - timePoints + counted),
+  };
+}
 export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
 export type Cue = 'go' | 'hit' | 'warning' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
   | 'smash' | 'deliver' | 'timeout' | 'recovery';
@@ -255,7 +268,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.deliveries++;
     run.skid = skidDirection;
     run.boost = 0;
-    run.score += 500 + Math.floor(LIMIT - run.elapsed) * 25;
+    run.score += DELIVERY_POINTS + Math.max(0, Math.floor(LIMIT - run.elapsed)) * POINTS_PER_SECOND;
     emit('deliver');
   } else if (!continuing && run.distance > DELIVERY_END + 12) {
     run.elapsed = Math.min(LIMIT, run.elapsed + 4);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, DELIVERY_CUT, LIMIT, step, TOP_SPEED } from '../src/game.ts';
+import { createRun, DELIVERY_CUT, deliveryTally, LIMIT, step, TOP_SPEED } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
 import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazards, makeCourse, ramps, STEP } from '../src/stage.ts';
 
@@ -71,7 +71,15 @@ test('braking at speed triggers one delivery, then a new course with carried sco
   step(run, { ...idle, brake: 1 }, emit);
   assert.equal(run.phase, 'delivery');
   const clock = run.elapsed;
-  advance(run, DELIVERY_CUT + 0.04, throttle, emit);
+  const first = deliveryTally(run);
+  assert.equal(first.counted, 0);
+  assert.equal(first.total, 500);
+  advance(run, 3.6, throttle, emit);
+  assert.equal(run.phase, 'delivery');
+  const last = deliveryTally(run);
+  assert.equal(last.counted, first.seconds * 25);
+  assert.equal(last.total, Math.floor(run.score));
+  advance(run, DELIVERY_CUT - 3.6 + 0.04, throttle, emit);
   assert.equal(run.phase, 'run');
   assert.equal(run.elapsed, clock);
   const score = run.score;

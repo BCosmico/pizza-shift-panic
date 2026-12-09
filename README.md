@@ -55,7 +55,7 @@ Start outside the shop and launch off the first ramp, choose the main street or 
 
 1. Launch from a short countdown and hit the center ramp. Watch the air-height readout and feel the boost on touchdown.
 2. Read the crossing van and choose a route at the market. The alley trades braking room for a taller jump and a faster exit.
-3. Hit **Brake** in the gold delivery zone for a shower of sparks and a short **PIZZA!** camera orbit. If you overshoot, roll on to reset to the approach.
+3. Hit **Brake** in the gold delivery zone for a shower of sparks and a five-second **PIZZA!** camera move. The score tally adds 500 delivery points and 25 points per whole second left. If you overshoot, roll on to reset to the approach.
 4. Ride through the connector into the next generated stretch. The route bends, traffic, ramps, and boost strips change with each delivery. Your score carries over, and the shift keeps going until you run out of time.
 
 Light hits scrub speed. After overshooting the delivery zone, keep rolling to return to the approach with a four-second penalty. The bike follows the road’s bends while the rider controls lane position, braking, and boost.

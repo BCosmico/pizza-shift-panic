@@ -60,8 +60,12 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await page.keyboard.down('ArrowDown');
   await expect(page.locator('#callout')).toHaveText('PIZZA!');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery');
+  await expect(page.locator('#time-bonus-label')).toHaveText(/Time bonus · \d+s × 25/);
+  const firstTotal = Number(await page.locator('#delivery-total').textContent());
   await page.keyboard.up('ArrowDown');
   await page.keyboard.down('ArrowUp');
+  await expect.poll(async () => Number(await page.locator('#delivery-total').textContent())).toBeGreaterThan(firstTotal);
+  await expect(page.locator('#time-bonus')).toHaveText(/^\+(\d+) \/ \1$/);
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
   await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
     .toBeLessThan(150);

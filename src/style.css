@@ -106,7 +106,26 @@ progress::-moz-progress-bar { background: var(--gold); }
 .hud-messages > :empty { display: none; }
 .route { color: var(--mint); font: 800 clamp(11px, 2vw, 24px)/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
 .callout { color: var(--gold); font: italic 900 clamp(17px, 3.2vw, 42px)/1 var(--display); text-transform: uppercase; text-shadow: 2px 2px #7f3347, 3px 4px #221626; }
-#cabinet[data-phase='delivery'] .callout { font-size: clamp(29px, 5.4vw, 66px); }
+#cabinet[data-phase='delivery'] .hud-top { display: block; }
+#cabinet[data-phase='delivery'] :is(.hud-top .readout, .hud-bottom) { visibility: hidden; }
+#cabinet[data-phase='delivery'] .hud-messages { position: absolute; inset: 0 0 auto; }
+#cabinet[data-phase='delivery'] .callout { font-size: clamp(56px, 13vw, 145px); }
+.delivery-tally {
+  position: absolute;
+  bottom: 5%;
+  inset-inline: 0;
+  width: min(91%, 340px);
+  margin: 0 auto;
+  padding: clamp(9px, 2vw, 16px);
+  border: 1px solid #866071;
+  background: #1c1323ed;
+  font-size: clamp(10px, 2.4vw, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.delivery-tally > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.delivery-tally dd { margin: 0; color: var(--mint); white-space: nowrap; }
+.delivery-tally .delivery-total { border-top: 1px solid #866071; margin-top: 6px; padding-top: 4px; }
+.delivery-tally .delivery-total dd { color: var(--gold); font: italic 900 clamp(25px, 6vw, 46px)/1 var(--display); }
 @media (prefers-reduced-motion: no-preference) {
   #cabinet[data-phase='delivery'] .callout { animation: pizza-stamp 240ms ease-out; }
   @keyframes pizza-stamp {
