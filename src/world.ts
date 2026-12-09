@@ -1,0 +1,356 @@
+import { Engine } from '@babylonjs/core/Engines/engine.js';
+import { Scene } from '@babylonjs/core/scene.js';
+import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera.js';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { ALLEY_END, ALLEY_START, center, DELIVERY_END, DELIVERY_START, elevation, hazardOffset, hazards, pads, ramps, rampSurface, roadWidth, TRACK_END } from './stage.ts';
+import type { Run } from './game.ts';
+
+type Width = number | ((distance: number) => number);
+const offsetAt = (value: Width, distance: number) => typeof value === 'number' ? value : value(distance);
+
+export function createWorld(canvas: HTMLCanvasElement) {
+  const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, disableWebGL2Support: false }, false);
+  if (engine.webGLVersion < 2) {
+    engine.dispose();
+    throw new Error('WebGL 2 is required.');
+  }
+  engine.setSize(480, 270, true);
+  const scene = new Scene(engine);
+  scene.clearColor = new Color4(0.35, 0.25, 0.38, 1);
+  scene.fogMode = Scene.FOGMODE_LINEAR;
+  scene.fogColor = new Color3(0.35, 0.25, 0.38);
+  scene.fogStart = 47;
+  scene.fogEnd = 145;
+  scene.skipPointerMovePicking = true;
+  const camera = new UniversalCamera('chase', Vector3.Zero(), scene);
+  camera.minZ = 0.3;
+  camera.maxZ = 165;
+  camera.fov = 0.82;
+  const light = new HemisphericLight('evening sky', new Vector3(-0.3, 0.9, -0.5), scene);
+  light.intensity = 0.98;
+  light.groundColor = new Color3(0.42, 0.32, 0.48);
+  const materials = new Map<string, StandardMaterial>();
+  const scenery = new Map<StandardMaterial, Mesh[]>();
+
+  function material(color: string) {
+    const cached = materials.get(color);
+    if (cached) return cached;
+    const mat = new StandardMaterial(color, scene);
+    mat.diffuseColor = Color3.FromHexString(color);
+    mat.emissiveColor = mat.diffuseColor.scale(0.26);
+    mat.specularColor = Color3.Black();
+    materials.set(color, mat);
+    return mat;
+  }
+
+  function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent?: TransformNode) {
+    const mesh = CreateBox('block', { width, height, depth }, scene);
+    const mat = material(color);
+    mesh.material = mat;
+    mesh.position.set(x, y, z);
+    mesh.isPickable = false;
+    if (parent) mesh.parent = parent;
+    else {
+      const batch = scenery.get(mat) ?? [];
+      batch.push(mesh);
+      scenery.set(mat, batch);
+    }
+    return mesh;
+  }
+
+  function strip(name: string, from: number, to: number, left: Width, right: Width, color: string, lift: Width = 0) {
+    const positions: number[] = [];
+    const indices: number[] = [];
+    const segments = Math.ceil((to - from) / 4);
+    for (let index = 0; index <= segments; index++) {
+      const s = from + (to - from) * index / segments;
+      const x = center(s);
+      const y = elevation(s) + offsetAt(lift, s);
+      positions.push(x + offsetAt(left, s), y, s, x + offsetAt(right, s), y, s);
+      if (index < segments) {
+        const i = index * 2;
+        indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+      }
+    }
+    const data = new VertexData();
+    const normals: number[] = [];
+    VertexData.ComputeNormals(positions, indices, normals);
+    data.positions = positions;
+    data.indices = indices;
+    data.normals = normals;
+    const mesh = new Mesh(name, scene);
+    data.applyToMesh(mesh);
+    const mat = material(color);
+    mesh.material = mat;
+    mesh.isPickable = false;
+    const batch = scenery.get(mat) ?? [];
+    batch.push(mesh);
+    scenery.set(mat, batch);
+  }
+
+  strip('ground', -30, TRACK_END + 35, -110, 110, '#282437', -0.44);
+  strip('road', -25, TRACK_END + 10, (s) => -roadWidth(s), roadWidth, '#454356');
+  for (const sign of [-1, 1]) {
+    strip('curb', -25, TRACK_END + 10, (s) => sign * roadWidth(s) - 0.22, (s) => sign * roadWidth(s) + 0.22, '#e48776', 0.06);
+    strip('sidewalk', -25, TRACK_END + 10,
+      (s) => sign * roadWidth(s) + (sign < 0 ? -3.2 : 0.2),
+      (s) => sign * roadWidth(s) + (sign < 0 ? -0.2 : 3.2), '#62526e', 0.03);
+  }
+  strip('alley', ALLEY_START, ALLEY_END, 8.25, roadWidth, '#25585b', 0.017);
+  strip('alley edge', ALLEY_START, ALLEY_END, 8.07, 8.28, '#8ee2bb', 0.026);
+  strip('delivery box', DELIVERY_START, DELIVERY_END, -6.8, 6.8, '#744c29', 0.017);
+  for (const side of [-1, 1]) {
+    strip('delivery rail', DELIVERY_START, DELIVERY_END, side * 6.55 - 0.16, side * 6.55 + 0.16, '#ffd04a', 0.045);
+  }
+  for (let s = -18; s < TRACK_END; s += 11) {
+    const color = s >= DELIVERY_START && s < DELIVERY_END ? '#ffd04a' : '#b59684';
+    strip('lane mark', s, s + 3.4, -0.07, 0.07, color, 0.029);
+    if (s < DELIVERY_START) {
+      strip('road seam', s + 5, s + 8.5, (s) => Math.sin(s * 0.05) * 2.5,
+        (s) => Math.sin(s * 0.05) * 2.5 + 0.09, '#3c3a4e', 0.012);
+    }
+  }
+  for (const pad of pads) {
+    for (let i = 0; i < 4; i++) {
+      strip('boost strip', pad.distance - 2 + i * 0.9, pad.distance - 1.55 + i * 0.9,
+        pad.offset - pad.width, pad.offset + pad.width, i % 2 ? '#f0f9c2' : '#53e6ac', 0.05);
+    }
+  }
+  for (const ramp of ramps) {
+    const start = ramp.lip - ramp.length;
+    const left = ramp.offset - ramp.halfWidth;
+    const right = ramp.offset + ramp.halfWidth;
+    const surface = (s: number) => 0.045 + (s - start) / ramp.length * ramp.rise;
+    strip('ramp deck', start, ramp.lip, left, right, '#a7456d', surface);
+    box('#633048', ramp.halfWidth * 2, ramp.rise, 0.33, center(ramp.lip) + ramp.offset,
+      elevation(ramp.lip) + ramp.rise / 2, ramp.lip);
+    for (const edge of [left + 0.07, right - 0.07]) {
+      strip('ramp guide', start - 8, start, edge - 0.11, edge + 0.11, '#febe62', 0.043);
+      strip('ramp edge', start, ramp.lip, edge - 0.11, edge + 0.11, '#ffb55e', (s) => surface(s) + 0.031);
+    }
+    for (let mark = 0; mark < 3; mark++) {
+      const s = start + 1.65 + mark * 2.45;
+      strip('ramp tread', s, s + 0.5, left + 0.4, right - 0.4, '#ffd378', (distance) => surface(distance) + 0.031);
+    }
+  }
+  for (const hazard of hazards) {
+    if (!hazard.crossing) continue;
+    for (const approach of [-7, 7]) {
+      for (let lane = -6; lane <= 6; lane += 2) {
+        strip('crosswalk', hazard.distance + approach - 0.54, hazard.distance + approach + 0.54,
+          lane - 0.64, lane + 0.64, '#b8a99d', 0.032);
+      }
+    }
+  }
+
+  let seed = 8941;
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+
+  const facades = ['#713c52', '#544871', '#78627b', '#a65457', '#435d6b', '#98705e'];
+  for (let s = -12; s < TRACK_END + 8; s += 9) {
+    for (const sign of [-1, 1]) {
+      const z = s + random() * 2;
+      const y = elevation(z);
+      const gap = hazards.some((hazard) => hazard.crossing && Math.abs(hazard.distance - z) < 10);
+      if (gap || (sign === 1 && Math.abs(z - DELIVERY_START) < 14)) continue;
+      const depth = 6 + random() * 2;
+      const width = 5 + random() * 5;
+      const height = 4 + random() * 15;
+      const wall = center(z) + sign * (roadWidth(z) + 3.1);
+      const x = wall + sign * width / 2;
+      const color = facades[Math.floor(random() * facades.length)];
+      box(color, width, height, depth, x, y + height / 2 - 0.5, z);
+      box('#29263e', width + 0.25, 0.38, depth + 0.3, x, y + height - 0.45, z);
+      for (let floor = 3; floor < height - 0.7; floor += 3.2) {
+        for (const shift of [-1.6, 1.6]) {
+          box(random() > 0.46 ? '#f3aa64' : '#322e4d', 0.1, 0.85, 0.94,
+            wall - sign * 0.06, y + floor, z + shift);
+        }
+      }
+      if ((s > 330 && s < 480) || random() > 0.75) {
+        const awning = sign < 0 ? '#de5a52' : '#3f9f92';
+        for (let i = 0; i < 6; i++) {
+          const cloth = box(i % 2 ? '#ddc295' : awning, 2.4, 0.16, 0.66,
+            wall - sign * 0.95, y + 2.6, z - 1.65 + i * 0.66);
+          cloth.rotation.z = sign * 0.18;
+        }
+      }
+      if (s % 3 === 0 && Math.floor(s / 9) % 4 === 0) {
+        const pole = wall - sign * 2;
+        box('#433547', 0.13, 5.2, 0.13, pole, y + 2.6, z);
+        box('#ffce72', 1.18, 0.2, 0.44, pole - sign * 0.54, y + 5.12, z);
+      }
+    }
+  }
+
+  const glyphs: Record<string, readonly string[]> = {
+    A: ['01110', '10001', '11111', '10001', '10001'],
+    B: ['11110', '10001', '11110', '10001', '11110'],
+    E: ['11111', '10000', '11110', '10000', '11111'],
+    F: ['11111', '10000', '11110', '10000', '10000'],
+    I: ['111', '010', '010', '010', '111'],
+    K: ['10001', '10010', '11100', '10010', '10001'],
+    L: ['10000', '10000', '10000', '10000', '11111'],
+    P: ['11110', '10001', '11110', '10000', '10000'],
+    R: ['11110', '10001', '11110', '10010', '10001'],
+    T: ['11111', '00100', '00100', '00100', '00100'],
+    Y: ['10001', '01010', '00100', '00100', '00100'],
+    Z: ['11111', '00010', '00100', '01000', '11111'],
+    '>': ['100', '010', '001', '010', '100'],
+    ' ': ['00', '00', '00', '00', '00'],
+  };
+
+  function arch(s: number, color: string, width: number, label: string) {
+    const x = center(s);
+    const y = elevation(s);
+    for (const side of [-1, 1]) box('#3c263f', 0.48, 7.2, 0.6, x + side * width, y + 3.55, s);
+    box('#3c263f', width * 2 + 0.5, 1.6, 0.65, x, y + 6.8, s);
+    box(color, width * 2 - 0.65, 0.18, 0.12, x, y + 7.38, s - 0.4);
+    const letters = Array.from(label, (char) => glyphs[char]);
+    const pixel = 0.21;
+    let left = x - pixel * letters.reduce((sum, rows) => sum + rows[0].length + 1, 0) / 2;
+    for (const rows of letters) {
+      rows.forEach((row, i) => {
+        for (let j = 0; j < row.length; j++) {
+          if (row[j] === '1') box(color, pixel, pixel, 0.12, left + j * pixel, y + 7.07 - i * pixel, s - 0.4);
+        }
+      });
+      left += pixel * (rows[0].length + 1);
+    }
+  }
+  arch(9, '#f76c6f', 7.75, 'PIZZA');
+  arch(336, '#69e6af', 9.9, 'ALLEY >');
+  arch(DELIVERY_START, '#ffcb57', 7.75, 'BRAKE');
+  const shop = center(DELIVERY_START) + 12;
+  const shopY = elevation(DELIVERY_START);
+  box('#9e434d', 7, 5.7, 8, shop, shopY + 2.7, DELIVERY_START + 3);
+  box('#ffb95c', 0.16, 2.7, 4.7, shop - 3.54, shopY + 2.45, DELIVERY_START + 3);
+  const pizza = CreateCylinder('pizza beacon', { diameter: 4.7, height: 0.42, tessellation: 3 }, scene);
+  pizza.position.set(shop, shopY + 8.4, DELIVERY_START + 3);
+  pizza.rotation.set(Math.PI / 2, 0, Math.PI);
+  pizza.material = material('#ffc555');
+
+  const hazardNodes = hazards.map((hazard) => {
+    const root = new TransformNode(hazard.kind, scene);
+    if (hazard.kind === 'crates') {
+      for (const side of [-1, 1]) {
+        const x = side * hazard.width * 0.48;
+        box('#d28d55', hazard.width * 0.9, 1.15, 1.18, x, 0.58, 0, root);
+        const brace = box('#82533d', 0.17, 1.25, 0.09, x, 0.58, -0.61, root);
+        brace.rotation.z = side * 0.62;
+        box('#e4aa71', hazard.width * 0.93, 0.16, 1.24, x, 1.13, 0, root);
+      }
+    } else if (hazard.kind === 'barrels') {
+      for (const side of [-1, 1]) {
+        box('#e87250', hazard.width * 0.88, 1.35, 1.18, side * hazard.width * 0.48, 0.68, 0, root);
+        box('#ffd58d', hazard.width * 0.89, 0.23, 1.2, side * hazard.width * 0.48, 0.91, 0, root);
+      }
+    } else {
+      const color = hazard.kind === 'van' ? '#e5c4a0' : hazard.kind === 'cart' ? '#4ac6a0' : '#ffba50';
+      box(color, hazard.width * 1.9, 0.85, hazard.length * 1.9, 0, 0.85, 0, root);
+      box(hazard.kind === 'van' ? color : '#3b415e', hazard.width * 1.66, hazard.kind === 'van' ? 1.48 : 0.64,
+        hazard.length * 1.18, 0, hazard.kind === 'van' ? 1.73 : 1.58, 0.27, root);
+      for (const side of [-1, 1]) {
+        box('#1b1a2c', 0.45, 0.63, 0.73, side * hazard.width * 0.85, 0.37, -hazard.length * 0.55, root);
+        box('#1b1a2c', 0.45, 0.63, 0.73, side * hazard.width * 0.85, 0.37, hazard.length * 0.55, root);
+        box('#f96769', 0.25, 0.25, 0.13, side * hazard.width * 0.75, 0.88, -hazard.length * 0.97, root);
+      }
+      if (hazard.crossing) root.rotation.y = Math.sign(hazard.crossing) * Math.PI / 2;
+    }
+    return root;
+  });
+
+  const bike = new TransformNode('scooter', scene);
+  const shadow = CreateCylinder('scooter shadow', { diameter: 1.25, height: 0.012, tessellation: 8 }, scene);
+  shadow.material = material('#2f2c42');
+  shadow.scaling.z = 1.55;
+  const rider = new TransformNode('rider rig', scene);
+  rider.parent = bike;
+  for (const z of [-0.82, 0.84]) {
+    const wheel = CreateCylinder('wheel', { diameter: 0.72, height: 0.25, tessellation: 10 }, scene);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(0, 0.38, z);
+    wheel.material = material('#1d192b');
+    wheel.parent = rider;
+  }
+  box('#e45358', 0.76, 0.48, 1.96, 0, 0.68, 0, rider);
+  box('#f05a54', 0.63, 0.91, 0.42, 0, 0.94, 0.66, rider);
+  box('#f9d59b', 0.83, 0.14, 0.17, 0, 1.23, 0.7, rider);
+  box('#f08d48', 0.75, 0.63, 0.48, 0, 1.27, -0.09, rider);
+  box('#eec76a', 0.93, 0.61, 0.65, 0, 1.08, -0.68, rider);
+  box('#ee6a52', 0.93, 0.14, 0.08, 0, 1.11, -1.02, rider);
+  box('#f4e3ba', 0.61, 0.18, 0.1, 0, 1.28, -1.02, rider);
+  for (const side of [-1, 1]) {
+    const arm = box('#d38248', 0.24, 0.26, 0.74, side * 0.36, 1.4, 0.31, rider);
+    arm.rotation.x = 0.18;
+    box('#223349', 0.23, 0.42, 0.71, side * 0.28, 0.81, 0.2, rider);
+  }
+  const helmet = CreateCylinder('helmet', { diameter: 0.68, height: 0.56, tessellation: 8 }, scene);
+  helmet.material = material('#227c77');
+  helmet.position.set(0, 1.91, 0.06);
+  helmet.parent = rider;
+  box('#a2e8c1', 0.36, 0.1, 0.13, 0, 1.99, -0.23, rider);
+  const trail = box('#ff9651', 0.38, 0.27, 1.15, 0, 0.59, -1.63, rider);
+
+  for (const batch of scenery.values()) {
+    const merged = Mesh.MergeMeshes(batch, true, true);
+    if (merged) {
+      merged.freezeWorldMatrix();
+      merged.alwaysSelectAsActiveMesh = true;
+      merged.isPickable = false;
+    }
+  }
+
+  const target = Vector3.Zero();
+  function draw(run: Run, delta: number, distance = run.distance, offset = run.offset, airHeight = run.airHeight) {
+    const x = center(distance) + offset;
+    const y = elevation(distance);
+    const height = Math.max(airHeight, rampSurface(distance, offset));
+    bike.position.set(x, y + height + 0.02, distance);
+    shadow.position.set(x, y + 0.04, distance);
+    shadow.setEnabled(run.airHeight > 0.7);
+    bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
+    rider.rotation.z = -run.lateral * (run.drift ? 0.065 : 0.044);
+    rider.rotation.x = run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
+      : rampSurface(distance + 0.22, offset) > height ? -0.2 : 0;
+    trail.setEnabled(run.boost > 0);
+    trail.scaling.z = 1 + 0.33 * Math.sin(run.elapsed * 49);
+    hazardNodes.forEach((node, index) => {
+      const hazard = hazards[index];
+      node.position.set(center(hazard.distance) + hazardOffset(hazard, run.hazardAges[index]),
+        elevation(hazard.distance), hazard.distance);
+      if (hazard.kind === 'crates') {
+        const smashed = run.smashedHazards.has(index);
+        const scatter = Math.max(0, (distance - hazard.distance + 2.25) / 18);
+        node.setEnabled(!smashed || scatter < 1);
+        node.position.x += smashed ? scatter * 4.2 : 0;
+        node.position.y += smashed ? Math.sin(Math.min(1, scatter) * Math.PI) * 2.25 : 0;
+        node.rotation.z = smashed ? scatter * 4.4 : 0;
+      }
+    });
+    const blend = 1 - Math.exp(-delta * 9);
+    const behind = x - (center(distance + 4) - center(distance)) * 0.65;
+    camera.position.x += (behind - camera.position.x) * blend;
+    camera.position.y += (y + 4.35 + height * 0.79 - camera.position.y) * blend;
+    camera.position.z = distance - (run.airHeight > 0 ? 11 : 9.4);
+    const shake = run.impact > 0.43 ? Math.sin(run.impact * 107) * (run.impact - 0.43) : 0;
+    target.set(x + (center(distance + 16) - center(distance)) * 0.76 + shake, y + 0.5 + height * 0.48, distance + 17);
+    camera.setTarget(target);
+    camera.fov += ((run.boost > 0 ? 1.03 : 0.81 + Math.min(run.speed, 36) * 0.002) - camera.fov) * blend;
+    pizza.rotation.y = run.elapsed * 0.9;
+    scene.render();
+  }
+
+  return { engine, draw };
+}

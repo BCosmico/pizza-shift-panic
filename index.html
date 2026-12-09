@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#18151f" />
+    <title>Pizza Panic Shift</title>
+  </head>
+  <body>
+    <main>
+      <header class="masthead">
+        <div class="wordmark"><span aria-hidden="true">◈</span> Pizza Panic Shift</div>
+        <button id="sound" class="quiet" type="button" aria-pressed="false">Sound on</button>
+      </header>
+      <section id="cabinet" aria-label="Market Mile arcade game">
+        <canvas id="road" width="480" height="270" aria-label="3D view of Market Mile"></canvas>
+        <div id="hud" hidden>
+          <div class="hud-top">
+            <div class="readout"><span>Time left</span><strong id="clock">47.0</strong></div>
+            <div class="readout align-right"><span>Score</span><strong id="score">00000</strong></div>
+          </div>
+          <div id="route" class="route"></div>
+          <div id="callout" class="callout"></div>
+          <div class="hud-bottom">
+            <div class="readout"><strong id="speed">0</strong><span>KM/H</span></div>
+            <div class="gauges">
+              <label for="progress">Delivery <span id="remaining"></span></label>
+              <progress id="progress" max="940" value="0"></progress>
+              <label for="boost">Boost <span id="boost-state"></span></label>
+              <progress id="boost" max="100" value="35"></progress>
+            </div>
+          </div>
+        </div>
+        <div id="overlay" class="overlay">
+          <div class="panel">
+            <p id="eyebrow" class="eyebrow">Market Mile</p>
+            <h1 id="headline">Pizza Panic<br />Shift</h1>
+            <p id="summary">Hit the ramps, land for a boost, and blast through the night market. Brake in the gold delivery zone.</p>
+            <dl id="results" class="results" hidden></dl>
+            <button type="button" id="play" class="play">Start delivery <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+      </section>
+      <div class="touch-controls" aria-label="Touch controls">
+        <div class="touch-group">
+          <button type="button" class="touch-button" data-drive="left" aria-label="Steer left">◀</button>
+          <button type="button" class="touch-button" data-drive="right" aria-label="Steer right">▶</button>
+        </div>
+        <div class="touch-group">
+          <button type="button" class="touch-button touch-brake" data-drive="brake">Brake</button>
+          <button type="button" class="touch-button touch-boost" data-drive="boost">Boost</button>
+        </div>
+        <div class="touch-caption"><span>Auto throttle</span><button id="touch-retry" type="button" class="quiet">Restart</button></div>
+      </div>
+      <footer class="controls" aria-label="Game controls">
+        <div><kbd>W</kbd> / <kbd>↑</kbd> <span>Throttle</span></div>
+        <div><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Steer</span></div>
+        <div><kbd>S</kbd> / <kbd>↓</kbd> <span>Brake</span></div>
+        <div><kbd>Space</kbd> <span>Boost</span></div>
+        <div><kbd>R</kbd> <span>Restart</span></div>
+        <div class="pad-controls">Gamepad: stick · RT throttle · LT brake · X boost · Start retry</div>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

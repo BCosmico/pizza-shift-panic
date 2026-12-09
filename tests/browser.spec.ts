@@ -1,0 +1,102 @@
+import { expect, test } from '@playwright/test';
+import { LIMIT } from '../src/game.ts';
+
+test('production build renders the stage, accepts keyboard input and restarts', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.goto('/');
+  const play = page.getByRole('button', { name: 'Start delivery' });
+  await expect(play).toBeEnabled();
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'menu');
+  // Sample the canvas during a frame and confirm the city and road draw beyond the clear color.
+  await expect.poll(() => page.locator('#road').evaluate((node: HTMLCanvasElement) =>
+    new Promise<number>((resolve) => requestAnimationFrame(() => {
+      const gl = node.getContext('webgl2');
+      if (!gl) {
+        resolve(0);
+        return;
+      }
+      const pixels = new Uint8Array(4 * node.width * node.height);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, node.width, node.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      const colors = new Set<number>();
+      for (let i = 0; i < pixels.length; i += 28) {
+        colors.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]);
+      }
+      resolve(colors.size);
+    }))), { timeout: 10_000 }).toBeGreaterThan(35);
+  await play.click();
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
+  await page.keyboard.down('ArrowUp');
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 10_000 });
+  await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(20);
+  await page.keyboard.down('ArrowDown');
+  await expect(page.locator('#speed')).toHaveText('0');
+  await page.keyboard.up('ArrowDown');
+  await page.keyboard.up('ArrowUp');
+  await page.keyboard.press('r');
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
+  await expect(page.locator('#clock')).toHaveText(LIMIT.toFixed(1));
+  await page.getByRole('button', { name: 'Sound on' }).click();
+  await expect(page.getByRole('button', { name: 'Sound off' })).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('a complete keyboard delivery shows results and can be replayed', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The full real-time run is covered in Chromium.');
+  test.setTimeout(110_000);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.keyboard.down('ArrowUp');
+  await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/, { timeout: 14_000 });
+  await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
+  await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
+  await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= 935,
+    null, { timeout: 90_000 });
+  await page.keyboard.up('ArrowUp');
+  await page.keyboard.down('ArrowDown');
+  await expect(page.getByRole('heading', { name: 'Pie delivered!' })).toBeVisible({ timeout: 5000 });
+  await page.keyboard.up('ArrowDown');
+  await expect(page.locator('#results')).toContainText('Main street');
+  await page.getByRole('button', { name: 'Retry delivery' }).click();
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
+  await expect(page.locator('#score')).toHaveText('00000');
+});
+
+test.describe('phone controls', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Chrome DevTools dispatches the multi-touch sequence.');
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('auto throttle, simultaneous touch input, and restart work', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Start delivery' }).tap();
+    const right = page.getByRole('button', { name: 'Steer right' });
+    const brake = page.getByRole('button', { name: 'Brake', exact: true });
+    await expect(right).toBeVisible();
+    await expect.poll(async () => Number(await page.locator('#speed').textContent()),
+      { timeout: 12_000 }).toBeGreaterThan(20);
+    const center = async (control: typeof right, id: number) => {
+      const bounds = await control.boundingBox();
+      if (!bounds) throw new Error('Touch control is outside the page.');
+      return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2, id };
+    };
+    const steeringTouch = await center(right, 1);
+    const brakingTouch = await center(brake, 2);
+    const session = await page.context().newCDPSession(page);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [steeringTouch] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [steeringTouch, brakingTouch] });
+    await expect(right).toHaveAttribute('data-held', '');
+    await expect(brake).toHaveAttribute('data-held', '');
+    await expect(page.locator('#speed')).toHaveText('0');
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(brake).not.toHaveAttribute('data-held', '');
+    await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(20);
+    await page.getByRole('button', { name: 'Restart', exact: true }).tap();
+    await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(brake).toBeInViewport();
+  });
+});

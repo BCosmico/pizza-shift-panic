@@ -1,0 +1,96 @@
+export const DELIVERY_START = 940;
+export const DELIVERY_END = 966;
+export const TRACK_END = 1000;
+export const STEP = 1 / 60;
+export const ALLEY_START = 357;
+export const ALLEY_END = 520;
+
+export function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function smooth(from: number, to: number, value: number) {
+  const fraction = clamp((value - from) / (to - from), 0, 1);
+  return fraction * fraction * (3 - 2 * fraction);
+}
+
+export function center(distance: number) {
+  return 38 * smooth(70, 180, distance)
+    - 82 * smooth(225, 390, distance)
+    + 74 * smooth(460, 615, distance)
+    - 55 * smooth(668, 805, distance)
+    + 30 * smooth(859, 950, distance);
+}
+
+export function elevation(distance: number) {
+  return 7 * smooth(465, 580, distance) - 13 * smooth(815, 925, distance);
+}
+
+export function roadWidth(distance: number) {
+  return 8 + 5 * (smooth(310, ALLEY_START, distance) - smooth(ALLEY_END, 558, distance));
+}
+
+export function inAlley(distance: number, offset: number) {
+  return distance >= ALLEY_START && distance <= ALLEY_END && offset > 8.3;
+}
+
+export interface Hazard {
+  distance: number;
+  offset: number;
+  width: number;
+  length: number;
+  kind: 'van' | 'cart' | 'barrels' | 'taxi' | 'crates';
+  crossing?: number;
+}
+
+export const hazards: readonly Hazard[] = [
+  { distance: 72, offset: 0, width: 1.65, length: 1.25, kind: 'crates' },
+  { distance: 95, offset: 4.1, width: 1.5, length: 2.8, kind: 'taxi' },
+  { distance: 129, offset: -3.2, width: 1.5, length: 2.8, kind: 'taxi' },
+  { distance: 176, offset: 4.6, width: 1.7, length: 1.1, kind: 'crates' },
+  { distance: 207, offset: -11, width: 1.65, length: 2.9, kind: 'van', crossing: 22 },
+  { distance: 235, offset: -4.5, width: 1.5, length: 2.8, kind: 'taxi' },
+  { distance: 267, offset: 2.9, width: 1.6, length: 1, kind: 'barrels' },
+  { distance: 301, offset: -3.4, width: 1.8, length: 1.1, kind: 'crates' },
+  { distance: 350, offset: 1.4, width: 1.2, length: 1.8, kind: 'cart' },
+  { distance: 389, offset: -2.9, width: 1.5, length: 2.6, kind: 'taxi' },
+  { distance: 411, offset: 9.1, width: 0.85, length: 1, kind: 'barrels' },
+  { distance: 449, offset: 12.35, width: 0.65, length: 1, kind: 'barrels' },
+  { distance: 457, offset: 1, width: 1.55, length: 1.05, kind: 'crates' },
+  { distance: 514, offset: -2.6, width: 1.5, length: 2.8, kind: 'taxi' },
+  { distance: 544, offset: 10, width: 1.1, length: 1.6, kind: 'cart', crossing: -20 },
+  { distance: 622, offset: -3.7, width: 1.6, length: 2.8, kind: 'taxi' },
+  { distance: 657, offset: 3.8, width: 1.8, length: 1.2, kind: 'crates' },
+  { distance: 697, offset: 3, width: 1.55, length: 1.25, kind: 'barrels' },
+  { distance: 766, offset: -10, width: 1.6, length: 2.9, kind: 'van', crossing: 20 },
+  { distance: 836, offset: -3, width: 1.6, length: 1.2, kind: 'barrels' },
+  { distance: 866, offset: 4.5, width: 1.5, length: 2.6, kind: 'taxi' },
+];
+
+export const ramps = [
+  { lip: 54, offset: 0, halfWidth: 2.35, length: 9, rise: 1.5, kick: 11 },
+  { lip: 158, offset: 3.5, halfWidth: 2.15, length: 11, rise: 2.4, kick: 14.5 },
+  { lip: 262, offset: -3.8, halfWidth: 2.1, length: 10, rise: 1.65, kick: 12 },
+  { lip: 383, offset: 10.1, halfWidth: 2.1, length: 12, rise: 2.8, kick: 16 },
+  { lip: 437, offset: 1, halfWidth: 2.2, length: 10, rise: 1.75, kick: 12 },
+  { lip: 608, offset: -3.7, halfWidth: 2.15, length: 11, rise: 2.1, kick: 14 },
+  { lip: 745, offset: 0.7, halfWidth: 2.45, length: 13, rise: 3.2, kick: 17 },
+];
+
+export function rampSurface(distance: number, offset: number) {
+  const ramp = ramps.find(({ lip, halfWidth, length, offset: lane }) =>
+    distance >= lip - length && distance < lip && Math.abs(offset - lane) <= halfWidth);
+  return ramp ? ramp.rise * (distance - (ramp.lip - ramp.length)) / ramp.length : 0;
+}
+
+export const pads = [
+  { distance: 289, offset: -4, width: 2.2 },
+  { distance: 374, offset: 10.6, width: 1.8 },
+  { distance: 495, offset: 10.6, width: 1.8 },
+  { distance: 587, offset: 4, width: 2 },
+  { distance: 735, offset: -4, width: 2 },
+];
+
+export function hazardOffset(hazard: Hazard, age: number) {
+  return hazard.offset + (hazard.crossing ?? 0) * clamp((age - 0.7) / 2.6, 0, 1);
+}

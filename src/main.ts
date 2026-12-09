@@ -1,0 +1,263 @@
+import '@fontsource/barlow-condensed/latin-800.css';
+import '@fontsource/barlow-condensed/latin-900-italic.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-600.css';
+import './style.css';
+import { createAudio } from './audio.ts';
+import { createRun, LIMIT, medal, step } from './game.ts';
+import type { Cue, Input, Phase } from './game.ts';
+import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_START, STEP } from './stage.ts';
+import { createWorld } from './world.ts';
+
+function element<T extends HTMLElement>(id: string) {
+  const found = document.getElementById(id);
+  if (!found) throw new Error(`Missing element: ${id}`);
+  return found as T;
+}
+
+const cabinet = element('cabinet');
+const overlay = element('overlay');
+const hud = element('hud');
+const eyebrow = element('eyebrow');
+const headline = element('headline');
+const summary = element('summary');
+const results = element('results');
+const play = element<HTMLButtonElement>('play');
+const sound = element<HTMLButtonElement>('sound');
+const clock = element('clock');
+const score = element('score');
+const speed = element('speed');
+const progress = element<HTMLProgressElement>('progress');
+const remaining = element('remaining');
+const boost = element<HTMLProgressElement>('boost');
+const boostState = element('boost-state');
+const route = element('route');
+const callout = element('callout');
+
+const messages: Record<Cue, string> = {
+  go: 'GO!', hit: 'WIPEOUT!', warning: 'CROSS TRAFFIC!', pad: 'HOT STRIP!',
+  near: 'CLOSE CALL +150', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
+  smash: 'CRATE SMASH +110', deliver: '', timeout: '',
+  recovery: 'MISSED IT! −4 SEC',
+};
+
+function setText(node: HTMLElement, value: string) {
+  if (node.textContent !== value) node.textContent = value;
+}
+
+function boot() {
+  let world;
+  try {
+    world = createWorld(element<HTMLCanvasElement>('road'));
+  } catch (error) {
+    console.error(error);
+    setText(summary, 'This game needs a browser with WebGL 2 and hardware acceleration enabled.');
+    play.disabled = true;
+    sound.disabled = true;
+    return;
+  }
+  const audio = createAudio();
+  const held = new Set<string>();
+  const touchMode = matchMedia('(pointer: coarse)');
+  const touchButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-drive]'));
+  const touchHeld = new Map<number, HTMLButtonElement>();
+  const updateTouchMode = () => {
+    document.documentElement.classList.toggle('touch-mode', touchMode.matches);
+    clearTouch();
+  };
+  touchMode.addEventListener('change', updateTouchMode);
+  updateTouchMode();
+
+  function releaseTouch(pointerId: number) {
+    const button = touchHeld.get(pointerId);
+    touchHeld.delete(pointerId);
+    if (button && !Array.from(touchHeld.values()).includes(button)) delete button.dataset.held;
+  }
+
+  function clearTouch() {
+    touchHeld.clear();
+    for (const button of touchButtons) delete button.dataset.held;
+  }
+
+  for (const button of touchButtons) {
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      touchHeld.set(event.pointerId, button);
+      button.dataset.held = '';
+    });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      button.addEventListener(event, (pointerEvent) => releaseTouch(pointerEvent.pointerId));
+    }
+    button.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+
+  const touchPressed = (action: string) => touchButtons.some(
+    (button) => button.dataset.drive === action && button.dataset.held !== undefined,
+  );
+  const acceptedKeys = new Set([
+    'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space', 'KeyR',
+  ]);
+  let run = createRun();
+  let shownPhase: Phase = 'menu';
+  let cueText = '';
+  let cueUntil = 0;
+  let previousDistance = 0;
+  let previousOffset = 0;
+  let previousHeight = 0;
+  let accumulator = 0;
+  let padStartHeld = false;
+  let paused = document.hidden;
+  play.addEventListener('click', start);
+  element<HTMLButtonElement>('touch-retry').addEventListener('click', start);
+  sound.addEventListener('click', () => {
+    audio.unlock();
+    const muted = audio.toggle();
+    sound.setAttribute('aria-pressed', String(muted));
+    setText(sound, muted ? 'Sound off' : 'Sound on');
+  });
+
+  window.addEventListener('keydown', (event) => {
+    if (!acceptedKeys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
+    event.preventDefault();
+    held.add(event.code);
+    if (event.code === 'KeyR' && !event.repeat && run.phase !== 'menu') start();
+  });
+  window.addEventListener('keyup', (event) => held.delete(event.code));
+  window.addEventListener('blur', () => {
+    held.clear();
+    clearTouch();
+  });
+  document.addEventListener('visibilitychange', () => {
+    paused = document.hidden;
+    accumulator = 0;
+    held.clear();
+    clearTouch();
+    audio.update(run, paused);
+  });
+
+  function start() {
+    audio.unlock();
+    clearTouch();
+    run = createRun('countdown');
+    previousDistance = 0;
+    previousOffset = 0;
+    previousHeight = 0;
+    accumulator = 0;
+    cueText = '';
+    cueUntil = 0;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    showPhase();
+  }
+
+  function showPhase() {
+    if (shownPhase === run.phase) return;
+    shownPhase = run.phase;
+    cabinet.dataset.phase = shownPhase;
+    const live = shownPhase === 'countdown' || shownPhase === 'run';
+    hud.hidden = !live;
+    overlay.hidden = live;
+    if (!live) cabinet.classList.remove('boosting', 'impact');
+    if (live) return;
+    const delivered = run.phase === 'delivered';
+    setText(eyebrow, delivered ? `Market Mile · ${medal(run)}` : 'Market Mile');
+    setText(headline, delivered ? 'Pie delivered!' : 'Time’s up!');
+    setText(summary, delivered ? 'Hot pizza. Happy customer.' : 'The dinner rush got away from you.');
+    results.hidden = false;
+    results.replaceChildren();
+    const stats = [
+      ['Time', `${run.elapsed.toFixed(1)} s`], ['Score', String(Math.floor(run.score))],
+      ['Hits', String(run.hits)], ['Route', run.alley ? 'Market alley' : 'Main street'],
+      ['Biggest jump', `${run.bestJump.toFixed(1)} m`],
+    ];
+    for (const [label, value] of stats) {
+      const item = document.createElement('div');
+      const term = document.createElement('dt');
+      const detail = document.createElement('dd');
+      term.textContent = label;
+      detail.textContent = value;
+      item.append(term, detail);
+      results.append(item);
+    }
+    setText(play, 'Retry delivery →');
+    play.focus({ preventScroll: true });
+  }
+
+  function emit(cue: Cue) {
+    cueText = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!` : messages[cue];
+    cueUntil = run.elapsed + (cue === 'warning' ? 1.65 : 1.05);
+    audio.play(cue);
+  }
+
+  function readInput(): Input {
+    const pad = navigator.getGamepads?.().find((candidate) => candidate?.mapping === 'standard');
+    const pressed = (index: number) => pad?.buttons[index]?.pressed ?? false;
+    const startPressed = pressed(9);
+    if (startPressed && !padStartHeld) start();
+    padStartHeld = startPressed;
+    const axis = pad?.axes[0] ?? 0;
+    const steer = Number(held.has('KeyD') || held.has('ArrowRight') || pressed(15) || touchPressed('right'))
+      - Number(held.has('KeyA') || held.has('ArrowLeft') || pressed(14) || touchPressed('left'));
+    return {
+      throttle: Math.max(Number(touchMode.matches || held.has('KeyW') || held.has('ArrowUp')), pad?.buttons[7]?.value ?? 0),
+      brake: Math.max(Number(touchPressed('brake') || held.has('KeyS') || held.has('ArrowDown')), pad?.buttons[6]?.value ?? 0),
+      steer: steer || (Math.abs(axis) > 0.16 ? axis : 0),
+      boost: touchPressed('boost') || held.has('Space') || pressed(2),
+    };
+  }
+
+  function renderHud() {
+    if (hud.hidden) return;
+    setText(clock, Math.max(0, LIMIT - run.elapsed).toFixed(1));
+    setText(score, String(Math.floor(run.score)).padStart(5, '0'));
+    setText(speed, String(Math.round(run.speed * 3.6)));
+    setText(remaining, `${Math.max(0, Math.ceil(DELIVERY_START - run.distance))} m`);
+    setText(boostState, run.boost > 0 ? 'FIRING' : run.charge >= 50 ? 'READY' : '');
+    progress.value = Math.min(DELIVERY_START, run.distance);
+    boost.value = run.charge;
+    const hint = run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
+      : run.distance > DELIVERY_END ? 'OVERSHOT · ROLL ON TO RETRY'
+      : run.distance > 892 ? 'BRAKE IN GOLD ZONE'
+        : run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
+          : run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'
+            : run.drift ? 'SLIDE · BOOST CHARGING' : '';
+    setText(route, hint);
+    const banner = run.phase === 'countdown' ? String(Math.ceil(run.countdown)) : run.elapsed < cueUntil ? cueText : '';
+    setText(callout, paused ? 'PAUSED' : banner);
+    cabinet.classList.toggle('boosting', run.boost > 0);
+    cabinet.classList.toggle('impact', run.impact > 0.47);
+  }
+
+  cabinet.dataset.phase = 'menu';
+  world.draw(run, 1);
+  world.engine.runRenderLoop(() => {
+    const delta = Math.min(world.engine.getDeltaTime() / 1000, 0.1);
+    if (!paused) {
+      const input = readInput();
+      accumulator += delta;
+      while (accumulator >= STEP) {
+        previousDistance = run.distance;
+        previousOffset = run.offset;
+        previousHeight = run.airHeight;
+        step(run, input, emit);
+        if (run.distance < previousDistance) {
+          previousDistance = run.distance;
+          previousOffset = run.offset;
+          previousHeight = run.airHeight;
+        }
+        accumulator -= STEP;
+      }
+    }
+    showPhase();
+    renderHud();
+    audio.update(run, paused);
+    const fraction = accumulator / STEP;
+    world.draw(run, delta, previousDistance + (run.distance - previousDistance) * fraction,
+      previousOffset + (run.offset - previousOffset) * fraction,
+      previousHeight + (run.airHeight - previousHeight) * fraction);
+  });
+}
+
+boot();
