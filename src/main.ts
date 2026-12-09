@@ -4,7 +4,7 @@ import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-600.css';
 import './style.css';
 import { createAudio } from './audio.ts';
-import { createRun, deliverySecondsLeft, deliveryTally, MISSED_DELIVERY_PENALTY, step, WIPEOUT_PENALTY } from './game.ts';
+import { createRun, deliverySecondsLeft, deliveryTally, MISSED_DELIVERY_PENALTY, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
 import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
@@ -46,6 +46,7 @@ const messages: Record<Cue, string> = {
   go: 'GO!', hit: `WIPEOUT! −${WIPEOUT_PENALTY} SEC`, traffic: `TRAFFIC FLIP! −${WIPEOUT_PENALTY} SEC`,
   warning: 'CROSS TRAFFIC!', crosswalk: 'CROSSWALK!', pad: 'HOT STRIP!',
   near: 'CLOSE CALL +150', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
+  rooftop: `ROOFTOP BOOST +${ROOFTOP_POINTS}`,
   smash: 'CRATE SMASH +110', deliver: 'PIZZA!', timeout: '',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
@@ -257,7 +258,12 @@ function boot() {
     const bayDifference = run.course.deliveryOffset - run.offset;
     const bayHint = Math.abs(bayDifference) <= DELIVERY_HALF_WIDTH
       ? 'LINED UP · STAY STRAIGHT' : bayDifference > 0 ? 'DELIVERY BAY →' : '← DELIVERY BAY';
+    const roof = run.course.rooftop;
+    const rooftopHint = roof && run.distance > roof.launch - 36
+      && (run.distance < roof.launch || (run.airHeight > 0.5 && run.distance < roof.descent));
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
+      : run.onRooftop ? 'FOLLOW THE GREEN DECK'
+      : rooftopHint ? '← ROOFTOP · STREET ↑'
       : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
       : run.distance > DELIVERY_END ? 'OVERSHOT · ROLL ON TO RETRY'
       : run.distance > 885 ? bayHint
@@ -284,7 +290,7 @@ function boot() {
         const section = run.section;
         previousDistance = run.distance;
         previousOffset = run.offset;
-        previousHeight = run.airHeight;
+        previousHeight = riderHeight(run);
         step(run, input, emit);
         if (run.section !== section) {
           previousDistance -= TRACK_END;
@@ -292,7 +298,7 @@ function boot() {
         } else if (run.distance < previousDistance) {
           previousDistance = run.distance;
           previousOffset = run.offset;
-          previousHeight = run.airHeight;
+          previousHeight = riderHeight(run);
         }
         accumulator -= STEP;
       }
@@ -303,7 +309,7 @@ function boot() {
     const fraction = accumulator / STEP;
     world.draw(run, delta, previousDistance + (run.distance - previousDistance) * fraction,
       previousOffset + (run.offset - previousOffset) * fraction,
-      previousHeight + (run.airHeight - previousHeight) * fraction);
+      previousHeight + (riderHeight(run) - previousHeight) * fraction);
   });
 }
 

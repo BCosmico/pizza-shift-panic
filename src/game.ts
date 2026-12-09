@@ -1,5 +1,5 @@
 import {
-  clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, roadWidth, STEP, TRACK_END,
+  clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, roadWidth, rooftopHeight, STEP, TRACK_END,
 } from './stage.ts';
 import type { Course } from './stage.ts';
 
@@ -10,6 +10,7 @@ export const PAD_SPEED = 44;
 export const DELIVERY_CUT = 5;
 export const MISSED_DELIVERY_PENALTY = 6;
 export const WIPEOUT_PENALTY = 2;
+export const ROOFTOP_POINTS = 250;
 const DELIVERY_POINTS = 500;
 const POINTS_PER_SECOND = 25;
 
@@ -33,7 +34,7 @@ export function deliveryTally(run: Run) {
 }
 export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
 export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
-  | 'smash' | 'deliver' | 'timeout' | 'recovery';
+  | 'rooftop' | 'smash' | 'deliver' | 'timeout' | 'recovery';
 
 export interface Input {
   steer: number;
@@ -75,6 +76,7 @@ export interface Run {
   boostSpeed: number;
   airHeight: number;
   airVelocity: number;
+  onRooftop: boolean;
   peakHeight: number;
   bestJump: number;
   jumps: number;
@@ -98,12 +100,17 @@ export function createRun(phase: Phase = 'menu'): Run {
   return {
     phase, section: 0, course, deliveries: 0, deliveryTime: 0, totalTime: 0, skid: 0,
     distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: 2.5,
-    charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, peakHeight: 0,
+    charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, peakHeight: 0, onRooftop: false,
     bestJump: 0, jumps: 0, score: 0, hits: 0, closeCalls: 0, alley: false,
     impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
     hazardGaps: course.hazards.map(() => Infinity), passedHazards: new Set(), smashedHazards: new Set(),
     struckTraffic: new Map(), usedPads: new Set(),
   };
+}
+
+export function riderHeight(run: Run) {
+  const roof = run.course.rooftop;
+  return run.onRooftop && roof ? rooftopHeight(run.distance, roof) : run.airHeight;
 }
 
 function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' = 'hit') {
@@ -112,7 +119,7 @@ function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' |
     return;
   }
   run.crash = {
-    section: run.section, distance: run.distance, offset: run.offset, height: run.airHeight,
+    section: run.section, distance: run.distance, offset: run.offset, height: riderHeight(run),
     speed: run.speed, side: Math.sign(direction || -run.lateral || 1), time: run.totalTime,
   };
   run.impact = 0.65;
@@ -133,11 +140,28 @@ function startBoost(run: Run, speed: number, duration: number) {
 }
 
 function updateJump(run: Run, previousDistance: number, emit: (cue: Cue) => void) {
+  const roof = run.course.rooftop;
+  const overRoof = roof && run.distance >= roof.start && run.distance < roof.end
+    && Math.abs(run.offset - roof.offset) <= roof.halfWidth;
+  const deck = overRoof ? rooftopHeight(run.distance, roof) : 0;
+  if (run.onRooftop && roof) {
+    if (overRoof) return;
+    run.onRooftop = false;
+    run.airHeight = rooftopHeight(run.distance, roof);
+    run.airVelocity = 0;
+    run.peakHeight = 0;
+    return;
+  }
   if (run.airHeight > 0) {
+    const previousHeight = run.airHeight;
     run.airVelocity -= 20 * STEP;
     run.airHeight = Math.max(0, run.airHeight + run.airVelocity * STEP);
+    if (run.peakHeight === 0) return; // A drop from the deck is not a scored jump.
     run.peakHeight = Math.max(run.peakHeight, run.airHeight);
-    if (run.airHeight > 0) return;
+    run.onRooftop = deck > 0 && run.airVelocity < 0 && previousHeight >= deck && run.airHeight <= deck;
+    if (run.airHeight > 0 && !run.onRooftop) return;
+    run.airHeight = 0;
+    run.airVelocity = 0;
     const height = run.peakHeight;
     run.bestJump = Math.max(run.bestJump, height);
     run.jumps++;
@@ -147,7 +171,12 @@ function updateJump(run: Run, previousDistance: number, emit: (cue: Cue) => void
     run.speed = Math.min(run.boostSpeed, run.speed + kick);
     run.charge = Math.min(100, run.charge + height * 2.4);
     run.score += Math.round(height * 45);
-    emit('land');
+    if (run.onRooftop) {
+      startBoost(run, 56, 2.45);
+      run.speed = Math.max(run.speed, 52);
+      run.score += ROOFTOP_POINTS;
+    }
+    emit(run.onRooftop ? 'rooftop' : 'land');
     return;
   }
   const ramp = run.course.ramps.find(({ lip, offset, halfWidth }) =>
@@ -208,6 +237,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   run.distance += run.speed * STEP;
   run.offset += run.lateral * STEP;
   updateJump(run, previousDistance, emit);
+  const height = riderHeight(run);
   const edge = roadWidth(run.distance) - 0.55;
   if (Math.abs(run.offset) > edge) {
     run.offset = clamp(run.offset, -edge, edge);
@@ -227,7 +257,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     const offset = hazardOffset(hazard, run.hazardAges[index]);
     const clearance = Math.abs(run.offset - offset) - halfWidth;
     if (Math.abs(gap) <= halfDepth + 0.75) {
-      if (run.airHeight > (hazard.kind === 'van' ? 2.6 : 1.9)) return;
+      if (height > (hazard.kind === 'van' ? 2.6 : 1.9)) return;
       run.hazardGaps[index] = Math.min(run.hazardGaps[index], clearance);
       if (clearance < 0.52) {
         run.passedHazards.add(index);
@@ -260,7 +290,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   });
 
   run.course.pads.forEach((pad, index) => {
-    if (run.airHeight > 0 || run.usedPads.has(index) || run.distance < pad.distance - 2 || previousDistance > pad.distance + 2
+    if (height > 0 || run.usedPads.has(index) || run.distance < pad.distance - 2 || previousDistance > pad.distance + 2
       || Math.abs(run.offset - pad.offset) > pad.width) return;
     run.usedPads.add(index);
     startBoost(run, PAD_SPEED, 1.45);
@@ -310,6 +340,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.boost = 0;
     run.airHeight = 0;
     run.airVelocity = 0;
+    run.onRooftop = false;
     emit('recovery');
   }
 }

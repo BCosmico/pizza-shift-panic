@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
+import { createRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
 import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END } from '../src/stage.ts';
 
@@ -61,6 +61,56 @@ test('both routes deliver after lining up with the bay and the alley saves time'
   assert.ok(main.elapsed >= 20 && main.elapsed < 30);
   assert.ok(main.elapsed - alley.elapsed >= 1);
   assert.ok(alley.score > 500);
+});
+
+test('steering left after takeoff catches the rooftop and saves delivery time', (context) => {
+  const street = drive(false);
+  const run = createRun('run');
+  const roof = run.course.rooftop!;
+  const cues: Cue[] = [];
+  let roofHeight = 0;
+  for (let frame = 0; frame < 60 * LIMIT && run.phase === 'run'; frame++) {
+    const target = run.distance > 900 ? run.course.deliveryOffset
+      : run.distance >= roof.launch && run.distance < roof.end ? roof.offset : 0;
+    const score = run.score;
+    step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, (cue) => {
+      cues.push(cue);
+      if (cue === 'rooftop') assert.equal(run.score - score, Math.round(run.peakHeight * 45) + ROOFTOP_POINTS);
+    });
+    if (run.onRooftop) roofHeight = Math.max(roofHeight, riderHeight(run));
+  }
+  context.diagnostic(`Street ${street.elapsed.toFixed(2)} s, rooftop ${run.elapsed.toFixed(2)} s`);
+  assert.equal(roofHeight, roof.height);
+  assert.equal(cues.filter((cue) => cue === 'rooftop').length, 1);
+  assert.equal(run.onRooftop, false);
+  assert.equal(riderHeight(run), 0);
+  assert.equal(run.phase, 'delivery');
+  assert.ok(run.elapsed < street.elapsed);
+  assert.equal(makeCourse(1).rooftop, undefined);
+});
+
+test('the street passes under the rooftop and an early exit does not score a second landing', () => {
+  const run = createRun('run');
+  const roof = run.course.rooftop!;
+  run.distance = roof.start;
+  run.offset = roof.offset;
+  run.speed = TOP_SPEED;
+  advance(run, 0.6);
+  assert.equal(riderHeight(run), 0);
+  assert.equal(run.onRooftop, false);
+
+  run.distance = roof.start;
+  run.airHeight = roof.height + 0.1;
+  run.airVelocity = -8;
+  run.peakHeight = 9;
+  const cues: Cue[] = [];
+  step(run, idle, (cue) => cues.push(cue));
+  assert.equal(run.onRooftop, true);
+  advance(run, 1.05, { steer: 0.5 }, (cue) => cues.push(cue));
+  assert.equal(run.onRooftop, false);
+  assert.equal(riderHeight(run), 0);
+  assert.equal(run.jumps, 1);
+  assert.deepEqual(cues.filter((cue) => cue === 'land' || cue === 'rooftop'), ['rooftop']);
 });
 
 test('acceleration is automatic and steering is the only control', () => {

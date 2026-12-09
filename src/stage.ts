@@ -89,6 +89,20 @@ export const ramps = [
   { lip: 745, offset: 0.7, halfWidth: 2.45, length: 13, rise: 3.2, kick: 17 },
 ];
 
+const rooftop = {
+  launch: ramps[6].lip,
+  start: 780,
+  descent: 850,
+  end: 875,
+  offset: -5.2,
+  halfWidth: 1.65,
+  height: 4.4,
+};
+
+export function rooftopHeight(distance: number, roof: typeof rooftop) {
+  return roof.height * clamp((roof.end - distance) / (roof.end - roof.descent), 0, 1);
+}
+
 export function rampSurface(distance: number, offset: number, courseRamps = ramps) {
   const ramp = courseRamps.find(({ lip, halfWidth, length, offset: lane }) =>
     distance >= lip - length && distance < lip && Math.abs(offset - lane) <= halfWidth);
@@ -113,7 +127,7 @@ export function crossingProgress(hazard: Hazard, age: number) {
 
 export function makeCourse(section: number) {
   const deliveryOffset = section % 2 === 0 ? 4 : -4;
-  if (section === 0) return { section, center, elevation, hazards, ramps, pads, deliveryOffset };
+  if (section === 0) return { section, center, elevation, hazards, ramps, pads, deliveryOffset, rooftop };
 
   let seed = Math.imul(section, 0x9e3779b1);
   const random = () => {
