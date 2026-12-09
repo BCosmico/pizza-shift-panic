@@ -8,7 +8,7 @@ import type { Crash } from './game.ts';
 const GRAVITY = 26;
 export const WIPEOUT_DURATION = 0.9;
 
-function bounce(age: number, height: number, velocity: number) {
+export function bounceHeight(age: number, height: number, velocity: number) {
   for (let contact = 0; contact < 3; contact++) {
     const impactSpeed = Math.sqrt(velocity ** 2 + 2 * GRAVITY * height);
     const flight = (velocity + impactSpeed) / GRAVITY;
@@ -81,7 +81,7 @@ export function createWipeout(scene: Scene, material: (color: string) => Standar
     const riderTravel = (7 + crash.speed * 0.43) * age;
     const throwSide = crash.side * (2.1 + variant * 1.15);
     body.position.set(origin.x + center(crash.distance + riderTravel) + crash.offset + throwSide * age,
-      origin.y + elevation(crash.distance + riderTravel) + 0.67 + bounce(age, crash.height + 0.6, 6 + variant),
+      origin.y + elevation(crash.distance + riderTravel) + 0.67 + bounceHeight(age, crash.height + 0.6, 6 + variant),
       origin.z + crash.distance + riderTravel);
     body.rotation.set(age * (6.2 + variant * 2.4), age * 3 * crash.side, age * 5.2 * crash.side);
     body.scaling.setAll(Math.min(1, Math.max(0, (0.67 - age) * 7)));
@@ -96,7 +96,7 @@ export function createWipeout(scene: Scene, material: (color: string) => Standar
       const spread = age * (fountain ? 2 : 3 + index % 5 * 1.35);
       const distance = crash.distance + age * (3 + crash.speed * 0.45) + Math.cos(angle) * spread;
       piece.position.set(origin.x + center(distance) + crash.offset + Math.sin(angle) * spread,
-        origin.y + elevation(distance) + 0.15 + bounce(age, crash.height + 0.65, (fountain ? 10 : 4) + index % 5 * 1.9),
+        origin.y + elevation(distance) + 0.15 + bounceHeight(age, crash.height + 0.65, (fountain ? 10 : 4) + index % 5 * 1.9),
         origin.z + distance);
       piece.rotation.set(age * (4 + index), angle + age * 5, age * (index % 3 ? 9 : -12));
       piece.scaling.setAll(Math.min(1, (WIPEOUT_DURATION - age) * 9));

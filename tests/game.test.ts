@@ -108,6 +108,26 @@ test('a scrape slows the bike without taking away steering', () => {
   assert.equal(createRun().crash, undefined);
 });
 
+test('a taxi launches away once on contact and stays put when cleared by a jump', () => {
+  const index = hazards.findIndex((hazard) => hazard.kind === 'taxi');
+  const taxi = hazards[index];
+  const ground = createRun('run');
+  ground.distance = taxi.distance - 1;
+  ground.offset = taxi.offset - 0.4;
+  ground.speed = TOP_SPEED;
+  const airborne = { ...createRun('run'), distance: ground.distance, offset: ground.offset,
+    speed: ground.speed, airHeight: 4 };
+  const cues: Cue[] = [];
+  step(ground, throttle, (cue) => cues.push(cue));
+  const impact = ground.struckTraffic.get(index);
+  assert.deepEqual(impact, { offset: taxi.offset, side: 1, speed: TOP_SPEED, time: ground.totalTime });
+  advance(ground, 0.2, throttle, (cue) => cues.push(cue));
+  assert.deepEqual(cues.filter((cue) => cue === 'traffic'), ['traffic']);
+  assert.equal(ground.struckTraffic.get(index), impact);
+  step(airborne, throttle, silence);
+  assert.equal(airborne.struckTraffic.size, 0);
+});
+
 test('crossing cues precede motion and reset between attempts', () => {
   const run = createRun('run');
   const crossing = hazards.findIndex((hazard) => hazard.crossing);

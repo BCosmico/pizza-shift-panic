@@ -43,7 +43,7 @@ const timeBonus = element('time-bonus');
 const deliveryTotal = element('delivery-total');
 
 const messages: Record<Cue, string> = {
-  go: 'GO!', hit: 'WIPEOUT!', warning: 'CROSS TRAFFIC!', pad: 'HOT STRIP!',
+  go: 'GO!', hit: 'WIPEOUT!', traffic: 'TRAFFIC FLIP!', warning: 'CROSS TRAFFIC!', pad: 'HOT STRIP!',
   near: 'CLOSE CALL +150', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
   smash: 'CRATE SMASH +110', deliver: 'PIZZA!', timeout: '',
   recovery: 'MISSED IT! −4 SEC',

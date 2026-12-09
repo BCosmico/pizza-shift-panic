@@ -1,7 +1,7 @@
 import type { Cue, Run } from './game.ts';
 
 const notes: Record<Cue, readonly number[]> = {
-  go: [392, 523, 784], hit: [118, 63, 238, 520, 315], warning: [340, 295],
+  go: [392, 523, 784], hit: [118, 63, 238, 520, 315], traffic: [91, 52, 310, 610, 415], warning: [340, 295],
   pad: [300, 450, 600], near: [622, 880], boost: [185, 294, 440],
   launch: [220, 330, 490], land: [110, 329, 523, 784], smash: [175, 95, 55],
   deliver: [392, 523, 659, 784, 1047], timeout: [392, 330, 220],
@@ -56,7 +56,7 @@ export function createAudio() {
     notes[cue].forEach((frequency, index) => {
       const tone = audio.createOscillator();
       const envelope = audio.createGain();
-      tone.type = cue === 'hit' || cue === 'warning' ? 'square' : 'triangle';
+      tone.type = cue === 'hit' || cue === 'traffic' || cue === 'warning' ? 'square' : 'triangle';
       tone.frequency.value = frequency;
       const start = audio.currentTime + index * noteLength;
       envelope.gain.setValueAtTime(0.001, start);

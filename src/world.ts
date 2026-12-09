@@ -15,7 +15,7 @@ import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_START, hazardOffset, mak
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { DELIVERY_CUT } from './game.ts';
-import { createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
+import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 
 type Width = number | ((distance: number) => number);
 const offsetAt = (value: Width, distance: number) => typeof value === 'number' ? value : value(distance);
@@ -255,6 +255,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     const node = new TransformNode(hazard.kind, scene);
     node.parent = root;
     node.position.set(center(hazard.distance) + hazard.offset, elevation(hazard.distance), hazard.distance);
+    if (hazard.crossing) node.rotation.y = Math.sign(hazard.crossing) * Math.PI / 2;
     if (hazard.kind === 'crates') {
       for (const side of [-1, 1]) {
         const x = side * hazard.width * 0.48;
@@ -278,7 +279,6 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         box('#1b1a2c', 0.45, 0.63, 0.73, side * hazard.width * 0.85, 0.37, hazard.length * 0.55, node);
         box('#f96769', 0.25, 0.25, 0.13, side * hazard.width * 0.75, 0.88, -hazard.length * 0.97, node);
       }
-      if (hazard.crossing) node.rotation.y = Math.sign(hazard.crossing) * Math.PI / 2;
     }
     return node;
   });
@@ -299,6 +299,22 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     update(run, distance) {
       hazardNodes.forEach((node, index) => {
         const hazard = hazards[index];
+        const yaw = hazard.crossing ? Math.sign(hazard.crossing) * Math.PI / 2 : 0;
+        const impact = run.struckTraffic.get(index);
+        if (impact) {
+          const age = run.totalTime - impact.time;
+          node.setEnabled(age < 1.2);
+          if (age >= 1.2) return;
+          const weight = hazard.kind === 'van' ? 0.8 : 1;
+          const distance = hazard.distance + age * (3 + impact.speed * 0.27);
+          const lift = bounceHeight(age, 0, (8 + impact.speed * 0.21) * weight);
+          node.rotation.set(age * 5.2 * weight, yaw + impact.side * age * 4.8, impact.side * age * 6.4 * weight);
+          node.position.set(center(distance) + impact.offset + impact.side * age * (9 + impact.speed * 0.25),
+            elevation(distance) + lift + Math.min(age * 4, 1) * 0.8, distance);
+          return;
+        }
+        node.rotation.set(0, yaw, 0);
+        node.setEnabled(true);
         node.position.set(center(hazard.distance) + hazardOffset(hazard, run.hazardAges[index]),
           elevation(hazard.distance), hazard.distance);
         if (hazard.kind === 'crates') {

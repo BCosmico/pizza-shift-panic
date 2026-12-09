@@ -22,7 +22,7 @@ export function deliveryTally(run: Run) {
   };
 }
 export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
-export type Cue = 'go' | 'hit' | 'warning' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
+export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
   | 'smash' | 'deliver' | 'timeout' | 'recovery';
 
 export interface Input {
@@ -38,6 +38,13 @@ export interface Crash {
   height: number;
   speed: number;
   side: number;
+  time: number;
+}
+
+interface TrafficImpact {
+  offset: number;
+  side: number;
+  speed: number;
   time: number;
 }
 
@@ -77,6 +84,7 @@ export interface Run {
   hazardGaps: number[];
   passedHazards: Set<number>;
   smashedHazards: Set<number>;
+  struckTraffic: Map<number, TrafficImpact>;
   usedPads: Set<number>;
 }
 
@@ -88,12 +96,16 @@ export function createRun(phase: Phase = 'menu'): Run {
     charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, peakHeight: 0,
     bestJump: 0, jumps: 0, score: 0, hits: 0, closeCalls: 0, alley: false, drift: false,
     impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
-    hazardGaps: course.hazards.map(() => Infinity), passedHazards: new Set(), smashedHazards: new Set(), usedPads: new Set(),
+    hazardGaps: course.hazards.map(() => Infinity), passedHazards: new Set(), smashedHazards: new Set(),
+    struckTraffic: new Map(), usedPads: new Set(),
   };
 }
 
-function hit(run: Run, direction: number, emit: (cue: Cue) => void) {
-  if (run.impact > 0) return;
+function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' = 'hit') {
+  if (run.impact > 0) {
+    if (cue === 'traffic') emit(cue);
+    return;
+  }
   run.crash = {
     section: run.section, distance: run.distance, offset: run.offset, height: run.airHeight,
     speed: run.speed, side: Math.sign(direction || -run.lateral || 1), time: run.totalTime,
@@ -103,7 +115,7 @@ function hit(run: Run, direction: number, emit: (cue: Cue) => void) {
   run.boost = 0;
   run.hits++;
   run.score = Math.max(0, run.score - 75);
-  emit('hit');
+  emit(cue);
 }
 
 function startBoost(run: Run, speed: number, duration: number) {
@@ -223,7 +235,8 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     if (run.passedHazards.has(index)) return;
     const halfWidth = hazard.crossing ? hazard.length : hazard.width;
     const halfDepth = hazard.crossing ? hazard.width : hazard.length;
-    const clearance = Math.abs(run.offset - hazardOffset(hazard, run.hazardAges[index])) - halfWidth;
+    const offset = hazardOffset(hazard, run.hazardAges[index]);
+    const clearance = Math.abs(run.offset - offset) - halfWidth;
     if (Math.abs(gap) <= halfDepth + 0.75) {
       if (run.airHeight > (hazard.kind === 'van' ? 2.6 : 1.9)) return;
       run.hazardGaps[index] = Math.min(run.hazardGaps[index], clearance);
@@ -236,7 +249,14 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
           run.score += 110;
           emit('smash');
         } else {
-          hit(run, run.offset - hazardOffset(hazard, run.hazardAges[index]), emit);
+          const traffic = hazard.kind === 'taxi' || hazard.kind === 'van';
+          if (traffic) {
+            run.struckTraffic.set(index, {
+              offset, side: Math.sign(offset - run.offset || hazard.crossing || offset || 1),
+              speed: run.speed, time: run.totalTime,
+            });
+          }
+          hit(run, run.offset - offset, emit, traffic ? 'traffic' : 'hit');
         }
       }
     } else if (gap < -halfDepth - 0.75) {
@@ -273,6 +293,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.hazardGaps = run.course.hazards.map(() => Infinity);
     run.passedHazards.clear();
     run.smashedHazards.clear();
+    run.struckTraffic.clear();
     run.usedPads.clear();
   } else if (!continuing && run.elapsed >= LIMIT) {
     run.phase = 'timeout';
