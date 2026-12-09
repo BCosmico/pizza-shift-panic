@@ -57,13 +57,17 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
+  const speedLines = page.locator('.speed-lines');
+  await expect(speedLines).toBeHidden();
   await page.getByRole('button', { name: 'Start delivery' }).click();
   await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/, { timeout: 14_000 });
   await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
+  await expect(speedLines).toBeVisible();
   const reach = (distance: number) => page.waitForFunction((meters) =>
     Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance);
   await reach(905);
+  await expect(speedLines).toBeHidden();
   await expect(page.locator('#route')).toHaveText('DELIVERY BAY →');
   await page.keyboard.down('ArrowRight');
   await reach(920);
