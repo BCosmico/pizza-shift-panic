@@ -560,7 +560,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     shadow.setEnabled(run.airHeight > 0.7);
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
     rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72);
-    rider.rotation.z = -run.lateral * (run.drift ? 0.065 : 0.044) - run.skid * 0.22;
+    rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22;
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1)) / 2);
     rider.rotation.x = run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0);

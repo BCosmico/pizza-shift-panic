@@ -130,9 +130,7 @@ function boot() {
   const touchPressed = (action: string) => touchButtons.some(
     (button) => button.dataset.drive === action && button.dataset.held !== undefined,
   );
-  const acceptedKeys = new Set([
-    'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'KeyR',
-  ]);
+  const acceptedKeys = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'KeyR']);
   let run = createRun();
   let shownPhase: Phase = 'menu';
   let cueText = '';
@@ -233,11 +231,7 @@ function boot() {
     const axis = pad?.axes[0] ?? 0;
     const steer = Number(held.has('KeyD') || held.has('ArrowRight') || pressed(15) || touchPressed('right'))
       - Number(held.has('KeyA') || held.has('ArrowLeft') || pressed(14) || touchPressed('left'));
-    return {
-      throttle: Math.max(Number(touchMode.matches || held.has('KeyW') || held.has('ArrowUp')), pad?.buttons[7]?.value ?? 0),
-      brake: Math.max(Number(held.has('KeyS') || held.has('ArrowDown')), pad?.buttons[6]?.value ?? 0),
-      steer: steer || (Math.abs(axis) > 0.16 ? axis : 0),
-    };
+    return { steer: steer || (Math.abs(axis) > 0.16 ? axis : 0) };
   }
 
   function renderHud() {
@@ -268,7 +262,7 @@ function boot() {
       : run.distance > 885 ? bayHint
         : run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
           : run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'
-            : run.drift ? 'SLIDE · BOOST CHARGING' : steepDrop ? 'STEEP DESCENT ↓' : '';
+            : steepDrop ? 'STEEP DESCENT ↓' : '';
     setText(route, hint);
     const banner = run.phase === 'delivery' ? 'PIZZA!'
       : run.phase === 'countdown' ? String(Math.ceil(run.countdown))

@@ -1,7 +1,7 @@
 # First playable checklist
 
 - [x] Build the browser game with Babylon.js, TypeScript, Vite, WebGL 2, and locally bundled fonts.
-- [x] Implement the fixed-step scooter controller, drift and boost, collision response, keyboard and standard gamepad mapping, and chase camera.
+- [x] Implement the fixed-step scooter controller, boost, collision response, steering-only keyboard, gamepad, and touch input, and chase camera.
 - [x] Build Market Mile with a main street, faster market alley, scripted traffic, boost strips, and a golden delivery zone.
 - [x] Add seven ramps, jump clearance, height-based landing boosts, breakable crates, and tighter traffic spacing.
 - [x] Implement delivery, timeouts, overshoot recovery, medals, and one-input restart.
