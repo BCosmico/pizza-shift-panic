@@ -69,7 +69,7 @@ kbd + kbd { margin-left: 2px; }
 .touch-caption { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11px; }
 #hud { pointer-events: none; position: absolute; inset: 0; text-shadow: 2px 2px #1c1323; }
 .hud-top, .hud-bottom { position: absolute; left: 3%; right: 3%; display: flex; justify-content: space-between; }
-.hud-top { top: 4%; }
+.hud-top { top: 4%; display: grid; grid-template-columns: 1fr minmax(0, 3fr) 1fr; gap: 6px; align-items: start; }
 .hud-bottom { bottom: 4%; align-items: end; }
 .readout { display: grid; line-height: .9; }
 .readout span, .gauges label { font-size: clamp(8px, 1.35vw, 13px); text-transform: uppercase; font-weight: 600; color: var(--cream); }
@@ -83,9 +83,10 @@ progress::-webkit-progress-value { background: var(--gold); }
 progress::-moz-progress-bar { background: var(--gold); }
 #boost::-webkit-progress-value { background: var(--mint); }
 #boost::-moz-progress-bar { background: var(--mint); }
-.route, .callout { position: absolute; left: 50%; width: max-content; max-width: 62%; text-align: center; transform: translateX(-50%); }
-.route { top: 5%; color: var(--mint); font: 800 clamp(12px, 2.8vw, 30px)/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
-.callout { top: 38%; color: var(--gold); font: italic 900 clamp(22px, 5.4vw, 70px)/.9 var(--display); text-transform: uppercase; text-shadow: 2px 3px #7f3347, 4px 5px #221626; }
+.hud-messages { display: grid; gap: 3px; text-align: center; }
+.hud-messages > :empty { display: none; }
+.route { color: var(--mint); font: 800 clamp(11px, 2vw, 24px)/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.callout { color: var(--gold); font: italic 900 clamp(17px, 3.2vw, 42px)/1 var(--display); text-transform: uppercase; text-shadow: 2px 2px #7f3347, 3px 4px #221626; }
 .results { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; margin: .5rem 0 1rem; }
 .results div { display: grid; gap: 2px; }
 .results dt { font-size: 11px; color: var(--muted); }
