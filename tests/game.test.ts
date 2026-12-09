@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, DELIVERY_CUT, deliveryTally, LIMIT, step, TOP_SPEED } from '../src/game.ts';
+import { createRun, DELIVERY_CUT, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, step, TOP_SPEED } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
 import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END } from '../src/stage.ts';
 
@@ -15,7 +15,8 @@ function advance(run: Run, seconds: number, input: Input = idle, emit = silence)
 function drive(alley: boolean) {
   const run = createRun('run');
   for (let frame = 0; frame < 60 * LIMIT + 2 && run.phase === 'run'; frame++) {
-    const target = alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : 0;
+    const target = run.distance > 900 ? run.course.deliveryOffset
+      : alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : 0;
     const steer = clamp((target - run.offset) * 1.4, -1, 1);
     step(run, { ...throttle, steer }, silence);
   }
@@ -34,7 +35,7 @@ test('countdown holds bike and timer, then starts the shift', () => {
   assert.deepEqual(cues, ['go']);
 });
 
-test('both routes deliver automatically and the alley saves time', (context) => {
+test('both routes deliver after lining up with the bay and the alley saves time', (context) => {
   const main = drive(false);
   const alley = drive(true);
   context.diagnostic(`Main ${main.elapsed.toFixed(2)} s (${main.hits} hits), alley ${alley.elapsed.toFixed(2)} s (${alley.hits} hits)`);
@@ -78,6 +79,7 @@ test('entering the gold zone triggers one automatic stop and delivery', () => {
   const cues: Cue[] = [];
   const emit = (cue: Cue) => cues.push(cue);
   run.distance = DELIVERY_START + 1;
+  run.offset = run.course.deliveryOffset;
   run.speed = TOP_SPEED;
   run.elapsed = 27;
   step(run, throttle, emit);
@@ -185,17 +187,28 @@ test('close calls trigger charged boost automatically and manual braking cancels
   assert.equal(run.boost, 0);
 });
 
-test('high-speed overshoot goes back to the approach with a time penalty', () => {
+test('riding straight down the middle misses the bay and costs time', () => {
   const run = createRun('run');
   run.distance = DELIVERY_START;
-  run.offset = 7.1;
   run.speed = TOP_SPEED;
-  advance(run, 0.65, throttle);
+  advance(run, 0.35, throttle);
   assert.equal(run.phase, 'run');
   assert.ok(run.distance < DELIVERY_END);
-  advance(run, 0.6, throttle);
+  advance(run, 0.55, throttle);
   assert.ok(run.distance >= 900 && run.distance < 905);
-  assert.ok(run.elapsed > 5.2);
+  assert.ok(run.elapsed >= MISSED_DELIVERY_PENALTY + 0.9 - STEP);
+  assert.equal(run.deliveries, 0);
+  assert.ok(makeCourse(1).deliveryOffset < 0);
+});
+
+test('repeated missed bays can end the shift', () => {
+  const run = createRun('run');
+  run.distance = DELIVERY_START - 1;
+  run.speed = TOP_SPEED;
+  run.elapsed = LIMIT - 15;
+  advance(run, 16, throttle);
+  assert.equal(run.phase, 'timeout');
+  assert.equal(run.deliveries, 0);
 });
 
 test('ramps launch once and higher jumps give faster and longer automatic landing boosts', () => {

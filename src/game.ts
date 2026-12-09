@@ -1,5 +1,5 @@
 import {
-  clamp, DELIVERY_END, DELIVERY_START, hazardOffset, inAlley, makeCourse, roadWidth, STEP, TRACK_END,
+  clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, roadWidth, STEP, TRACK_END,
 } from './stage.ts';
 import type { Course } from './stage.ts';
 
@@ -8,6 +8,7 @@ export const TOP_SPEED = 32;
 export const PAD_SPEED = 44;
 export const BRAKE_POWER = 63;
 export const DELIVERY_CUT = 5;
+export const MISSED_DELIVERY_PENALTY = 6;
 const DELIVERY_POINTS = 500;
 const POINTS_PER_SECOND = 25;
 
@@ -282,7 +283,8 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   });
 
   if (run.distance >= 800) run.checkpoint = 900;
-  const atCustomer = run.distance >= DELIVERY_START && run.distance <= DELIVERY_END && Math.abs(run.offset) <= 6.8;
+  const atCustomer = run.distance >= DELIVERY_START && run.distance <= DELIVERY_END
+    && Math.abs(run.offset - run.course.deliveryOffset) <= DELIVERY_HALF_WIDTH;
   if (continuing && run.distance >= TRACK_END) {
     run.distance -= TRACK_END;
     run.section++;
@@ -307,7 +309,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.score += DELIVERY_POINTS + Math.max(0, Math.floor(LIMIT - run.elapsed)) * POINTS_PER_SECOND;
     emit('deliver');
   } else if (!continuing && run.distance > DELIVERY_END + 12) {
-    run.elapsed = Math.min(LIMIT, run.elapsed + 4);
+    run.elapsed = Math.min(LIMIT, run.elapsed + MISSED_DELIVERY_PENALTY);
     run.distance = run.checkpoint;
     run.offset = 0;
     run.speed = 7;

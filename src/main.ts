@@ -4,9 +4,9 @@ import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-600.css';
 import './style.css';
 import { createAudio } from './audio.ts';
-import { createRun, deliveryTally, LIMIT, step } from './game.ts';
+import { createRun, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, step } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
-import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
+import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 
 function element<T extends HTMLElement>(id: string) {
@@ -46,7 +46,7 @@ const messages: Record<Cue, string> = {
   go: 'GO!', hit: 'WIPEOUT!', traffic: 'TRAFFIC FLIP!', warning: 'CROSS TRAFFIC!', crosswalk: 'CROSSWALK!', pad: 'HOT STRIP!',
   near: 'CLOSE CALL +150', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
   smash: 'CRATE SMASH +110', deliver: 'PIZZA!', timeout: '',
-  recovery: 'MISSED IT! −4 SEC',
+  recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
 
 function setText(node: HTMLElement, value: string) {
@@ -259,10 +259,13 @@ function boot() {
     progress.value = Math.min(DELIVERY_START, run.distance);
     boost.value = run.charge;
     const steepDrop = run.course.elevation(run.distance + 18) < run.course.elevation(run.distance) - 6;
+    const bayDifference = run.course.deliveryOffset - run.offset;
+    const bayHint = Math.abs(bayDifference) <= DELIVERY_HALF_WIDTH
+      ? 'LINED UP · STAY STRAIGHT' : bayDifference > 0 ? 'DELIVERY BAY →' : '← DELIVERY BAY';
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
       : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
       : run.distance > DELIVERY_END ? 'OVERSHOT · ROLL ON TO RETRY'
-      : run.distance > 892 ? 'AIM FOR THE GOLD ZONE'
+      : run.distance > 885 ? bayHint
         : run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
           : run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'
             : run.drift ? 'SLIDE · BOOST CHARGING' : steepDrop ? 'STEEP DESCENT ↓' : '';

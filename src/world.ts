@@ -11,7 +11,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
-import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_START, hazardOffset, makeCourse, rampSurface, roadWidth, TRACK_END } from './stage.ts';
+import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse, rampSurface, roadWidth, TRACK_END } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { DELIVERY_CUT } from './game.ts';
@@ -96,14 +96,22 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   }
   strip('alley', ALLEY_START, ALLEY_END, 8.25, roadWidth, '#25585b', 0.017);
   strip('alley edge', ALLEY_START, ALLEY_END, 8.07, 8.28, '#8ee2bb', 0.026);
-  strip('delivery box', DELIVERY_START, DELIVERY_END, -6.8, 6.8, '#744c29', 0.017);
+  const bay = course.deliveryOffset;
+  const baySide = Math.sign(bay);
+  strip('delivery box', DELIVERY_START, DELIVERY_END, bay - DELIVERY_HALF_WIDTH, bay + DELIVERY_HALF_WIDTH, '#946029', 0.017);
   for (const side of [-1, 1]) {
-    strip('delivery rail', DELIVERY_START, DELIVERY_END, side * 6.55 - 0.16, side * 6.55 + 0.16, '#ffd04a', 0.045);
+    const edge = bay + side * DELIVERY_HALF_WIDTH;
+    strip('delivery rail', DELIVERY_START, DELIVERY_END, edge - 0.12, edge + 0.12, '#ffd04a', 0.045);
+    for (let s = DELIVERY_START - 30; s < DELIVERY_START; s += 6) {
+      strip('delivery guide', s, s + 2.4, edge - 0.10, edge + 0.10, '#ffd04a', 0.045);
+    }
+  }
+  for (const s of [DELIVERY_START, DELIVERY_END - 0.3]) {
+    strip('delivery line', s, s + 0.3, bay - DELIVERY_HALF_WIDTH, bay + DELIVERY_HALF_WIDTH, '#ffd04a', 0.045);
   }
   yield;
   for (let s = course.section === 0 ? -18 : 26; s < TRACK_END - 22; s += 11) {
-    const color = s >= DELIVERY_START && s < DELIVERY_END ? '#ffd04a' : '#b59684';
-    strip('lane mark', s, s + 3.4, -0.07, 0.07, color, 0.029);
+    strip('lane mark', s, s + 3.4, -0.07, 0.07, '#b59684', 0.029);
     if (s < DELIVERY_START) {
       strip('road seam', s + 5, s + 8.5, (s) => Math.sin(s * 0.05) * 2.5,
         (s) => Math.sin(s * 0.05) * 2.5 + 0.09, '#3c3a4e', 0.012);
@@ -179,7 +187,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       const z = s + random() * 2;
       const y = elevation(z);
       const gap = hazards.some((hazard) => hazard.crossing && Math.abs(hazard.distance - z) < 10);
-      if (gap || (sign === 1 && Math.abs(z - DELIVERY_START) < 14)) continue;
+      if (gap || (sign === baySide && Math.abs(z - DELIVERY_START) < 14)) continue;
       const depth = 6 + random() * 2;
       const width = 5 + random() * 5;
       const height = 4 + random() * 15;
@@ -215,6 +223,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   const glyphs: Record<string, readonly string[]> = {
     A: ['01110', '10001', '11111', '10001', '10001'],
     B: ['11110', '10001', '11110', '10001', '11110'],
+    D: ['1110', '1001', '1001', '1001', '1110'],
     E: ['11111', '10000', '11110', '10000', '11111'],
     F: ['11111', '10000', '11110', '10000', '10000'],
     I: ['111', '010', '010', '010', '111'],
@@ -223,9 +232,11 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     P: ['11110', '10001', '11110', '10000', '10000'],
     R: ['11110', '10001', '11110', '10010', '10001'],
     T: ['11111', '00100', '00100', '00100', '00100'],
+    V: ['10001', '10001', '10001', '01010', '00100'],
     Y: ['10001', '01010', '00100', '00100', '00100'],
     Z: ['11111', '00010', '00100', '01000', '11111'],
     '>': ['100', '010', '001', '010', '100'],
+    '<': ['001', '010', '100', '010', '001'],
     ' ': ['00', '00', '00', '00', '00'],
   };
 
@@ -249,11 +260,11 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   }
   if (course.section === 0) arch(9, '#f76c6f', 7.75, 'PIZZA');
   arch(336, '#69e6af', 9.9, 'ALLEY >');
-  arch(DELIVERY_START, '#ffcb57', 7.75, 'BRAKE');
-  const shop = center(DELIVERY_START) + 12;
+  arch(DELIVERY_START, '#ffcb57', 7.75, baySide > 0 ? 'DELIVERY >' : '< DELIVERY');
+  const shop = center(DELIVERY_START) + 12 * baySide;
   const shopY = elevation(DELIVERY_START);
   box('#9e434d', 7, 5.7, 8, shop, shopY + 2.7, DELIVERY_START + 3);
-  box('#ffb95c', 0.16, 2.7, 4.7, shop - 3.54, shopY + 2.45, DELIVERY_START + 3);
+  box('#ffb95c', 0.16, 2.7, 4.7, shop - 3.54 * baySide, shopY + 2.45, DELIVERY_START + 3);
   const pizza = CreateCylinder('pizza beacon', { diameter: 4.7, height: 0.42, tessellation: 3 }, scene);
   pizza.position.set(shop, shopY + 8.4, DELIVERY_START + 3);
   pizza.rotation.set(Math.PI / 2, 0, Math.PI);

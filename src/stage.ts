@@ -1,5 +1,6 @@
 export const DELIVERY_START = 940;
-export const DELIVERY_END = 966;
+export const DELIVERY_END = 954;
+export const DELIVERY_HALF_WIDTH = 1.35;
 export const TRACK_END = 1000;
 export const STEP = 1 / 60;
 export const ALLEY_START = 357;
@@ -111,7 +112,8 @@ export function crossingProgress(hazard: Hazard, age: number) {
 }
 
 export function makeCourse(section: number) {
-  if (section === 0) return { section, center, elevation, hazards, ramps, pads };
+  const deliveryOffset = section % 2 === 0 ? 4 : -4;
+  if (section === 0) return { section, center, elevation, hazards, ramps, pads, deliveryOffset };
 
   let seed = Math.imul(section, 0x9e3779b1);
   const random = () => {
@@ -128,6 +130,7 @@ export function makeCourse(section: number) {
   };
   return {
     section,
+    deliveryOffset,
     center: (distance: number) => bends[0] * smooth(70, 180, distance)
       + bends[1] * smooth(225, 390, distance) + bends[2] * smooth(460, 615, distance)
       + bends[3] * smooth(668, 805, distance) + 30 * smooth(859, 950, distance),

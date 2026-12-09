@@ -2,7 +2,7 @@
 
 *Working title · 90s-style 3D arcade delivery game*
 
-You’re on the dinner shift at a corner pizzeria when the neighborhood’s night market spills into the street. Thread a delivery scooter through traffic, duck down a service alley, and brake into the gold zone before the clock runs out. Each delivery sends you into another generated street with a fresh clock.
+You’re on the dinner shift at a corner pizzeria when the neighborhood’s night market spills into the street. Thread a delivery scooter through traffic, duck down a service alley, and line up with the gold delivery bay before the clock runs out. Each delivery sends you into another generated street with a fresh clock.
 
 ## Play locally
 
@@ -54,10 +54,10 @@ Start outside the shop and launch off the first ramp into a hill climb. Drop int
 
 1. Launch from a short countdown and hit the center ramp. Watch the air-height readout and feel the boost on touchdown.
 2. Read the crossing van and choose a route at the market. The alley trades braking room for a taller jump and a faster exit.
-3. Enter the gold zone to brake automatically and trigger the five-second **PIZZA!** camera move. The score tally adds 500 delivery points and 25 points per whole second left. If you miss the zone, roll on to reset to the approach.
+3. Steer between the gold lines into the delivery bay. It alternates sides on successive stretches. The scooter brakes automatically in the bay and the score tally adds 500 delivery points plus 25 points per whole second left.
 4. Ride through the connector into the next generated stretch. The route bends, traffic, ramps, and boost strips change with each delivery. Your score carries over, and the shift keeps going until you run out of time.
 
-Crashes scrub speed and send the rider, wheels, and pizza flying. The scooter snaps back together quickly, and you can keep steering through the wipeout. After overshooting the delivery zone, keep rolling to return to the approach with a four-second penalty.
+Crashes scrub speed and send the rider, wheels, and pizza flying. The scooter snaps back together quickly, and you can keep steering through the wipeout. Missing the bay costs six seconds and sends you back to the approach.
 
 ## Controls and presentation
 

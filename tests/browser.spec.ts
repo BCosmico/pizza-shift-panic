@@ -65,6 +65,14 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/, { timeout: 14_000 });
   await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
+  const reach = (distance: number) => page.waitForFunction((meters) =>
+    Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance);
+  await expect(page.locator('#callout')).toHaveText('MISSED IT! −6 SEC', { timeout: 90_000 });
+  await expect(page.locator('#route')).toHaveText('DELIVERY BAY →');
+  await reach(908);
+  await page.keyboard.down('ArrowRight');
+  await reach(916);
+  await page.keyboard.up('ArrowRight');
   await expect(page.locator('#callout')).toHaveText('PIZZA!', { timeout: 90_000 });
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery');
   await expect(page.locator('#time-bonus-label')).toHaveText(/Time bonus · \d+s × 25/);
