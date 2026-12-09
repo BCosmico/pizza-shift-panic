@@ -1,0 +1,24 @@
+# Pizza Panic Shift
+
+Single-player browser arcade game. The scooter drives automatically and the player steers. Market Mile is the authored first course. Each delivery leads into a deterministic generated course with a fresh 47-second clock and a running score. The narrow gold bay alternates sides. Lining up triggers automatic braking, while missing it costs time and resets the approach.
+
+## Where to start
+
+| Change | Entry point |
+| --- | --- |
+| Handling, jump and landing boost, collisions, scoring, delivery and retry | [src/game.ts](src/game.ts) owns the mutable `Run` and the browser-independent `createRun` / `step` API. |
+| Road profile, alley, ramps, hazards, boost strips, delivery bay | [src/stage.ts](src/stage.ts) defines the first course and `makeCourse(section)`. Both simulation and rendering consume this data. |
+| Keyboard, gamepad, touch, HUD, phase screens, frame loop | [src/main.ts](src/main.ts) feeds steering into the fixed 60 Hz simulation and interpolates for rendering. HUD markup and styles live in [index.html](index.html) and [src/style.css](src/style.css). |
+| Camera, scooter, scenery, course streaming, crash visuals | [src/world.ts](src/world.ts) builds and draws Babylon.js geometry. [src/wipeout.ts](src/wipeout.ts) animates the crash pieces. |
+| Sound effects and engine audio | [src/audio.ts](src/audio.ts) synthesizes sound from simulation cues. For new cues, also check the HUD message map in `main.ts`. |
+
+Simulation uses distance along the course and lateral offset from the road center. Keep visible ramps, hazards, and bay markings aligned with the course data used for collisions. When editing course generation, check both section 0 and a later section, including the flat connector where the renderer joins stretches.
+
+## Fast verification
+
+- Use Node.js 24 as in CI. Install dependencies with `npm ci`.
+- Start with `npm test` for gameplay changes. It runs TypeScript directly with Node, needs no browser, and prints both route timings. The `advance` and `drive` helpers in [tests/game.test.ts](tests/game.test.ts) show how to step a run or complete a route.
+- Run `npm run build` for type checking and the production bundle. GitHub Pages serves `dist/` under a repo subpath, so Vite uses relative asset URLs.
+- For rendering, HUD, or input changes, use `npm run test:e2e`. Playwright builds and serves the production game on port 4173. Install Chromium and Firefox first with `npx playwright install chromium firefox` if needed. The complete delivery and course transition test runs in Chromium.
+
+[README.md](README.md) covers controls and the intended feel. [TASKS.md](TASKS.md) tracks playtesting, and [TECH_STACK.md](TECH_STACK.md) records the prototype design.
