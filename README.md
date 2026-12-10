@@ -40,6 +40,12 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
+## Releases
+
+**v0.2.0** adds day and night courses. The sky, fog, and lighting fade through twilight during the delivery tally.
+
+While the game is at `0.x`, minor releases add player-facing features and patch releases cover fixes and polish. See [AGENTS.md](AGENTS.md#versioning) for the release steps.
+
 ## What makes a run work
 
 - **A bike you want to ride twice.** Quick turn-in and speed-sensitive steering give every corner a rhythm. The chase camera looks ahead into turns and steadies quickly after bumps.

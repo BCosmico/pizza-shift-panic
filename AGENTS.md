@@ -14,6 +14,12 @@ Single-player browser arcade game. The scooter drives automatically and the play
 
 Simulation uses distance along the course and lateral offset from the road center. Keep visible ramps, hazards, and bay markings aligned with the course data used for collisions. When editing course generation, check both section 0 and a later section, including the flat connector where the renderer joins stretches.
 
+## Versioning
+
+When preparing a release, review the changes since the last version tag. While the game is at `0.x`, use a minor bump for new player-facing features and a patch bump for fixes and polish.
+
+Run `npm version <version> --no-git-tag-version` to update both package files. The game reads its displayed version from `package.json`. After verification, commit the bump, create an annotated `v<version>` tag on that commit, and push the commit and tag together.
+
 ## Fast verification
 
 - Use Node.js 24 as in CI. Install dependencies with `npm ci`.
