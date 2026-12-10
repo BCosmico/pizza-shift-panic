@@ -357,7 +357,11 @@ test('entering the gold zone triggers one automatic stop and delivery', () => {
   const first = deliveryTally(run);
   assert.equal(first.counted, 0);
   assert.equal(first.total, 500);
-  advance(run, 3.6, straight, emit);
+  advance(run, 2.4, straight, emit);
+  const middle = deliveryTally(run);
+  assert.ok(middle.counted > 0 && middle.counted < first.timePoints);
+  assert.equal(middle.total, first.total + middle.counted);
+  advance(run, 1.2, straight, emit);
   assert.equal(run.phase, 'delivery');
   const last = deliveryTally(run);
   assert.equal(last.counted, first.seconds * 25);

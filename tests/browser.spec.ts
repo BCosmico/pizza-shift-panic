@@ -98,11 +98,16 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#callout')).toHaveText('PIZZA!', { timeout: 10_000 });
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery');
   await expect(speedLines).toBeHidden();
-  await expect(page.locator('#time-bonus-label')).toHaveText(/Time bonus · \d+s × 25/);
-  const firstTotal = Number(await page.locator('#delivery-total').textContent());
-  await expect.poll(async () => Number(await page.locator('#delivery-total').textContent())).toBeGreaterThan(firstTotal);
-  await expect(page.locator('#time-bonus')).toHaveText(/^\+(\d+) \/ \1$/);
+  const bonusLabel = page.locator('#time-bonus-label');
+  await expect(bonusLabel).toHaveText(/^Time bonus · \d+s × 25$/);
+  const seconds = Number((await bonusLabel.textContent())?.match(/(\d+)s/)?.[1]);
+  const bonus = seconds * 25;
+  await expect(page.locator('#time-bonus')).toHaveText(`+${bonus} / ${bonus}`);
+  const deliveryTotal = page.locator('#delivery-total');
+  await expect(deliveryTotal).toHaveText(/^\d{5,}$/);
+  const finalTotal = await deliveryTotal.innerText();
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
+  await expect(page.locator('#score')).toHaveText(finalTotal);
   await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
     .toBeLessThan(150);
   let nextSky = 0;
