@@ -77,18 +77,27 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
   await expect(speedLines).toBeVisible();
-  await expect(page.locator('#route')).toHaveText('CATCH PIZZA →', { timeout: 40_000 });
-  await expect(page.locator('#route')).toHaveText('VAN RAMP · LONG LEFT · SHORT RIGHT', { timeout: 25_000 });
   const reach = (distance: number) => page.waitForFunction((meters) =>
     Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance);
+  await expect(page.locator('#route')).toHaveText('← PIZZA RAMP · JUMP RAMP →', { timeout: 40_000 });
+  await reach(478);
+  await page.keyboard.down('ArrowLeft');
+  await reach(490);
+  await page.keyboard.up('ArrowLeft');
+  await expect(page.locator('#route')).toHaveText('CATCH PIZZA →');
+  await page.keyboard.down('ArrowRight');
+  await reach(520);
+  await page.keyboard.up('ArrowRight');
+  await expect(page.locator('#route')).toHaveText('VAN RAMP · LONG LEFT · SHORT RIGHT', { timeout: 25_000 });
   await reach(905);
-  await expect(speedLines).toBeHidden();
   await expect(page.locator('#route')).toHaveText('DELIVERY BAY →');
   await page.keyboard.down('ArrowRight');
-  await reach(920);
+  await page.waitForFunction(() => document.querySelector('#route')?.textContent === 'LINED UP · STAY STRAIGHT',
+    null, { timeout: 2000 });
   await page.keyboard.up('ArrowRight');
-  await expect(page.locator('#callout')).toHaveText('PIZZA!', { timeout: 90_000 });
+  await expect(page.locator('#callout')).toHaveText('PIZZA!', { timeout: 10_000 });
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery');
+  await expect(speedLines).toBeHidden();
   await expect(page.locator('#time-bonus-label')).toHaveText(/Time bonus · \d+s × 25/);
   const firstTotal = Number(await page.locator('#delivery-total').textContent());
   await expect.poll(async () => Number(await page.locator('#delivery-total').textContent())).toBeGreaterThan(firstTotal);

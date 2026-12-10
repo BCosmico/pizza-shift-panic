@@ -105,14 +105,36 @@ test('the street passes under the rooftop and an early exit does not score a sec
   const cues: Cue[] = [];
   step(run, idle, (cue) => cues.push(cue));
   assert.equal(run.onRooftop, true);
-  advance(run, 1.05, { steer: 0.5 }, (cue) => cues.push(cue));
+  advance(run, 1.25, { steer: 0.5 }, (cue) => cues.push(cue));
   assert.equal(run.onRooftop, false);
   assert.equal(riderHeight(run), 0);
   assert.equal(run.jumps, 1);
   assert.deepEqual(cues.filter((cue) => cue === 'land' || cue === 'rooftop'), ['rooftop']);
 });
 
-for (const section of [0, 1, 2]) {
+for (const section of [0, 1, 2, 3]) {
+  test(`the alley jump leaves room to line up the pizza toss on delivery ${section + 1}`, () => {
+    for (const speed of [TOP_SPEED, 48, 56]) {
+      const run = createRun('run');
+      run.course = makeCourse(section);
+      run.section = run.deliveries = section;
+      const alleyRamp = run.course.ramps.find(({ offset }) => offset > 8)!;
+      const pizza = run.course.rampForks[1].find((ramp) => ramp.tossesPizza)!;
+      run.distance = alleyRamp.lip - alleyRamp.length;
+      run.offset = alleyRamp.offset;
+      run.speed = speed;
+      run.boost = speed > TOP_SPEED ? 2 : 0;
+      run.boostSpeed = speed;
+      for (let frame = 0; frame < 300 && run.distance < pizza.lip; frame++) {
+        const target = run.distance >= alleyRamp.lip ? pizza.offset : alleyRamp.offset;
+        step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, silence);
+      }
+      assert.equal(run.jumps, 1);
+      assert.ok(run.loosePizza, `pizza ramp missed at approach speed ${speed}`);
+      assert.equal(run.hits, 0);
+    }
+  });
+
   test(`the rooftop boost feeds a higher second jump that can land in the delivery bay on delivery ${section + 1}`, () => {
     const run = createRun('run');
     run.course = makeCourse(section);
@@ -139,6 +161,22 @@ for (const section of [0, 1, 2]) {
     assert.ok(run.bestJump > firstPeak + 3);
     assert.equal(run.phase, 'delivery');
     assert.ok(run.distance >= DELIVERY_START && run.distance <= DELIVERY_END);
+  });
+
+  test(`a fully boosted rider lands before the rooftop ramp on delivery ${section + 1}`, () => {
+    const run = createRun('run');
+    run.course = makeCourse(section);
+    run.section = run.deliveries = section;
+    const roof = run.course.rooftop;
+    run.distance = roof.launch - 12;
+    run.speed = run.boostSpeed = 56;
+    run.boost = 2;
+    const cues: Cue[] = [];
+    for (let frame = 0; frame < 180 && run.distance < roof.ramp.lip; frame++) {
+      const target = run.distance >= roof.launch ? roof.offset : 0;
+      step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, (cue) => cues.push(cue));
+    }
+    assert.deepEqual(cues.filter((cue) => cue === 'rooftop' || cue === 'chain'), ['rooftop', 'chain']);
   });
 
   test(`the split van ramp can land between the moving vans or clear them both on delivery ${section + 1}`, () => {
@@ -179,18 +217,28 @@ for (const section of [0, 1, 2]) {
       const run = createRun('run');
       run.course = makeCourse(section);
       run.section = run.deliveries = section;
-      run.distance = run.course.jumps!.pizza - 0.3;
-      run.offset = Math.sign(run.course.deliveryOffset);
+      const ramp = run.course.rampForks[1].find((ramp) => ramp.tossesPizza)!;
+      run.distance = ramp.lip - 0.3;
+      run.offset = ramp.offset;
       run.speed = TOP_SPEED;
       const cues: Cue[] = [];
-      const emit = (cue: Cue) => cues.push(cue);
+      let catchScore = 0;
+      let scoreBeforeStep = run.score;
+      const emit = (cue: Cue) => {
+        cues.push(cue);
+        if (cue === 'catch') catchScore = run.score - scoreBeforeStep;
+      };
       step(run, idle, emit);
       assert.ok(run.loosePizza);
-      advance(run, 1.5, { steer: catchPizza ? 0.7 * Math.sign(run.course.deliveryOffset) : 0 }, emit);
+      for (let frame = 0; frame < 90 && run.jumps === 0; frame++) {
+        scoreBeforeStep = run.score;
+        step(run, { steer: catchPizza ? 0.7 * (run.loosePizza?.side ?? 0) : 0 }, emit);
+      }
       assert.equal(run.loosePizza, undefined);
       assert.equal(run.jumps, 1);
+      assert.equal(run.hits, 0);
       assert.equal(cues.filter((cue) => cue === 'catch').length, Number(catchPizza));
-      assert.equal(run.score, Math.round(run.peakHeight * 45) + (catchPizza ? PIZZA_CATCH_POINTS : 0));
+      assert.equal(catchScore, catchPizza ? PIZZA_CATCH_POINTS : 0);
     }
   });
 
@@ -238,11 +286,61 @@ test('hills vary across courses and leave a flat, matching connector', () => {
   assert.ok(first.elevation(170) - first.elevation(274) >= 35);
   assert.notEqual(first.elevation(450), next.elevation(450));
   assert.ok(roadWidth(145) > roadWidth(660));
-  for (const course of [first, next, makeCourse(2)]) {
+  for (const course of [first, next, makeCourse(2), makeCourse(3)]) {
     assert.equal(course.elevation(0), course.elevation(12));
     assert.equal(course.elevation(TRACK_END - 12), course.elevation(TRACK_END));
+    assert.equal(course.center(0), course.center(12));
+    assert.equal(course.center(TRACK_END - 12), course.center(TRACK_END));
   }
   assert.equal(roadWidth(0), roadWidth(TRACK_END));
+});
+
+test('generated courses repeat by delivery number and vary ramp count, approach, and road direction', () => {
+  const courses = [1, 2, 3].map(makeCourse);
+  assert.ok(new Set(courses.map((course) => course.ramps.length)).size > 1);
+  assert.equal(new Set(courses.map((course) => course.rampForks[1][0].lip)).size, 3);
+  assert.ok(courses[0].center(175) < 0 && courses[1].center(175) > 0);
+  for (const { section, ramps, hazards, pads, center, elevation } of courses) {
+    const same = makeCourse(section);
+    assert.deepEqual({ ramps, hazards, pads }, { ramps: same.ramps, hazards: same.hazards, pads: same.pads });
+    for (const distance of [0, 150, 500, TRACK_END]) {
+      assert.equal(center(distance), same.center(distance));
+      assert.equal(elevation(distance), same.elevation(distance));
+    }
+  }
+});
+
+test('each fork launches only the chosen lane and pizza assignments vary by delivery', () => {
+  const marketPizzaSides = new Set<number>();
+  const streetPizzaCounts = new Set<number>();
+  for (let section = 0; section < 12; section++) {
+    const course = makeCourse(section);
+    assert.deepEqual(course.rampForks, makeCourse(section).rampForks);
+    assert.equal(course.rampForks.length, 2);
+    const [streetFork, marketFork] = course.rampForks;
+    streetPizzaCounts.add(streetFork.filter((ramp) => ramp.tossesPizza).length);
+    const marketPizza = marketFork.filter((ramp) => ramp.tossesPizza);
+    assert.equal(marketPizza.length, 1);
+    marketPizzaSides.add(Math.sign(marketPizza[0].offset));
+    for (const [left, right] of course.rampForks) {
+      assert.equal(left.lip, right.lip);
+      assert.ok(left.offset + left.halfWidth < 0 && right.offset - right.halfWidth > 0);
+      for (const ramp of [left, right]) {
+        const run = createRun('run');
+        run.course = course;
+        run.distance = ramp.lip - 0.3;
+        run.offset = ramp.offset;
+        run.speed = TOP_SPEED;
+        const cues: Cue[] = [];
+        step(run, idle, (cue) => cues.push(cue));
+        assert.equal(cues.filter((cue) => cue === 'launch').length, 1);
+        assert.equal(run.airHeight, ramp.rise);
+        assert.equal(Boolean(run.loosePizza), ramp.tossesPizza);
+      }
+    }
+  }
+  assert.deepEqual([...marketPizzaSides].sort(), [-1, 1]);
+  assert.deepEqual([...streetPizzaCounts].sort(), [0, 1]);
 });
 
 test('entering the gold zone triggers one automatic stop and delivery', () => {

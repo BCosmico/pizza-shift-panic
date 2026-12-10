@@ -168,8 +168,9 @@ function launch(run: Run, ramp: Ramp, base: number, emit: (cue: Cue) => void) {
     const flight = (ramp.landing - run.distance) / Math.max(run.speed, 24);
     run.airVelocity = GRAVITY * (flight + STEP) / 2 - run.airHeight / flight;
   }
-  if (run.course.jumps.pizza === ramp.lip) {
-    run.loosePizza = { age: 0, offset: run.offset, side: Math.sign(run.course.deliveryOffset) };
+  if (ramp.tossesPizza) {
+    const side = Math.abs(run.offset) > 2 ? -Math.sign(run.offset) : Math.sign(run.course.deliveryOffset);
+    run.loosePizza = { age: 0, offset: run.offset, side };
   }
   emit(base > 0 ? 'chain' : 'launch');
 }
