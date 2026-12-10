@@ -20,11 +20,13 @@ function palette(sky: string, light: string, ground: string, intensity: number, 
   };
 }
 
+const night = palette('#121730', '#a6c2ff', '#57598c', 0.72);
+
 // Each course keeps its condition until the next delivery.
 const conditions = [
   palette('#85abc7', '#fff5de', '#8a8294', 1.12), // Daylight
   palette('#864865', '#ffc49e', '#6b527a', 0.98), // Dusk
-  palette('#121730', '#a6c2ff', '#57598c', 0.72), // Night
+  night,
   palette('#da9d8d', '#ffd6aa', '#827694', 1.04), // Dawn
   palette('#53677a', '#b7d0e7', '#646776', 0.88, 98, 'rain'),
   palette('#aebdcb', '#e4efff', '#909caf', 1.05, 112, 'snow'),
@@ -182,5 +184,6 @@ export function createAtmosphere(scene: Scene, camera: Camera) {
     const incoming = reducedMotion ? 0 : mix;
     rain((from.weather === 'rain' ? outgoing : 0) + (to.weather === 'rain' ? incoming : 0), time, travel, speed);
     snow((from.weather === 'snow' ? outgoing : 0) + (to.weather === 'snow' ? incoming : 0), time, travel, speed);
+    return (from === night ? 1 - mix : 0) + (to === night ? mix : 0);
   };
 }

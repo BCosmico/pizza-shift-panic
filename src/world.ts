@@ -11,6 +11,7 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
+import { createLightPatch, lightMaterial } from './night-lights.ts';
 import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse, rampSurface, roadWidth, rooftopHeight, TRACK_END } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
@@ -24,7 +25,8 @@ interface Stretch {
   origin: Vector3;
   course: Course;
   root: TransformNode;
-  update(run: Run, distance: number): void;
+  update(run: Run, distance: number, night: number): void;
+  updateScooterLight(x: number, distance: number, yaw: number, onRooftop: boolean, enabled: boolean): void;
 }
 
 function boxMesh(scene: Scene, material: StandardMaterial, width: number, height: number, depth: number,
@@ -38,7 +40,8 @@ function boxMesh(scene: Scene, material: StandardMaterial, width: number, height
 }
 
 function* buildStretch(scene: Scene, material: (color: string) => StandardMaterial,
-  course: Course, origin: Vector3, root: TransformNode): Generator<void, Stretch> {
+  course: Course, origin: Vector3, root: TransformNode,
+  streetlight: StandardMaterial, headlight: StandardMaterial): Generator<void, Stretch> {
   const { center, elevation, hazards, pads, ramps } = course;
   const scenery = new Map<string, Mesh[]>();
 
@@ -86,6 +89,13 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   }
 
   const from = course.section === 0 ? -35 : 0;
+  const roadSegment = (TRACK_END - from) / Math.ceil((TRACK_END - from) / 4);
+  function roadHeight(z: number) {
+    // Sample the same straight segments as the road mesh.
+    const start = from + Math.floor((z - from) / roadSegment) * roadSegment;
+    const base = elevation(start);
+    return base + (elevation(start + roadSegment) - base) * (z - start) / roadSegment;
+  }
   strip('ground', from, TRACK_END, -110, 110, '#282437', -0.44);
   strip('road', from, TRACK_END, (s) => -roadWidth(s), roadWidth, '#454356');
   for (const sign of [-1, 1]) {
@@ -132,6 +142,13 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     }
   }
   const roof = course.rooftop;
+  const rooftopRamps = [roof.ramp];
+  let scooterOnRoof = false;
+  const scooterBeam = createLightPatch(root, headlight, true, (z, x) => {
+    const deck = scooterOnRoof ? rooftopHeight(z, roof) : 0;
+    return roadHeight(z) + deck + rampSurface(z, x - center(z), scooterOnRoof ? rooftopRamps : ramps);
+  });
+  scooterBeam.mesh.name = 'scooter headlight beam';
   for (const ramp of [...ramps, roof.ramp]) {
     const base = ramp === roof.ramp ? roof.height : 0;
     const color = ramp.landing !== undefined ? '#946029' : base > 0 ? '#3d8882' : '#a7456d';
@@ -252,6 +269,9 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         const pole = wall - sign * 2;
         box('#433547', 0.13, 5.2, 0.13, pole, y + 2.6, z);
         box('#ffce72', 1.18, 0.2, 0.44, pole - sign * 0.54, y + 5.12, z);
+        const pool = createLightPatch(root, streetlight, false, roadHeight);
+        pool.place(pole - sign * 3, z);
+        batchMesh(pool.mesh, streetlight, z);
       }
     }
     if (Math.floor(s / 9) % 5 === 0) yield;
@@ -309,6 +329,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   pizza.parent = root;
 
   const walkingLimbs = new Map<number, TransformNode[]>();
+  const beams = new Map<number, ReturnType<typeof createLightPatch>[]>();
   const hazardNodes = hazards.map((hazard, index) => {
     const node = new TransformNode(hazard.kind, scene);
     node.parent = root;
@@ -350,6 +371,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       }
     } else {
       const color = hazard.paint ?? (hazard.kind === 'van' ? '#e5c4a0' : hazard.kind === 'cart' ? '#4ac6a0' : '#ffba50');
+      const hasHeadlights = hazard.kind === 'taxi' || hazard.kind === 'van';
       box(color, hazard.width * 1.9, 0.85, hazard.length * 1.9, 0, 0.85, 0, node);
       box(hazard.kind === 'van' ? color : '#3b415e', hazard.width * 1.66, hazard.kind === 'van' ? 1.48 : 0.64,
         hazard.length * 1.18, 0, hazard.kind === 'van' ? 1.73 : 1.58, 0.27, node);
@@ -357,6 +379,12 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         box('#1b1a2c', 0.45, 0.63, 0.73, side * hazard.width * 0.85, 0.37, -hazard.length * 0.55, node);
         box('#1b1a2c', 0.45, 0.63, 0.73, side * hazard.width * 0.85, 0.37, hazard.length * 0.55, node);
         box('#f96769', 0.25, 0.25, 0.13, side * hazard.width * 0.75, 0.88, -hazard.length * 0.97, node);
+        if (hasHeadlights) {
+          box('#fff3bf', 0.39, 0.22, 0.15, side * hazard.width * 0.63, 0.92, hazard.length * 0.97, node);
+        }
+      }
+      if (hasHeadlights) {
+        beams.set(index, [-1, 1].map(() => createLightPatch(root, headlight, true, roadHeight)));
       }
     }
     return node;
@@ -367,6 +395,10 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     if (merged) {
       merged.parent = root;
       merged.isPickable = false;
+      if (merged.material === streetlight) {
+        merged.hasVertexAlpha = true;
+        merged.applyFog = false;
+      }
     }
     yield;
   }
@@ -375,11 +407,20 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   root.setEnabled(true);
   return {
     origin, course, root,
-    update(run, distance) {
+    updateScooterLight(x, distance, yaw, onRooftop, enabled) {
+      scooterBeam.mesh.setEnabled(enabled);
+      if (!enabled) return;
+      scooterOnRoof = onRooftop;
+      scooterBeam.place(x + Math.sin(yaw) * 0.8, distance + Math.cos(yaw) * 0.8, yaw, onRooftop ? 0.55 : 1);
+    },
+    update(run, distance, night) {
       hazardNodes.forEach((node, index) => {
         const hazard = hazards[index];
         const yaw = hazard.crossing ? Math.sign(hazard.crossing) * Math.PI / 2 : 0;
         const impact = run.struckTraffic.get(index);
+        const vehicleBeams = beams.get(index);
+        const showBeams = night > 0 && !impact && Math.abs(hazard.distance - distance) < 115;
+        vehicleBeams?.forEach(({ mesh }) => mesh.setEnabled(showBeams));
         if (impact) {
           const age = run.totalTime - impact.time;
           node.setEnabled(age < 1.2);
@@ -398,6 +439,14 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         node.setEnabled(true);
         node.position.set(center(hazard.distance) + hazardOffset(hazard, run.hazardAges[index]),
           elevation(hazard.distance), hazard.distance);
+        if (showBeams) {
+          vehicleBeams?.forEach((beam, side) => {
+            const lateral = (side === 0 ? -1 : 1) * hazard.width * 0.63;
+            const front = hazard.length * 0.97;
+            beam.place(node.position.x + Math.cos(yaw) * lateral + Math.sin(yaw) * front,
+              node.position.z - Math.sin(yaw) * lateral + Math.cos(yaw) * front, yaw);
+          });
+        }
         if (hazard.kind === 'pedestrian') {
           const age = run.hazardAges[index];
           const progress = crossingProgress(hazard, age);
@@ -431,6 +480,8 @@ export function createWorld(canvas: HTMLCanvasElement) {
   scene.skipPointerMovePicking = true;
   const camera = new UniversalCamera('chase', Vector3.Zero(), scene);
   const updateAtmosphere = createAtmosphere(scene, camera);
+  const streetlight = lightMaterial(scene, 'streetlight pool', '#ffbc62');
+  const headlight = lightMaterial(scene, 'headlight beam', '#fdf1bd');
   camera.minZ = 0.3;
   camera.maxZ = 165;
   camera.fov = 0.82;
@@ -460,6 +511,8 @@ export function createWorld(canvas: HTMLCanvasElement) {
   function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent: TransformNode) {
     return boxMesh(scene, material(color), width, height, depth, x, y, z, parent);
   }
+  const lampFixtures = [material('#ffce72'), material('#fff3bf'), material('#f9da9b')];
+  const fixtureEmissions = lampFixtures.map((fixture) => fixture.emissiveColor.clone());
 
   const bike = new TransformNode('scooter', scene);
   const looseBox = new TransformNode('airborne pizza box', scene);
@@ -480,7 +533,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
   }
   box('#e45358', 0.76, 0.48, 1.96, 0, 0.68, 0, rider);
   box('#f05a54', 0.63, 0.91, 0.42, 0, 0.94, 0.66, rider);
-  box('#f9d59b', 0.83, 0.14, 0.17, 0, 1.23, 0.7, rider);
+  box('#f9da9b', 0.83, 0.14, 0.17, 0, 1.23, 0.7, rider);
   box('#f08d48', 0.75, 0.63, 0.48, 0, 1.27, -0.09, rider);
   const pizzaPack = new TransformNode('pizza pack', scene);
   pizzaPack.parent = rider;
@@ -507,7 +560,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
-    return { root, work: buildStretch(scene, material, course, origin, root) };
+    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight) };
   }
 
   function finish(work: Generator<void, Stretch>) {
@@ -543,6 +596,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     } else if (run.section > active.course.section) {
       outgoing?.root.dispose();
       outgoing = active;
+      outgoing.updateScooterLight(0, 0, 0, false, false);
       active = upcoming ?? finish((pending ?? prepareNext()).work);
       upcoming = pending = undefined;
     }
@@ -621,7 +675,14 @@ export function createWorld(canvas: HTMLCanvasElement) {
       spark.position.set(-run.skid * age * 0.85, 0.1 + Math.sin(age * Math.PI) * 0.42, -0.7 - 2.45 * age);
       spark.scaling.setAll(1.3 - age);
     });
-    active.update(run, distance);
+    const night = updateAtmosphere(run, delta, reducedMotion.matches);
+    streetlight.alpha = night * 0.48;
+    headlight.alpha = night * 0.54;
+    lampFixtures.forEach((fixture, index) =>
+      Color3.LerpToRef(fixtureEmissions[index], fixture.diffuseColor, night, fixture.emissiveColor));
+    active.update(run, distance, night);
+    active.updateScooterLight(x - active.origin.x, distance, bike.rotation.y + rider.rotation.y,
+      run.onRooftop, night > 0 && !showingCrash);
     const blend = 1 - Math.exp(-delta * 9);
     const behind = x - (center(distance + 4) - center(distance)) * 0.65;
     const orbit = sweep * 1.7 * -Math.sign(offset || run.skid || 1);
@@ -640,7 +701,6 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;
     camera.fov += ((run.boost > 0 ? boostFov : normalFov) - sweep * 0.19 - camera.fov) * blend;
-    updateAtmosphere(run, delta, reducedMotion.matches);
     scene.render();
   }
 
