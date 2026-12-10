@@ -43,36 +43,59 @@ function precipitation(scene: Scene, camera: Camera, kind: 'rain' | 'snow') {
   mesh.applyFog = false;
   mesh.alwaysSelectAsActiveMesh = true;
   mesh.material = material;
-  const particles = Array.from({ length: 60 }, (_, i) => ({
-    depth: 2.3 + (i * 43 % 61) / 61 * 6,
-    x: (i * 37 % 61) / 61 - 0.5,
-    y: (i * 19 % 61) / 61,
+  const particles = Array.from({ length: rain ? 150 : 115 }, (_, i) => ({
+    depth: (i * 43 % 197) / 197,
+    x: (i * 73 % 197) / 197,
+    height: (i * 97 % 197) / 197,
+    size: (i * 29 % 197) / 197,
+    fallSpeed: (i * 67 % 197) / 197,
   }));
-  const positions = new Float32Array(particles.length * 12);
+  const verticesPerParticle = rain ? 4 : 6;
+  const positions = new Float32Array(particles.length * verticesPerParticle * 3);
   mesh.setVerticesData(VertexBuffer.PositionKind, positions, true);
   mesh.setIndices(particles.flatMap((_, i) => {
-    const vertex = i * 4;
-    return [vertex, vertex + 1, vertex + 2, vertex, vertex + 2, vertex + 3];
+    const vertex = i * verticesPerParticle;
+    return Array.from({ length: verticesPerParticle - 2 }, (_, side) =>
+      [vertex, vertex + side + 1, vertex + side + 2]).flat();
   }));
 
-  return (amount: number, time: number) => {
+  const near = 3.5;
+  const depthRange = 24;
+  const wrap = (value: number) => value - Math.floor(value);
+  return (amount: number, time: number, travel: number, speed: number) => {
     mesh.setEnabled(amount > 0);
     if (amount <= 0) return;
-    material.alpha = amount * (rain ? 0.48 : 0.82);
-    particles.forEach(({ depth, x, y }, i) => {
-      const fall = (y + time * (rain ? 1.7 : 0.24)) % 1;
-      const drift = rain ? (0.5 - fall) * 0.28 : Math.sin(time * 1.3 + y * 18) * 0.085;
-      const centerX = (x * 2.8 + drift) * depth;
-      const centerY = (0.65 - fall * 1.3) * depth;
-      const halfWidth = depth * (rain ? 0.004 : 0.009);
-      const halfHeight = depth * (rain ? 0.055 : 0.009);
-      const lean = rain ? halfHeight * 0.22 : 0;
-      positions.set([
-        centerX - halfWidth + lean, centerY + halfHeight, depth,
-        centerX + halfWidth + lean, centerY + halfHeight, depth,
-        centerX + halfWidth - lean, centerY - halfHeight, depth,
-        centerX - halfWidth - lean, centerY - halfHeight, depth,
-      ], i * 12);
+    material.alpha = amount * (rain ? 0.42 : 0.73);
+    particles.forEach((particle, i) => {
+      // Move the volume toward the camera while keeping each particle's size in world units.
+      const depth = wrap(particle.depth - travel / depthRange) * depthRange;
+      const z = near + depth;
+      const fallSpeed = rain ? 9 + 5 * particle.fallSpeed : 0.75 + 1.3 * particle.fallSpeed;
+      const height = wrap(particle.height - time * fallSpeed / 18) * 18;
+      const y = height - 9;
+      const x = rain ? (wrap(particle.x + time * 1.6 / 32) - 0.5) * 32
+        : (particle.x - 0.5) * 32 + Math.sin(time * (0.7 + particle.fallSpeed) + i) * 0.8;
+      // Shrink at the volume edges so particles recycle without popping into view.
+      const edge = clamp(Math.min(depth, depthRange - depth, height, 18 - height) / 2, 0, 1);
+      const offset = i * verticesPerParticle * 3;
+      if (rain) {
+        const width = (0.011 + 0.015 * particle.size) * edge;
+        const exposure = (0.025 + 0.018 * particle.size) * edge;
+        const tailX = x - 1.6 * exposure;
+        const tailY = y + fallSpeed * exposure;
+        const tailZ = z + speed * exposure;
+        positions.set([
+          x - width, y, z, x + width, y, z,
+          tailX + width, tailY, tailZ, tailX - width, tailY, tailZ,
+        ], offset);
+      } else {
+        const radius = (0.029 + 0.048 * particle.size) * edge;
+        const half = radius * 0.5;
+        positions.set([
+          x - half, y + radius, z, x + half, y + radius, z, x + radius, y, z,
+          x + half, y - radius, z, x - half, y - radius, z, x - radius, y, z,
+        ], offset);
+      }
     });
     mesh.updateVerticesData(VertexBuffer.PositionKind, positions);
   };
@@ -85,6 +108,7 @@ export function createAtmosphere(scene: Scene, camera: Camera) {
   const rain = precipitation(scene, camera, 'rain');
   const snow = precipitation(scene, camera, 'snow');
   let time = 0;
+  let travel = 0;
   let activeRun: Run | undefined;
   let section = 0;
   let from = conditions[0];
@@ -109,6 +133,7 @@ export function createAtmosphere(scene: Scene, camera: Camera) {
       remaining = conditions.slice(1);
       to = drawCondition();
       time = 0;
+      travel = 0;
     }
     while (section < run.section) {
       section++;
@@ -127,9 +152,11 @@ export function createAtmosphere(scene: Scene, camera: Camera) {
     scene.fogEnd = from.visibility + (to.visibility - from.visibility) * mix;
 
     time += delta;
+    const speed = run.phase === 'run' || run.phase === 'delivery' ? run.speed : 0;
+    travel += speed * delta;
     const outgoing = reducedMotion ? 0 : 1 - mix;
     const incoming = reducedMotion ? 0 : mix;
-    rain((from.weather === 'rain' ? outgoing : 0) + (to.weather === 'rain' ? incoming : 0), time);
-    snow((from.weather === 'snow' ? outgoing : 0) + (to.weather === 'snow' ? incoming : 0), time);
+    rain((from.weather === 'rain' ? outgoing : 0) + (to.weather === 'rain' ? incoming : 0), time, travel, speed);
+    snow((from.weather === 'snow' ? outgoing : 0) + (to.weather === 'snow' ? incoming : 0), time, travel, speed);
   };
 }
