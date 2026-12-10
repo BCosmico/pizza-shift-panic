@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
+import { createRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
 import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END } from '../src/stage.ts';
 
@@ -111,6 +111,97 @@ test('the street passes under the rooftop and an early exit does not score a sec
   assert.equal(riderHeight(run), 0);
   assert.equal(run.jumps, 1);
   assert.deepEqual(cues.filter((cue) => cue === 'land' || cue === 'rooftop'), ['rooftop']);
+});
+
+test('the rooftop boost feeds a higher second jump that can land in the delivery bay', () => {
+  const run = createRun('run');
+  const roof = run.course.rooftop!;
+  let firstPeak = 0;
+  let chained = false;
+  for (let frame = 0; frame < 60 * LIMIT && run.phase === 'run'; frame++) {
+    const target = chained ? run.course.deliveryOffset : run.onRooftop ? roof.ramp.offset
+      : run.distance >= roof.launch ? roof.offset : 0;
+    step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, (cue) => {
+      if (cue === 'rooftop') firstPeak = run.peakHeight;
+      if (cue === 'chain') {
+        assert.ok(run.boost > 0 && run.speed > TOP_SPEED);
+        chained = true;
+      }
+    });
+  }
+  assert.ok(firstPeak > 0 && chained);
+  assert.ok(run.bestJump > firstPeak + 3);
+  assert.equal(run.phase, 'delivery');
+  assert.ok(run.distance >= DELIVERY_START && run.distance <= DELIVERY_END);
+});
+
+test('the split van ramp can land between the moving vans or clear them both', () => {
+  for (const short of [true, false]) {
+    const run = createRun('run');
+    const lip = run.course.jumps!.vans;
+    const vans = run.course.hazards.filter(({ kind, distance }) => kind === 'van' && distance > lip && distance < lip + 60);
+    const [first, second] = vans;
+    run.distance = lip - 55;
+    run.offset = short ? -2.8 : -4.5;
+    run.speed = TOP_SPEED;
+    let landing = 0;
+    for (let frame = 0; frame < 300 && run.distance < second.distance + 16; frame++) {
+      const steer = short && landing && run.offset < 0 ? 1 : 0;
+      step(run, { steer }, (cue) => { if (cue === 'land') landing = run.distance; });
+      if (Math.abs(run.distance - first.distance) < 1.5
+        || (!short && Math.abs(run.distance - second.distance) < 1.5)) {
+        assert.ok(run.airHeight > 2.6);
+      }
+    }
+    assert.ok(landing > first.distance && (short ? landing < second.distance : landing > second.distance));
+    assert.equal(run.hits, 0);
+    for (const van of vans) {
+      const age = run.hazardAges[run.course.hazards.indexOf(van)];
+      assert.notEqual(hazardOffset(van, age), van.offset);
+    }
+  }
+});
+
+test('catching the floating pizza earns one bonus and missing it still lands normally', () => {
+  for (const catchPizza of [true, false]) {
+    const run = createRun('run');
+    run.distance = run.course.jumps!.pizza - 0.3;
+    run.offset = 1;
+    run.speed = TOP_SPEED;
+    const cues: Cue[] = [];
+    const emit = (cue: Cue) => cues.push(cue);
+    step(run, idle, emit);
+    assert.ok(run.loosePizza);
+    advance(run, 1.5, { steer: catchPizza ? 0.7 : 0 }, emit);
+    assert.equal(run.loosePizza, undefined);
+    assert.equal(run.jumps, 1);
+    assert.equal(cues.filter((cue) => cue === 'catch').length, Number(catchPizza));
+    assert.equal(run.score, Math.round(run.peakHeight * 45) + (catchPizza ? PIZZA_CATCH_POINTS : 0));
+  }
+});
+
+test('the late ramp can land in the gold bay at street and boosted speeds', () => {
+  for (const speed of [TOP_SPEED, 52]) {
+    const run = createRun('run');
+    const ramp = run.course.jumps!.delivery;
+    run.distance = ramp.lip - 0.3;
+    run.offset = ramp.offset;
+    run.speed = speed;
+    run.boost = speed > TOP_SPEED ? 1 : 0;
+    run.boostSpeed = speed;
+    const cues: Cue[] = [];
+    step(run, idle, (cue) => cues.push(cue));
+    assert.ok(run.airHeight > 0);
+    for (let frame = 0; frame < 90 && run.phase === 'run'; frame++) {
+      const steer = clamp((run.course.deliveryOffset - run.offset) * 1.4, -1, 1);
+      step(run, { steer }, (cue) => cues.push(cue));
+    }
+    assert.equal(run.phase, 'delivery');
+    assert.ok(run.distance >= DELIVERY_START && run.distance <= DELIVERY_END);
+    assert.ok(Math.abs(run.offset - run.course.deliveryOffset) <= 1.35);
+    assert.deepEqual(cues.filter((cue) => cue === 'land' || cue === 'deliver'), ['land', 'deliver']);
+  }
+  assert.equal(makeCourse(1).jumps, undefined);
 });
 
 test('acceleration is automatic and steering is the only control', () => {

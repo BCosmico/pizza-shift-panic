@@ -14,7 +14,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse, rampSurface, roadWidth, rooftopHeight, TRACK_END } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
-import { DELIVERY_CUT, riderHeight } from './game.ts';
+import { DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
 import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 
 type Width = number | ((distance: number) => number);
@@ -131,25 +131,32 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         pad.offset - pad.width, pad.offset + pad.width, i % 2 ? '#f0f9c2' : '#53e6ac', 0.05);
     }
   }
-  for (const ramp of ramps) {
+  const roof = course.rooftop;
+  for (const ramp of roof ? [...ramps, roof.ramp] : ramps) {
+    const base = ramp === roof?.ramp ? roof.height : 0;
+    const color = ramp.landing !== undefined ? '#946029' : base > 0 ? '#3d8882' : '#a7456d';
     const start = ramp.lip - ramp.length;
     const left = ramp.offset - ramp.halfWidth;
     const right = ramp.offset + ramp.halfWidth;
-    const surface = (s: number) => 0.045 + (s - start) / ramp.length * ramp.rise;
-    strip('ramp deck', start, ramp.lip, left, right, '#a7456d', surface);
-    box('#633048', ramp.halfWidth * 2, ramp.rise, 0.33, center(ramp.lip) + ramp.offset,
-      elevation(ramp.lip) + ramp.rise / 2, ramp.lip);
+    const surface = (s: number) => base + 0.045 + (s - start) / ramp.length * ramp.rise;
+    if (ramp.shortKick !== undefined) {
+      strip('long jump ramp', start, ramp.lip, left, ramp.offset, color, surface);
+      strip('short jump ramp', start, ramp.lip, ramp.offset, right, '#b17843', surface);
+    } else {
+      strip('ramp deck', start, ramp.lip, left, right, color, surface);
+    }
+    box(base > 0 ? '#225352' : '#633048', ramp.halfWidth * 2, ramp.rise, 0.33, center(ramp.lip) + ramp.offset,
+      elevation(ramp.lip) + base + ramp.rise / 2, ramp.lip);
     for (const edge of [left + 0.07, right - 0.07]) {
-      strip('ramp guide', start - 8, start, edge - 0.11, edge + 0.11, '#febe62', 0.043);
+      strip('ramp guide', start - 8, start, edge - 0.11, edge + 0.11, '#febe62', base + 0.063);
       strip('ramp edge', start, ramp.lip, edge - 0.11, edge + 0.11, '#ffb55e', (s) => surface(s) + 0.031);
     }
     for (let mark = 0; mark < 3; mark++) {
-      const s = start + 1.65 + mark * 2.45;
+      const s = start + ramp.length * (0.18 + mark * 0.24);
       strip('ramp tread', s, s + 0.5, left + 0.4, right - 0.4, '#ffd378', (distance) => surface(distance) + 0.031);
     }
     yield;
   }
-  const roof = course.rooftop;
   if (roof) {
     const left = roof.offset - roof.halfWidth;
     const right = roof.offset + roof.halfWidth;
@@ -459,6 +466,10 @@ export function createWorld(canvas: HTMLCanvasElement) {
   }
 
   const bike = new TransformNode('scooter', scene);
+  const looseBox = new TransformNode('airborne pizza box', scene);
+  box('#ffe6a5', 1.05, 0.17, 0.99, 0, 0, 0, looseBox);
+  box('#e65358', 0.55, 0.023, 0.31, 0, 0.095, 0, looseBox);
+  looseBox.setEnabled(false);
   const shadow = CreateCylinder('scooter shadow', { diameter: 1.25, height: 0.012, tessellation: 8 }, scene);
   shadow.material = material('#2f2c42');
   shadow.scaling.z = 1.55;
@@ -475,9 +486,11 @@ export function createWorld(canvas: HTMLCanvasElement) {
   box('#f05a54', 0.63, 0.91, 0.42, 0, 0.94, 0.66, rider);
   box('#f9d59b', 0.83, 0.14, 0.17, 0, 1.23, 0.7, rider);
   box('#f08d48', 0.75, 0.63, 0.48, 0, 1.27, -0.09, rider);
-  box('#eec76a', 0.93, 0.61, 0.65, 0, 1.08, -0.68, rider);
-  box('#ee6a52', 0.93, 0.14, 0.08, 0, 1.11, -1.02, rider);
-  box('#f4e3ba', 0.61, 0.18, 0.1, 0, 1.28, -1.02, rider);
+  const pizzaPack = new TransformNode('pizza pack', scene);
+  pizzaPack.parent = rider;
+  box('#eec76a', 0.93, 0.61, 0.65, 0, 1.08, -0.68, pizzaPack);
+  box('#ee6a52', 0.93, 0.14, 0.08, 0, 1.11, -1.02, pizzaPack);
+  box('#f4e3ba', 0.61, 0.18, 0.1, 0, 1.28, -1.02, pizzaPack);
   for (const side of [-1, 1]) {
     const arm = box('#d38248', 0.24, 0.26, 0.74, side * 0.36, 1.4, 0.31, rider);
     arm.rotation.x = 0.18;
@@ -566,7 +579,11 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const x = active.origin.x + center(distance) + offset;
     const y = active.origin.y + elevation(distance);
     const z = active.origin.z + distance;
-    const height = Math.max(surfaceHeight, rampSurface(distance, offset, ramps));
+    const roof = active.course.rooftop;
+    const rampHeight = run.onRooftop && roof
+      ? rooftopHeight(distance, roof) + rampSurface(distance, offset, [roof.ramp])
+      : rampSurface(distance, offset, ramps);
+    const height = Math.max(surfaceHeight, rampHeight);
     const cutting = run.phase === 'delivery';
     const ease = (value: number) => {
       const time = Math.min(1, Math.max(0, value));
@@ -575,6 +592,14 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const sweep = cutting && !reducedMotion.matches
       ? ease(run.deliveryTime / 1.6) * ease((DELIVERY_CUT - run.deliveryTime) / 1.1) : 0;
     bike.position.set(x, y + height + 0.02, z);
+    const loose = run.loosePizza;
+    looseBox.setEnabled(Boolean(loose));
+    pizzaPack.setEnabled(!loose);
+    if (loose) {
+      const pose = loosePizzaPose(loose);
+      looseBox.position.set(x - offset + pose.offset, y + height + pose.lift, z - 0.7);
+      looseBox.rotation.set(0.25, loose.age * 4.5, 0.18);
+    }
     const crash = run.crash;
     const crashAge = crash ? run.totalTime - crash.time : Infinity;
     const showingCrash = crash?.section === run.section && run.phase === 'run'
@@ -588,7 +613,6 @@ export function createWorld(canvas: HTMLCanvasElement) {
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
     rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72);
     rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22;
-    const roof = active.course.rooftop;
     const deckSlope = run.onRooftop && roof ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof) : 0;
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
     rider.rotation.x = run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))

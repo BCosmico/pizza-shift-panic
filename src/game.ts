@@ -1,7 +1,7 @@
 import {
   clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, roadWidth, rooftopHeight, STEP, TRACK_END,
 } from './stage.ts';
-import type { Course } from './stage.ts';
+import type { Course, Ramp } from './stage.ts';
 
 export const LIMIT = 32;
 const MIN_LIMIT = 29;
@@ -11,6 +11,8 @@ export const DELIVERY_CUT = 5;
 export const MISSED_DELIVERY_PENALTY = 6;
 export const WIPEOUT_PENALTY = 2;
 export const ROOFTOP_POINTS = 250;
+export const PIZZA_CATCH_POINTS = 200;
+const GRAVITY = 20;
 const DELIVERY_POINTS = 500;
 const POINTS_PER_SECOND = 25;
 
@@ -34,7 +36,7 @@ export function deliveryTally(run: Run) {
 }
 export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
 export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
-  | 'rooftop' | 'smash' | 'deliver' | 'timeout' | 'recovery';
+  | 'rooftop' | 'chain' | 'catch' | 'smash' | 'deliver' | 'timeout' | 'recovery';
 
 export interface Input {
   steer: number;
@@ -57,6 +59,19 @@ interface TrafficImpact {
   time: number;
 }
 
+interface LoosePizza {
+  age: number;
+  offset: number;
+}
+
+export function loosePizzaPose(pizza: LoosePizza) {
+  const drift = clamp(pizza.age / 0.62, 0, 1);
+  return {
+    offset: pizza.offset + 3.8 * drift,
+    lift: 1.35 + 2.4 * Math.sin(Math.PI * clamp(pizza.age / 0.86, 0, 1)),
+  };
+}
+
 export interface Run {
   phase: Phase;
   section: number;
@@ -77,6 +92,7 @@ export interface Run {
   airHeight: number;
   airVelocity: number;
   onRooftop: boolean;
+  loosePizza?: LoosePizza;
   peakHeight: number;
   bestJump: number;
   jumps: number;
@@ -123,6 +139,7 @@ function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' |
     speed: run.speed, side: Math.sign(direction || -run.lateral || 1), time: run.totalTime,
   };
   run.impact = 0.65;
+  run.loosePizza = undefined;
   run.speed *= 0.65;
   run.boost = 0;
   run.hits++;
@@ -139,12 +156,32 @@ function startBoost(run: Run, speed: number, duration: number) {
   run.boost = Math.max(duration, run.boost);
 }
 
+function launch(run: Run, ramp: Ramp, base: number, emit: (cue: Cue) => void) {
+  run.onRooftop = false;
+  run.airHeight = base + ramp.rise;
+  run.peakHeight = run.airHeight;
+  const kick = run.offset >= ramp.offset ? ramp.shortKick ?? ramp.kick : ramp.kick;
+  run.airVelocity = kick * clamp(run.speed / TOP_SPEED, 0.35, 1.22);
+  if (ramp.landing !== undefined) {
+    const flight = (ramp.landing - run.distance) / Math.max(run.speed, 24);
+    run.airVelocity = GRAVITY * (flight + STEP) / 2 - run.airHeight / flight;
+  }
+  if (run.course.jumps?.pizza === ramp.lip) run.loosePizza = { age: 0, offset: run.offset };
+  emit(base > 0 ? 'chain' : 'launch');
+}
+
 function updateJump(run: Run, previousDistance: number, emit: (cue: Cue) => void) {
   const roof = run.course.rooftop;
   const overRoof = roof && run.distance >= roof.start && run.distance < roof.end
     && Math.abs(run.offset - roof.offset) <= roof.halfWidth;
   const deck = overRoof ? rooftopHeight(run.distance, roof) : 0;
+  const crossed = ({ lip, offset, halfWidth }: Ramp) =>
+    previousDistance < lip && run.distance >= lip && Math.abs(run.offset - offset) <= halfWidth;
   if (run.onRooftop && roof) {
+    if (overRoof && crossed(roof.ramp)) {
+      launch(run, roof.ramp, deck, emit);
+      return;
+    }
     if (overRoof) return;
     run.onRooftop = false;
     run.airHeight = rooftopHeight(run.distance, roof);
@@ -154,7 +191,7 @@ function updateJump(run: Run, previousDistance: number, emit: (cue: Cue) => void
   }
   if (run.airHeight > 0) {
     const previousHeight = run.airHeight;
-    run.airVelocity -= 20 * STEP;
+    run.airVelocity -= GRAVITY * STEP;
     run.airHeight = Math.max(0, run.airHeight + run.airVelocity * STEP);
     if (run.peakHeight === 0) return; // A drop from the deck is not a scored jump.
     run.peakHeight = Math.max(run.peakHeight, run.airHeight);
@@ -179,13 +216,21 @@ function updateJump(run: Run, previousDistance: number, emit: (cue: Cue) => void
     emit(run.onRooftop ? 'rooftop' : 'land');
     return;
   }
-  const ramp = run.course.ramps.find(({ lip, offset, halfWidth }) =>
-    previousDistance < lip && run.distance >= lip && Math.abs(run.offset - offset) <= halfWidth);
-  if (!ramp) return;
-  run.airHeight = ramp.rise;
-  run.peakHeight = ramp.rise;
-  run.airVelocity = ramp.kick * clamp(run.speed / TOP_SPEED, 0.35, 1.22);
-  emit('launch');
+  const ramp = run.course.ramps.find(crossed);
+  if (ramp) launch(run, ramp, 0, emit);
+}
+
+function updateLoosePizza(run: Run, emit: (cue: Cue) => void) {
+  const pizza = run.loosePizza;
+  if (!pizza) return;
+  pizza.age += STEP;
+  if (run.airHeight === 0 || pizza.age > 1.2) {
+    run.loosePizza = undefined;
+  } else if (pizza.age >= 0.75 && Math.abs(run.offset - loosePizzaPose(pizza).offset) < 0.85) {
+    run.loosePizza = undefined;
+    run.score += PIZZA_CATCH_POINTS;
+    emit('catch');
+  }
 }
 
 export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
@@ -237,6 +282,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   run.distance += run.speed * STEP;
   run.offset += run.lateral * STEP;
   updateJump(run, previousDistance, emit);
+  updateLoosePizza(run, emit);
   const height = riderHeight(run);
   const edge = roadWidth(run.distance) - 0.55;
   if (Math.abs(run.offset) > edge) {
@@ -341,6 +387,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.airHeight = 0;
     run.airVelocity = 0;
     run.onRooftop = false;
+    run.loosePizza = undefined;
     emit('recovery');
   }
 }
