@@ -42,6 +42,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.4.1** gives snow more natural drift and makes rain and snow pass the camera faster as the scooter speeds up.
+
 **v0.4.0** shuffles the conditions for successive deliveries.
 
 **v0.3.0** adds dawn, dusk, rain, and snow to the course cycle.
