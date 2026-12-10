@@ -43,21 +43,38 @@ function precipitation(scene: Scene, camera: Camera, kind: 'rain' | 'snow') {
   mesh.applyFog = false;
   mesh.alwaysSelectAsActiveMesh = true;
   mesh.material = material;
-  const particles = Array.from({ length: rain ? 150 : 115 }, (_, i) => ({
+  const particles = Array.from({ length: rain ? 150 : 195 }, (_, i) => ({
     depth: (i * 43 % 197) / 197,
     x: (i * 73 % 197) / 197,
     height: (i * 97 % 197) / 197,
     size: (i * 29 % 197) / 197,
     fallSpeed: (i * 67 % 197) / 197,
   }));
-  const verticesPerParticle = rain ? 4 : 6;
-  const positions = new Float32Array(particles.length * verticesPerParticle * 3);
+  const snowOutline = Array.from({ length: 8 }, (_, i) => {
+    const angle = i * Math.PI / 4;
+    return [Math.cos(angle), Math.sin(angle)];
+  });
+  const verticesPerParticle = rain ? 4 : 1 + snowOutline.length;
+  const vertexCount = particles.length * verticesPerParticle;
+  const positions = new Float32Array(vertexCount * 3);
   mesh.setVerticesData(VertexBuffer.PositionKind, positions, true);
   mesh.setIndices(particles.flatMap((_, i) => {
     const vertex = i * verticesPerParticle;
-    return Array.from({ length: verticesPerParticle - 2 }, (_, side) =>
-      [vertex, vertex + side + 1, vertex + side + 2]).flat();
+    return rain ? [vertex, vertex + 1, vertex + 2, vertex, vertex + 2, vertex + 3]
+      : snowOutline.flatMap((_, side) => [vertex, vertex + 1 + side,
+        vertex + 1 + (side + 1) % snowOutline.length]);
   }));
+  if (!rain) {
+    // Interpolate from a bright center to transparent edges within each flake.
+    const colors = new Float32Array(vertexCount * 4).fill(1);
+    particles.forEach(({ size }, i) => {
+      for (let vertex = 0; vertex < verticesPerParticle; vertex++) {
+        colors[(i * verticesPerParticle + vertex) * 4 + 3] = vertex === 0 ? 0.45 + size * 0.55 : 0;
+      }
+    });
+    mesh.hasVertexAlpha = true;
+    mesh.setVerticesData(VertexBuffer.ColorKind, colors);
+  }
 
   const near = 3.5;
   const depthRange = 24;
@@ -65,16 +82,19 @@ function precipitation(scene: Scene, camera: Camera, kind: 'rain' | 'snow') {
   return (amount: number, time: number, travel: number, speed: number) => {
     mesh.setEnabled(amount > 0);
     if (amount <= 0) return;
-    material.alpha = amount * (rain ? 0.42 : 0.73);
+    material.alpha = amount * (rain ? 0.42 : 0.83);
+    const gust = Math.sin(time * 0.66) * 0.95 + Math.sin(time * 1.53) * 0.3;
     particles.forEach((particle, i) => {
       // Move the volume toward the camera while keeping each particle's size in world units.
       const depth = wrap(particle.depth - travel / depthRange) * depthRange;
       const z = near + depth;
-      const fallSpeed = rain ? 9 + 5 * particle.fallSpeed : 0.75 + 1.3 * particle.fallSpeed;
+      const fallSpeed = rain ? 9 + 5 * particle.fallSpeed : 0.6 + 1.45 * particle.fallSpeed;
       const height = wrap(particle.height - time * fallSpeed / 18) * 18;
       const y = height - 9;
-      const x = rain ? (wrap(particle.x + time * 1.6 / 32) - 0.5) * 32
-        : (particle.x - 0.5) * 32 + Math.sin(time * (0.7 + particle.fallSpeed) + i) * 0.8;
+      const wind = rain ? time * 1.6
+        : time * 0.55 + gust + Math.sin(time * (1.1 + particle.fallSpeed) + i) * 0.32;
+      const widthPhase = wrap(particle.x + wind / 32) * 32;
+      const x = widthPhase - 16;
       // Shrink at the volume edges so particles recycle without popping into view.
       const edge = clamp(Math.min(depth, depthRange - depth, height, 18 - height) / 2, 0, 1);
       const offset = i * verticesPerParticle * 3;
@@ -89,12 +109,16 @@ function precipitation(scene: Scene, camera: Camera, kind: 'rain' | 'snow') {
           tailX + width, tailY, tailZ, tailX - width, tailY, tailZ,
         ], offset);
       } else {
-        const radius = (0.029 + 0.048 * particle.size) * edge;
-        const half = radius * 0.5;
-        positions.set([
-          x - half, y + radius, z, x + half, y + radius, z, x + radius, y, z,
-          x + half, y - radius, z, x - half, y - radius, z, x - radius, y, z,
-        ], offset);
+        const sideFade = clamp(Math.min(widthPhase, 32 - widthPhase) / 2, 0, 1);
+        const radius = (0.052 + 0.106 * particle.size ** 2) * edge * sideFade;
+        const flutter = 0.8 + Math.sin(time * (2 + particle.fallSpeed * 2) + i) * 0.17;
+        positions.set([x, y, z], offset);
+        snowOutline.forEach(([dx, dy], point) => {
+          const vertex = offset + (point + 1) * 3;
+          positions[vertex] = x + dx * radius;
+          positions[vertex + 1] = y + dy * radius * flutter;
+          positions[vertex + 2] = z;
+        });
       }
     });
     mesh.updateVerticesData(VertexBuffer.PositionKind, positions);
