@@ -664,7 +664,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
       ? ease(run.deliveryTime / 1.6) * ease((DELIVERY_CUT - run.deliveryTime) / 1.1) : 0;
     const wheelieTarget = run.boost > 0 && run.airHeight <= 0 && !cutting && !reducedMotion.matches ? 1 : 0;
     wheelie += (wheelieTarget - wheelie) * (1 - Math.exp(-delta * (wheelieTarget ? 15 : 5)));
-    bike.position.set(x, y + height + 0.02 + wheelie * 0.12, z);
+    bike.position.set(x, y + height + 0.02 + wheelie * 0.21, z);
     const loose = run.loosePizza;
     looseBox.setEnabled(Boolean(loose));
     pizzaPack.setEnabled(!loose);
@@ -688,7 +688,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22;
     const deckSlope = run.onRooftop ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof) : 0;
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
-    const wheeliePitch = wheelie * (0.17 + Math.sin(run.elapsed * 23) * 0.018);
+    const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022);
     rider.rotation.x = (run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch;
     trail.setEnabled(run.boost > 0);
