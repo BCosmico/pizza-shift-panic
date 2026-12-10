@@ -1,6 +1,7 @@
 import { Constants } from '@babylonjs/core/Engines/constants.js';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { Scene } from '@babylonjs/core/scene.js';
@@ -22,10 +23,13 @@ const lampRows = [[-7, 0.6, 0], [-4.6, 3.2, 0.38], [-2.3, 4.7, 0.82],
   [0, 5, 1], [2.3, 4.7, 0.82], [4.6, 3.2, 0.38], [7, 0.6, 0]];
 const headlightRows = [[0, 0.21, 0], [1.2, 0.46, 1], [3.1, 0.83, 0.82],
   [5.5, 1.15, 0.50], [8, 1.45, 0.25], [11, 1.7, 0]];
+const scooterRows = [[-3.1, 0.22, 0], [-1.6, 0.65, 0.55], [0, 0.98, 1],
+  [2, 1.27, 0.68], [4.1, 1.5, 0.26], [6.4, 1.62, 0]];
 
-export function createLightPatch(root: TransformNode, material: StandardMaterial, moving: boolean,
+export function createLightPatch(root: TransformNode, material: StandardMaterial, kind: 'lamp' | 'vehicle' | 'scooter',
   groundHeight: (z: number, x: number) => number) {
-  const rows = moving ? headlightRows : lampRows;
+  const rows = kind === 'lamp' ? lampRows : kind === 'vehicle' ? headlightRows : scooterRows;
+  const moving = kind !== 'lamp';
   const mesh = new Mesh(material.name, root.getScene());
   mesh.parent = root;
   mesh.material = material;
@@ -60,7 +64,8 @@ export function createLightPatch(root: TransformNode, material: StandardMaterial
         for (let side = -1; side <= 1; side++) {
           const lateral = width * widthScale * side;
           const px = x + sin * reach + cos * lateral;
-          const pz = Math.max(-35, Math.min(TRACK_END, z + cos * reach - sin * lateral));
+          const groundZ = z + cos * reach - sin * lateral;
+          const pz = kind === 'scooter' ? groundZ : Math.max(-35, Math.min(TRACK_END, groundZ));
           const vertex = row * 9 + (side + 1) * 3;
           positions[vertex] = px;
           positions[vertex + 1] = groundHeight(pz, px) + 0.085;
@@ -70,4 +75,46 @@ export function createLightPatch(root: TransformNode, material: StandardMaterial
       mesh.updateVerticesData(VertexBuffer.PositionKind, positions, !moving);
     },
   };
+}
+
+export const scooterLampPitch = 0.19;
+export const scooterLampReach = 18;
+
+export function createScooterBeam(rider: TransformNode, emitter: Vector3) {
+  const beam = new Mesh('scooter headlamp cone', rider.getScene());
+  beam.parent = rider;
+  beam.position.copyFrom(emitter);
+  beam.rotation.x = scooterLampPitch;
+  const material = lightMaterial(rider.getScene(), 'scooter headlamp air', '#fff0b7');
+  beam.material = material;
+  beam.isPickable = false;
+  beam.applyFog = false;
+  beam.hasVertexAlpha = true;
+  beam.setEnabled(false);
+
+  // Two intersecting light ribbons give the cone a low-poly silhouette.
+  beam.setVerticesData(VertexBuffer.PositionKind, [
+    0, 0, 0, -0.12, 0, 0.24, 0, 0, 0.24, 0.12, 0, 0.24,
+    -1, 0, 1, 0, 0, 1, 1, 0, 1,
+    0, -0.1, 0.24, 0, 0.1, 0.24, 0, -0.58, 1, 0, 0.58, 1,
+  ]);
+  const colors = new Float32Array(11 * 4).fill(1);
+  [1, 0, 0.68, 0, 0, 0, 0, 0, 0, 0, 0].forEach((alpha, i) => { colors[i * 4 + 3] = alpha; });
+  beam.setVerticesData(VertexBuffer.ColorKind, colors);
+  beam.setIndices([0, 1, 2, 0, 2, 3, 1, 4, 5, 1, 5, 2, 2, 5, 6, 2, 6, 3,
+    0, 7, 2, 0, 2, 8, 7, 9, 5, 7, 5, 2, 2, 5, 10, 2, 10, 8]);
+  return { mesh: beam, material };
+}
+
+export function findLightHit(origin: Vector3, direction: Vector3, height: (z: number, x: number) => number) {
+  let clearance = origin.y - height(origin.z, origin.x);
+  if (clearance <= 0) return 0;
+  for (let distance = 0.5; distance <= scooterLampReach; distance += 0.5) {
+    const x = origin.x + direction.x * distance;
+    const z = origin.z + direction.z * distance;
+    const next = origin.y + direction.y * distance - height(z, x);
+    if (next <= 0) return distance - 0.5 * (1 - clearance / (clearance - next));
+    clearance = next;
+  }
+  return undefined;
 }

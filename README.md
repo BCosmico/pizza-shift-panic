@@ -42,6 +42,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.5.1** anchors the scooter beam to the headlamp and adjusts the road glow as the bike pitches through jumps.
+
 **v0.5.0** adds warm streetlight pools and PSX-style headlight beams for the scooter, taxis, and vans on night courses.
 
 **v0.4.2** softens falling snow and adds gusts that move flakes together.
