@@ -67,10 +67,11 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   test.setTimeout(110_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const speedLines = page.locator('.speed-lines');
   await expect(speedLines).toBeHidden();
-  await expect.poll(() => skyGreen(page)).toBeGreaterThan(150);
+  await expect.poll(() => skyGreen(page)).toBe(171);
   await page.getByRole('button', { name: 'Start delivery' }).click();
   await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/, { timeout: 14_000 });
   await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
@@ -93,16 +94,20 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect.poll(async () => Number(await page.locator('#delivery-total').textContent())).toBeGreaterThan(firstTotal);
   await expect(page.locator('#time-bonus')).toHaveText(/^\+(\d+) \/ \1$/);
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
-  await expect.poll(() => skyGreen(page)).toBe(72);
   await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
     .toBeLessThan(150);
+  let nextSky = 0;
+  await expect.poll(async () => {
+    nextSky = await skyGreen(page);
+    return [72, 23, 157, 103, 189].includes(nextSky);
+  }).toBe(true);
   await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) > 60);
-  await expect.poll(() => skyGreen(page)).toBe(72);
+  await expect.poll(() => skyGreen(page)).toBe(nextSky);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await expect(page.locator('#score')).toHaveText('00000');
-  await expect.poll(() => skyGreen(page)).toBeGreaterThan(150);
+  await expect.poll(() => skyGreen(page)).toBe(171);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   expect(errors).toEqual([]);
 });

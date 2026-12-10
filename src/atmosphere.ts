@@ -85,10 +85,36 @@ export function createAtmosphere(scene: Scene, camera: Camera) {
   const rain = precipitation(scene, camera, 'rain');
   const snow = precipitation(scene, camera, 'snow');
   let time = 0;
+  let activeRun: Run | undefined;
+  let section = 0;
+  let from = conditions[0];
+  let to = from;
+  let remaining = conditions.slice(1);
+
+  function drawCondition() {
+    if (remaining.length === 0) {
+      // Refill with the last condition at the end and exclude it from this draw.
+      remaining = conditions.filter((condition) => condition !== from);
+      remaining.push(from);
+      return remaining.splice(Math.floor(Math.random() * (remaining.length - 1)), 1)[0];
+    }
+    return remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0];
+  }
 
   return (run: Run, delta: number, reducedMotion: boolean) => {
-    const from = conditions[run.section % conditions.length];
-    const to = conditions[(run.section + 1) % conditions.length];
+    if (run !== activeRun) {
+      activeRun = run;
+      section = 0;
+      from = conditions[0];
+      remaining = conditions.slice(1);
+      to = drawCondition();
+      time = 0;
+    }
+    while (section < run.section) {
+      section++;
+      from = to;
+      to = drawCondition();
+    }
     // Keep the new condition through the connector until section catches up.
     const progress = run.deliveries === run.section ? 0
       : run.phase === 'delivery' ? clamp(run.deliveryTime / DELIVERY_CUT, 0, 1) : 1;
