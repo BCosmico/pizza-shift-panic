@@ -152,8 +152,9 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   scooterBeam.mesh.name = 'scooter headlight beam';
   for (const ramp of [...ramps, roof.ramp]) {
     const base = ramp === roof.ramp ? roof.height : 0;
-    const color = ramp.landing !== undefined ? '#946029' : base > 0 ? '#3d8882' : '#a7456d';
+    const color = ramp.tossesPizza ? '#af5731' : ramp.landing !== undefined ? '#946029' : base > 0 ? '#3d8882' : '#a7456d';
     const start = ramp.lip - ramp.length;
+    const guideLength = ramp.tossesPizza || ramp === roof.ramp ? 16 : 8;
     const left = ramp.offset - ramp.halfWidth;
     const right = ramp.offset + ramp.halfWidth;
     const surface = (s: number) => base + 0.045 + (s - start) / ramp.length * ramp.rise;
@@ -167,12 +168,21 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     box(base > 0 ? '#225352' : '#633048', ramp.halfWidth * 2, ramp.rise, 0.33, center(ramp.lip) + ramp.offset,
       elevation(ramp.lip) + base + ramp.rise / 2, ramp.lip);
     for (const edge of [left + 0.07, right - 0.07]) {
-      strip('ramp guide', start - 8, start, edge - 0.11, edge + 0.11, '#febe62', base + 0.063);
+      strip('ramp guide', start - guideLength, start, edge - 0.11, edge + 0.11, '#febe62', base + 0.063);
       strip('ramp edge', start, ramp.lip, edge - 0.11, edge + 0.11, '#ffb55e', (s) => surface(s) + 0.031);
     }
     for (let mark = 0; mark < 3; mark++) {
       const s = start + ramp.length * (0.18 + mark * 0.24);
       strip('ramp tread', s, s + 0.5, left + 0.4, right - 0.4, '#ffd378', (distance) => surface(distance) + 0.031);
+    }
+    if (ramp.tossesPizza) {
+      // Three stripes taper to a point, marking the pizza ramps from the approach.
+      for (let mark = 0; mark < 3; mark++) {
+        const s = start + ramp.length * (0.28 + mark * 0.24);
+        const width = ramp.halfWidth * (0.56 - mark * 0.16);
+        strip('pizza ramp marker', s, s + 0.68, ramp.offset - width, ramp.offset + width, '#fff0a0',
+          (distance) => surface(distance) + 0.036);
+      }
     }
     yield;
   }

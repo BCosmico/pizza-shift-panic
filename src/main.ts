@@ -265,6 +265,11 @@ function boot() {
       ? 'LINED UP · STAY STRAIGHT' : bayDifference > 0 ? 'DELIVERY BAY →' : '← DELIVERY BAY';
     const roof = run.course.rooftop;
     const jumps = run.course.jumps;
+    const fork = run.course.rampForks.find(([ramp]) => run.distance > ramp.lip - 50 && run.distance < ramp.lip);
+    const forkHint = fork?.map((ramp, index) => {
+      const label = ramp.tossesPizza ? 'PIZZA RAMP' : ramp.kick < 10 ? 'LOW RAMP' : 'JUMP RAMP';
+      return index === 0 ? `← ${label}` : `${label} →`;
+    }).join(' · ');
     const loose = run.loosePizza;
     const pizzaGap = loose ? loosePizzaPose(loose).offset - run.offset : 0;
     const leftRoof = roof.offset < 0;
@@ -273,9 +278,9 @@ function boot() {
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
       : loose ? (Math.abs(pizzaGap) < 0.75 ? 'HOLD UNDER THE PIZZA' : pizzaGap > 0 ? 'CATCH PIZZA →' : '← CATCH PIZZA')
       : run.onRooftop ? (run.distance < roof.ramp.lip
-        ? (leftRoof ? '← CHAIN RAMP · DECK ↑' : 'DECK ↑ · CHAIN RAMP →') : 'FOLLOW THE GREEN DECK')
+        ? 'CHAIN RAMP ↑' : 'FOLLOW THE GREEN DECK')
       : rooftopHint ? (leftRoof ? '← ROOFTOP · STREET ↑' : 'STREET ↑ · ROOFTOP →')
-      : run.distance > jumps.pizza - 24 && run.distance < jumps.pizza ? 'PIZZA TOSS RAMP ↑'
+      : forkHint ? forkHint
       : run.distance > jumps.vans - 30 && run.distance < jumps.vans
         ? (leftRoof ? 'VAN RAMP · LONG LEFT · SHORT RIGHT' : 'VAN RAMP · SHORT LEFT · LONG RIGHT')
       : run.distance > jumps.delivery.lip - 24 && run.offset * Math.sign(jumps.delivery.offset) > 4.6
