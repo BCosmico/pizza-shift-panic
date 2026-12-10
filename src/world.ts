@@ -575,6 +575,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     box(index % 2 ? '#ffcc61' : '#f48548', 0.07, 0.075, 0.16, 0, 0, 0, bike));
 
   const target = Vector3.Zero();
+  let wheelie = 0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const wipeout = createWipeout(scene, material);
   function prepare(course: Course, origin: Vector3) {
@@ -661,7 +662,9 @@ export function createWorld(canvas: HTMLCanvasElement) {
     };
     const sweep = cutting && !reducedMotion.matches
       ? ease(run.deliveryTime / 1.6) * ease((DELIVERY_CUT - run.deliveryTime) / 1.1) : 0;
-    bike.position.set(x, y + height + 0.02, z);
+    const wheelieTarget = run.boost > 0 && run.airHeight <= 0 && !cutting && !reducedMotion.matches ? 1 : 0;
+    wheelie += (wheelieTarget - wheelie) * (1 - Math.exp(-delta * (wheelieTarget ? 15 : 5)));
+    bike.position.set(x, y + height + 0.02 + wheelie * 0.12, z);
     const loose = run.loosePizza;
     looseBox.setEnabled(Boolean(loose));
     pizzaPack.setEnabled(!loose);
@@ -685,8 +688,9 @@ export function createWorld(canvas: HTMLCanvasElement) {
     rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22;
     const deckSlope = run.onRooftop ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof) : 0;
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
-    rider.rotation.x = run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
-      : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0);
+    const wheeliePitch = wheelie * (0.17 + Math.sin(run.elapsed * 23) * 0.018);
+    rider.rotation.x = (run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
+      : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch;
     trail.setEnabled(run.boost > 0);
     trail.scaling.z = 1 + 0.33 * Math.sin(run.elapsed * 49);
     sparks.forEach((spark, index) => {
