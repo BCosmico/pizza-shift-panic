@@ -118,18 +118,24 @@ const rooftop = {
   ramp: rooftopRamp,
 };
 
-const marketJumps = {
+const jumps = {
   pizza: ramps[4].lip,
   vans: ramps[5].lip,
   delivery: deliveryRamp,
 };
-const marketRamps = [...ramps.slice(0, 5), { ...ramps[5], shortKick: 7 }, ramps[6], deliveryRamp];
-const marketHazards: readonly Hazard[] = hazards.flatMap((hazard): Hazard[] => hazard.distance === 622 ? [
+const vanRamp = { ...ramps[5], shortKick: 7 };
+const vans = [
   { distance: 623, offset: 7.5, width: 1.65, length: 2.9, kind: 'van', crossing: -14.5,
     crossingLead: 52, crossingDuration: 0.78, paint: '#f97756' },
   { distance: 647, offset: -8, width: 1.65, length: 2.9, kind: 'van', crossing: 15,
     crossingLead: 52, crossingDuration: 0.78, paint: '#4fe5cc' },
-] : [hazard]);
+] satisfies readonly Hazard[];
+
+function withVanPair(courseHazards: readonly Hazard[], side: number) {
+  return courseHazards.flatMap((hazard, index) => hazards[index].distance === 622
+    ? vans.map((van) => ({ ...van, offset: van.offset * side, crossing: van.crossing * side }))
+    : [hazard]);
+}
 
 export function rooftopHeight(distance: number, roof: typeof rooftop) {
   return roof.height * clamp((roof.end - distance) / (roof.end - roof.descent), 0, 1);
@@ -161,7 +167,8 @@ export function crossingProgress(hazard: Hazard, age: number) {
 export function makeCourse(section: number) {
   const deliveryOffset = section % 2 === 0 ? 4 : -4;
   if (section === 0) return {
-    section, center, elevation, hazards: marketHazards, ramps: marketRamps, pads, deliveryOffset, rooftop, jumps: marketJumps,
+    section, center, elevation, hazards: withVanPair(hazards, 1),
+    ramps: [...ramps.slice(0, 5), vanRamp, ramps[6], deliveryRamp], pads, deliveryOffset, rooftop, jumps,
   };
 
   let seed = Math.imul(section, 0x9e3779b1);
@@ -177,6 +184,8 @@ export function makeCourse(section: number) {
     const side = offset > 8 ? 1 : random() < 0.5 ? -1 : 1;
     return clamp(offset * side + (random() - 0.5) * 2, -roadWidth(distance) + 1.5, roadWidth(distance) - 1.5);
   };
+  const side = Math.sign(deliveryOffset);
+  const delivery = { ...deliveryRamp, offset: deliveryRamp.offset * side };
   return {
     section,
     deliveryOffset,
@@ -186,19 +195,28 @@ export function makeCourse(section: number) {
     elevation: (distance: number) => slope * elevation(distance)
       + rollers * (smooth(362, 425, distance) - smooth(531, 584, distance))
       - rollers * (smooth(688, 745, distance) - smooth(841, 902, distance)),
-    hazards: hazards.map((hazard) => {
+    hazards: withVanPair(hazards.map((hazard) => {
       const distance = hazard.distance + (random() - 0.5) * 16;
       if (hazard.crossing) {
         const side = random() < 0.5 ? -1 : 1;
         return { ...hazard, distance, offset: side * hazard.offset, crossing: side * hazard.crossing };
       }
       return { ...hazard, distance, offset: lane(distance, hazard.offset) };
-    }),
-    ramps: ramps.map((ramp, index) => {
+    }), side),
+    ramps: [...ramps.map((ramp, index) => {
       const lip = ramp.lip + (random() - 0.5) * 10;
-      return { ...ramp, lip, offset: index === 0 ? 0 : lane(lip, ramp.offset) };
+      const offset = index === 0 ? 0 : lane(lip, ramp.offset);
+      if (ramp.lip === jumps.pizza || ramp.lip === rooftop.launch) return { ...ramp, offset: ramp.offset * side };
+      if (ramp.lip === jumps.vans) return { ...vanRamp, offset: vanRamp.offset * side };
+      return { ...ramp, lip, offset };
+    }), delivery],
+    pads: pads.map((pad) => {
+      const offset = lane(pad.distance, pad.offset);
+      // Keep the approach to the split ramp clear of an automatic speed boost.
+      return { ...pad, offset: pad.distance === 587 ? Math.abs(pad.offset) * side : offset };
     }),
-    pads: pads.map((pad) => ({ ...pad, offset: lane(pad.distance, pad.offset) })),
+    rooftop: { ...rooftop, offset: rooftop.offset * side, ramp: { ...rooftop.ramp, offset: rooftop.ramp.offset * side } },
+    jumps: { ...jumps, delivery },
   };
 }
 
