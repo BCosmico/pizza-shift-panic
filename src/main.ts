@@ -4,7 +4,7 @@ import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-600.css';
 import './style.css';
 import { createAudio } from './audio.ts';
-import { createRun, deliverySecondsLeft, deliveryTally, MISSED_DELIVERY_PENALTY, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
+import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
 import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
@@ -47,6 +47,8 @@ const messages: Record<Cue, string> = {
   warning: 'CROSS TRAFFIC!', crosswalk: 'CROSSWALK!', pad: 'HOT STRIP!',
   near: 'CLOSE CALL +150', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
   rooftop: `ROOFTOP BOOST +${ROOFTOP_POINTS}`,
+  chain: 'CHAIN JUMP!',
+  catch: `PIZZA CATCH +${PIZZA_CATCH_POINTS}`,
   smash: 'CRATE SMASH +110', deliver: 'PIZZA!', timeout: '',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
@@ -259,11 +261,20 @@ function boot() {
     const bayHint = Math.abs(bayDifference) <= DELIVERY_HALF_WIDTH
       ? 'LINED UP · STAY STRAIGHT' : bayDifference > 0 ? 'DELIVERY BAY →' : '← DELIVERY BAY';
     const roof = run.course.rooftop;
+    const jumps = run.course.jumps;
+    const loose = run.loosePizza;
+    const pizzaGap = loose ? loosePizzaPose(loose).offset - run.offset : 0;
     const rooftopHint = roof && run.distance > roof.launch - 36
-      && (run.distance < roof.launch || (run.airHeight > 0.5 && run.distance < roof.descent));
+      && (run.distance < roof.launch || (run.airHeight > 0.5 && run.distance < roof.ramp.lip));
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
-      : run.onRooftop ? 'FOLLOW THE GREEN DECK'
+      : loose ? (Math.abs(pizzaGap) < 0.75 ? 'HOLD UNDER THE PIZZA' : pizzaGap > 0 ? 'CATCH PIZZA →' : '← CATCH PIZZA')
+      : run.onRooftop ? (roof && run.distance < roof.ramp.lip ? '← CHAIN RAMP · DECK ↑' : 'FOLLOW THE GREEN DECK')
       : rooftopHint ? '← ROOFTOP · STREET ↑'
+      : jumps && run.distance > jumps.pizza - 24 && run.distance < jumps.pizza ? 'PIZZA TOSS RAMP ↑'
+      : jumps && run.distance > jumps.vans - 30 && run.distance < jumps.vans ? 'VAN RAMP · LONG LEFT · SHORT RIGHT'
+      : jumps && run.distance > jumps.delivery.lip - 24 && run.offset > 4.6
+        && run.distance <= DELIVERY_END ? (run.airHeight > 0 ? bayHint : 'BAY JUMP ↑')
+      : run.airHeight > 0 && run.distance > 885 && run.distance <= DELIVERY_END ? bayHint
       : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
       : run.distance > DELIVERY_END ? 'OVERSHOT · ROLL ON TO RETRY'
       : run.distance > 885 ? bayHint

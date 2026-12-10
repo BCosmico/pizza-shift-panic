@@ -79,7 +79,18 @@ export const hazards: readonly Hazard[] = [
   { distance: 885, offset: 10, width: 0.34, length: 0.34, kind: 'pedestrian', crossing: -20 },
 ];
 
-export const ramps = [
+export interface Ramp {
+  lip: number;
+  offset: number;
+  halfWidth: number;
+  length: number;
+  rise: number;
+  kick: number;
+  shortKick?: number;
+  landing?: number;
+}
+
+export const ramps: readonly Ramp[] = [
   { lip: 54, offset: 0, halfWidth: 2.35, length: 9, rise: 1.5, kick: 11 },
   { lip: 158, offset: 3.5, halfWidth: 2.15, length: 11, rise: 2.4, kick: 14.5 },
   { lip: 262, offset: -3.8, halfWidth: 2.1, length: 10, rise: 1.65, kick: 12 },
@@ -89,6 +100,10 @@ export const ramps = [
   { lip: 745, offset: 0.7, halfWidth: 2.45, length: 13, rise: 3.2, kick: 17 },
 ];
 
+const deliveryRamp: Ramp = {
+  lip: 922, offset: 5.85, halfWidth: 1.05, length: 8, rise: 0.65, kick: 4.65, landing: DELIVERY_START + 4,
+};
+const rooftopRamp: Ramp = { lip: 831, offset: -6.05, halfWidth: 0.65, length: 8, rise: 2, kick: 15.3 };
 const rooftop = {
   launch: ramps[6].lip,
   start: 780,
@@ -97,7 +112,19 @@ const rooftop = {
   offset: -5.2,
   halfWidth: 1.65,
   height: 4.4,
+  ramp: rooftopRamp,
 };
+
+const marketJumps = {
+  pizza: ramps[4].lip,
+  vans: ramps[5].lip,
+  delivery: deliveryRamp,
+};
+const marketRamps = [...ramps.slice(0, 5), { ...ramps[5], shortKick: 7 }, ramps[6], deliveryRamp];
+const marketHazards: readonly Hazard[] = hazards.flatMap((hazard): Hazard[] => hazard.distance === 622 ? [
+  { distance: 623, offset: -10, width: 1.65, length: 2.9, kind: 'van', crossing: 5.6 },
+  { distance: 647, offset: -4.3, width: 1.65, length: 2.9, kind: 'van', crossing: -5.7 },
+] : [hazard]);
 
 export function rooftopHeight(distance: number, roof: typeof rooftop) {
   return roof.height * clamp((roof.end - distance) / (roof.end - roof.descent), 0, 1);
@@ -127,7 +154,9 @@ export function crossingProgress(hazard: Hazard, age: number) {
 
 export function makeCourse(section: number) {
   const deliveryOffset = section % 2 === 0 ? 4 : -4;
-  if (section === 0) return { section, center, elevation, hazards, ramps, pads, deliveryOffset, rooftop };
+  if (section === 0) return {
+    section, center, elevation, hazards: marketHazards, ramps: marketRamps, pads, deliveryOffset, rooftop, jumps: marketJumps,
+  };
 
   let seed = Math.imul(section, 0x9e3779b1);
   const random = () => {

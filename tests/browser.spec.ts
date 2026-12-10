@@ -64,6 +64,8 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
   await expect(speedLines).toBeVisible();
+  await expect(page.locator('#route')).toHaveText('CATCH PIZZA →', { timeout: 40_000 });
+  await expect(page.locator('#route')).toHaveText('VAN RAMP · LONG LEFT · SHORT RIGHT', { timeout: 25_000 });
   const reach = (distance: number) => page.waitForFunction((meters) =>
     Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance);
   await reach(905);
