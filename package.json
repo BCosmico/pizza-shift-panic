@@ -1,6 +1,6 @@
 {
   "name": "pizza-shift-panic",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "PSX-style browser arcade pizza delivery game",
   "scripts": {
     "test": "node --test tests/game.test.ts",
