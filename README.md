@@ -42,6 +42,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.5.0** adds warm streetlight pools and PSX-style headlight beams for the scooter, taxis, and vans on night courses.
+
 **v0.4.2** softens falling snow and adds gusts that move flakes together.
 
 **v0.4.1** gives snow more natural drift and makes rain and snow pass the camera faster as the scooter speeds up.
