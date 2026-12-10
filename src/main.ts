@@ -3,6 +3,7 @@ import '@fontsource/barlow-condensed/latin-900-italic.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-600.css';
 import './style.css';
+import { version } from '../package.json';
 import { createAudio } from './audio.ts';
 import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
@@ -14,6 +15,8 @@ function element<T extends HTMLElement>(id: string) {
   if (!found) throw new Error(`Missing element: ${id}`);
   return found as T;
 }
+
+element('version').textContent = `v${version}`;
 
 const cabinet = element('cabinet');
 const gameSurface = cabinet.closest('main');
