@@ -132,16 +132,17 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     }
   }
   const roof = course.rooftop;
-  for (const ramp of roof ? [...ramps, roof.ramp] : ramps) {
-    const base = ramp === roof?.ramp ? roof.height : 0;
+  for (const ramp of [...ramps, roof.ramp]) {
+    const base = ramp === roof.ramp ? roof.height : 0;
     const color = ramp.landing !== undefined ? '#946029' : base > 0 ? '#3d8882' : '#a7456d';
     const start = ramp.lip - ramp.length;
     const left = ramp.offset - ramp.halfWidth;
     const right = ramp.offset + ramp.halfWidth;
     const surface = (s: number) => base + 0.045 + (s - start) / ramp.length * ramp.rise;
     if (ramp.shortKick !== undefined) {
-      strip('long jump ramp', start, ramp.lip, left, ramp.offset, color, surface);
-      strip('short jump ramp', start, ramp.lip, ramp.offset, right, '#b17843', surface);
+      const shortColor = '#b17843';
+      strip('split ramp left', start, ramp.lip, left, ramp.offset, ramp.offset < 0 ? color : shortColor, surface);
+      strip('split ramp right', start, ramp.lip, ramp.offset, right, ramp.offset < 0 ? shortColor : color, surface);
     } else {
       strip('ramp deck', start, ramp.lip, left, right, color, surface);
     }
@@ -157,7 +158,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     }
     yield;
   }
-  if (roof) {
+  {
     const left = roof.offset - roof.halfWidth;
     const right = roof.offset + roof.halfWidth;
     const surface = (s: number) => rooftopHeight(s, roof);
@@ -168,8 +169,10 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       strip('rooftop descent edge', roof.descent, roof.end, edge, edge + 0.15, '#70ffcb', (s) => surface(s) + 0.04);
     }
     for (let s = roof.start; s < roof.descent; s += 4) {
-      const shoulder = Math.max(roadWidth(s) + 0.7, -left);
-      box('#376064', shoulder + right, 0.6, 4, center(s + 2) + (right - shoulder) / 2,
+      const side = Math.sign(roof.offset);
+      const shoulder = side * (roadWidth(s) + 0.7);
+      const innerEdge = roof.offset - side * roof.halfWidth;
+      box('#376064', Math.abs(shoulder - innerEdge), 0.6, 4, center(s + 2) + (shoulder + innerEdge) / 2,
         Math.min(elevation(s), elevation(s + 4)) + roof.height - 0.39, s + 2);
     }
     for (let s = roof.start + 1; s < roof.end; s += 7) {
@@ -580,7 +583,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const y = active.origin.y + elevation(distance);
     const z = active.origin.z + distance;
     const roof = active.course.rooftop;
-    const rampHeight = run.onRooftop && roof
+    const rampHeight = run.onRooftop
       ? rooftopHeight(distance, roof) + rampSurface(distance, offset, [roof.ramp])
       : rampSurface(distance, offset, ramps);
     const height = Math.max(surfaceHeight, rampHeight);
@@ -613,7 +616,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
     rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72);
     rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22;
-    const deckSlope = run.onRooftop && roof ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof) : 0;
+    const deckSlope = run.onRooftop ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof) : 0;
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
     rider.rotation.x = run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0);

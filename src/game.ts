@@ -62,12 +62,13 @@ interface TrafficImpact {
 interface LoosePizza {
   age: number;
   offset: number;
+  side: number;
 }
 
 export function loosePizzaPose(pizza: LoosePizza) {
   const drift = clamp(pizza.age / 0.62, 0, 1);
   return {
-    offset: pizza.offset + 3.8 * drift,
+    offset: pizza.offset + 3.8 * drift * pizza.side,
     lift: 1.35 + 2.4 * Math.sin(Math.PI * clamp(pizza.age / 0.86, 0, 1)),
   };
 }
@@ -126,7 +127,7 @@ export function createRun(phase: Phase = 'menu'): Run {
 
 export function riderHeight(run: Run) {
   const roof = run.course.rooftop;
-  return run.onRooftop && roof ? rooftopHeight(run.distance, roof) : run.airHeight;
+  return run.onRooftop ? rooftopHeight(run.distance, roof) : run.airHeight;
 }
 
 function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' = 'hit') {
@@ -160,24 +161,27 @@ function launch(run: Run, ramp: Ramp, base: number, emit: (cue: Cue) => void) {
   run.onRooftop = false;
   run.airHeight = base + ramp.rise;
   run.peakHeight = run.airHeight;
-  const kick = run.offset >= ramp.offset ? ramp.shortKick ?? ramp.kick : ramp.kick;
+  const onInnerHalf = (run.offset - ramp.offset) * Math.sign(ramp.offset) <= 0;
+  const kick = onInnerHalf ? ramp.shortKick ?? ramp.kick : ramp.kick;
   run.airVelocity = kick * clamp(run.speed / TOP_SPEED, 0.35, 1.22);
   if (ramp.landing !== undefined) {
     const flight = (ramp.landing - run.distance) / Math.max(run.speed, 24);
     run.airVelocity = GRAVITY * (flight + STEP) / 2 - run.airHeight / flight;
   }
-  if (run.course.jumps?.pizza === ramp.lip) run.loosePizza = { age: 0, offset: run.offset };
+  if (run.course.jumps.pizza === ramp.lip) {
+    run.loosePizza = { age: 0, offset: run.offset, side: Math.sign(run.course.deliveryOffset) };
+  }
   emit(base > 0 ? 'chain' : 'launch');
 }
 
 function updateJump(run: Run, previousDistance: number, emit: (cue: Cue) => void) {
   const roof = run.course.rooftop;
-  const overRoof = roof && run.distance >= roof.start && run.distance < roof.end
+  const overRoof = run.distance >= roof.start && run.distance < roof.end
     && Math.abs(run.offset - roof.offset) <= roof.halfWidth;
   const deck = overRoof ? rooftopHeight(run.distance, roof) : 0;
   const crossed = ({ lip, offset, halfWidth }: Ramp) =>
     previousDistance < lip && run.distance >= lip && Math.abs(run.offset - offset) <= halfWidth;
-  if (run.onRooftop && roof) {
+  if (run.onRooftop) {
     if (overRoof && crossed(roof.ramp)) {
       launch(run, roof.ramp, deck, emit);
       return;

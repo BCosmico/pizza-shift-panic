@@ -264,15 +264,18 @@ function boot() {
     const jumps = run.course.jumps;
     const loose = run.loosePizza;
     const pizzaGap = loose ? loosePizzaPose(loose).offset - run.offset : 0;
-    const rooftopHint = roof && run.distance > roof.launch - 36
+    const leftRoof = roof.offset < 0;
+    const rooftopHint = run.distance > roof.launch - 36
       && (run.distance < roof.launch || (run.airHeight > 0.5 && run.distance < roof.ramp.lip));
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
       : loose ? (Math.abs(pizzaGap) < 0.75 ? 'HOLD UNDER THE PIZZA' : pizzaGap > 0 ? 'CATCH PIZZA →' : '← CATCH PIZZA')
-      : run.onRooftop ? (roof && run.distance < roof.ramp.lip ? '← CHAIN RAMP · DECK ↑' : 'FOLLOW THE GREEN DECK')
-      : rooftopHint ? '← ROOFTOP · STREET ↑'
-      : jumps && run.distance > jumps.pizza - 24 && run.distance < jumps.pizza ? 'PIZZA TOSS RAMP ↑'
-      : jumps && run.distance > jumps.vans - 30 && run.distance < jumps.vans ? 'VAN RAMP · LONG LEFT · SHORT RIGHT'
-      : jumps && run.distance > jumps.delivery.lip - 24 && run.offset > 4.6
+      : run.onRooftop ? (run.distance < roof.ramp.lip
+        ? (leftRoof ? '← CHAIN RAMP · DECK ↑' : 'DECK ↑ · CHAIN RAMP →') : 'FOLLOW THE GREEN DECK')
+      : rooftopHint ? (leftRoof ? '← ROOFTOP · STREET ↑' : 'STREET ↑ · ROOFTOP →')
+      : run.distance > jumps.pizza - 24 && run.distance < jumps.pizza ? 'PIZZA TOSS RAMP ↑'
+      : run.distance > jumps.vans - 30 && run.distance < jumps.vans
+        ? (leftRoof ? 'VAN RAMP · LONG LEFT · SHORT RIGHT' : 'VAN RAMP · SHORT LEFT · LONG RIGHT')
+      : run.distance > jumps.delivery.lip - 24 && run.offset * Math.sign(jumps.delivery.offset) > 4.6
         && run.distance <= DELIVERY_END ? (run.airHeight > 0 ? bayHint : 'BAY JUMP ↑')
       : run.airHeight > 0 && run.distance > 885 && run.distance <= DELIVERY_END ? bayHint
       : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
