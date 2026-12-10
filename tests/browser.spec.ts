@@ -21,6 +21,17 @@ function roadColors(page: Page) {
     })));
 }
 
+function skyGreen(page: Page) {
+  return page.locator('#road').evaluate((node: HTMLCanvasElement) =>
+    new Promise<number>((resolve) => requestAnimationFrame(() => {
+      const gl = node.getContext('webgl2')!;
+      const pixel = new Uint8Array(4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(Math.floor(node.width / 2), node.height - 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      resolve(pixel[1]);
+    })));
+}
+
 test('production build renders the stage, accepts keyboard input and restarts', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -59,6 +70,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await page.goto('/');
   const speedLines = page.locator('.speed-lines');
   await expect(speedLines).toBeHidden();
+  await expect.poll(() => skyGreen(page)).toBeGreaterThan(150);
   await page.getByRole('button', { name: 'Start delivery' }).click();
   await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/, { timeout: 14_000 });
   await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
@@ -81,13 +93,16 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect.poll(async () => Number(await page.locator('#delivery-total').textContent())).toBeGreaterThan(firstTotal);
   await expect(page.locator('#time-bonus')).toHaveText(/^\+(\d+) \/ \1$/);
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
+  await expect.poll(() => skyGreen(page)).toBeLessThan(35);
   await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
     .toBeLessThan(150);
   await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) > 60);
+  await expect.poll(() => skyGreen(page)).toBeLessThan(35);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await expect(page.locator('#score')).toHaveText('00000');
+  await expect.poll(() => skyGreen(page)).toBeGreaterThan(150);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   expect(errors).toEqual([]);
 });
