@@ -93,11 +93,11 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect.poll(async () => Number(await page.locator('#delivery-total').textContent())).toBeGreaterThan(firstTotal);
   await expect(page.locator('#time-bonus')).toHaveText(/^\+(\d+) \/ \1$/);
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
-  await expect.poll(() => skyGreen(page)).toBeLessThan(35);
+  await expect.poll(() => skyGreen(page)).toBe(72);
   await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
     .toBeLessThan(150);
   await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) > 60);
-  await expect.poll(() => skyGreen(page)).toBeLessThan(35);
+  await expect.poll(() => skyGreen(page)).toBe(72);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');

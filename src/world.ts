@@ -2,15 +2,15 @@ import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera.js';
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { createAtmosphere } from './atmosphere.ts';
 import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse, rampSurface, roadWidth, rooftopHeight, TRACK_END } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
@@ -19,25 +19,6 @@ import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 
 type Width = number | ((distance: number) => number);
 const offsetAt = (value: Width, distance: number) => typeof value === 'number' ? value : value(distance);
-
-const daylight = {
-  sky: new Color3(0.52, 0.67, 0.78),
-  light: new Color3(1, 0.96, 0.87),
-  ground: new Color3(0.54, 0.51, 0.58),
-  intensity: 1.12,
-};
-const twilight = {
-  sky: new Color3(0.49, 0.27, 0.39),
-  light: new Color3(1, 0.77, 0.62),
-  ground: new Color3(0.42, 0.32, 0.48),
-  intensity: 0.98,
-};
-const night = {
-  sky: new Color3(0.07, 0.09, 0.19),
-  light: new Color3(0.65, 0.76, 1),
-  ground: new Color3(0.34, 0.35, 0.55),
-  intensity: 0.72,
-};
 
 interface Stretch {
   origin: Vector3;
@@ -447,13 +428,9 @@ export function createWorld(canvas: HTMLCanvasElement) {
     throw new Error('WebGL 2 is required.');
   }
   const scene = new Scene(engine);
-  scene.clearColor = new Color4(daylight.sky.r, daylight.sky.g, daylight.sky.b, 1);
-  scene.fogMode = Scene.FOGMODE_LINEAR;
-  scene.fogColor.copyFrom(daylight.sky);
-  scene.fogStart = 47;
-  scene.fogEnd = 145;
   scene.skipPointerMovePicking = true;
   const camera = new UniversalCamera('chase', Vector3.Zero(), scene);
+  const updateAtmosphere = createAtmosphere(scene, camera);
   camera.minZ = 0.3;
   camera.maxZ = 165;
   camera.fov = 0.82;
@@ -469,7 +446,6 @@ export function createWorld(canvas: HTMLCanvasElement) {
   resize(canvas.clientWidth, canvas.clientHeight);
   displayObserver.observe(canvas);
   scene.onDisposeObservable.addOnce(() => displayObserver.disconnect());
-  const light = new HemisphericLight('sky light', new Vector3(-0.3, 0.9, -0.5), scene);
   const materials = new Map<string, StandardMaterial>();
   function material(color: string) {
     const cached = materials.get(color);
@@ -611,19 +587,6 @@ export function createWorld(canvas: HTMLCanvasElement) {
     };
     const sweep = cutting && !reducedMotion.matches
       ? ease(run.deliveryTime / 1.6) * ease((DELIVERY_CUT - run.deliveryTime) / 1.1) : 0;
-    const currentLight = run.section % 2 === 0 ? daylight : night;
-    const nextLight = currentLight === daylight ? night : daylight;
-    // The delivery tally carries the whole fade, so crossing the course seam keeps the same light.
-    const transition = run.deliveries === run.section ? 0
-      : cutting ? Math.min(1, run.deliveryTime / DELIVERY_CUT) : 1;
-    const from = transition < 0.5 ? currentLight : twilight;
-    const to = transition < 0.5 ? twilight : nextLight;
-    const mix = ease(transition < 0.5 ? transition * 2 : transition * 2 - 1);
-    Color3.LerpToRef(from.sky, to.sky, mix, scene.fogColor);
-    scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
-    Color3.LerpToRef(from.light, to.light, mix, light.diffuse);
-    Color3.LerpToRef(from.ground, to.ground, mix, light.groundColor);
-    light.intensity = from.intensity + (to.intensity - from.intensity) * mix;
     bike.position.set(x, y + height + 0.02, z);
     const loose = run.loosePizza;
     looseBox.setEnabled(Boolean(loose));
@@ -677,6 +640,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;
     camera.fov += ((run.boost > 0 ? boostFov : normalFov) - sweep * 0.19 - camera.fov) * blend;
+    updateAtmosphere(run, delta, reducedMotion.matches);
     scene.render();
   }
 

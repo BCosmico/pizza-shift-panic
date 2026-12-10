@@ -42,6 +42,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.3.0** adds dawn, dusk, rain, and snow to the course cycle.
+
 **v0.2.0** adds day and night courses. The sky, fog, and lighting fade through twilight during the delivery tally.
 
 While the game is at `0.x`, minor releases add player-facing features and patch releases cover fixes and polish. See [AGENTS.md](AGENTS.md#versioning) for the release steps.
@@ -60,6 +62,8 @@ Start outside the shop and launch off the first ramp into a hill climb. Drop int
 2. Read the crossing van and choose a route at the market. The alley trades a wide line for a taller jump and a faster exit.
 3. Steer between the gold lines into the delivery bay. It alternates sides on successive stretches. The scooter brakes automatically in the bay and the score tally adds 500 delivery points plus 25 points per whole second left.
 4. Ride through the connector into the next generated stretch. The route bends, traffic, ramps, and boost strips change with each delivery. Your score carries over, and the shift keeps going until you run out of time.
+
+Courses cycle through daylight, dusk, night, dawn, rain, and snow. Conditions blend during the delivery tally. Rain and snow change the sky and visibility while the scooter handles the same way. The browser's reduced-motion preference hides moving precipitation.
 
 Crashes scrub speed and send the rider, wheels, and pizza flying. The scooter snaps back together quickly, and you can keep steering through the wipeout. Missing the bay costs six seconds and sends you back to the approach.
 
