@@ -145,9 +145,15 @@ test('the split van ramp can land between the moving vans or clear them both', (
     run.offset = short ? -2.8 : -4.5;
     run.speed = TOP_SPEED;
     let landing = 0;
+    const seenCrossing = new Set<number>();
     for (let frame = 0; frame < 300 && run.distance < second.distance + 16; frame++) {
       const steer = short && landing && run.offset < 0 ? 1 : 0;
       step(run, { steer }, (cue) => { if (cue === 'land') landing = run.distance; });
+      for (const van of vans) {
+        const gap = van.distance - run.distance;
+        const age = run.hazardAges[run.course.hazards.indexOf(van)];
+        if (gap > 15 && gap < 45 && Math.abs(hazardOffset(van, age)) < 1) seenCrossing.add(van.distance);
+      }
       if (Math.abs(run.distance - first.distance) < 1.5
         || (!short && Math.abs(run.distance - second.distance) < 1.5)) {
         assert.ok(run.airHeight > 2.6);
@@ -155,10 +161,7 @@ test('the split van ramp can land between the moving vans or clear them both', (
     }
     assert.ok(landing > first.distance && (short ? landing < second.distance : landing > second.distance));
     assert.equal(run.hits, 0);
-    for (const van of vans) {
-      const age = run.hazardAges[run.course.hazards.indexOf(van)];
-      assert.notEqual(hazardOffset(van, age), van.offset);
-    }
+    assert.equal(seenCrossing.size, 2);
   }
 });
 

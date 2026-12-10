@@ -48,6 +48,9 @@ export interface Hazard {
   length: number;
   kind: 'van' | 'cart' | 'barrels' | 'taxi' | 'crates' | 'pedestrian';
   crossing?: number;
+  crossingLead?: number;
+  crossingDuration?: number;
+  paint?: string;
 }
 
 export const hazards: readonly Hazard[] = [
@@ -122,8 +125,10 @@ const marketJumps = {
 };
 const marketRamps = [...ramps.slice(0, 5), { ...ramps[5], shortKick: 7 }, ramps[6], deliveryRamp];
 const marketHazards: readonly Hazard[] = hazards.flatMap((hazard): Hazard[] => hazard.distance === 622 ? [
-  { distance: 623, offset: -10, width: 1.65, length: 2.9, kind: 'van', crossing: 5.6 },
-  { distance: 647, offset: -4.3, width: 1.65, length: 2.9, kind: 'van', crossing: -5.7 },
+  { distance: 623, offset: 7.5, width: 1.65, length: 2.9, kind: 'van', crossing: -14.5,
+    crossingLead: 52, crossingDuration: 0.78, paint: '#f97756' },
+  { distance: 647, offset: -8, width: 1.65, length: 2.9, kind: 'van', crossing: 15,
+    crossingLead: 52, crossingDuration: 0.78, paint: '#4fe5cc' },
 ] : [hazard]);
 
 export function rooftopHeight(distance: number, roof: typeof rooftop) {
@@ -149,6 +154,7 @@ export function hazardOffset(hazard: Hazard, age: number) {
 }
 
 export function crossingProgress(hazard: Hazard, age: number) {
+  if (hazard.crossingDuration !== undefined) return clamp(age / hazard.crossingDuration, 0, 1);
   return hazard.kind === 'pedestrian' ? clamp((age - 0.35) / 4.2, 0, 1) : clamp((age - 0.7) / 2.6, 0, 1);
 }
 

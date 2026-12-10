@@ -293,7 +293,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
 
   run.course.hazards.forEach((hazard, index) => {
     const gap = hazard.distance - run.distance;
-    if (hazard.crossing && gap < 70) {
+    if (hazard.crossing && gap < (hazard.crossingLead ?? 70)) {
       if (run.hazardAges[index] < 0) emit(hazard.kind === 'pedestrian' ? 'crosswalk' : 'warning');
       run.hazardAges[index] = Math.max(0, run.hazardAges[index]) + STEP;
     }

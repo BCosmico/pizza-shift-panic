@@ -346,7 +346,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         box('#ffd58d', hazard.width * 0.89, 0.23, 1.2, side * hazard.width * 0.48, 0.91, 0, node);
       }
     } else {
-      const color = hazard.kind === 'van' ? '#e5c4a0' : hazard.kind === 'cart' ? '#4ac6a0' : '#ffba50';
+      const color = hazard.paint ?? (hazard.kind === 'van' ? '#e5c4a0' : hazard.kind === 'cart' ? '#4ac6a0' : '#ffba50');
       box(color, hazard.width * 1.9, 0.85, hazard.length * 1.9, 0, 0.85, 0, node);
       box(hazard.kind === 'van' ? color : '#3b415e', hazard.width * 1.66, hazard.kind === 'van' ? 1.48 : 0.64,
         hazard.length * 1.18, 0, hazard.kind === 'van' ? 1.73 : 1.58, 0.27, node);
