@@ -120,10 +120,6 @@ const rooftop = {
   ramp: rooftopRamp,
 };
 
-const jumps = {
-  vans: ramps[5].lip,
-  delivery: deliveryRamp,
-};
 const vanRamp = { ...ramps[5], shortKick: 7 };
 const vans = [
   { distance: 623, offset: 7.5, width: 1.65, length: 2.9, kind: 'van', crossing: -14.5,
@@ -212,44 +208,58 @@ function streetFork(ramp: Ramp, pizzaSide: number) {
   return rampFork(ramp, { ...ramp, offset: -ramp.offset, length: 9, rise: 1.25, kick: 9 }, pizzaSide);
 }
 
-type RoadFeature = { layout: number } & (
+type RoadFeature =
   | { kind: 'underpass'; start: number; end: number; ramp: Ramp; piers: readonly Hazard[] }
   | { kind: 'roadworks'; start: number; end: number; barricades: readonly Hazard[] }
   | { kind: 'drainage'; start: number; end: number; ramp: Ramp }
-  | { kind: 'court'; start: number; end: number; island: Hazard });
+  | { kind: 'court'; start: number; end: number; island: Hazard };
 
-function roadFeature(section: number, seed: number, side: number): RoadFeature | undefined {
-  if (section === 0) return undefined;
-  // Mix the shift seed and delivery number before taking two bits for the layout.
+const courseVariants = [
+  { id: 'market-mile', layout: undefined },
+  { id: 'street-1', layout: 0 },
+  { id: 'street-2', layout: 1 },
+  { id: 'street-3', layout: 2 },
+  { id: 'underpass', layout: 0 },
+  { id: 'roadworks', layout: 0 },
+  { id: 'drainage', layout: 1 },
+  { id: 'court', layout: 2 },
+] as const;
+
+function chooseCourseVariant(section: number, seed: number) {
+  // Use three bits of the mixed shift seed and section to give all eight variants equal odds.
   let choice = seed ^ Math.imul(section, 0x9e3779b1);
   choice = Math.imul(choice ^ (choice >>> 16), 0x85ebca6b);
   choice = Math.imul(choice ^ (choice >>> 13), 0xc2b2ae35);
-  switch ((choice ^ (choice >>> 16)) >>> 30) {
-    case 2:
+  return courseVariants[(choice ^ (choice >>> 16)) >>> 29];
+}
+
+function roadFeature(variant: (typeof courseVariants)[number]['id'], side: number): RoadFeature | undefined {
+  switch (variant) {
+    case 'underpass':
       return {
-        kind: 'underpass', layout: 0, start: 224, end: 352,
+        kind: 'underpass', start: 224, end: 352,
         ramp: { lip: 316, offset: 8.65, halfWidth: 2.35, length: 60, rise: 3.8, kick: 2.2 },
         piers: [
           { kind: 'pier', distance: 280, offset: -0.8, width: 0.8, length: 1.4 },
           { kind: 'pier', distance: 304, offset: 1.2, width: 0.8, length: 1.4 },
         ],
       };
-    case 0:
+    case 'roadworks':
       return {
-        kind: 'roadworks', layout: 0, start: 252, end: 346,
+        kind: 'roadworks', start: 252, end: 346,
         barricades: [
           { kind: 'barricade', distance: 280, offset: 4, width: 4, length: 2 },
           { kind: 'barricade', distance: 326, offset: -4, width: 4, length: 2 },
         ],
       };
-    case 1:
+    case 'drainage':
       return {
-        kind: 'drainage', layout: 1, start: 272, end: 344,
+        kind: 'drainage', start: 272, end: 344,
         ramp: { lip: 272, offset: 4.65 * side, halfWidth: 1.9, length: 10, rise: 1.6, kick: 12, landing: 333 },
       };
-    case 3:
+    case 'court':
       return {
-        kind: 'court', layout: 2, start: 880, end: 980,
+        kind: 'court', start: 880, end: 980,
         island: { kind: 'island', distance: 895, offset: 2.8 * side, width: 1.8, length: 4.5 },
       };
   }
@@ -275,6 +285,7 @@ const layouts = [
     streetFork: { lip: 181, offset: -3.6, halfWidth: 2.45, length: 12, rise: 2.7, kick: 14.5 },
     streetRamps: [
       { lip: 54, offset: 0, halfWidth: 2.35, length: 9, rise: 1.5, kick: 11 },
+      { lip: 269, offset: 0, halfWidth: 2.6, length: 10, rise: 1.7, kick: 11.5 },
       { lip: 369, offset: 10.1, halfWidth: 2.1, length: 12, rise: 2.8, kick: 16 },
     ],
     marketFork: 497,
@@ -299,26 +310,33 @@ const layouts = [
 export function makeCourse(section: number, seed = 0) {
   const deliveryOffset = section % 2 === 0 ? 4 : -4;
   const side = Math.sign(deliveryOffset);
-  const feature = roadFeature(section, seed, side);
+  const { id: variant, layout: layoutIndex } = chooseCourseVariant(section, seed);
+  const feature = roadFeature(variant, side);
   const extraWidth = feature?.kind === 'court' ? 5.5 : feature?.kind === 'underpass' ? 4.5 : 0;
   const widthAt = feature && extraWidth > 0 ? (distance: number) => roadWidth(distance)
     + extraWidth * (smooth(feature.start, feature.start + 17, distance) - smooth(feature.end - 18, feature.end, distance))
     : roadWidth;
   const truck = section % 2 === 0 ? makeTruckEvent(section, seed) : undefined;
-  const layout = feature && layouts[feature.layout];
+  const layout = layoutIndex === undefined ? undefined : layouts[layoutIndex];
   const pizzaRandom = makeRandom(Math.imul(section + 1, 0x85ebca6b));
   const streetPizzaRoll = pizzaRandom();
   const streetPizzaSide = streetPizzaRoll < 0.25 ? -1 : streetPizzaRoll < 0.5 ? 1 : 0;
   const marketPizzaSide = pizzaRandom() < 0.5 ? -1 : 1;
   const marketRamp = { ...ramps[4], lip: layout?.marketFork ?? ramps[4].lip };
   const marketFork = rampFork(marketRamp, { ...marketRamp, offset: -marketRamp.offset }, marketPizzaSide);
+  const delivery = { ...deliveryRamp, offset: deliveryRamp.offset * side };
+  const roof = { ...rooftop, offset: rooftop.offset * side,
+    ramp: { ...rooftop.ramp, offset: rooftop.ramp.offset * side } };
   if (!layout) {
     const earlyFork = streetFork(ramps[1], streetPizzaSide);
+    const split = { ...vanRamp, offset: vanRamp.offset * side };
     return {
-      section, seed, truck, center, elevation, feature, roadWidth: widthAt,
-      hazards: truckHazards(hazards.flatMap((hazard) => hazard.distance === 622 ? vanPair(vanRamp.lip, 1) : [hazard]), truck),
-      ramps: [ramps[0], ...(truck ? [truck.ramp] : []), ...earlyFork, ramps[2], ramps[3], ...marketFork, vanRamp, ramps[6], deliveryRamp],
-      rampForks: [earlyFork, marketFork], pads, deliveryOffset, rooftop, jumps,
+      section, seed, variant, truck, center, elevation, feature, roadWidth: widthAt,
+      hazards: truckHazards(hazards.flatMap((hazard) => hazard.distance === 622 ? vanPair(split.lip, side) : [hazard]), truck),
+      ramps: [ramps[0], ...(truck ? [truck.ramp] : []), ...earlyFork, ramps[2], ramps[3], ...marketFork, split, ramps[6], delivery],
+      rampForks: [earlyFork, marketFork],
+      pads: pads.map((pad) => pad.distance === 587 ? { ...pad, offset: Math.abs(pad.offset) * side } : pad),
+      deliveryOffset, rooftop: roof, jumps: { vans: split.lip, delivery },
     };
   }
 
@@ -330,10 +348,10 @@ export function makeCourse(section: number, seed = 0) {
     const side = offset > 8 ? 1 : random() < 0.5 ? -1 : 1;
     return clamp(offset * side + (random() - 0.5) * 2, -widthAt(distance) + 1.5, widthAt(distance) - 1.5);
   };
-  const delivery = { ...deliveryRamp, offset: deliveryRamp.offset * side };
   const split = { ...vanRamp, lip: layout.vans, offset: vanRamp.offset * side };
   const roofLaunch = { ...ramps[6], lip: layout.roofLaunch };
-  const streetRamps = layout.streetRamps.map((ramp) => ramp.offset > 8 ? ramp : { ...ramp, offset: ramp.offset * side });
+  const streetRamps = layout.streetRamps.filter((ramp) => feature?.kind !== 'drainage' || ramp.lip !== 269)
+    .map((ramp) => ramp.offset > 8 ? ramp : { ...ramp, offset: ramp.offset * side });
   if (feature?.kind === 'drainage' || feature?.kind === 'underpass') streetRamps.push(feature.ramp);
   const earlyFork = streetFork({ ...layout.streetFork, offset: layout.streetFork.offset * side }, streetPizzaSide);
   const courseRamps: Ramp[] = [...streetRamps, ...earlyFork, ...marketFork, split, roofLaunch, delivery]
@@ -370,6 +388,7 @@ export function makeCourse(section: number, seed = 0) {
   return {
     section,
     seed,
+    variant,
     truck,
     deliveryOffset,
     feature,
@@ -385,8 +404,7 @@ export function makeCourse(section: number, seed = 0) {
     ramps: truck ? [...courseRamps, truck.ramp].sort((a, b) => a.lip - b.lip) : courseRamps,
     rampForks: [earlyFork, marketFork],
     pads: coursePads,
-    rooftop: { ...rooftop, launch: roofLaunch.lip, offset: rooftop.offset * side,
-      ramp: { ...rooftop.ramp, offset: rooftop.ramp.offset * side } },
+    rooftop: { ...roof, launch: roofLaunch.lip },
     jumps: { vans: split.lip, delivery },
   };
 }

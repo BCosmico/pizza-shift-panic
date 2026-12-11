@@ -44,6 +44,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.10.3** gives Market Mile, three original street layouts, and four featured routes equal odds on every delivery, including the first. The oncoming truck is scheduled separately on odd-numbered deliveries.
+
 **v0.10.2** removes Promenade Chicanes and randomly picks one of the four remaining road sections for every delivery after Market Mile. A section can appear twice in a row.
 
 **v0.10.1** puts two new road sections immediately after Market Mile for playtesting.
@@ -89,16 +91,26 @@ While the game is at `0.x`, minor releases add player-facing features and patch 
 - **Chaos you can read at speed.** Pedestrians at marked crosswalks, crossing traffic, parked taxis, barrels, and breakable crates are packed between seven ramps. Crosswalk cues give you time to steer or clear pedestrians with a jump.
 - **A reason to take the risky line.** The main street gives you a wide, forgiving line. The alley cuts distance but ends in a blind right with a clear warning sign and a visible exit once you commit. Clean cornering and clean deliveries drive repeat attempts.
 
-## First stage · Market Mile
+## Courses and deliveries
 
-Start outside the shop and launch off the first ramp into a hill climb. Drop into the market, choose the main street or the service alley, then thread a narrow stretch before the road opens into a downhill finish. Market Mile starts with **32 seconds** on the clock. Each delivery takes a second off the next course’s starting clock until it reaches **29 seconds**. Wipeouts cost **2 seconds** and slow the scooter. Missing the gold bay costs **6 seconds** and sends you back for another approach if time remains.
+Start outside the shop, then pick your line through the market. The original Market Mile route climbs a hill and ends on a downhill approach to the bay. Each shift starts with **32 seconds** on the clock. Each delivery takes a second off the next course’s starting clock until it reaches **29 seconds**. Wipeouts cost **2 seconds** and slow the scooter. Missing the gold bay costs **6 seconds** and sends you back for another approach if time remains.
 
 1. Launch from a short countdown and hit the center ramp. Watch the air-height readout and feel the boost on touchdown.
 2. Read the crossing van and choose a route at the market. The alley trades a wide line for a taller jump and a faster exit.
 3. Steer between the gold lines into the delivery bay. It alternates sides on successive stretches. The scooter brakes automatically in the bay and the score tally adds 500 delivery points plus 25 points per whole second left.
-4. Ride through the connector into the next generated stretch. Each delivery can feature Split-Level Underpass, Roadworks Crossover, Drainage Dip, or Delivery Court. Your score carries over, and the shift keeps going until you run out of time.
+4. Ride through the connector into the next course. Each delivery draws one of eight variants at equal odds. Variants can repeat and the score carries over.
 
-Every shift starts in daylight. Later deliveries shuffle daylight, dusk, night, dawn, rain, and snow. Each condition appears once per shuffle, and consecutive courses always have different conditions. Conditions blend during the delivery tally. Rain and snow change the sky and visibility while the scooter handles the same way. The browser's reduced-motion preference hides moving precipitation.
+The first delivery can start in daylight, dusk, night, dawn, rain, or snow. Each condition appears once per shuffle, and consecutive courses always have different conditions. Conditions blend during the delivery tally. Rain and snow change the sky and visibility while the scooter handles the same way. The browser's reduced-motion preference hides moving precipitation.
+
+### Course data
+
+| What the player sees | Repo terminology |
+| --- | --- |
+| One route drawn per delivery | `makeCourse(section, seed)` sets `Course.variant` to `market-mile`, `street-1`, `street-2`, `street-3`, `underpass`, `roadworks`, `drainage`, or `court`. The zero-based `section` is the delivery number minus one. |
+| Bridge piers, roadworks, the channel, or the plaza | `Course.feature` holds the corresponding `RoadFeature` for `underpass`, `roadworks`, `drainage`, or `court`. |
+| Oncoming truck | `Course.truck` holds the truck event on odd-numbered deliveries. |
+| Traffic, pedestrians, ramps, boost strips, and alternate lines | `Course.hazards`, `ramps`, `pads`, `rampForks`, `rooftop`, and `jumps` describe the course contents. `deliveryOffset` sets the bay side. |
+| Sky, lighting, rain, and snow | `conditions` in [src/atmosphere.ts](src/atmosphere.ts) controls the weather and time of day. |
 
 Crashes scrub speed and send the rider, wheels, and pizza flying. The scooter snaps back together quickly, and you can keep steering through the wipeout. Missing the bay costs six seconds and sends you back to the approach.
 

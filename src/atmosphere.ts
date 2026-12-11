@@ -155,8 +155,8 @@ export function createAtmosphere(scene: Scene, camera: Camera) {
     if (run !== activeRun) {
       activeRun = run;
       section = 0;
-      from = conditions[0];
-      remaining = conditions.slice(1);
+      from = conditions[Math.floor((run.course.seed >>> 0) * conditions.length / 2 ** 32)];
+      remaining = conditions.filter((condition) => condition !== from);
       to = drawCondition();
       time = 0;
       travel = 0;
