@@ -6,7 +6,7 @@ import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera.js';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
@@ -24,6 +24,8 @@ import { DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
 import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 import { createTruckEffects, SCRAPER_REACH } from './truck-effects.ts';
 import type { ScrapeWall } from './truck-effects.ts';
+
+const WHEEL_RADIUS = 0.36;
 
 type Width = number | ((distance: number) => number);
 const offsetAt = (value: Width, distance: number) => typeof value === 'number' ? value : value(distance);
@@ -722,6 +724,10 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     model.parent = rider;
     for (const mesh of model.getChildMeshes()) mesh.isPickable = false;
   }
+  // Both wheels roll about their axles; the tire facets alternate shade so the spin reads.
+  const wheels = ['Front wheel', 'Rear wheel'].flatMap((name) =>
+    scooter.getDescendants(false, (node) => node.name === name) as TransformNode[]);
+  let wheelRoll = 0;
   // Local to the rig, just ahead of the modeled front lens.
   const lampEmitter = new Vector3(0, 1.23, 0.80);
   const lampDirection = new Vector3(0, -Math.sin(scooterLampPitch), Math.cos(scooterLampPitch));
@@ -837,6 +843,8 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     const wheelieTarget = run.boost > 0 && run.airHeight <= 0 && !cutting && !reducedMotion.matches ? 1 : 0;
     wheelie += (wheelieTarget - wheelie) * (1 - Math.exp(-delta * (wheelieTarget ? 15 : 5)));
     bike.position.set(x, y + height + 0.02 + wheelie * 0.21, z);
+    if (!reducedMotion.matches) wheelRoll = (wheelRoll + run.speed * Math.min(delta, 0.1) / WHEEL_RADIUS) % (Math.PI * 2);
+    for (const wheel of wheels) wheel.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), wheelRoll);
     const loose = run.loosePizza;
     looseBox.setEnabled(Boolean(loose));
     pizzaPack.setEnabled(!loose);
