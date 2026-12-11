@@ -54,6 +54,8 @@ const messages: Record<Cue, string> = {
   chain: 'CHAIN JUMP!',
   catch: `PIZZA CATCH +${PIZZA_CATCH_POINTS}`,
   smash: 'CRATE SMASH +110', deliver: 'PIZZA!', timeout: '',
+  truckWarning: 'ONCOMING TRUCK!', truckSmash: '', truckHit: `TRUCK WIPEOUT! −${WIPEOUT_PENALTY} SEC`,
+  truckClear: 'TRUCK CLEARED!',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
 
@@ -63,9 +65,11 @@ function setText(node: HTMLElement, value: string) {
 
 function boot() {
   const canvas = element<HTMLCanvasElement>('road');
+  const newSeed = () => Math.floor(Math.random() * 2 ** 32);
+  let run = createRun('menu', newSeed());
   let world: ReturnType<typeof createWorld>;
   try {
-    world = createWorld(canvas);
+    world = createWorld(canvas, run.course);
   } catch (error) {
     console.error(error);
     setText(summary, 'This game needs a browser with WebGL 2 and hardware acceleration enabled.');
@@ -134,7 +138,6 @@ function boot() {
     (button) => button.dataset.drive === action && button.dataset.held !== undefined,
   );
   const acceptedKeys = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'KeyR']);
-  let run = createRun();
   let shownPhase: Phase = 'menu';
   let cueText = '';
   let cueUntil = 0;
@@ -183,7 +186,7 @@ function boot() {
   function start() {
     audio.unlock();
     clearTouch();
-    run = createRun('countdown');
+    run = createRun('countdown', run.phase === 'menu' ? run.course.seed : newSeed());
     previousDistance = 0;
     previousOffset = 0;
     previousHeight = 0;
@@ -229,9 +232,10 @@ function boot() {
   }
 
   function emit(cue: Cue) {
-    cueText = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!` : messages[cue];
-    cueUntil = run.elapsed + (cue === 'warning' || cue === 'crosswalk' ? 1.65 : 1.05);
     audio.play(cue);
+    if (cue === 'truckSmash') return;
+    cueText = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!` : messages[cue];
+    cueUntil = run.elapsed + (cue === 'truckWarning' ? 2 : cue === 'warning' || cue === 'crosswalk' ? 1.65 : 1.05);
   }
 
   function readInput(): Input {
@@ -286,10 +290,14 @@ function boot() {
     const leftRoof = roof.offset < 0;
     const rooftopHint = run.distance > roof.launch - 36
       && (run.distance < roof.launch || (run.airHeight > 0.5 && run.distance < roof.ramp.lip));
+    const truckRamp = run.course.truck?.ramp;
+    const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
+    const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
       : loose ? (Math.abs(pizzaGap) < 0.75 ? 'HOLD UNDER THE PIZZA' : pizzaGap > 0 ? 'CATCH PIZZA →' : '← CATCH PIZZA')
       : run.onRooftop ? (run.distance < roof.ramp.lip
         ? 'CHAIN RAMP ↑' : 'FOLLOW THE GREEN DECK')
+      : truckHint ? (Math.abs(truckGap) <= 0.65 ? 'TRUCK RAMP ↑' : truckGap > 0 ? 'TRUCK RAMP →' : '← TRUCK RAMP')
       : rooftopHint ? (leftRoof ? '← ROOFTOP · STREET ↑' : 'STREET ↑ · ROOFTOP →')
       : forkHint ? forkHint
       : run.distance > jumps.vans - 30 && run.distance < jumps.vans

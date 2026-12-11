@@ -9,6 +9,8 @@ const notes: Record<Cue, readonly number[]> = {
   chain: [294, 440, 659, 988], catch: [523, 784, 1047],
   deliver: [392, 523, 659, 784, 1047], timeout: [392, 330, 220],
   recovery: [210, 165, 210],
+  truckWarning: [110, 110, 85], truckSmash: [105, 73, 42], truckHit: [74, 44, 230, 93],
+  truckClear: [349, 523, 698],
 };
 
 export function createAudio() {
@@ -59,7 +61,8 @@ export function createAudio() {
     notes[cue].forEach((frequency, index) => {
       const tone = audio.createOscillator();
       const envelope = audio.createGain();
-      tone.type = cue === 'hit' || cue === 'traffic' || cue === 'warning' ? 'square' : 'triangle';
+      tone.type = cue === 'hit' || cue === 'traffic' || cue === 'warning' || cue === 'truckWarning'
+        || cue === 'truckSmash' || cue === 'truckHit' ? 'square' : 'triangle';
       tone.frequency.value = frequency;
       const start = audio.currentTime + index * noteLength;
       envelope.gain.setValueAtTime(0.001, start);

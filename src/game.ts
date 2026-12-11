@@ -1,5 +1,6 @@
 import {
-  clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, roadWidth, rooftopHeight, STEP, TRACK_END,
+  clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, roadWidth, rooftopHeight, STEP,
+  TRACK_END, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, truckDistance,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -36,7 +37,8 @@ export function deliveryTally(run: Run) {
 }
 export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
 export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
-  | 'rooftop' | 'chain' | 'catch' | 'smash' | 'deliver' | 'timeout' | 'recovery';
+  | 'rooftop' | 'chain' | 'catch' | 'smash' | 'deliver' | 'timeout' | 'recovery'
+  | 'truckWarning' | 'truckSmash' | 'truckHit' | 'truckClear';
 
 export interface Input {
   steer: number;
@@ -57,6 +59,7 @@ interface TrafficImpact {
   side: number;
   speed: number;
   time: number;
+  backwards?: boolean;
 }
 
 interface LoosePizza {
@@ -110,10 +113,11 @@ export interface Run {
   smashedHazards: Set<number>;
   struckTraffic: Map<number, TrafficImpact>;
   usedPads: Set<number>;
+  truckOutcome?: 'hit' | 'clear';
 }
 
-export function createRun(phase: Phase = 'menu'): Run {
-  const course = makeCourse(0);
+export function createRun(phase: Phase = 'menu', seed = 0): Run {
+  const course = makeCourse(0, seed);
   return {
     phase, section: 0, course, deliveries: 0, deliveryTime: 0, totalTime: 0, skid: 0,
     distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: 2.5,
@@ -130,9 +134,9 @@ export function riderHeight(run: Run) {
   return run.onRooftop ? rooftopHeight(run.distance, roof) : run.airHeight;
 }
 
-function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' = 'hit') {
+function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' | 'truckHit' = 'hit') {
   if (run.impact > 0) {
-    if (cue === 'traffic') emit(cue);
+    if (cue !== 'hit') emit(cue);
     return;
   }
   run.crash = {
@@ -163,7 +167,14 @@ function launch(run: Run, ramp: Ramp, base: number, emit: (cue: Cue) => void) {
   run.peakHeight = run.airHeight;
   const onInnerHalf = (run.offset - ramp.offset) * Math.sign(ramp.offset) <= 0;
   const kick = onInnerHalf ? ramp.shortKick ?? ramp.kick : ramp.kick;
-  run.airVelocity = kick * clamp(run.speed / TOP_SPEED, 0.35, 1.22);
+  run.airVelocity = ramp.truckJump ? kick : kick * clamp(run.speed / TOP_SPEED, 0.35, 1.22);
+  const truckRamp = run.course.truck?.ramp;
+  if (truckRamp && ramp.lip < truckRamp.lip) {
+    // A fast first jump still needs to touch down before the narrow truck ramp.
+    const speed = Math.max(run.speed, run.boost > 0 ? run.boostSpeed : TOP_SPEED);
+    const flight = (truckRamp.lip - ramp.lip - 6) / speed;
+    run.airVelocity = Math.min(run.airVelocity, GRAVITY * (flight + STEP) / 2 - run.airHeight / flight);
+  }
   if (ramp.landing !== undefined) {
     const flight = (ramp.landing - run.distance) / Math.max(run.speed, 24);
     run.airVelocity = GRAVITY * (flight + STEP) / 2 - run.airHeight / flight;
@@ -238,6 +249,35 @@ function updateLoosePizza(run: Run, emit: (cue: Cue) => void) {
   }
 }
 
+function updateTruck(run: Run, previousDistance: number, height: number, emit: (cue: Cue) => void) {
+  const truck = run.course.truck;
+  if (!truck || run.truckOutcome || run.distance < truck.ramp.lip - TRUCK_LEAD) return;
+  if (previousDistance < truck.ramp.lip - TRUCK_LEAD) emit('truckWarning');
+
+  // Tie the pass to the approach so the truck meets the jump even during a boost.
+  const distance = truckDistance(truck.ramp, run.distance);
+  const front = distance - TRUCK_HALF_LENGTH;
+  const firstCar = run.course.hazards.length - truck.cars.length;
+  truck.cars.forEach((car, carIndex) => {
+    const index = firstCar + carIndex;
+    if (front > car.distance + car.length || run.struckTraffic.has(index)) return;
+    run.passedHazards.add(index);
+    run.struckTraffic.set(index, {
+      offset: car.offset, side: Math.sign(car.offset), speed: 37, time: run.totalTime, backwards: true,
+    });
+    emit('truckSmash');
+  });
+
+  const gap = distance - run.distance;
+  if (Math.abs(gap) <= TRUCK_HALF_LENGTH + 0.75 && height < TRUCK_HEIGHT) {
+    run.truckOutcome = 'hit';
+    hit(run, run.offset, emit, 'truckHit');
+  } else if (gap < -TRUCK_HALF_LENGTH - 0.75) {
+    run.truckOutcome = 'clear';
+    emit('truckClear');
+  }
+}
+
 export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   if (run.phase === 'countdown') {
     run.countdown -= STEP;
@@ -296,6 +336,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     hit(run, -run.offset, emit);
   }
 
+  updateTruck(run, previousDistance, height, emit);
   run.course.hazards.forEach((hazard, index) => {
     const gap = hazard.distance - run.distance;
     if (hazard.crossing && gap < (hazard.crossingLead ?? 70)) {
@@ -357,7 +398,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   if (continuing && run.distance >= TRACK_END) {
     run.distance -= TRACK_END;
     run.section++;
-    run.course = makeCourse(run.section);
+    run.course = makeCourse(run.section, run.course.seed);
     run.elapsed = 0;
     run.checkpoint = 0;
     run.hazardAges = run.course.hazards.map(() => -1);
@@ -366,6 +407,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.smashedHazards.clear();
     run.struckTraffic.clear();
     run.usedPads.clear();
+    run.truckOutcome = undefined;
   } else if (!continuing && deliverySecondsLeft(run) === 0) {
     run.phase = 'timeout';
     emit('timeout');

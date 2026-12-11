@@ -8,6 +8,11 @@ const idle: Input = { steer: 0 };
 const straight = idle;
 const silence = () => {};
 
+function truckRampTarget(run: Run) {
+  const ramp = run.course.truck?.ramp;
+  return ramp && run.distance > ramp.lip - 50 && run.distance < ramp.lip ? ramp.offset : undefined;
+}
+
 function advance(run: Run, seconds: number, input: Input = idle, emit = silence) {
   for (let frame = 0; frame < Math.ceil(seconds / STEP); frame++) step(run, input, emit);
 }
@@ -15,7 +20,7 @@ function advance(run: Run, seconds: number, input: Input = idle, emit = silence)
 function drive(alley: boolean, run = createRun('run')) {
   for (let frame = 0; frame < 60 * LIMIT + 2 && run.phase === 'run'; frame++) {
     const target = run.distance > 900 ? run.course.deliveryOffset
-      : alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : 0;
+      : alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : truckRampTarget(run) ?? 0;
     const steer = clamp((target - run.offset) * 1.4, -1, 1);
     step(run, { ...straight, steer }, silence);
   }
@@ -71,7 +76,7 @@ test('steering left after takeoff catches the rooftop and saves delivery time', 
   let roofHeight = 0;
   for (let frame = 0; frame < 60 * LIMIT && run.phase === 'run'; frame++) {
     const target = run.distance > 900 ? run.course.deliveryOffset
-      : run.distance >= roof.launch && run.distance < roof.end ? roof.offset : 0;
+      : run.distance >= roof.launch && run.distance < roof.end ? roof.offset : truckRampTarget(run) ?? 0;
     const score = run.score;
     step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, (cue) => {
       cues.push(cue);
@@ -148,7 +153,7 @@ for (const section of [0, 1, 2, 3]) {
     let chained = false;
     for (let frame = 0; frame < 60 * LIMIT && run.phase === 'run'; frame++) {
       const target = chained ? run.course.deliveryOffset : run.onRooftop ? roof.ramp.offset
-        : run.distance >= roof.launch ? roof.offset : 0;
+        : run.distance >= roof.launch ? roof.offset : truckRampTarget(run) ?? 0;
       step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, (cue) => {
         if (cue === 'rooftop') firstPeak = run.peakHeight;
         if (cue === 'chain') {
@@ -296,7 +301,7 @@ test('hills vary across courses and leave a flat, matching connector', () => {
 });
 
 test('generated courses repeat by delivery number and vary ramp count, approach, and road direction', () => {
-  const courses = [1, 2, 3].map(makeCourse);
+  const courses = [1, 2, 3].map((section) => makeCourse(section));
   assert.ok(new Set(courses.map((course) => course.ramps.length)).size > 1);
   assert.equal(new Set(courses.map((course) => course.rampForks[1][0].lip)).size, 3);
   assert.ok(courses[0].center(175) < 0 && courses[1].center(175) > 0);
@@ -416,7 +421,7 @@ test('a taxi launches away once on contact and stays put when cleared by a jump'
   assert.deepEqual(cues.filter((cue) => cue === 'traffic'), ['traffic']);
   assert.equal(ground.struckTraffic.get(index), impact);
   step(airborne, straight, silence);
-  assert.equal(airborne.struckTraffic.size, 0);
+  assert.equal(airborne.struckTraffic.has(index), false);
 });
 
 test('crossing cues precede motion and reset between attempts', () => {
@@ -425,7 +430,7 @@ test('crossing cues precede motion and reset between attempts', () => {
   run.distance = hazards[crossing].distance - 60;
   const events: Cue[] = [];
   for (let frame = 0; frame < 60; frame++) step(run, idle, (event) => events.push(event));
-  assert.deepEqual(events, ['crosswalk']);
+  assert.deepEqual(events.filter((event) => event !== 'truckSmash'), ['crosswalk']);
   assert.ok(run.hazardAges[crossing] > 0.9);
   assert.equal(createRun('countdown').hazardAges[crossing], -1);
 });
@@ -442,7 +447,7 @@ test('a crossing pedestrian causes a wipeout on contact and can be dodged or jum
     run.speed = TOP_SPEED;
     step(run, straight, silence);
     assert.equal(run.hits, hits);
-    assert.equal(run.struckTraffic.size, 0);
+    assert.ok([...run.struckTraffic.values()].every((impact) => impact.backwards));
     if (hits) assert.ok(run.crash);
   }
 });
@@ -475,11 +480,66 @@ test('riding straight down the middle misses the bay and costs time', () => {
 });
 
 test('a hands-off shift runs out of time at the first missed bay', () => {
-  const run = createRun('run');
+  const run = createRun('run', 4); // This attempt has the truck ramp in the middle.
   advance(run, LIMIT, straight);
   assert.equal(run.phase, 'timeout');
   assert.equal(run.deliveries, 0);
   assert.ok(run.distance > DELIVERY_END);
+});
+
+test('only odd deliveries get the truck, and both ramp coordinates vary by attempt', () => {
+  for (let section = 0; section < 8; section++) {
+    const course = makeCourse(section, 0);
+    if (section % 2 !== 0) {
+      assert.equal(course.truck, undefined);
+      assert.deepEqual(course.ramps, makeCourse(section, 0xffffffff).ramps);
+      continue;
+    }
+    const { ramp, cars } = course.truck!;
+    const otherRamp = makeCourse(section, 0xffffffff).truck!.ramp;
+    assert.notEqual(ramp.lip, otherRamp.lip);
+    assert.notEqual(ramp.offset, otherRamp.offset);
+    assert.deepEqual(course.truck, makeCourse(section, 0).truck);
+    assert.ok(course.ramps.includes(ramp));
+    assert.ok(Math.abs(ramp.offset) + ramp.halfWidth < roadWidth(ramp.lip));
+    assert.equal(cars.length, 3);
+  }
+});
+
+test('the truck flings three parked cars and can be jumped at street and boost speeds', () => {
+  for (const section of [0, 2]) {
+    for (const speed of [23, TOP_SPEED, 56]) {
+      const run = createRun('run', 0xffffffff);
+      run.section = run.deliveries = section;
+      run.course = makeCourse(section, run.course.seed);
+      const { ramp, cars } = run.course.truck!;
+      run.distance = ramp.lip - 76;
+      run.offset = ramp.offset;
+      run.speed = speed;
+      run.boost = speed > TOP_SPEED ? 4 : 0;
+      run.boostSpeed = speed;
+      const cues: Cue[] = [];
+      while (run.phase === 'run' && run.distance < ramp.lip + 27) step(run, idle, (cue) => cues.push(cue));
+      assert.equal(run.truckOutcome, 'clear', `section ${section}, approach speed ${speed}`);
+      assert.deepEqual(cues.filter((cue) => cue.startsWith('truck')),
+        ['truckWarning', 'truckSmash', 'truckSmash', 'truckSmash', 'truckClear']);
+      assert.ok(cars.every((car) => run.struckTraffic.has(run.course.hazards.indexOf(car))));
+    }
+  }
+});
+
+test('missing the truck ramp causes one wipeout even at the edge of the road', () => {
+  const run = createRun('run');
+  const { ramp } = run.course.truck!;
+  run.distance = ramp.lip - 1;
+  run.offset = 7;
+  run.speed = TOP_SPEED;
+  const cues: Cue[] = [];
+  advance(run, 1.2, idle, (cue) => cues.push(cue));
+  assert.equal(run.truckOutcome, 'hit');
+  assert.equal(run.hits, 1);
+  assert.equal(cues.filter((cue) => cue === 'truckHit').length, 1);
+  assert.ok(run.elapsed >= WIPEOUT_PENALTY + 1.2 - STEP);
 });
 
 test('ramps launch once and higher jumps give faster and longer automatic landing boosts', () => {

@@ -12,7 +12,8 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
 import { createLightPatch, createScooterBeam, findLightHit, lightMaterial, scooterLampPitch, scooterLampReach } from './night-lights.ts';
-import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse, rampSurface, roadWidth, rooftopHeight, TRACK_END } from './stage.ts';
+import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
+  rampSurface, roadWidth, rooftopHeight, TRACK_END, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, truckDistance } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
@@ -152,9 +153,10 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   scooterBeam.mesh.name = 'scooter headlight beam';
   for (const ramp of [...ramps, roof.ramp]) {
     const base = ramp === roof.ramp ? roof.height : 0;
-    const color = ramp.tossesPizza ? '#af5731' : ramp.landing !== undefined ? '#946029' : base > 0 ? '#3d8882' : '#a7456d';
+    const color = ramp.truckJump ? '#176278' : ramp.tossesPizza ? '#af5731'
+      : ramp.landing !== undefined ? '#946029' : base > 0 ? '#3d8882' : '#a7456d';
     const start = ramp.lip - ramp.length;
-    const guideLength = ramp.tossesPizza || ramp === roof.ramp ? 16 : 8;
+    const guideLength = ramp.truckJump ? 24 : ramp.tossesPizza || ramp === roof.ramp ? 16 : 8;
     const left = ramp.offset - ramp.halfWidth;
     const right = ramp.offset + ramp.halfWidth;
     const surface = (s: number) => base + 0.045 + (s - start) / ramp.length * ramp.rise;
@@ -165,11 +167,11 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     } else {
       strip('ramp deck', start, ramp.lip, left, right, color, surface);
     }
-    box(base > 0 ? '#225352' : '#633048', ramp.halfWidth * 2, ramp.rise, 0.33, center(ramp.lip) + ramp.offset,
+    box(ramp.truckJump ? '#124657' : base > 0 ? '#225352' : '#633048', ramp.halfWidth * 2, ramp.rise, 0.33, center(ramp.lip) + ramp.offset,
       elevation(ramp.lip) + base + ramp.rise / 2, ramp.lip);
     for (const edge of [left + 0.07, right - 0.07]) {
-      strip('ramp guide', start - guideLength, start, edge - 0.11, edge + 0.11, '#febe62', base + 0.063);
-      strip('ramp edge', start, ramp.lip, edge - 0.11, edge + 0.11, '#ffb55e', (s) => surface(s) + 0.031);
+      strip('ramp guide', start - guideLength, start, edge - 0.11, edge + 0.11, ramp.truckJump ? '#64f5ff' : '#febe62', base + 0.063);
+      strip('ramp edge', start, ramp.lip, edge - 0.11, edge + 0.11, ramp.truckJump ? '#64f5ff' : '#ffb55e', (s) => surface(s) + 0.031);
     }
     for (let mark = 0; mark < 3; mark++) {
       const s = start + ramp.length * (0.18 + mark * 0.24);
@@ -401,6 +403,36 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     return node;
   });
 
+  const truckRamp = course.truck?.ramp;
+  const truck = truckRamp && new TransformNode('oncoming truck', scene);
+  if (truck) {
+    truck.parent = root;
+    truck.setEnabled(false);
+    const front = -TRUCK_HALF_LENGTH;
+    const width = 19.2;
+    box('#292939', width - 0.5, 0.65, 11.6, 0, 0.9, 0, truck);
+    box('#9e293b', width, TRUCK_HEIGHT - 1.15, 8, 0, (TRUCK_HEIGHT + 1.15) / 2, 1.85, truck);
+    box('#df5041', 10.1, TRUCK_HEIGHT - 1.15, 3.65, 0, (TRUCK_HEIGHT + 1.15) / 2, -3.93, truck);
+    box('#1c3246', 8.6, 1.05, 0.15, 0, 3.05, -5.8, truck);
+    box('#2f2532', 4.9, 0.88, 0.15, 0, 1.92, -5.8, truck);
+    box('#57414b', width, 0.95, 0.36, 0, 1.01, front + 0.18, truck);
+    for (const side of [-1, 1]) {
+      for (const axle of [-3.6, 2.45, 4.7]) {
+        const tire = CreateCylinder('truck tire', { diameter: 1.85, height: 1.05, tessellation: 10 }, scene);
+        tire.parent = truck;
+        tire.material = material('#1b1a2c');
+        tire.position.set(side * 8.35, 0.92, axle);
+        tire.rotation.z = Math.PI / 2;
+      }
+      box('#fff3bf', 1.3, 0.5, 0.18, side * 4.1, 1.78, -5.85, truck);
+      box('#ff8c43', 0.76, 0.23, 0.52, side * 3.65, TRUCK_HEIGHT, -3.8, truck);
+      for (let mark = 0; mark < 5; mark++) {
+        const stripe = box('#ffc555', 0.35, 0.93, 0.09, side * (1.3 + mark * 1.6), 1.02, front - 0.035, truck);
+        stripe.rotation.z = side * 0.64;
+      }
+    }
+  }
+
   for (const batch of scenery.values()) {
     const merged = Mesh.MergeMeshes(batch, true, true);
     if (merged) {
@@ -429,6 +461,15 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       return hit;
     },
     update(run, distance, night) {
+      if (truck && truckRamp) {
+        const z = truckDistance(truckRamp, distance);
+        const visible = distance >= truckRamp.lip - TRUCK_LEAD && z > distance - 70;
+        truck.setEnabled(visible);
+        if (visible) {
+          truck.position.set(center(z), elevation(z), z);
+          truck.rotation.x = -Math.atan((elevation(z + 1) - elevation(z - 1)) / 2);
+        }
+      }
       hazardNodes.forEach((node, index) => {
         const hazard = hazards[index];
         const yaw = hazard.crossing ? Math.sign(hazard.crossing) * Math.PI / 2 : 0;
@@ -441,7 +482,8 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
           node.setEnabled(age < 1.2);
           if (age >= 1.2) return;
           const weight = hazard.kind === 'van' ? 0.8 : 1;
-          const distance = hazard.distance + age * (3 + impact.speed * 0.27);
+          const direction = impact.backwards ? -1 : 1;
+          const distance = hazard.distance + direction * age * (3 + impact.speed * 0.27);
           const lift = bounceHeight(age, 0, (8 + impact.speed * 0.21) * weight);
           node.rotation.set(age * 5.2 * weight, yaw + impact.side * age * 4.8, impact.side * age * 6.4 * weight);
           node.position.set(center(distance) + impact.offset + impact.side * age * (9 + impact.speed * 0.25),
@@ -485,7 +527,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   };
 }
 
-export function createWorld(canvas: HTMLCanvasElement) {
+export function createWorld(canvas: HTMLCanvasElement, firstCourse: Course) {
   const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, disableWebGL2Support: false }, false);
   if (engine.webGLVersion < 2) {
     engine.dispose();
@@ -590,13 +632,13 @@ export function createWorld(canvas: HTMLCanvasElement) {
     return result.value;
   }
 
-  let active = finish(prepare(makeCourse(0), Vector3.Zero()).work);
+  let active = finish(prepare(firstCourse, Vector3.Zero()).work);
   let outgoing: Stretch | undefined;
   let upcoming: Stretch | undefined;
   let pending: ReturnType<typeof prepare> | undefined;
 
   function prepareNext() {
-    const course = makeCourse(active.course.section + 1);
+    const course = makeCourse(active.course.section + 1, active.course.seed);
     const origin = active.origin.add(new Vector3(
       active.course.center(TRACK_END) - course.center(0),
       active.course.elevation(TRACK_END) - course.elevation(0),
@@ -606,7 +648,7 @@ export function createWorld(canvas: HTMLCanvasElement) {
   }
 
   function draw(run: Run, delta: number, distance = run.distance, offset = run.offset, surfaceHeight = riderHeight(run)) {
-    if (run.section < active.course.section) {
+    if (run.section < active.course.section || run.course.seed !== active.course.seed) {
       active.root.dispose();
       outgoing?.root.dispose();
       upcoming?.root.dispose();

@@ -73,6 +73,8 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Keep the truck ramp in the middle for this keyboard route.
+  await page.addInitScript(() => { Math.random = () => 4 / 2 ** 32; });
   await page.goto('/');
   const speedLines = page.locator('.speed-lines');
   await expect(speedLines).toBeHidden();
@@ -82,6 +84,8 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
   await expect(speedLines).toBeVisible();
+  await expect(page.locator('#route')).toHaveText('TRUCK RAMP ↑');
+  await expect(page.locator('#callout')).toHaveText('TRUCK CLEARED!');
   const reach = (distance: number) => page.waitForFunction((meters) =>
     Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance);
   await expect(page.locator('#route')).toHaveText('← PIZZA RAMP · JUMP RAMP →', { timeout: 40_000 });
@@ -91,7 +95,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await page.keyboard.up('ArrowLeft');
   await expect(page.locator('#route')).toHaveText('CATCH PIZZA →');
   await page.keyboard.down('ArrowRight');
-  await reach(520);
+  await reach(530);
   await page.keyboard.up('ArrowRight');
   await expect(page.locator('#route')).toHaveText('VAN RAMP · LONG LEFT · SHORT RIGHT', { timeout: 25_000 });
   await reach(905);

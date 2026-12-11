@@ -92,6 +92,7 @@ export interface Ramp {
   shortKick?: number;
   landing?: number;
   tossesPizza?: boolean;
+  truckJump?: boolean;
 }
 
 export const ramps: readonly Ramp[] = [
@@ -171,6 +172,37 @@ function makeRandom(seed: number) {
   };
 }
 
+export const TRUCK_LEAD = 75;
+export const TRUCK_HALF_LENGTH = 6;
+export const TRUCK_HEIGHT = 4;
+
+function makeTruckEvent(section: number, seed: number) {
+  const random = makeRandom(seed ^ Math.imul(section + 1, 0x9e3779b1));
+  const ramp: Ramp = {
+    lip: 119 + random() * 10, offset: (random() * 2 - 1) * 5.7,
+    halfWidth: 1.3, length: 5.5, rise: 1, kick: 16.5, truckJump: true,
+  };
+  const cars: Hazard[] = ['#52d3b9', '#ef72a1', '#ffbc57'].map((paint, index) => ({
+    kind: 'taxi', distance: ramp.lip + 51 + index * 13, offset: index % 2 === 0 ? -3.2 : 3.2,
+    width: 1.5, length: 2.8, paint,
+  }));
+  return { ramp, cars };
+}
+
+export function truckDistance(ramp: Ramp, riderDistance: number) {
+  return ramp.lip + 37 - (riderDistance - ramp.lip) * 0.7;
+}
+
+function truckHazards(hazards: Hazard[], event: ReturnType<typeof makeTruckEvent> | undefined) {
+  if (!event) return hazards;
+  const { ramp, cars } = event;
+  return [...hazards.map((hazard) => {
+    const gap = hazard.distance - ramp.lip;
+    if (hazard.crossing || gap < -37 || gap > 15 || Math.abs(hazard.offset - ramp.offset) > 4) return hazard;
+    return { ...hazard, offset: ramp.offset < 0 ? 5.6 : -5.6 };
+  }), ...cars];
+}
+
 function rampFork(main: Ramp, otherSide: Ramp, pizzaSide: number): readonly [Ramp, Ramp] {
   const [left, right] = main.offset < 0 ? [main, otherSide] : [otherSide, main];
   return [{ ...left, tossesPizza: pizzaSide === -1 }, { ...right, tossesPizza: pizzaSide === 1 }];
@@ -222,8 +254,9 @@ const layouts = [
   },
 ];
 
-export function makeCourse(section: number) {
+export function makeCourse(section: number, seed = 0) {
   const deliveryOffset = section % 2 === 0 ? 4 : -4;
+  const truck = section % 2 === 0 ? makeTruckEvent(section, seed) : undefined;
   const layout = section === 0 ? undefined : layouts[(section - 1) % layouts.length];
   const pizzaRandom = makeRandom(Math.imul(section + 1, 0x85ebca6b));
   const streetPizzaRoll = pizzaRandom();
@@ -234,8 +267,9 @@ export function makeCourse(section: number) {
   if (!layout) {
     const earlyFork = streetFork(ramps[1], streetPizzaSide);
     return {
-      section, center, elevation, hazards: hazards.flatMap((hazard) => hazard.distance === 622 ? vanPair(vanRamp.lip, 1) : [hazard]),
-      ramps: [ramps[0], ...earlyFork, ramps[2], ramps[3], ...marketFork, vanRamp, ramps[6], deliveryRamp],
+      section, seed, truck, center, elevation,
+      hazards: truckHazards(hazards.flatMap((hazard) => hazard.distance === 622 ? vanPair(vanRamp.lip, 1) : [hazard]), truck),
+      ramps: [ramps[0], ...(truck ? [truck.ramp] : []), ...earlyFork, ramps[2], ramps[3], ...marketFork, vanRamp, ramps[6], deliveryRamp],
       rampForks: [earlyFork, marketFork], pads, deliveryOffset, rooftop, jumps,
     };
   }
@@ -273,14 +307,16 @@ export function makeCourse(section: number) {
   });
   return {
     section,
+    seed,
+    truck,
     deliveryOffset,
     center: (distance: number) => bends.reduce((offset, { start, end, turn }) =>
       offset + turn * smooth(start, end, distance), 30 * smooth(859, 950, distance)),
     elevation: (distance: number) => slope * elevation(distance)
       + rollers * (smooth(layout.rollerStart, layout.rollerStart + 63, distance) - smooth(531, 584, distance))
       - rollers * (smooth(688, 745, distance) - smooth(841, 902, distance)),
-    hazards: courseHazards,
-    ramps: courseRamps,
+    hazards: truckHazards(courseHazards, truck),
+    ramps: truck ? [...courseRamps, truck.ramp].sort((a, b) => a.lip - b.lip) : courseRamps,
     rampForks: [earlyFork, marketFork],
     pads: pads.map((pad) => {
       const offset = lane(pad.distance, pad.offset);
