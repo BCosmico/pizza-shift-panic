@@ -44,6 +44,12 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.10.0** adds three road sections that rotate after Market Mile, one per delivery.
+
+- **Roadworks Crossover** sends riders left and then right through cone-lined barricades. Flashing arrow boards point to the open lane.
+- **Drainage Dip** offers a street line through the channel or a shoulder ramp that earns a landing boost.
+- **Delivery Court** widens the final approach into a paved plaza. Pick a side around the planter island, then line up with the gold bay.
+
 **v0.9.1** brings the truck hits closer to the rider. Parked cars tumble through fireballs and debris, and the truck throws sparks as it scrapes building fronts.
 
 **v0.9.0** adds an oncoming truck that wrecks three parked cars on odd-numbered deliveries. Follow the cyan markings to the small jump ramp, which changes position on each attempt.
@@ -83,7 +89,7 @@ Start outside the shop and launch off the first ramp into a hill climb. Drop int
 1. Launch from a short countdown and hit the center ramp. Watch the air-height readout and feel the boost on touchdown.
 2. Read the crossing van and choose a route at the market. The alley trades a wide line for a taller jump and a faster exit.
 3. Steer between the gold lines into the delivery bay. It alternates sides on successive stretches. The scooter brakes automatically in the bay and the score tally adds 500 delivery points plus 25 points per whole second left.
-4. Ride through the connector into the next generated stretch. The route bends, traffic, ramps, and boost strips change with each delivery. Your score carries over, and the shift keeps going until you run out of time.
+4. Ride through the connector into the next generated stretch. The route bends, traffic, ramps, and boost strips change with each delivery. Roadworks Crossover, Drainage Dip, and Delivery Court rotate in that order. Your score carries over, and the shift keeps going until you run out of time.
 
 Every shift starts in daylight. Later deliveries shuffle daylight, dusk, night, dawn, rain, and snow. Each condition appears once per shuffle, and consecutive courses always have different conditions. Conditions blend during the delivery tally. Rain and snow change the sky and visibility while the scooter handles the same way. The browser's reduced-motion preference hides moving precipitation.
 

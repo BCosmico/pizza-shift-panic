@@ -46,7 +46,7 @@ export interface Hazard {
   offset: number;
   width: number;
   length: number;
-  kind: 'van' | 'cart' | 'barrels' | 'taxi' | 'crates' | 'pedestrian';
+  kind: 'van' | 'cart' | 'barrels' | 'taxi' | 'crates' | 'pedestrian' | 'barricade' | 'island';
   crossing?: number;
   crossingLead?: number;
   crossingDuration?: number;
@@ -212,6 +212,34 @@ function streetFork(ramp: Ramp, pizzaSide: number) {
   return rampFork(ramp, { ...ramp, offset: -ramp.offset, length: 9, rise: 1.25, kick: 9 }, pizzaSide);
 }
 
+type RoadFeature =
+  | { kind: 'roadworks'; start: number; end: number; barricades: readonly Hazard[] }
+  | { kind: 'drainage'; start: number; end: number; ramp: Ramp }
+  | { kind: 'court'; start: number; end: number; island: Hazard };
+
+function roadFeature(section: number, side: number): RoadFeature | undefined {
+  switch (section % 3) {
+    case 1:
+      return {
+        kind: 'roadworks', start: 252, end: 346,
+        barricades: [
+          { kind: 'barricade', distance: 280, offset: 4, width: 4, length: 2 },
+          { kind: 'barricade', distance: 326, offset: -4, width: 4, length: 2 },
+        ],
+      };
+    case 2:
+      return {
+        kind: 'drainage', start: 272, end: 344,
+        ramp: { lip: 272, offset: 4.65 * side, halfWidth: 1.9, length: 10, rise: 1.6, kick: 12, landing: 333 },
+      };
+    case 0:
+      return section === 0 ? undefined : {
+        kind: 'court', start: 880, end: 980,
+        island: { kind: 'island', distance: 895, offset: 2.8 * side, width: 1.8, length: 4.5 },
+      };
+  }
+}
+
 // Rotate the early routes so a familiar set piece has a different lead-in on each delivery.
 const layouts = [
   {
@@ -232,7 +260,6 @@ const layouts = [
     streetFork: { lip: 181, offset: -3.6, halfWidth: 2.45, length: 12, rise: 2.7, kick: 14.5 },
     streetRamps: [
       { lip: 54, offset: 0, halfWidth: 2.35, length: 9, rise: 1.5, kick: 11 },
-      { lip: 269, offset: 0, halfWidth: 2.6, length: 10, rise: 1.7, kick: 11.5 },
       { lip: 369, offset: 10.1, halfWidth: 2.1, length: 12, rise: 2.8, kick: 16 },
     ],
     marketFork: 497,
@@ -256,6 +283,11 @@ const layouts = [
 
 export function makeCourse(section: number, seed = 0) {
   const deliveryOffset = section % 2 === 0 ? 4 : -4;
+  const side = Math.sign(deliveryOffset);
+  const feature = roadFeature(section, side);
+  const widthAt = feature?.kind === 'court' ? (distance: number) => roadWidth(distance)
+    + 5.5 * (smooth(feature.start, feature.start + 17, distance) - smooth(feature.end - 18, feature.end, distance))
+    : roadWidth;
   const truck = section % 2 === 0 ? makeTruckEvent(section, seed) : undefined;
   const layout = section === 0 ? undefined : layouts[(section - 1) % layouts.length];
   const pizzaRandom = makeRandom(Math.imul(section + 1, 0x85ebca6b));
@@ -267,7 +299,7 @@ export function makeCourse(section: number, seed = 0) {
   if (!layout) {
     const earlyFork = streetFork(ramps[1], streetPizzaSide);
     return {
-      section, seed, truck, center, elevation,
+      section, seed, truck, center, elevation, feature, roadWidth: widthAt,
       hazards: truckHazards(hazards.flatMap((hazard) => hazard.distance === 622 ? vanPair(vanRamp.lip, 1) : [hazard]), truck),
       ramps: [ramps[0], ...(truck ? [truck.ramp] : []), ...earlyFork, ramps[2], ramps[3], ...marketFork, vanRamp, ramps[6], deliveryRamp],
       rampForks: [earlyFork, marketFork], pads, deliveryOffset, rooftop, jumps,
@@ -280,13 +312,13 @@ export function makeCourse(section: number, seed = 0) {
   const rollers = (random() - 0.5) * 13;
   const lane = (distance: number, offset: number) => {
     const side = offset > 8 ? 1 : random() < 0.5 ? -1 : 1;
-    return clamp(offset * side + (random() - 0.5) * 2, -roadWidth(distance) + 1.5, roadWidth(distance) - 1.5);
+    return clamp(offset * side + (random() - 0.5) * 2, -widthAt(distance) + 1.5, widthAt(distance) - 1.5);
   };
-  const side = Math.sign(deliveryOffset);
   const delivery = { ...deliveryRamp, offset: deliveryRamp.offset * side };
   const split = { ...vanRamp, lip: layout.vans, offset: vanRamp.offset * side };
   const roofLaunch = { ...ramps[6], lip: layout.roofLaunch };
   const streetRamps = layout.streetRamps.map((ramp) => ramp.offset > 8 ? ramp : { ...ramp, offset: ramp.offset * side });
+  if (feature?.kind === 'drainage') streetRamps.push(feature.ramp);
   const earlyFork = streetFork({ ...layout.streetFork, offset: layout.streetFork.offset * side }, streetPizzaSide);
   const courseRamps: Ramp[] = [...streetRamps, ...earlyFork, ...marketFork, split, roofLaunch, delivery]
     .sort((a, b) => a.lip - b.lip);
@@ -305,24 +337,36 @@ export function makeCourse(section: number, seed = 0) {
     if (approach.some((ramp) => Math.abs(ramp.offset - offset) < ramp.halfWidth + hazard.width + 0.6)) return [];
     return [{ ...hazard, distance, offset }];
   });
+  const hazardsOutsideFeature = courseHazards.filter(({ distance }) => {
+    if (!feature) return true;
+    const approach = feature.kind === 'drainage' ? feature.ramp.length + 5 : 9;
+    const exit = feature.kind === 'drainage' ? 20 : 6;
+    return distance < feature.start - approach || distance > feature.end + exit;
+  });
+  if (feature?.kind === 'roadworks') hazardsOutsideFeature.push(...feature.barricades);
+  if (feature?.kind === 'court') hazardsOutsideFeature.push(feature.island);
   return {
     section,
     seed,
     truck,
     deliveryOffset,
+    feature,
+    roadWidth: widthAt,
     center: (distance: number) => bends.reduce((offset, { start, end, turn }) =>
       offset + turn * smooth(start, end, distance), 30 * smooth(859, 950, distance)),
     elevation: (distance: number) => slope * elevation(distance)
       + rollers * (smooth(layout.rollerStart, layout.rollerStart + 63, distance) - smooth(531, 584, distance))
-      - rollers * (smooth(688, 745, distance) - smooth(841, 902, distance)),
-    hazards: truckHazards(courseHazards, truck),
+      - rollers * (smooth(688, 745, distance) - smooth(841, 902, distance))
+      - (feature?.kind === 'drainage'
+        ? 5.5 * (smooth(feature.start, feature.start + 23, distance) - smooth(feature.end - 30, feature.end, distance)) : 0),
+    hazards: truckHazards(hazardsOutsideFeature, truck),
     ramps: truck ? [...courseRamps, truck.ramp].sort((a, b) => a.lip - b.lip) : courseRamps,
     rampForks: [earlyFork, marketFork],
     pads: pads.map((pad) => {
       const offset = lane(pad.distance, pad.offset);
       // Keep the approach to the split ramp clear of an automatic speed boost.
       return { ...pad, offset: pad.distance === 587 ? Math.abs(pad.offset) * side : offset };
-    }),
+    }).filter((pad) => !feature || pad.distance < feature.start || pad.distance > feature.end),
     rooftop: { ...rooftop, launch: roofLaunch.lip, offset: rooftop.offset * side,
       ramp: { ...rooftop.ramp, offset: rooftop.ramp.offset * side } },
     jumps: { vans: split.lip, delivery },
