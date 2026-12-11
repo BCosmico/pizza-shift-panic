@@ -519,11 +519,18 @@ test('the truck flings three parked cars and can be jumped at street and boost s
       run.boost = speed > TOP_SPEED ? 4 : 0;
       run.boostSpeed = speed;
       const cues: Cue[] = [];
-      while (run.phase === 'run' && run.distance < ramp.lip + 27) step(run, idle, (cue) => cues.push(cue));
+      const impactGaps: number[] = [];
+      while (run.phase === 'run' && run.distance < ramp.lip + 27) {
+        step(run, idle, (cue) => {
+          cues.push(cue);
+          if (cue === 'truckSmash') impactGaps.push(cars[cars.length - 1 - impactGaps.length].distance - run.distance);
+        });
+      }
       assert.equal(run.truckOutcome, 'clear', `section ${section}, approach speed ${speed}`);
       assert.deepEqual(cues.filter((cue) => cue.startsWith('truck')),
         ['truckWarning', 'truckSmash', 'truckSmash', 'truckSmash', 'truckClear']);
       assert.ok(cars.every((car) => run.struckTraffic.has(run.course.hazards.indexOf(car))));
+      assert.ok(impactGaps.every((gap) => gap > 30 && gap < 80));
     }
   }
 });

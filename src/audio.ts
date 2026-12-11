@@ -9,7 +9,7 @@ const notes: Record<Cue, readonly number[]> = {
   chain: [294, 440, 659, 988], catch: [523, 784, 1047],
   deliver: [392, 523, 659, 784, 1047], timeout: [392, 330, 220],
   recovery: [210, 165, 210],
-  truckWarning: [110, 110, 85], truckSmash: [105, 73, 42], truckHit: [74, 44, 230, 93],
+  truckWarning: [110, 110, 85], truckSmash: [], truckHit: [74, 44, 230, 93],
   truckClear: [349, 523, 698],
 };
 
@@ -18,6 +18,7 @@ export function createAudio() {
   let master: GainNode | undefined;
   let motor: OscillatorNode | undefined;
   let motorGain: GainNode | undefined;
+  let impactNoise: AudioBuffer | undefined;
   let muted = false;
   const speech = window.speechSynthesis;
 
@@ -57,12 +58,36 @@ export function createAudio() {
     }
     const audio = context;
     const output = master;
+    if (cue === 'truckSmash') {
+      if (!impactNoise) {
+        impactNoise = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.46), audio.sampleRate);
+        const samples = impactNoise.getChannelData(0);
+        let seed = 41;
+        for (let i = 0; i < samples.length; i++) {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          samples[i] = seed / 2 ** 31 - 1;
+        }
+      }
+      const source = audio.createBufferSource();
+      const filter = audio.createBiquadFilter();
+      const envelope = audio.createGain();
+      const time = audio.currentTime;
+      source.buffer = impactNoise;
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2850, time);
+      filter.frequency.exponentialRampToValueAtTime(160, time + 0.27);
+      envelope.gain.setValueAtTime(0.52, time);
+      envelope.gain.exponentialRampToValueAtTime(0.001, time + 0.43);
+      source.connect(filter).connect(envelope).connect(output);
+      source.start(time);
+      return;
+    }
     const noteLength = cue === 'deliver' ? 0.115 : 0.075;
     notes[cue].forEach((frequency, index) => {
       const tone = audio.createOscillator();
       const envelope = audio.createGain();
       tone.type = cue === 'hit' || cue === 'traffic' || cue === 'warning' || cue === 'truckWarning'
-        || cue === 'truckSmash' || cue === 'truckHit' ? 'square' : 'triangle';
+        || cue === 'truckHit' ? 'square' : 'triangle';
       tone.frequency.value = frequency;
       const start = audio.currentTime + index * noteLength;
       envelope.gain.setValueAtTime(0.001, start);

@@ -263,7 +263,7 @@ function updateTruck(run: Run, previousDistance: number, height: number, emit: (
     if (front > car.distance + car.length || run.struckTraffic.has(index)) return;
     run.passedHazards.add(index);
     run.struckTraffic.set(index, {
-      offset: car.offset, side: Math.sign(car.offset), speed: 37, time: run.totalTime, backwards: true,
+      offset: car.offset, side: Math.sign(car.offset), speed: run.speed * 0.7, time: run.totalTime, backwards: true,
     });
     emit('truckSmash');
   });

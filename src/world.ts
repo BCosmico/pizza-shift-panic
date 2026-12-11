@@ -18,6 +18,8 @@ import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
 import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
+import { createTruckEffects, SCRAPER_REACH } from './truck-effects.ts';
+import type { ScrapeWall } from './truck-effects.ts';
 
 type Width = number | ((distance: number) => number);
 const offsetAt = (value: Width, distance: number) => typeof value === 'number' ? value : value(distance);
@@ -26,7 +28,7 @@ interface Stretch {
   origin: Vector3;
   course: Course;
   root: TransformNode;
-  update(run: Run, distance: number, night: number): void;
+  update(run: Run, distance: number, night: number, reducedMotion: boolean): void;
   updateScooterLight(origin: Vector3, aim: Vector3, onRooftop: boolean, enabled: boolean): number | undefined;
 }
 
@@ -234,6 +236,8 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   }
 
   const facades = ['#713c52', '#544871', '#78627b', '#a65457', '#435d6b', '#98705e'];
+  const truckRamp = course.truck?.ramp;
+  const scrapeWalls: ScrapeWall[] = [];
   function connector(seam: number) {
     const x = center(seam);
     const y = elevation(seam);
@@ -263,6 +267,9 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       const color = facades[Math.floor(random() * facades.length)];
       const foundation = y - Math.min(y, elevation(z - depth / 2), elevation(z + depth / 2));
       box(color, width, height + foundation, depth, x, y + (height - foundation) / 2 - 0.5, z);
+      if (truckRamp && Math.abs(z - truckRamp.lip) < TRUCK_LEAD + 25) {
+        scrapeWalls.push({ x: wall, from: z - depth / 2, to: z + depth / 2 });
+      }
       box('#29263e', width + 0.25, 0.38, depth + 0.3, x, y + height - 0.45, z);
       for (let floor = 3; floor < height - 0.7; floor += 3.2) {
         for (const shift of [-1.6, 1.6]) {
@@ -403,8 +410,8 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     return node;
   });
 
-  const truckRamp = course.truck?.ramp;
   const truck = truckRamp && new TransformNode('oncoming truck', scene);
+  const truckEffects = course.truck && createTruckEffects(scene, root, course, course.truck.cars, scrapeWalls);
   if (truck) {
     truck.parent = root;
     truck.setEnabled(false);
@@ -417,6 +424,9 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     box('#2f2532', 4.9, 0.88, 0.15, 0, 1.92, -5.8, truck);
     box('#57414b', width, 0.95, 0.36, 0, 1.01, front + 0.18, truck);
     for (const side of [-1, 1]) {
+      const extension = SCRAPER_REACH - width / 2;
+      box('#795661', extension + 0.3, 0.48, 0.52, side * (width + extension) / 2, 1.23, front + 0.24, truck);
+      box('#a17966', 0.38, 0.72, 0.68, side * (SCRAPER_REACH - 0.19), 1.23, front + 0.24, truck);
       for (const axle of [-3.6, 2.45, 4.7]) {
         const tire = CreateCylinder('truck tire', { diameter: 1.85, height: 1.05, tessellation: 10 }, scene);
         tire.parent = truck;
@@ -460,11 +470,12 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         onRooftop ? 0.55 : 1);
       return hit;
     },
-    update(run, distance, night) {
+    update(run, distance, night, reducedMotion) {
       if (truck && truckRamp) {
         const z = truckDistance(truckRamp, distance);
         const visible = distance >= truckRamp.lip - TRUCK_LEAD && z > distance - 70;
         truck.setEnabled(visible);
+        truckEffects?.scrape(visible ? z : undefined, run.totalTime, run.speed * 0.7, reducedMotion);
         if (visible) {
           truck.position.set(center(z), elevation(z), z);
           truck.rotation.x = -Math.atan((elevation(z + 1) - elevation(z - 1)) / 2);
@@ -474,20 +485,31 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         const hazard = hazards[index];
         const yaw = hazard.crossing ? Math.sign(hazard.crossing) * Math.PI / 2 : 0;
         const impact = run.struckTraffic.get(index);
+        const age = impact ? run.totalTime - impact.time : Infinity;
+        truckEffects?.impact(hazard, impact?.backwards ? age : Infinity, reducedMotion);
         const vehicleBeams = beams.get(index);
         const showBeams = night > 0 && !impact && Math.abs(hazard.distance - distance) < 115;
         vehicleBeams?.forEach(({ mesh }) => mesh.setEnabled(showBeams));
         if (impact) {
-          const age = run.totalTime - impact.time;
+          if (impact.backwards) {
+            const travel = (impact.speed + 9) * Math.min(age, 0.75) + 3 * Math.min(1, Math.max(0, age - 0.75));
+            const wreckZ = hazard.distance - travel;
+            node.setEnabled(wreckZ > distance - 15);
+            const lift = bounceHeight(age, 0.3, 16.5);
+            const roll = Math.min(age, 1.35) * (reducedMotion ? 1.8 : 5.2);
+            node.position.set(center(wreckZ) + impact.offset + impact.side * 5 * (1 - Math.exp(-age * 2.7)),
+              elevation(wreckZ) + lift + 0.75, wreckZ);
+            node.rotation.set(roll * 0.9, yaw + impact.side * roll * 0.55, impact.side * roll);
+            return;
+          }
           node.setEnabled(age < 1.2);
           if (age >= 1.2) return;
           const weight = hazard.kind === 'van' ? 0.8 : 1;
-          const direction = impact.backwards ? -1 : 1;
-          const distance = hazard.distance + direction * age * (3 + impact.speed * 0.27);
+          const trafficZ = hazard.distance + age * (3 + impact.speed * 0.27);
           const lift = bounceHeight(age, 0, (8 + impact.speed * 0.21) * weight);
           node.rotation.set(age * 5.2 * weight, yaw + impact.side * age * 4.8, impact.side * age * 6.4 * weight);
-          node.position.set(center(distance) + impact.offset + impact.side * age * (9 + impact.speed * 0.25),
-            elevation(distance) + lift + Math.min(age * 4, 1) * 0.8, distance);
+          node.position.set(center(trafficZ) + impact.offset + impact.side * age * (9 + impact.speed * 0.25),
+            elevation(trafficZ) + lift + Math.min(age * 4, 1) * 0.8, trafficZ);
           return;
         }
         const pitch = hazard.kind === 'taxi'
@@ -746,7 +768,7 @@ export function createWorld(canvas: HTMLCanvasElement, firstCourse: Course) {
     headlight.alpha = night * 0.54;
     lampFixtures.forEach((fixture, index) =>
       Color3.LerpToRef(fixtureEmissions[index], fixture.diffuseColor, night, fixture.emissiveColor));
-    active.update(run, distance, night);
+    active.update(run, distance, night, reducedMotion.matches);
     const scooterLit = night > 0 && !showingCrash;
     scooterLight.mesh.setEnabled(scooterLit);
     if (scooterLit) {
