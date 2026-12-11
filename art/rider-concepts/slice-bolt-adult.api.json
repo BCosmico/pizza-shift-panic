@@ -1,0 +1,110 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "z_image_turbo_bf16.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_3_4b.safetensors",
+      "type": "lumina2",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "ae.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "text": "1997 Playstation racing videogame screenshot of one full sized HUMAN ADULT motorcycle pizza courier, realistic slim adult anatomy and very deliberately primitive LOW POLYGON geometry, 7.5 heads tall standing proportions, long thighs, lean torso, normal sized hands, shoulders twice as broad as the close fitting helmet. Full body in seated riding pose on a full scale red Italian step-through city scooter, long bent legs, tan boots on floorboard, torso leaning slightly forward, arms reaching to handlebars. Rear three-quarter full length view, all wheels visible. Compact angular teal open-face motorcycle helmet with ivory lightning bolt decal. Faded burnt orange canvas work jacket with rolled cuffs and a large FLAT painted triangular pizza slice patch across the back; patched blue jeans. Small cream pizza box on rear luggage rack. Original 1990s arcade racing asset, visibly polygonal elbows, angular boots, octagonal tires, low vertex count human, 450 triangles budget for the person, faceted solid geometry and pixelated hand painted 128x128 diffuse textures, hard pixel edges, matte painted highlights, flat daylight, simple gray asphalt ground, plain desaturated slate background. Accurate human proportions of an adult motorcycle racer from Moto Racer on PlayStation. Tight full-body framing."
+    }
+  },
+  "5": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+      "conditioning": [
+        "4",
+        0
+      ]
+    }
+  },
+  "6": {
+    "class_type": "EmptySD3LatentImage",
+    "inputs": {
+      "width": 640,
+      "height": 640,
+      "batch_size": 1
+    }
+  },
+  "7": {
+    "class_type": "ModelSamplingAuraFlow",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "shift": 3.0
+    }
+  },
+  "8": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "7",
+        0
+      ],
+      "positive": [
+        "4",
+        0
+      ],
+      "negative": [
+        "5",
+        0
+      ],
+      "latent_image": [
+        "6",
+        0
+      ],
+      "seed": 915,
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "res_multistep",
+      "scheduler": "simple",
+      "denoise": 1.0
+    }
+  },
+  "9": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "8",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "9",
+        0
+      ],
+      "filename_prefix": "pizza-courier/slice-bolt-adult"
+    }
+  }
+}
