@@ -5,6 +5,32 @@ import type { Cue, Input, Run } from '../src/game.ts';
 import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END } from '../src/stage.ts';
 import type { Course } from '../src/stage.ts';
 
+function fixture(section: number, choices: Partial<Course['sections']>) {
+  for (let seed = 0; seed < 2048; seed++) {
+    const course = makeCourse(section, seed);
+    if (Object.entries(choices).every(([slot, variant]) => course.sections[slot] === variant)) return course;
+  }
+  throw new Error(`No fixture for ${JSON.stringify(choices)} on delivery ${section + 1}`);
+}
+
+function fixtureRun(choices: Partial<Course['sections']>, section = 0) {
+  const course = fixture(section, choices);
+  const run = createRun('run', course.seed);
+  if (section) Object.assign(run, {
+    course, section, deliveries: section, hazardAges: course.hazards.map(() => -1),
+    hazardGaps: course.hazards.map(() => Infinity),
+  });
+  return run;
+}
+
+function hazardRun(hazard: typeof hazards[number]) {
+  const run = createRun('run');
+  run.course = { ...run.course, truck: undefined, hazards: [hazard] };
+  run.hazardAges = [-1];
+  run.hazardGaps = [Infinity];
+  return run;
+}
+
 const idle: Input = { steer: 0 };
 const straight = idle;
 const silence = () => {};
@@ -18,9 +44,9 @@ function advance(run: Run, seconds: number, input: Input = idle, emit = silence)
   for (let frame = 0; frame < Math.ceil(seconds / STEP); frame++) step(run, input, emit);
 }
 
-function drive(alley: boolean, run = createRun('run')) {
+function drive(alley: boolean, run = fixtureRun({ market: 'market-alley', approach: 'traffic-street' })) {
   for (let frame = 0; frame < 60 * LIMIT + 2 && run.phase === 'run'; frame++) {
-    const feature = run.course.feature;
+    const feature = run.course.approach;
     const crossover = feature?.kind === 'roadworks' && run.distance > feature.start
       && run.distance < feature.barricades[1].distance + 4
       ? run.distance < feature.barricades[0].distance + 4 ? -3.2 : 3.2
@@ -29,7 +55,7 @@ function drive(alley: boolean, run = createRun('run')) {
       ? alley ? feature.ramp.offset : run.distance < feature.piers[0].distance + 3 ? 2 : -2 : undefined;
     const target = run.distance > 900 ? run.course.deliveryOffset
       : crossover ?? underpass
-        ?? (alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : truckRampTarget(run) ?? 0);
+        ?? (alley && run.course.alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : truckRampTarget(run) ?? 0);
     const steer = clamp((target - run.offset) * 1.4, -1, 1);
     step(run, { ...straight, steer }, silence);
   }
@@ -49,7 +75,7 @@ test('countdown holds bike and timer, then starts the shift', () => {
 });
 
 test('successive courses shorten the clock and the alley can deliver at the minimum limit', () => {
-  const run = createRun('run');
+  const run = createRun('run', 2);
   for (const limit of [32, 31, 30, 29, 29, 29]) {
     assert.equal(deliveryLimit(run.section), limit);
     drive(true, run);
@@ -78,8 +104,8 @@ test('both routes deliver after lining up with the bay and the alley saves time'
 });
 
 test('steering left after takeoff catches the rooftop and saves delivery time', (context) => {
-  const street = drive(false);
-  const run = createRun('run');
+  const street = drive(false, fixtureRun({ late: 'rooftop-chain', approach: 'traffic-street' }));
+  const run = fixtureRun({ late: 'rooftop-chain', approach: 'traffic-street' });
   const roof = run.course.rooftop!;
   const cues: Cue[] = [];
   let roofHeight = 0;
@@ -103,7 +129,7 @@ test('steering left after takeoff catches the rooftop and saves delivery time', 
 });
 
 test('the street passes under the rooftop and an early exit does not score a second landing', () => {
-  const run = createRun('run');
+  const run = fixtureRun({ late: 'rooftop-chain' });
   const roof = run.course.rooftop!;
   run.distance = roof.start;
   run.offset = roof.offset;
@@ -129,9 +155,7 @@ test('the street passes under the rooftop and an early exit does not score a sec
 for (const section of [0, 1, 2, 3, 4, 5]) {
   test(`the alley jump leaves room to line up the pizza toss on delivery ${section + 1}`, () => {
     for (const speed of [TOP_SPEED, 48, 56]) {
-      const run = createRun('run');
-      run.course = makeCourse(section);
-      run.section = run.deliveries = section;
+      const run = fixtureRun({ market: 'market-alley', junction: 'pizza-fork' }, section);
       const alleyRamp = run.course.ramps.find(({ offset, lip }) => offset > 8 && lip >= ALLEY_START && lip <= ALLEY_END)!;
       const pizza = run.course.rampForks[1].find((ramp) => ramp.tossesPizza)!;
       run.distance = alleyRamp.lip - alleyRamp.length;
@@ -150,14 +174,10 @@ for (const section of [0, 1, 2, 3, 4, 5]) {
   });
 
   test(`the rooftop boost feeds a higher second jump that can land in the delivery bay on delivery ${section + 1}`, () => {
-    const run = createRun('run');
-    run.course = makeCourse(section);
-    run.section = run.deliveries = section;
-    const roof = run.course.rooftop;
-    if (section > 0) {
-      run.distance = roof.launch - 12;
-      run.speed = TOP_SPEED;
-    }
+    const run = fixtureRun({ late: 'rooftop-chain', finish: 'bay-jump' }, section);
+    const roof = run.course.rooftop!;
+    run.distance = roof.launch - 12;
+    run.speed = TOP_SPEED;
     let firstPeak = 0;
     let chained = false;
     for (let frame = 0; frame < 60 * LIMIT && run.phase === 'run'; frame++) {
@@ -178,10 +198,8 @@ for (const section of [0, 1, 2, 3, 4, 5]) {
   });
 
   test(`a fully boosted rider lands before the rooftop ramp on delivery ${section + 1}`, () => {
-    const run = createRun('run');
-    run.course = makeCourse(section);
-    run.section = run.deliveries = section;
-    const roof = run.course.rooftop;
+    const run = fixtureRun({ late: 'rooftop-chain' }, section);
+    const roof = run.course.rooftop!;
     run.distance = roof.launch - 12;
     run.speed = run.boostSpeed = 56;
     run.boost = 2;
@@ -195,10 +213,8 @@ for (const section of [0, 1, 2, 3, 4, 5]) {
 
   test(`the split van ramp can land between the moving vans or clear them both on delivery ${section + 1}`, () => {
     for (const short of [true, false]) {
-      const run = createRun('run');
-      run.course = makeCourse(section);
-      run.section = run.deliveries = section;
-      const lip = run.course.jumps!.vans;
+      const run = fixtureRun({ crossing: 'twin-vans' }, section);
+      const lip = run.course.jumps.vans!;
       const vans = run.course.hazards.filter(({ kind, distance }) => kind === 'van' && distance > lip && distance < lip + 60);
       const [first, second] = vans;
       run.distance = lip - 55;
@@ -228,9 +244,7 @@ for (const section of [0, 1, 2, 3, 4, 5]) {
 
   test(`catching the floating pizza earns one bonus and missing it still lands normally on delivery ${section + 1}`, () => {
     for (const catchPizza of [true, false]) {
-      const run = createRun('run');
-      run.course = makeCourse(section);
-      run.section = run.deliveries = section;
+      const run = fixtureRun({ junction: 'pizza-fork' }, section);
       const ramp = run.course.rampForks[1].find((ramp) => ramp.tossesPizza)!;
       run.distance = ramp.lip - 0.3;
       run.offset = ramp.offset;
@@ -258,10 +272,8 @@ for (const section of [0, 1, 2, 3, 4, 5]) {
 
   test(`the late ramp can land in the gold bay at street and boosted speeds on delivery ${section + 1}`, () => {
     for (const speed of [TOP_SPEED, 52]) {
-      const run = createRun('run');
-      run.course = makeCourse(section);
-      run.section = run.deliveries = section;
-      const ramp = run.course.jumps!.delivery;
+      const run = fixtureRun({ finish: 'bay-jump' }, section);
+      const ramp = run.course.jumps.delivery!;
       run.distance = ramp.lip - 0.3;
       run.offset = ramp.offset;
       run.speed = speed;
@@ -294,11 +306,11 @@ test('acceleration is automatic and steering is the only control', () => {
 });
 
 test('hills vary across courses and leave a flat, matching connector', () => {
-  const first = makeCourse(0);
-  const next = courseWithFeature('drainage', 1);
-  assert.ok(first.elevation(156) - first.elevation(72) > 20);
-  assert.ok(first.elevation(170) - first.elevation(274) >= 35);
-  assert.notEqual(first.elevation(450), next.elevation(450));
+  const first = fixture(0, { opening: 'uphill-switchback' });
+  const next = fixture(1, { approach: 'drainage' });
+  assert.ok(first.elevation(156) - first.elevation(72) > 17);
+  assert.ok(first.elevation(152) - first.elevation(220) > 17);
+  assert.notEqual(first.elevation(295), next.elevation(295));
   assert.ok(roadWidth(145) > roadWidth(660));
   for (const course of [first, next, makeCourse(2), makeCourse(3), makeCourse(4), makeCourse(5)]) {
     assert.equal(course.elevation(0), course.elevation(12));
@@ -313,34 +325,33 @@ test('hills vary across courses and leave a flat, matching connector', () => {
   }
 });
 
-type RoadKind = NonNullable<Course['feature']>['kind'];
-
-function courseWithFeature(kind: RoadKind, section: number) {
-  for (let seed = 0; seed < 32; seed++) {
-    const course = makeCourse(section, seed);
-    if (course.feature?.kind === kind) return course;
-  }
-  throw new Error(`No ${kind} fixture for delivery ${section + 1}`);
-}
-
-test('all eight course variants can start a shift, repeat, and appear with or without the truck', () => {
-  const seeds = Array.from({ length: 128 }, (_, seed) => seed);
-  const expected = ['court', 'drainage', 'market-mile', 'roadworks', 'street-1', 'street-2', 'street-3', 'underpass'];
-  for (let section = 0; section <= 8; section++) {
-    const variants = new Set(seeds.map((seed) => {
-      const course = makeCourse(section, seed);
+test('road sections are stitched independently from the first delivery and truck parity stays fixed', () => {
+  const seeds = Array.from({ length: 64 }, (_, seed) => seed);
+  for (const section of [0, 1, 4, 5]) {
+    const courses = seeds.map((seed) => makeCourse(section, seed));
+    assert.deepEqual([...new Set(courses.map((course) => course.sections.approach))].sort(),
+      ['drainage', 'roadworks', 'traffic-street', 'underpass']);
+    assert.ok(courses.some(({ sections }) => sections.approach === 'underpass' && sections.finish === 'court'));
+    assert.ok(courses.some(({ sections }) => sections.approach === 'roadworks' && sections.finish === 'bay-jump'));
+    assert.ok(courses.some(({ sections }) => sections.market === 'market-street' && sections.late === 'rolling-street'));
+    for (const course of courses) {
       assert.equal(Boolean(course.truck), section % 2 === 0);
+      assert.equal(Boolean(course.alley), course.sections.market === 'market-alley');
+      assert.equal(Boolean(course.rooftop), course.sections.late === 'rooftop-chain');
       assert.equal(course.roadWidth(0), course.roadWidth(TRACK_END));
-      return course.variant;
-    }));
-    assert.deepEqual([...variants].sort(), expected);
+      assert.ok(course.ramps.every((ramp) => Math.abs(ramp.offset) + ramp.halfWidth <= course.roadWidth(ramp.lip)));
+      for (const join of [224, 352, 484, 580, 696, 876]) {
+        assert.ok(Math.abs(course.center(join + 0.01) - course.center(join - 0.01)) < 0.01);
+        assert.ok(Math.abs(course.elevation(join + 0.01) - course.elevation(join - 0.01)) < 0.01);
+        assert.ok(Math.abs(course.roadWidth(join + 0.01) - course.roadWidth(join - 0.01)) < 0.02);
+      }
+    }
   }
-  assert.ok(seeds.some((seed) => makeCourse(0, seed).variant === makeCourse(1, seed).variant));
 });
 
 test('the underpass low road clears both piers and the high road earns a landing boost', () => {
-  const course = courseWithFeature('underpass', 1);
-  const feature = course.feature;
+  const course = fixture(1, { approach: 'underpass' });
+  const feature = course.approach;
   assert.equal(feature?.kind, 'underpass');
   for (const speed of [TOP_SPEED, 48]) {
     for (const upper of [false, true]) {
@@ -367,8 +378,8 @@ test('the underpass low road clears both piers and the high road earns a landing
 });
 
 test('the crossover allows both steering moves at boost speed and blocks a straight line', () => {
-  const course = courseWithFeature('roadworks', 3);
-  const feature = course.feature;
+  const course = fixture(3, { approach: 'roadworks' });
+  const feature = course.approach;
   assert.equal(feature?.kind, 'roadworks');
   for (const followArrows of [false, true]) {
     const run = createRun('run');
@@ -388,8 +399,8 @@ test('the crossover allows both steering moves at boost speed and blocks a strai
 });
 
 test('the drainage ramp clears the dip and its landing boost gains time', () => {
-  const course = courseWithFeature('drainage', 4);
-  const feature = course.feature;
+  const course = fixture(4, { approach: 'drainage' });
+  const feature = course.approach;
   assert.equal(feature?.kind, 'drainage');
   assert.ok(course.elevation(304) < course.elevation(feature.start) - 3);
   assert.ok(course.elevation(feature.end) > course.elevation(304) + 4);
@@ -413,8 +424,8 @@ test('the drainage ramp clears the dip and its landing boost gains time', () => 
 
 test('the outside line through either delivery court clears the island and reaches the bay', () => {
   for (const section of [5, 10]) {
-    const course = courseWithFeature('court', section);
-    const feature = course.feature;
+    const course = fixture(section, { finish: 'court' });
+    const feature = course.finish;
     assert.equal(feature?.kind, 'court');
     const run = createRun('run');
     run.section = run.deliveries = section;
@@ -433,13 +444,13 @@ test('the outside line through either delivery court clears the island and reach
 });
 
 test('generated courses repeat by seed and delivery number and vary ramp count, approach, and road direction', () => {
-  const courses = [courseWithFeature('roadworks', 1), courseWithFeature('drainage', 1), courseWithFeature('court', 1)];
+  const courses = [fixture(1, { approach: 'roadworks' }), fixture(1, { approach: 'drainage' }), fixture(1, { finish: 'court' })];
   assert.ok(new Set(courses.map((course) => course.ramps.length)).size > 1);
-  assert.equal(new Set(courses.map((course) => course.rampForks[1][0].lip)).size, 3);
-  assert.ok(courses[0].center(175) < 0 && courses[1].center(175) > 0);
-  for (const { section, seed, feature, ramps, hazards, pads, center, elevation } of courses) {
+  assert.equal(new Set(courses.map((course) => course.sections.approach)).size > 1, true);
+  assert.notEqual(courses[0].center(344), courses[1].center(344));
+  for (const { section, seed, sections, ramps, hazards, pads, center, elevation } of courses) {
     const same = makeCourse(section, seed);
-    assert.deepEqual({ feature, ramps, hazards, pads }, { feature: same.feature, ramps: same.ramps, hazards: same.hazards, pads: same.pads });
+    assert.deepEqual({ sections, ramps, hazards, pads }, { sections: same.sections, ramps: same.ramps, hazards: same.hazards, pads: same.pads });
     for (const distance of [0, 150, 500, TRACK_END]) {
       assert.equal(center(distance), same.center(distance));
       assert.equal(elevation(distance), same.elevation(distance));
@@ -453,12 +464,12 @@ test('each fork launches only the chosen lane and pizza assignments vary by deli
   for (let section = 0; section < 12; section++) {
     const course = makeCourse(section);
     assert.deepEqual(course.rampForks, makeCourse(section).rampForks);
-    assert.equal(course.rampForks.length, 2);
+    assert.equal(course.rampForks.length, course.sections.junction === 'pizza-fork' ? 2 : 1);
     const [streetFork, marketFork] = course.rampForks;
     streetPizzaCounts.add(streetFork.filter((ramp) => ramp.tossesPizza).length);
-    const marketPizza = marketFork.filter((ramp) => ramp.tossesPizza);
-    assert.equal(marketPizza.length, 1);
-    marketPizzaSides.add(Math.sign(marketPizza[0].offset));
+    const marketPizza = marketFork?.filter((ramp) => ramp.tossesPizza) ?? [];
+    assert.equal(marketPizza.length, marketFork ? 1 : 0);
+    if (marketPizza[0]) marketPizzaSides.add(Math.sign(marketPizza[0].offset));
     for (const [left, right] of course.rampForks) {
       assert.equal(left.lip, right.lip);
       assert.ok(left.offset + left.halfWidth < 0 && right.offset - right.halfWidth > 0);
@@ -518,7 +529,7 @@ test('entering the gold zone triggers one automatic stop and delivery', () => {
 });
 
 test('a scrape slows the bike without taking away steering', () => {
-  const run = createRun('run');
+  const run = hazardRun(hazards.find((hazard) => hazard.distance === 267)!);
   run.distance = 265;
   run.offset = 2.9;
   run.speed = TOP_SPEED;
@@ -537,13 +548,13 @@ test('a scrape slows the bike without taking away steering', () => {
 });
 
 test('a taxi launches away once on contact and stays put when cleared by a jump', () => {
-  const index = hazards.findIndex((hazard) => hazard.kind === 'taxi');
-  const taxi = hazards[index];
-  const ground = createRun('run');
+  const taxi = hazards.find((hazard) => hazard.kind === 'taxi')!;
+  const index = 0;
+  const ground = hazardRun(taxi);
   ground.distance = taxi.distance - 1;
   ground.offset = taxi.offset - 0.4;
   ground.speed = TOP_SPEED;
-  const airborne = { ...createRun('run'), distance: ground.distance, offset: ground.offset,
+  const airborne = { ...hazardRun(taxi), distance: ground.distance, offset: ground.offset,
     speed: ground.speed, airHeight: 4 };
   const cues: Cue[] = [];
   step(ground, straight, (cue) => cues.push(cue));
@@ -568,10 +579,10 @@ test('crossing cues precede motion and reset between attempts', () => {
 });
 
 test('a crossing pedestrian causes a wipeout on contact and can be dodged or jumped', () => {
-  const index = hazards.findIndex((hazard) => hazard.kind === 'pedestrian');
-  const pedestrian = hazards[index];
+  const pedestrian = hazards.find((hazard) => hazard.kind === 'pedestrian')!;
+  const index = 0;
   for (const [offset, height, hits] of [[0, 0, 1], [3, 0, 0], [0, 4, 0]]) {
-    const run = createRun('run');
+    const run = hazardRun(pedestrian);
     run.distance = pedestrian.distance - 0.6;
     run.hazardAges[index] = 2.45;
     run.offset = hazardOffset(pedestrian, run.hazardAges[index]) + offset;
@@ -585,7 +596,7 @@ test('a crossing pedestrian causes a wipeout on contact and can be dodged or jum
 });
 
 test('close calls trigger charged boost automatically', () => {
-  const run = createRun('run');
+  const run = hazardRun(hazards.find((hazard) => hazard.distance === 267)!);
   run.distance = 264;
   run.offset = 0;
   run.speed = TOP_SPEED;
@@ -612,7 +623,7 @@ test('riding straight down the middle misses the bay and costs time', () => {
 });
 
 test('a hands-off shift runs out of time at the first missed bay', () => {
-  const run = createRun('run', 103); // Market Mile with a centered truck ramp.
+  const run = createRun('run', 6);
   advance(run, LIMIT, straight);
   assert.equal(run.phase, 'timeout');
   assert.equal(run.deliveries, 0);
@@ -683,7 +694,7 @@ test('missing the truck ramp causes one wipeout even at the edge of the road', (
 
 test('ramps launch once and higher jumps give faster and longer automatic landing boosts', () => {
   function land(ramp: typeof ramps[number]) {
-    const run = createRun('run');
+    const run = fixtureRun({ opening: 'uphill-switchback', late: 'rooftop-chain' });
     run.distance = ramp.lip - 0.3;
     run.offset = ramp.offset;
     run.speed = TOP_SPEED;
@@ -706,14 +717,14 @@ test('ramps launch once and higher jumps give faster and longer automatic landin
 });
 
 test('slow and fast riders smash crates while riders high enough clear them', () => {
-  const index = hazards.findIndex((hazard) => hazard.kind === 'crates');
-  const crate = hazards[index];
+  const crate = hazards.find((hazard) => hazard.kind === 'crates')!;
+  const index = 0;
   for (const { speed, height, speedRetained } of [
     { speed: 0, height: 0, speedRetained: 0.75 },
     { speed: TOP_SPEED, height: 0, speedRetained: 0.94 },
     { speed: TOP_SPEED, height: 4, speedRetained: 1 },
   ]) {
-    const run = createRun('run');
+    const run = hazardRun(crate);
     run.distance = crate.distance - 1;
     run.offset = crate.offset;
     run.speed = speed;
@@ -727,11 +738,11 @@ test('slow and fast riders smash crates while riders high enough clear them', ()
 });
 
 test('each crate in a pair only flies away after its own collision', () => {
-  const index = hazards.findIndex((hazard) => hazard.kind === 'crates');
-  const crate = hazards[index];
+  const crate = hazards.find((hazard) => hazard.kind === 'crates')!;
+  const index = 0;
   for (const first of [0, 1]) {
     const side = first === 0 ? -1 : 1;
-    const run = createRun('run');
+    const run = hazardRun(crate);
     run.distance = crate.distance - 1;
     run.offset = crate.offset + side * crate.width * 0.48;
     run.speed = 8;

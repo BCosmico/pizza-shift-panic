@@ -1,13 +1,13 @@
 # Pizza Panic Shift
 
-Single-player browser arcade game. The scooter drives automatically and the player steers. Each delivery draws a course variant from the shift seed and delivery number, starting with delivery one. Market Mile is the authored variant. The truck event occurs on odd-numbered deliveries. Each course has a fresh clock and a running score. The clock starts at 32 seconds and drops by one second per course to a minimum of 29 seconds. Wipeouts cost time. The narrow gold bay alternates sides. Lining up triggers automatic braking, while missing it costs time and resets the approach if time remains.
+Single-player browser arcade game. The scooter drives automatically and the player steers. Each delivery stitches together road sections drawn from the shift seed and delivery number, starting with delivery one. The truck event occurs on odd-numbered deliveries. Each course has a fresh clock and a running score. The clock starts at 32 seconds and drops by one second per course to a minimum of 29 seconds. Wipeouts cost time. The narrow gold bay alternates sides. Lining up triggers automatic braking, while missing it costs time and resets the approach if time remains.
 
 ## Where to start
 
 | Change | Entry point |
 | --- | --- |
 | Handling, jump and landing boost, collisions, scoring, delivery and retry | [src/game.ts](src/game.ts) owns the mutable `Run` and the browser-independent `createRun` / `step` API. |
-| Road profile, alley, ramps, hazards, boost strips, delivery bay | [src/stage.ts](src/stage.ts) defines the first course and `makeCourse(section)`. Both simulation and rendering consume this data. |
+| Road profile, alley, ramps, hazards, boost strips, delivery bay | [src/stage.ts](src/stage.ts) composes section variants in `makeCourse(section, seed)`. Both simulation and rendering consume this data. |
 | Keyboard, gamepad, touch, HUD, phase screens, frame loop | [src/main.ts](src/main.ts) feeds steering into the fixed 60 Hz simulation and interpolates for rendering. HUD markup and styles live in [index.html](index.html) and [src/style.css](src/style.css). |
 | Camera, scooter, scenery, course streaming, crash visuals | [src/world.ts](src/world.ts) builds and draws Babylon.js geometry. [src/wipeout.ts](src/wipeout.ts) animates the crash pieces. |
 | Sound effects and engine audio | [src/audio.ts](src/audio.ts) synthesizes sound from simulation cues. For new cues, also check the HUD message map in `main.ts`. |

@@ -75,8 +75,8 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // Pick Market Mile then Underpass, with the opening truck ramp centered.
-  await page.addInitScript(() => { Math.random = () => 103 / 2 ** 32; });
+  // This shift starts with a centered truck ramp, pizza fork, and twin vans, then an underpass.
+  await page.addInitScript(() => { Math.random = () => 1250 / 2 ** 32; });
   await page.goto('/');
   const speedLines = page.locator('.speed-lines');
   await expect(speedLines).toBeHidden();
