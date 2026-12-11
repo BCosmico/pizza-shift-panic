@@ -131,7 +131,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
 
 export function riderHeight(run: Run) {
   const roof = run.course.rooftop;
-  return run.onRooftop ? rooftopHeight(run.distance, roof)
+  return run.onRooftop && roof ? rooftopHeight(run.distance, roof)
     : Math.max(run.airHeight, underpassDeck(run.course, run.distance, run.offset));
 }
 
@@ -189,12 +189,12 @@ function launch(run: Run, ramp: Ramp, base: number, emit: (cue: Cue) => void) {
 
 function updateJump(run: Run, previousDistance: number, previousOffset: number, emit: (cue: Cue) => void) {
   const roof = run.course.rooftop;
-  const overRoof = run.distance >= roof.start && run.distance < roof.end
+  const overRoof = roof && run.distance >= roof.start && run.distance < roof.end
     && Math.abs(run.offset - roof.offset) <= roof.halfWidth;
-  const deck = overRoof ? rooftopHeight(run.distance, roof) : 0;
+  const deck = overRoof && roof ? rooftopHeight(run.distance, roof) : 0;
   const crossed = ({ lip, offset, halfWidth }: Ramp) =>
     previousDistance < lip && run.distance >= lip && Math.abs(run.offset - offset) <= halfWidth;
-  if (run.onRooftop) {
+  if (run.onRooftop && roof) {
     if (overRoof && crossed(roof.ramp)) {
       launch(run, roof.ramp, deck, emit);
       return;
@@ -319,7 +319,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   const previousDistance = run.distance;
   const previousOffset = run.offset;
   const airborne = run.airHeight > 0;
-  const alley = inAlley(run.distance, run.offset);
+  const alley = Boolean(run.course.alley) && inAlley(run.distance, run.offset);
   run.alley ||= alley;
   const skidDirection = Math.sign(input.steer || run.skid || (run.offset > 0 ? 1 : -1));
   run.skid += (0 - run.skid) * Math.min(1, STEP * 10);

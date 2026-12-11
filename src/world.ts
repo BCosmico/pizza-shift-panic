@@ -45,7 +45,7 @@ function boxMesh(scene: Scene, material: StandardMaterial, width: number, height
 function* buildStretch(scene: Scene, material: (color: string) => StandardMaterial,
   course: Course, origin: Vector3, root: TransformNode,
   streetlight: StandardMaterial, headlight: StandardMaterial): Generator<void, Stretch> {
-  const { center, elevation, feature, hazards, pads, ramps, roadWidth } = course;
+  const { center, elevation, approach: feature, finish, hazards, pads, ramps, roadWidth } = course;
   const scenery = new Map<string, Mesh[]>();
 
   function batchMesh(mesh: Mesh, mat: StandardMaterial, distance: number) {
@@ -109,11 +109,13 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       (s) => sign * roadWidth(s) + (sign < 0 ? -3.2 : 0.2),
       (s) => sign * roadWidth(s) + (sign < 0 ? -0.2 : 3.2), '#62526e', 0.03);
   }
-  strip('alley', ALLEY_START, ALLEY_END, 8.25, roadWidth, '#25585b', 0.017);
-  strip('alley edge', ALLEY_START, ALLEY_END, 8.07, 8.28, '#8ee2bb', 0.026);
+  if (course.alley) {
+    strip('alley', ALLEY_START, ALLEY_END, 8.25, roadWidth, '#25585b', 0.017);
+    strip('alley edge', ALLEY_START, ALLEY_END, 8.07, 8.28, '#8ee2bb', 0.026);
+  }
   const bay = course.deliveryOffset;
   const baySide = Math.sign(bay);
-  const court = feature?.kind === 'court' ? feature : undefined;
+  const court = finish?.kind === 'court' ? finish : undefined;
   const aboveRoad = (lift: number) => (s: number) => roadHeight(s) - elevation(s) + lift;
   if (court) {
     strip('court paving', court.start, court.end, (s) => 0.6 - roadWidth(s), (s) => roadWidth(s) - 0.6,
@@ -164,7 +166,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   }
   yield;
   for (let s = course.section === 0 ? -18 : 26; s < TRACK_END - 22; s += 11) {
-    if (feature && s + 8.5 >= feature.start && s < feature.end) continue;
+    if (course.features.some((part) => s + 8.5 >= part.start && s < part.end)) continue;
     strip('lane mark', s, s + 3.4, -0.07, 0.07, '#b59684', 0.029);
     if (s < DELIVERY_START) {
       strip('road seam', s + 5, s + 8.5, (s) => Math.sin(s * 0.05) * 2.5,
@@ -186,21 +188,21 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     }
   }
   const roof = course.rooftop;
-  const rooftopRamps = [roof.ramp];
+  const rooftopRamps = roof ? [roof.ramp] : [];
   let scooterOnRoof = false;
   const scooterSurface = (z: number, x: number) => {
-    const deck = scooterOnRoof ? rooftopHeight(z, roof) : 0;
+    const deck = scooterOnRoof && roof ? rooftopHeight(z, roof) : 0;
     return roadHeight(z) + deck + rampSurface(z, x - center(z), scooterOnRoof ? rooftopRamps : ramps);
   };
   const scooterBeam = createLightPatch(root, headlight, 'scooter', scooterSurface);
   scooterBeam.mesh.name = 'scooter headlight beam';
-  for (const ramp of [...ramps, roof.ramp]) {
-    const base = ramp === roof.ramp ? roof.height : 0;
+  for (const ramp of [...ramps, ...rooftopRamps]) {
+    const base = roof && ramp === roof.ramp ? roof.height : 0;
     const upperRoad = feature?.kind === 'underpass' && ramp === feature.ramp;
     const color = upperRoad ? '#366e79' : ramp.truckJump ? '#176278' : ramp.tossesPizza ? '#af5731'
       : ramp.landing !== undefined ? '#946029' : base > 0 ? '#3d8882' : '#a7456d';
     const start = ramp.lip - ramp.length;
-    const guideLength = ramp.truckJump ? 24 : ramp.tossesPizza || ramp === roof.ramp ? 16 : 8;
+    const guideLength = ramp.truckJump ? 24 : ramp.tossesPizza || ramp === roof?.ramp ? 16 : 8;
     const left = ramp.offset - ramp.halfWidth;
     const right = ramp.offset + ramp.halfWidth;
     const surface = (s: number) => base + 0.045 + (s - start) / ramp.length * ramp.rise;
@@ -237,7 +239,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     }
     yield;
   }
-  {
+  if (roof) {
     const left = roof.offset - roof.halfWidth;
     const right = roof.offset + roof.halfWidth;
     const surface = (s: number) => rooftopHeight(s, roof);
@@ -383,7 +385,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     }
   }
   if (course.section === 0) arch(9, '#f76c6f', 7.75, 'PIZZA');
-  arch(336, '#69e6af', 9.9, 'ALLEY >');
+  if (course.alley) arch(336, '#69e6af', 9.9, 'ALLEY >');
   arch(DELIVERY_START, '#ffcb57', court ? roadWidth(DELIVERY_START) + 0.4 : 7.75, baySide > 0 ? 'DELIVERY >' : '< DELIVERY');
   const shop = center(DELIVERY_START) + (roadWidth(DELIVERY_START) + 4) * baySide;
   const shopY = elevation(DELIVERY_START);
@@ -820,7 +822,7 @@ export function createWorld(canvas: HTMLCanvasElement, firstCourse: Course) {
     const y = active.origin.y + elevation(distance);
     const z = active.origin.z + distance;
     const roof = active.course.rooftop;
-    const rampHeight = run.onRooftop
+    const rampHeight = run.onRooftop && roof
       ? rooftopHeight(distance, roof) + rampSurface(distance, offset, [roof.ramp])
       : rampSurface(distance, offset, ramps);
     const height = Math.max(surfaceHeight, rampHeight);
@@ -855,7 +857,7 @@ export function createWorld(canvas: HTMLCanvasElement, firstCourse: Course) {
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
     rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72);
     rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22;
-    const deckSlope = run.onRooftop ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof)
+    const deckSlope = run.onRooftop && roof ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof)
       : underpassDeck(active.course, distance + 1, offset) - underpassDeck(active.course, distance - 1, offset);
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
     const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022);

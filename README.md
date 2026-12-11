@@ -44,6 +44,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.11.0** assembles every delivery from independently drawn road sections. Uphill Switchback, Market Alley Shortcut, Pizza Ramp Fork, Twin Van Crossing, Rooftop Chain, and Downhill Bay Jump come from Market Mile. They can now appear in the same delivery as Underpass, Roadworks, Drainage Dip, or Delivery Court.
+
 **v0.10.3** gives Market Mile, three original street layouts, and four featured routes equal odds on every delivery, including the first. The oncoming truck is scheduled separately on odd-numbered deliveries.
 
 **v0.10.2** removes Promenade Chicanes and randomly picks one of the four remaining road sections for every delivery after Market Mile. A section can appear twice in a row.
@@ -93,12 +95,12 @@ While the game is at `0.x`, minor releases add player-facing features and patch 
 
 ## Courses and deliveries
 
-Start outside the shop, then pick your line through the market. The original Market Mile route climbs a hill and ends on a downhill approach to the bay. Each shift starts with **32 seconds** on the clock. Each delivery takes a second off the next course’s starting clock until it reaches **29 seconds**. Wipeouts cost **2 seconds** and slow the scooter. Missing the gold bay costs **6 seconds** and sends you back for another approach if time remains.
+Start outside the shop, then read the road as each section comes into view. Each shift starts with **32 seconds** on the clock. Each delivery takes a second off the next course’s starting clock until it reaches **29 seconds**. Wipeouts cost **2 seconds** and slow the scooter. Missing the gold bay costs **6 seconds** and sends you back for another approach if time remains.
 
 1. Launch from a short countdown and hit the center ramp. Watch the air-height readout and feel the boost on touchdown.
-2. Read the crossing van and choose a route at the market. The alley trades a wide line for a taller jump and a faster exit.
+2. Read the traffic and choose a line. When the Market Alley Shortcut appears, the alley trades a wide line for a taller jump and a faster exit.
 3. Steer between the gold lines into the delivery bay. It alternates sides on successive stretches. The scooter brakes automatically in the bay and the score tally adds 500 delivery points plus 25 points per whole second left.
-4. Ride through the connector into the next course. Each delivery draws one of eight variants at equal odds. Variants can repeat and the score carries over.
+4. Ride through the connector into the next course. Each delivery draws a variant for each section of the route. Variants can repeat and the score carries over.
 
 The first delivery can start in daylight, dusk, night, dawn, rain, or snow. Each condition appears once per shuffle, and consecutive courses always have different conditions. Conditions blend during the delivery tally. Rain and snow change the sky and visibility while the scooter handles the same way. The browser's reduced-motion preference hides moving precipitation.
 
@@ -106,8 +108,8 @@ The first delivery can start in daylight, dusk, night, dawn, rain, or snow. Each
 
 | What the player sees | Repo terminology |
 | --- | --- |
-| One route drawn per delivery | `makeCourse(section, seed)` sets `Course.variant` to `market-mile`, `street-1`, `street-2`, `street-3`, `underpass`, `roadworks`, `drainage`, or `court`. The zero-based `section` is the delivery number minus one. |
-| Bridge piers, roadworks, the channel, or the plaza | `Course.feature` holds the corresponding `RoadFeature` for `underpass`, `roadworks`, `drainage`, or `court`. |
+| A route assembled per delivery | `makeCourse(section, seed)` draws `Course.sections.opening`, `approach`, `market`, `junction`, `crossing`, `late`, and `finish` from `sectionVariants`. The zero-based `section` is the delivery number minus one. |
+| Bridge piers, roadworks, the channel, and the plaza | `Course.features` holds the `RoadFeature` data for the selected approach and finish. |
 | Oncoming truck | `Course.truck` holds the truck event on odd-numbered deliveries. |
 | Traffic, pedestrians, ramps, boost strips, and alternate lines | `Course.hazards`, `ramps`, `pads`, `rampForks`, `rooftop`, and `jumps` describe the course contents. `deliveryOffset` sets the bay side. |
 | Sky, lighting, rain, and snow | `conditions` in [src/atmosphere.ts](src/atmosphere.ts) controls the weather and time of day. |

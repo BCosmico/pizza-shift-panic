@@ -287,32 +287,33 @@ function boot() {
     }).join(' · ');
     const loose = run.loosePizza;
     const pizzaGap = loose ? loosePizzaPose(loose).offset - run.offset : 0;
-    const leftRoof = roof.offset < 0;
-    const rooftopHint = run.distance > roof.launch - 36
+    const leftRoof = roof && roof.offset < 0;
+    const rooftopHint = roof && run.distance > roof.launch - 36
       && (run.distance < roof.launch || (run.airHeight > 0.5 && run.distance < roof.ramp.lip));
     const truckRamp = run.course.truck?.ramp;
     const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;
-    const feature = run.course.feature;
+    const feature = run.course.approach;
+    const alley = run.course.alley;
     const underpassHint = feature?.kind === 'underpass' && run.distance >= feature.start && run.distance < feature.ramp.lip;
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
       : loose ? (Math.abs(pizzaGap) < 0.75 ? 'HOLD UNDER THE PIZZA' : pizzaGap > 0 ? 'CATCH PIZZA →' : '← CATCH PIZZA')
-      : run.onRooftop ? (run.distance < roof.ramp.lip
+      : run.onRooftop && roof ? (run.distance < roof.ramp.lip
         ? 'CHAIN RAMP ↑' : 'FOLLOW THE GREEN DECK')
       : truckHint ? (Math.abs(truckGap) <= 0.65 ? 'TRUCK RAMP ↑' : truckGap > 0 ? 'TRUCK RAMP →' : '← TRUCK RAMP')
       : rooftopHint ? (leftRoof ? '← ROOFTOP · STREET ↑' : 'STREET ↑ · ROOFTOP →')
       : forkHint ? forkHint
-      : run.distance > jumps.vans - 30 && run.distance < jumps.vans
-        ? (leftRoof ? 'VAN RAMP · LONG LEFT · SHORT RIGHT' : 'VAN RAMP · SHORT LEFT · LONG RIGHT')
-      : run.distance > jumps.delivery.lip - 24 && run.offset * Math.sign(jumps.delivery.offset) > 4.6
+      : jumps.vans !== undefined && run.distance > jumps.vans - 30 && run.distance < jumps.vans
+        ? (run.course.deliveryOffset > 0 ? 'VAN RAMP · LONG LEFT · SHORT RIGHT' : 'VAN RAMP · SHORT LEFT · LONG RIGHT')
+      : jumps.delivery && run.distance > jumps.delivery.lip - 24 && run.offset * Math.sign(jumps.delivery.offset) > 4.6
         && run.distance <= DELIVERY_END ? (run.airHeight > 0 ? bayHint : 'BAY JUMP ↑')
       : run.airHeight > 0 && run.distance > 885 && run.distance <= DELIVERY_END ? bayHint
       : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
       : underpassHint ? 'LOW ROAD ↑ · HIGH ROAD →'
       : run.distance > DELIVERY_END ? 'OVERSHOT · ROLL ON TO RETRY'
       : run.distance > 885 ? bayHint
-        : run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
-          : run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'
+        : alley && run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
+          : alley && run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'
             : steepDrop ? 'STEEP DESCENT ↓' : '';
     setText(route, hint);
     const banner = run.phase === 'delivery' ? 'PIZZA!'
