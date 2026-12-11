@@ -24,8 +24,14 @@ function drive(alley: boolean, run = createRun('run')) {
       && run.distance < feature.barricades[1].distance + 4
       ? run.distance < feature.barricades[0].distance + 4 ? -3.2 : 3.2
       : undefined;
+    const underpass = feature?.kind === 'underpass' && run.distance > feature.start && run.distance < feature.ramp.lip
+      ? alley ? feature.ramp.offset : run.distance < feature.piers[0].distance + 3 ? 2 : -2 : undefined;
+    const promenade = feature?.kind === 'promenade' && run.distance > feature.start && run.distance < feature.pad.distance + 2
+      ? run.distance < feature.planters[0].distance + 5 || run.distance >= feature.planters[1].distance + 5 ? 3.4 : -3.4
+      : undefined;
     const target = run.distance > 900 ? run.course.deliveryOffset
-      : crossover ?? (alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : truckRampTarget(run) ?? 0);
+      : crossover ?? underpass ?? promenade
+        ?? (alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : truckRampTarget(run) ?? 0);
     const steer = clamp((target - run.offset) * 1.4, -1, 1);
     step(run, { ...straight, steer }, silence);
   }
@@ -46,13 +52,13 @@ test('countdown holds bike and timer, then starts the shift', () => {
 
 test('successive courses shorten the clock and the alley can deliver at the minimum limit', () => {
   const run = createRun('run');
-  for (const limit of [32, 31, 30, 29, 29]) {
+  for (const limit of [32, 31, 30, 29, 29, 29]) {
     assert.equal(deliveryLimit(run.section), limit);
     drive(true, run);
     assert.equal(run.phase, 'delivery', `section ${run.section}`);
     const seconds = Math.floor(limit - run.elapsed);
     assert.equal(deliveryTally(run).seconds, seconds);
-    assert.ok(seconds >= 1);
+    assert.ok(seconds >= 1, `section ${run.section} finished in ${run.elapsed.toFixed(2)} s`);
     const deliveredSection = run.section;
     for (let frame = 0; frame < 600 && run.section === deliveredSection; frame++) step(run, idle, silence);
     assert.equal(run.section, deliveredSection + 1);
@@ -122,13 +128,13 @@ test('the street passes under the rooftop and an early exit does not score a sec
   assert.deepEqual(cues.filter((cue) => cue === 'land' || cue === 'rooftop'), ['rooftop']);
 });
 
-for (const section of [0, 1, 2, 3]) {
+for (const section of [0, 1, 2, 3, 4, 5]) {
   test(`the alley jump leaves room to line up the pizza toss on delivery ${section + 1}`, () => {
     for (const speed of [TOP_SPEED, 48, 56]) {
       const run = createRun('run');
       run.course = makeCourse(section);
       run.section = run.deliveries = section;
-      const alleyRamp = run.course.ramps.find(({ offset }) => offset > 8)!;
+      const alleyRamp = run.course.ramps.find(({ offset, lip }) => offset > 8 && lip >= ALLEY_START && lip <= ALLEY_END)!;
       const pizza = run.course.rampForks[1].find((ramp) => ramp.tossesPizza)!;
       run.distance = alleyRamp.lip - alleyRamp.length;
       run.offset = alleyRamp.offset;
@@ -296,13 +302,13 @@ test('hills vary across courses and leave a flat, matching connector', () => {
   assert.ok(first.elevation(170) - first.elevation(274) >= 35);
   assert.notEqual(first.elevation(450), next.elevation(450));
   assert.ok(roadWidth(145) > roadWidth(660));
-  for (const course of [first, next, makeCourse(2), makeCourse(3)]) {
+  for (const course of [first, next, makeCourse(2), makeCourse(3), makeCourse(4), makeCourse(5)]) {
     assert.equal(course.elevation(0), course.elevation(12));
     assert.equal(course.elevation(TRACK_END - 12), course.elevation(TRACK_END));
     assert.equal(course.center(0), course.center(12));
     assert.equal(course.center(TRACK_END - 12), course.center(TRACK_END));
   }
-  for (const course of [first, next, makeCourse(2), makeCourse(3)]) {
+  for (const course of [first, next, makeCourse(2), makeCourse(3), makeCourse(4), makeCourse(5)]) {
     for (const distance of [0, 12, TRACK_END - 12, TRACK_END]) {
       assert.equal(course.roadWidth(distance), roadWidth(0));
     }
@@ -310,12 +316,65 @@ test('hills vary across courses and leave a flat, matching connector', () => {
 });
 
 test('one road feature rotates onto each generated course after Market Mile', () => {
-  const features = Array.from({ length: 7 }, (_, section) => makeCourse(section).feature?.kind);
-  assert.deepEqual(features, [undefined, 'roadworks', 'drainage', 'court', 'roadworks', 'drainage', 'court']);
+  const features = Array.from({ length: 11 }, (_, section) => makeCourse(section).feature?.kind);
+  const rotation = ['underpass', 'promenade', 'roadworks', 'drainage', 'court'];
+  assert.deepEqual(features, [undefined, ...rotation, ...rotation]);
+});
+
+test('the underpass low road clears both piers and the high road earns a landing boost', () => {
+  const course = makeCourse(1);
+  const feature = course.feature;
+  assert.equal(feature?.kind, 'underpass');
+  for (const speed of [TOP_SPEED, 48]) {
+    for (const upper of [false, true]) {
+      const run = createRun('run');
+      Object.assign(run, { course, section: 1, deliveries: 1, distance: feature.start, speed, boostSpeed: speed });
+      run.boost = speed > TOP_SPEED ? 4 : 0;
+      const cues: Cue[] = [];
+      let approachHeight = 0;
+      while (run.phase === 'run' && run.distance < feature.end + 6) {
+        const target = upper ? feature.ramp.offset : run.distance < feature.piers[0].distance + 3 ? 2 : -2;
+        if (upper && run.distance < feature.ramp.lip) approachHeight = Math.max(approachHeight, riderHeight(run));
+        step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, (cue) => cues.push(cue));
+      }
+      assert.equal(run.hits, 0);
+      assert.equal(run.jumps, Number(upper));
+      assert.equal(run.airHeight, 0);
+      if (upper) {
+        assert.ok(approachHeight > 3.5);
+        assert.deepEqual(cues.filter((cue) => cue === 'launch' || cue === 'land'), ['launch', 'land']);
+        assert.ok(run.boost > 0);
+      }
+    }
+  }
+});
+
+test('the promenade rewards clearing all three planters and lining up with the exit strip', () => {
+  const course = makeCourse(2);
+  const feature = course.feature;
+  assert.equal(feature?.kind, 'promenade');
+  for (const weave of [false, true]) {
+    const run = createRun('run');
+    Object.assign(run, { course, section: 2, deliveries: 2, distance: feature.start, speed: 48, boostSpeed: 48, boost: 3 });
+    const cues: Cue[] = [];
+    while (run.phase === 'run' && run.distance < feature.end) {
+      const planter = feature.planters.find(({ distance, length }) => run.distance < distance + length + 2);
+      const target = planter ? -Math.sign(planter.offset) * 3.4 : feature.pad.offset;
+      step(run, { steer: weave ? clamp((target - run.offset) * 1.4, -1, 1) : 0 }, (cue) => cues.push(cue));
+    }
+    assert.ok(run.distance >= feature.end);
+    if (weave) {
+      assert.equal(run.hits, 0);
+      assert.ok(cues.includes('pad'));
+    } else {
+      assert.ok(run.hits > 0);
+      assert.ok(!cues.includes('pad'));
+    }
+  }
 });
 
 test('the crossover allows both steering moves at boost speed and blocks a straight line', () => {
-  const course = makeCourse(1);
+  const course = makeCourse(3);
   const feature = course.feature;
   assert.equal(feature?.kind, 'roadworks');
   for (const followArrows of [false, true]) {
@@ -336,7 +395,7 @@ test('the crossover allows both steering moves at boost speed and blocks a strai
 });
 
 test('the drainage ramp clears the dip and its landing boost gains time', () => {
-  const course = makeCourse(2);
+  const course = makeCourse(4);
   const feature = course.feature;
   assert.equal(feature?.kind, 'drainage');
   assert.ok(course.elevation(304) < course.elevation(feature.start) - 3);
@@ -360,7 +419,7 @@ test('the drainage ramp clears the dip and its landing boost gains time', () => 
 });
 
 test('the outside line through either delivery court clears the island and reaches the bay', () => {
-  for (const section of [3, 6]) {
+  for (const section of [5, 10]) {
     const course = makeCourse(section);
     const feature = course.feature;
     assert.equal(feature?.kind, 'court');
@@ -381,7 +440,7 @@ test('the outside line through either delivery court clears the island and reach
 });
 
 test('generated courses repeat by delivery number and vary ramp count, approach, and road direction', () => {
-  const courses = [1, 2, 3].map((section) => makeCourse(section));
+  const courses = [1, 2, 3, 4, 5].map((section) => makeCourse(section));
   assert.ok(new Set(courses.map((course) => course.ramps.length)).size > 1);
   assert.equal(new Set(courses.map((course) => course.rampForks[1][0].lip)).size, 3);
   assert.ok(courses[0].center(175) < 0 && courses[1].center(175) > 0);

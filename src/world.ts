@@ -13,7 +13,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
 import { createLightPatch, createScooterBeam, findLightHit, lightMaterial, scooterLampPitch, scooterLampReach } from './night-lights.ts';
 import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
-  rampSurface, rooftopHeight, TRACK_END, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, truckDistance } from './stage.ts';
+  rampSurface, rooftopHeight, TRACK_END, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, truckDistance, underpassDeck } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
@@ -49,7 +49,8 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   const scenery = new Map<string, Mesh[]>();
 
   function batchMesh(mesh: Mesh, mat: StandardMaterial, distance: number) {
-    const key = `${Math.floor(distance / 120)}:${mat.name}`;
+    const attributes = mesh.getVerticesDataKinds().sort().join(',');
+    const key = `${Math.floor(distance / 120)}:${mat.name}:${attributes}`;
     const batch = scenery.get(key) ?? [];
     batch.push(mesh);
     scenery.set(key, batch);
@@ -62,15 +63,16 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     return mesh;
   }
 
-  function strip(name: string, from: number, to: number, left: Width, right: Width, color: string, lift: Width = 0) {
+  function strip(name: string, from: number, to: number, left: Width, right: Width, color: string, lift: Width = 0, rightLift = lift) {
     const positions: number[] = [];
     const indices: number[] = [];
     const segments = Math.ceil((to - from) / 4);
     for (let index = 0; index <= segments; index++) {
       const s = from + (to - from) * index / segments;
       const x = center(s);
-      const y = elevation(s) + offsetAt(lift, s);
-      positions.push(x + offsetAt(left, s), y, s, x + offsetAt(right, s), y, s);
+      const y = elevation(s);
+      positions.push(x + offsetAt(left, s), y + offsetAt(lift, s), s,
+        x + offsetAt(right, s), y + offsetAt(rightLift, s), s);
       if (index < segments) {
         const i = index * 2;
         indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
@@ -132,6 +134,33 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       }
     }
   }
+  if (feature?.kind === 'underpass') {
+    const { ramp, piers } = feature;
+    for (let i = 0; i < piers.length; i++) {
+      const { distance } = piers[i];
+      const left = -roadWidth(distance);
+      const right = ramp.offset - ramp.halfWidth - 0.3;
+      const x = center(distance);
+      const y = elevation(distance);
+      box('#42455c', right - left, 0.85, 5, x + (left + right) / 2, y + 7.55, distance);
+      box('#57566c', 0.8, 7.2, 1.3, x + left, y + 3.6, distance);
+      box('#f9c286', 2.1, 0.1, 0.36, x + (i === 0 ? 2 : -2), y + 7.08, distance - 1.5);
+      for (let s = distance - 10; s <= distance + 2; s += 4) {
+        const lane = i === 0 ? 2 : -2;
+        strip('underpass lane', s, s + 1.4, lane - 0.18, lane + 0.18, '#b6d2c2', aboveRoad(0.035));
+      }
+    }
+  }
+  if (feature?.kind === 'promenade') {
+    strip('promenade paving', feature.start, feature.end, (s) => 0.7 - roadWidth(s), (s) => roadWidth(s) - 0.7,
+      '#534d64', aboveRoad(0.018));
+    for (const { distance, offset } of feature.planters) {
+      const lane = offset > 0 ? -3.4 : 3.4;
+      for (let s = distance - 10; s <= distance + 1; s += 4) {
+        strip('chicane guide', s, s + 0.8, lane - 0.6, lane + 0.6, '#edcc9d', aboveRoad(0.04));
+      }
+    }
+  }
   strip('delivery box', DELIVERY_START, DELIVERY_END, bay - DELIVERY_HALF_WIDTH, bay + DELIVERY_HALF_WIDTH, '#946029', 0.017);
   for (const side of [-1, 1]) {
     const edge = bay + side * DELIVERY_HALF_WIDTH;
@@ -177,13 +206,18 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   scooterBeam.mesh.name = 'scooter headlight beam';
   for (const ramp of [...ramps, roof.ramp]) {
     const base = ramp === roof.ramp ? roof.height : 0;
-    const color = ramp.truckJump ? '#176278' : ramp.tossesPizza ? '#af5731'
+    const upperRoad = feature?.kind === 'underpass' && ramp === feature.ramp;
+    const color = upperRoad ? '#366e79' : ramp.truckJump ? '#176278' : ramp.tossesPizza ? '#af5731'
       : ramp.landing !== undefined ? '#946029' : base > 0 ? '#3d8882' : '#a7456d';
     const start = ramp.lip - ramp.length;
     const guideLength = ramp.truckJump ? 24 : ramp.tossesPizza || ramp === roof.ramp ? 16 : 8;
     const left = ramp.offset - ramp.halfWidth;
     const right = ramp.offset + ramp.halfWidth;
     const surface = (s: number) => base + 0.045 + (s - start) / ramp.length * ramp.rise;
+    if (upperRoad) {
+      strip('high road inner wall', start, ramp.lip, left, left, '#364751', -0.02, surface);
+      strip('high road outer wall', start, ramp.lip, right, right, '#364751', surface, -0.02);
+    }
     if (ramp.shortKick !== undefined) {
       const shortColor = '#b17843';
       strip('split ramp left', start, ramp.lip, left, ramp.offset, ramp.offset < 0 ? color : shortColor, surface);
@@ -191,7 +225,8 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     } else {
       strip('ramp deck', start, ramp.lip, left, right, color, surface);
     }
-    box(ramp.truckJump ? '#124657' : base > 0 ? '#225352' : '#633048', ramp.halfWidth * 2, ramp.rise, 0.33, center(ramp.lip) + ramp.offset,
+    box(upperRoad ? '#364751' : ramp.truckJump ? '#124657' : base > 0 ? '#225352' : '#633048',
+      ramp.halfWidth * 2, ramp.rise, 0.33, center(ramp.lip) + ramp.offset,
       elevation(ramp.lip) + base + ramp.rise / 2, ramp.lip);
     for (const edge of [left + 0.07, right - 0.07]) {
       strip('ramp guide', start - guideLength, start, edge - 0.11, edge + 0.11, ramp.truckJump ? '#64f5ff' : '#febe62', base + 0.063);
@@ -399,6 +434,9 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         cone.parent = node;
         cone.position.set(x, 0.55, -1.55);
       }
+    } else if (hazard.kind === 'pier') {
+      box('#6e6577', hazard.width * 2, 7.2, hazard.length * 2, 0, 3.6, 0, node);
+      box('#d7a47a', hazard.width * 2, 0.38, 0.04, 0, 0.93, -hazard.length - 0.02, node);
     } else if (hazard.kind === 'island') {
       box('#ddab87', hazard.width * 2, 0.35, hazard.length * 2, 0, 0.16, 0, node);
       box('#6d5268', hazard.width * 1.65, 0.62, hazard.length * 1.68, 0, 0.55, 0, node);
@@ -822,12 +860,13 @@ export function createWorld(canvas: HTMLCanvasElement, firstCourse: Course) {
     rider.scaling.setAll(showingCrash ? Math.min(1, 0.15 + Math.max(0, crashAge - 0.48) * 7) : 1);
     if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation);
     else wipeout.hide();
-    shadow.position.set(x, y + 0.04, z);
+    shadow.position.set(x, y + underpassDeck(active.course, distance, offset) + 0.04, z);
     shadow.setEnabled(run.airHeight > 0.7);
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
     rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72);
     rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22;
-    const deckSlope = run.onRooftop ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof) : 0;
+    const deckSlope = run.onRooftop ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof)
+      : underpassDeck(active.course, distance + 1, offset) - underpassDeck(active.course, distance - 1, offset);
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
     const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022);
     rider.rotation.x = (run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
