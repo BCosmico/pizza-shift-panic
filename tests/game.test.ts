@@ -19,8 +19,13 @@ function advance(run: Run, seconds: number, input: Input = idle, emit = silence)
 
 function drive(alley: boolean, run = createRun('run')) {
   for (let frame = 0; frame < 60 * LIMIT + 2 && run.phase === 'run'; frame++) {
+    const feature = run.course.feature;
+    const crossover = feature?.kind === 'roadworks' && run.distance > feature.start
+      && run.distance < feature.barricades[1].distance + 4
+      ? run.distance < feature.barricades[0].distance + 4 ? -3.2 : 3.2
+      : undefined;
     const target = run.distance > 900 ? run.course.deliveryOffset
-      : alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : truckRampTarget(run) ?? 0;
+      : crossover ?? (alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : truckRampTarget(run) ?? 0);
     const steer = clamp((target - run.offset) * 1.4, -1, 1);
     step(run, { ...straight, steer }, silence);
   }
@@ -297,7 +302,82 @@ test('hills vary across courses and leave a flat, matching connector', () => {
     assert.equal(course.center(0), course.center(12));
     assert.equal(course.center(TRACK_END - 12), course.center(TRACK_END));
   }
-  assert.equal(roadWidth(0), roadWidth(TRACK_END));
+  for (const course of [first, next, makeCourse(2), makeCourse(3)]) {
+    for (const distance of [0, 12, TRACK_END - 12, TRACK_END]) {
+      assert.equal(course.roadWidth(distance), roadWidth(0));
+    }
+  }
+});
+
+test('one road feature rotates onto each generated course after Market Mile', () => {
+  const features = Array.from({ length: 7 }, (_, section) => makeCourse(section).feature?.kind);
+  assert.deepEqual(features, [undefined, 'roadworks', 'drainage', 'court', 'roadworks', 'drainage', 'court']);
+});
+
+test('the crossover allows both steering moves at boost speed and blocks a straight line', () => {
+  const course = makeCourse(1);
+  const feature = course.feature;
+  assert.equal(feature?.kind, 'roadworks');
+  for (const followArrows of [false, true]) {
+    const run = createRun('run');
+    run.section = run.deliveries = course.section;
+    run.course = course;
+    run.distance = feature.start;
+    run.speed = run.boostSpeed = 52;
+    run.boost = 2;
+    while (run.phase === 'run' && run.distance < feature.end) {
+      const target = run.distance < feature.barricades[0].distance + 4 ? -3.2 : 3.2;
+      step(run, { steer: followArrows ? clamp((target - run.offset) * 1.4, -1, 1) : 0 }, silence);
+    }
+    assert.ok(run.distance >= feature.end);
+    if (followArrows) assert.equal(run.hits, 0);
+    else assert.ok(run.hits > 0);
+  }
+});
+
+test('the drainage ramp clears the dip and its landing boost gains time', () => {
+  const course = makeCourse(2);
+  const feature = course.feature;
+  assert.equal(feature?.kind, 'drainage');
+  assert.ok(course.elevation(304) < course.elevation(feature.start) - 3);
+  assert.ok(course.elevation(feature.end) > course.elevation(304) + 4);
+  const times = [false, true].map((jump) => {
+    const run = createRun('run');
+    run.section = run.deliveries = course.section;
+    run.course = course;
+    run.distance = feature.start - 10;
+    run.offset = jump ? feature.ramp.offset : 0;
+    run.speed = TOP_SPEED;
+    while (run.phase === 'run' && run.distance < feature.end + 20) step(run, idle, silence);
+    assert.ok(run.distance >= feature.end + 20);
+    assert.equal(run.hits, 0);
+    assert.equal(run.jumps, Number(jump));
+    assert.equal(run.airHeight, 0);
+    if (jump) assert.ok(run.speed > TOP_SPEED);
+    return run.elapsed;
+  });
+  assert.ok(times[1] < times[0]);
+});
+
+test('the outside line through either delivery court clears the island and reaches the bay', () => {
+  for (const section of [3, 6]) {
+    const course = makeCourse(section);
+    const feature = course.feature;
+    assert.equal(feature?.kind, 'court');
+    const run = createRun('run');
+    run.section = run.deliveries = section;
+    run.course = course;
+    run.distance = feature.start;
+    run.offset = 7 * Math.sign(course.deliveryOffset);
+    run.speed = TOP_SPEED;
+    while (run.phase === 'run' && run.distance < DELIVERY_END) {
+      const target = run.distance < 902 ? 10 * Math.sign(course.deliveryOffset) : course.deliveryOffset;
+      step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, silence);
+    }
+    assert.equal(run.hits, 0);
+    assert.equal(run.phase, 'delivery');
+    assert.equal(run.deliveries, section + 1);
+  }
 });
 
 test('generated courses repeat by delivery number and vary ramp count, approach, and road direction', () => {

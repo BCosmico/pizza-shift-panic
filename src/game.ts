@@ -1,5 +1,5 @@
 import {
-  clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, roadWidth, rooftopHeight, STEP,
+  clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, rooftopHeight, STEP,
   TRACK_END, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, truckDistance,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
@@ -329,7 +329,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   updateJump(run, previousDistance, emit);
   updateLoosePizza(run, emit);
   const height = riderHeight(run);
-  const edge = roadWidth(run.distance) - 0.55;
+  const edge = run.course.roadWidth(run.distance) - 0.55;
   if (Math.abs(run.offset) > edge) {
     run.offset = clamp(run.offset, -edge, edge);
     run.lateral = 0;

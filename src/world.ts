@@ -13,7 +13,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
 import { createLightPatch, createScooterBeam, findLightHit, lightMaterial, scooterLampPitch, scooterLampReach } from './night-lights.ts';
 import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
-  rampSurface, roadWidth, rooftopHeight, TRACK_END, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, truckDistance } from './stage.ts';
+  rampSurface, rooftopHeight, TRACK_END, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, truckDistance } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
@@ -45,7 +45,7 @@ function boxMesh(scene: Scene, material: StandardMaterial, width: number, height
 function* buildStretch(scene: Scene, material: (color: string) => StandardMaterial,
   course: Course, origin: Vector3, root: TransformNode,
   streetlight: StandardMaterial, headlight: StandardMaterial): Generator<void, Stretch> {
-  const { center, elevation, hazards, pads, ramps } = course;
+  const { center, elevation, feature, hazards, pads, ramps, roadWidth } = course;
   const scenery = new Map<string, Mesh[]>();
 
   function batchMesh(mesh: Mesh, mat: StandardMaterial, distance: number) {
@@ -111,11 +111,32 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   strip('alley edge', ALLEY_START, ALLEY_END, 8.07, 8.28, '#8ee2bb', 0.026);
   const bay = course.deliveryOffset;
   const baySide = Math.sign(bay);
+  const court = feature?.kind === 'court' ? feature : undefined;
+  const aboveRoad = (lift: number) => (s: number) => roadHeight(s) - elevation(s) + lift;
+  if (court) {
+    strip('court paving', court.start, court.end, (s) => 0.6 - roadWidth(s), (s) => roadWidth(s) - 0.6,
+      '#595463', aboveRoad(0.018));
+    for (let s = court.start + 4; s < court.end - 3; s += 4) {
+      strip('paver joint', s, s + 0.12, (z) => 0.6 - roadWidth(z), (z) => roadWidth(z) - 0.6,
+        '#464352', aboveRoad(0.029));
+    }
+  }
+  if (feature?.kind === 'drainage') {
+    strip('drainage concrete', feature.start, feature.end, -7, 7, '#4b5360', aboveRoad(0.028));
+    for (const side of [-1, 1]) {
+      strip('drainage edge', feature.start, feature.end, side * 6.85 - 0.16, side * 6.85 + 0.16, '#92bec2', aboveRoad(0.041));
+    }
+    for (let s = feature.start + 5; s < feature.end; s += 6) {
+      for (const side of [-1, 1]) {
+        strip('drain grate', s, s + 0.65, side * 7.3 - 0.34, side * 7.3 + 0.34, '#252839', aboveRoad(0.032));
+      }
+    }
+  }
   strip('delivery box', DELIVERY_START, DELIVERY_END, bay - DELIVERY_HALF_WIDTH, bay + DELIVERY_HALF_WIDTH, '#946029', 0.017);
   for (const side of [-1, 1]) {
     const edge = bay + side * DELIVERY_HALF_WIDTH;
     strip('delivery rail', DELIVERY_START, DELIVERY_END, edge - 0.12, edge + 0.12, '#ffd04a', 0.045);
-    for (let s = DELIVERY_START - 30; s < DELIVERY_START; s += 6) {
+    for (let s = DELIVERY_START - (court ? 24 : 30); s < DELIVERY_START; s += 6) {
       strip('delivery guide', s, s + 2.4, edge - 0.10, edge + 0.10, '#ffd04a', 0.045);
     }
   }
@@ -124,6 +145,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   }
   yield;
   for (let s = course.section === 0 ? -18 : 26; s < TRACK_END - 22; s += 11) {
+    if (feature && s + 8.5 >= feature.start && s < feature.end) continue;
     strip('lane mark', s, s + 3.4, -0.07, 0.07, '#b59684', 0.029);
     if (s < DELIVERY_START) {
       strip('road seam', s + 5, s + 8.5, (s) => Math.sin(s * 0.05) * 2.5,
@@ -337,8 +359,8 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   }
   if (course.section === 0) arch(9, '#f76c6f', 7.75, 'PIZZA');
   arch(336, '#69e6af', 9.9, 'ALLEY >');
-  arch(DELIVERY_START, '#ffcb57', 7.75, baySide > 0 ? 'DELIVERY >' : '< DELIVERY');
-  const shop = center(DELIVERY_START) + 12 * baySide;
+  arch(DELIVERY_START, '#ffcb57', court ? roadWidth(DELIVERY_START) + 0.4 : 7.75, baySide > 0 ? 'DELIVERY >' : '< DELIVERY');
+  const shop = center(DELIVERY_START) + (roadWidth(DELIVERY_START) + 4) * baySide;
   const shopY = elevation(DELIVERY_START);
   box('#9e434d', 7, 5.7, 8, shop, shopY + 2.7, DELIVERY_START + 3);
   box('#ffb95c', 0.16, 2.7, 4.7, shop - 3.54 * baySide, shopY + 2.45, DELIVERY_START + 3);
@@ -351,12 +373,40 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   const walkingLimbs = new Map<number, TransformNode[]>();
   const crateNodes = new Map<number, TransformNode[]>();
   const beams = new Map<number, ReturnType<typeof createLightPatch>[]>();
+  const roadworkLights: Mesh[] = [];
   const hazardNodes = hazards.map((hazard, index) => {
     const node = new TransformNode(hazard.kind, scene);
     node.parent = root;
     node.position.set(center(hazard.distance) + hazard.offset, elevation(hazard.distance), hazard.distance);
     if (hazard.crossing) node.rotation.y = Math.sign(hazard.crossing) * Math.PI / 2;
-    if (hazard.kind === 'pedestrian') {
+    if (hazard.kind === 'barricade') {
+      box('#71424a', hazard.width * 2, 0.27, hazard.length * 2, 0, 0.14, 0, node);
+      box('#fb894c', hazard.width * 2, 0.82, 0.4, 0, 0.66, 0, node);
+      for (const x of [-3, -1.5, 0, 1.5, 3]) {
+        box('#ffd2a1', 0.46, 0.62, 0.06, x, 0.66, -0.22, node).rotation.z = -0.45;
+      }
+      box('#312b42', 2, 1.25, 0.28, 0, 1.72, 0, node);
+      const arrow = glyphs[hazard.offset > 0 ? '<' : '>'];
+      arrow.forEach((row, y) => Array.from(row).forEach((pixel, x) => {
+        if (pixel === '1') box('#ffd45e', 0.22, 0.21, 0.05, (x - 1) * 0.22, 2.15 - y * 0.21, -0.16, node);
+      }));
+      for (const x of [-0.75, 0.75]) {
+        roadworkLights.push(box('#fff4ab', 0.25, 0.14, 0.12, x, 2.19, -0.16, node));
+      }
+      for (const x of [-3.6, 3.6]) {
+        const cone = CreateCylinder('traffic cone', { diameterTop: 0.11, diameterBottom: 0.53, height: 0.7, tessellation: 6 }, scene);
+        cone.material = material('#ff975a');
+        cone.parent = node;
+        cone.position.set(x, 0.55, -1.55);
+      }
+    } else if (hazard.kind === 'island') {
+      box('#ddab87', hazard.width * 2, 0.35, hazard.length * 2, 0, 0.16, 0, node);
+      box('#6d5268', hazard.width * 1.65, 0.62, hazard.length * 1.68, 0, 0.55, 0, node);
+      for (const z of [-2.6, 0, 2.6]) {
+        box('#477565', hazard.width * 1.35, 0.62, 1.8, 0, 1, z, node);
+        box('#77a477', hazard.width * 0.85, 0.27, 1.35, 0, 1.33, z, node);
+      }
+    } else if (hazard.kind === 'pedestrian') {
       const jacket = ['#d46891', '#69e6af', '#ffd378'][index % 3];
       box(jacket, 0.52, 0.58, 0.32, 0, 1.15, 0, node);
       box('#d79c73', 0.34, 0.36, 0.34, 0, 1.63, 0, node);
@@ -493,6 +543,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       return hit;
     },
     update(run, distance, night, reducedMotion) {
+      for (const light of roadworkLights) light.setEnabled(reducedMotion || run.totalTime % 0.8 < 0.5);
       if (truck && truckRamp) {
         const z = truckDistance(truckRamp, distance);
         const visible = distance >= truckRamp.lip - TRUCK_LEAD && z > distance - 70;
