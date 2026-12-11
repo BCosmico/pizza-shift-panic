@@ -183,7 +183,7 @@ function makeTruckEvent(section: number, seed: number) {
     halfWidth: 1.3, length: 5.5, rise: 1, kick: 16.5, truckJump: true,
   };
   const cars: Hazard[] = ['#52d3b9', '#ef72a1', '#ffbc57'].map((paint, index) => ({
-    kind: 'taxi', distance: ramp.lip + 51 + index * 13, offset: index % 2 === 0 ? -3.2 : 3.2,
+    kind: 'taxi', distance: ramp.lip + 31 + index * 8.5, offset: index % 2 === 0 ? -3.2 : 3.2,
     width: 1.5, length: 2.8, paint,
   }));
   return { ramp, cars };

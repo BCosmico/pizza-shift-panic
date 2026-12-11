@@ -44,6 +44,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.9.1** brings the truck hits closer to the rider. Parked cars tumble through fireballs and debris, and the truck throws sparks as it scrapes building fronts.
+
 **v0.9.0** adds an oncoming truck that wrecks three parked cars on odd-numbered deliveries. Follow the cyan markings to the small jump ramp, which changes position on each attempt.
 
 **v0.8.2** fades out the on-screen arrows when you use a keyboard or gamepad and brings them back when you touch the screen.
