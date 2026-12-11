@@ -10,7 +10,10 @@
     <main>
       <header class="masthead">
         <div class="wordmark"><span aria-hidden="true">◈</span> Pizza Panic Shift <small id="version" class="version"></small></div>
-        <button id="sound" class="quiet" type="button" aria-pressed="false">Sound on</button>
+        <div class="game-actions">
+          <button id="restart" class="quiet" type="button" hidden>Restart</button>
+          <button id="sound" class="quiet" type="button" aria-pressed="false">Sound on</button>
+        </div>
       </header>
       <section id="cabinet" aria-label="Market Mile arcade game">
         <canvas id="road" width="480" height="270" aria-label="3D view of Market Mile"></canvas>
@@ -51,14 +54,13 @@
               <h2 id="control-heading">Controls</h2>
               <div><strong>Keyboard</strong> <kbd>A</kbd><kbd>D</kbd> or <kbd>&larr;</kbd><kbd>&rarr;</kbd> to steer. <kbd>R</kbd> to restart.</div>
               <div><strong>Gamepad</strong> Left stick or D-pad to steer. Start to begin or restart.</div>
-              <div><strong>Touch</strong> Hold a bottom arrow to steer. Tap Restart to retry.</div>
+              <div><strong>Touch</strong> Hold a bottom arrow to steer. Tap Restart next to Sound to retry.</div>
             </div>
             <button type="button" id="play" class="play">Start delivery <span aria-hidden="true">→</span></button>
           </div>
         </div>
         <div class="touch-controls" aria-label="On-screen controls">
           <button class="touch-button" type="button" data-drive="left" aria-label="Steer left"><span class="steer-arrow" aria-hidden="true"></span></button>
-          <button id="touch-retry" type="button" class="quiet">Restart</button>
           <button class="touch-button" type="button" data-drive="right" aria-label="Steer right"><span class="steer-arrow" aria-hidden="true"></span></button>
         </div>
       </section>

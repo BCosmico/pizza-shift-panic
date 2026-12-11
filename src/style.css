@@ -33,6 +33,7 @@ main, main * {
 .wordmark { font: 800 24px/1 var(--display); text-transform: uppercase; letter-spacing: .08em; }
 .wordmark span { color: var(--heat); font-size: .85em; }
 .version { color: var(--muted); font: 400 11px/1 var(--mono); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.game-actions { display: flex; flex: none; gap: 6px; }
 button { cursor: pointer; font-family: inherit; }
 button:focus-visible { outline: 3px solid var(--mint); outline-offset: 4px; }
 .quiet { background: #241e2a; color: var(--cream); border: 1px solid #6c545f; padding: 7px 10px; }
@@ -105,7 +106,7 @@ kbd + kbd { margin-left: 2px; }
   display: none;
   position: absolute;
   inset: auto var(--edge-right) var(--edge-bottom) var(--edge-left);
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(8px, 3vw, 24px);
 }
 #cabinet:is([data-phase='countdown'], [data-phase='run'], [data-phase='delivery']) .touch-controls { display: grid; }
