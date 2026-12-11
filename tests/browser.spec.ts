@@ -41,6 +41,8 @@ test('production build renders the stage, accepts keyboard input and restarts', 
   await page.goto('/');
   const play = page.getByRole('button', { name: 'Start delivery' });
   await expect(play).toBeEnabled();
+  await expect(page.getByRole('group', { name: 'Controls' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Steer left' })).toBeHidden();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'menu');
   // Sample the canvas during a frame and confirm the city and road draw beyond the clear color.
   await expect.poll(() => roadColors(page), { timeout: 10_000 }).toBeGreaterThan(35);
@@ -48,6 +50,9 @@ test('production build renders the stage, accepts keyboard input and restarts', 
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await expect(page.getByRole('button', { name: 'Steer left' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Steer right' })).toBeVisible();
+  if (await page.evaluate(() => document.fullscreenEnabled)) {
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.tagName)).toBe('MAIN');
+  }
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 10_000 });
   await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(20);
   await page.keyboard.down('ArrowRight');
@@ -132,6 +137,7 @@ test.describe('phone controls', () => {
 
   test('auto throttle, simultaneous touch input, and restart work', async ({ page }) => {
     await page.goto('/');
+    await expect(page.getByRole('group', { name: 'Controls' })).toBeInViewport({ ratio: 1 });
     await page.getByRole('button', { name: 'Start delivery' }).tap();
     const selection = await page.locator('.hud-top').evaluate((node) => ({
       style: getComputedStyle(node).userSelect,
@@ -163,12 +169,12 @@ test.describe('phone controls', () => {
     const otherTouch = await center(left, 2);
     await right.evaluate((node) => {
       document.addEventListener('touchstart', (event) => {
-        node.setAttribute('data-native-gesture-canceled', String(event.defaultPrevented));
+        node.setAttribute('data-touch-start-handled', String(!event.cancelable || event.defaultPrevented));
       }, { once: true });
     });
     const session = await page.context().newCDPSession(page);
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [steeringTouch] });
-    await expect(right).toHaveAttribute('data-native-gesture-canceled', 'true');
+    await expect(right).toHaveAttribute('data-touch-start-handled', 'true');
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [steeringTouch, otherTouch] });
     await expect(right).toHaveAttribute('data-held', '');
     await expect(left).toHaveAttribute('data-held', '');
@@ -182,6 +188,9 @@ test.describe('phone controls', () => {
     await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(20);
     await page.getByRole('button', { name: 'Restart', exact: true }).tap();
     await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
+    await page.evaluate(async () => {
+      if (document.fullscreenElement) await document.exitFullscreen();
+    });
     await page.setViewportSize({ width: 360, height: 565 });
     await expect(left).toBeInViewport({ ratio: 1 });
     await expect.poll(async () => {
@@ -189,7 +198,18 @@ test.describe('phone controls', () => {
       return height > width;
     }).toBe(true);
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(left).toBeInViewport();
+    await expect(left).toBeInViewport({ ratio: 1 });
+    const layout = await page.locator('#cabinet').evaluate((cabinet) => {
+      const road = cabinet.querySelector('#road')!.getBoundingClientRect();
+      const controls = cabinet.querySelector('.touch-controls')!.getBoundingClientRect();
+      const hud = cabinet.querySelector('.hud-bottom')!.getBoundingClientRect();
+      return {
+        fullWidth: road.left === 0 && road.right === innerWidth,
+        fullHeight: road.bottom === innerHeight,
+        controlsAtBottom: road.bottom - controls.bottom <= 8 && controls.top >= hud.bottom,
+      };
+    });
+    expect(layout).toEqual({ fullWidth: true, fullHeight: true, controlsAtBottom: true });
     await expect.poll(async () => {
       const { width, height } = await canvasSize();
       return width > height;

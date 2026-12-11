@@ -20,6 +20,8 @@ Open [http://localhost:5173](http://localhost:5173) and select **Start delivery*
 | Steer | A/D or ←/→ | Left stick or D-pad |
 | Restart | R | Start |
 
+The start screen lists the keyboard, gamepad, and touch controls. Selecting **Start delivery** enters fullscreen where the browser supports it. Otherwise the game fills the browser viewport. The on-screen steering arrows and Restart button sit along the bottom of the road view.
+
 The scooter accelerates on its own. On every device, hold either arrow to steer — the keyboard, the on-screen buttons, and a gamepad all work the same way. Acceleration, boost, and delivery braking are automatic.
 
 ## Build and test
@@ -41,6 +43,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## Releases
+
+**v0.8.0** adds fullscreen play, a controls guide on the start screen, and on-screen steering and restart buttons along the bottom of the game.
 
 **v0.5.1** anchors the scooter beam to the headlamp and adjusts the road glow as the bike pitches through jumps.
 

@@ -74,15 +74,8 @@ function boot() {
   }
   const audio = createAudio();
   const held = new Set<string>();
-  const touchMode = matchMedia('(pointer: coarse)');
-  const touchButtons = Array.from(document.querySelectorAll<HTMLElement>('[data-drive]'));
+  const touchButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-drive]'));
   const touchHeld = new Map<string, HTMLElement>();
-  const updateTouchMode = () => {
-    document.documentElement.classList.toggle('touch-mode', touchMode.matches);
-    clearTouch();
-  };
-  touchMode.addEventListener('change', updateTouchMode);
-  updateTouchMode();
 
   function holdTouch(id: string, button: HTMLElement) {
     touchHeld.set(id, button);
@@ -148,7 +141,13 @@ function boot() {
   let accumulator = 0;
   let padStartHeld = false;
   let paused = document.hidden;
-  play.addEventListener('click', start);
+  play.addEventListener('click', () => {
+    if (!document.fullscreenElement && document.fullscreenEnabled) {
+      // The game already fills the viewport if the browser declines fullscreen.
+      void gameSurface?.requestFullscreen?.().catch(() => undefined);
+    }
+    start();
+  });
   element<HTMLButtonElement>('touch-retry').addEventListener('click', start);
   sound.addEventListener('click', () => {
     audio.unlock();

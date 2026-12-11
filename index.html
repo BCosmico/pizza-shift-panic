@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#18151f" />
     <title>Pizza Panic Shift</title>
   </head>
@@ -47,20 +47,21 @@
             <h1 id="headline">Pizza Panic<br />Shift</h1>
             <p id="summary">Hit the ramps, land for a boost, and blast through the night market. Line up with the gold delivery bay.</p>
             <dl id="results" class="results" hidden></dl>
+            <div class="controls" role="group" aria-labelledby="control-heading">
+              <h2 id="control-heading">Controls</h2>
+              <div><strong>Keyboard</strong> <kbd>A</kbd><kbd>D</kbd> or <kbd>&larr;</kbd><kbd>&rarr;</kbd> to steer. <kbd>R</kbd> to restart.</div>
+              <div><strong>Gamepad</strong> Left stick or D-pad to steer. Start to begin or restart.</div>
+              <div><strong>Touch</strong> Hold a bottom arrow to steer. Tap Restart to retry.</div>
+            </div>
             <button type="button" id="play" class="play">Start delivery <span aria-hidden="true">→</span></button>
           </div>
         </div>
+        <div class="touch-controls" aria-label="On-screen controls">
+          <button class="touch-button" type="button" data-drive="left" aria-label="Steer left"><span class="steer-arrow" aria-hidden="true"></span></button>
+          <button id="touch-retry" type="button" class="quiet">Restart</button>
+          <button class="touch-button" type="button" data-drive="right" aria-label="Steer right"><span class="steer-arrow" aria-hidden="true"></span></button>
+        </div>
       </section>
-      <div class="touch-controls" aria-label="Steering controls">
-        <div class="touch-button" role="button" tabindex="0" data-drive="left" aria-label="Steer left"><span class="steer-arrow" aria-hidden="true"></span></div>
-        <div class="touch-button" role="button" tabindex="0" data-drive="right" aria-label="Steer right"><span class="steer-arrow" aria-hidden="true"></span></div>
-        <div class="touch-caption"><button id="touch-retry" type="button" class="quiet">Restart</button></div>
-      </div>
-      <footer class="controls" aria-label="Game controls">
-        <div><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Steer</span></div>
-        <div><kbd>R</kbd> <span>Restart</span></div>
-        <div class="pad-controls">Gamepad: stick or D-pad to steer · Start to retry</div>
-      </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
