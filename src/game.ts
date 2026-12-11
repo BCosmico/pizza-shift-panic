@@ -110,7 +110,7 @@ export interface Run {
   hazardAges: number[];
   hazardGaps: number[];
   passedHazards: Set<number>;
-  smashedHazards: Set<number>;
+  smashedCrates: Map<number, [leftImpactTime?: number, rightImpactTime?: number]>;
   struckTraffic: Map<number, TrafficImpact>;
   usedPads: Set<number>;
   truckOutcome?: 'hit' | 'clear';
@@ -124,7 +124,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
     charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, peakHeight: 0, onRooftop: false,
     bestJump: 0, jumps: 0, score: 0, hits: 0, closeCalls: 0, alley: false,
     impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
-    hazardGaps: course.hazards.map(() => Infinity), passedHazards: new Set(), smashedHazards: new Set(),
+    hazardGaps: course.hazards.map(() => Infinity), passedHazards: new Set(), smashedCrates: new Map(),
     struckTraffic: new Map(), usedPads: new Set(),
   };
 }
@@ -352,14 +352,18 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
       if (height > (hazard.kind === 'van' ? 2.6 : 1.9)) return;
       run.hazardGaps[index] = Math.min(run.hazardGaps[index], clearance);
       if (clearance < 0.52) {
-        run.passedHazards.add(index);
         if (hazard.kind === 'crates') {
-          run.smashedHazards.add(index);
+          const crate = run.offset < offset ? 0 : 1;
+          const impacts = run.smashedCrates.get(index) ?? [];
+          if (impacts[crate] !== undefined) return;
+          impacts[crate] = run.totalTime;
+          run.smashedCrates.set(index, impacts);
           run.speed *= 0.72 + 0.22 * Math.min(run.speed / 17, 1);
           run.charge = Math.min(100, run.charge + 12);
           run.score += 110;
           emit('smash');
         } else {
+          run.passedHazards.add(index);
           const traffic = hazard.kind === 'taxi' || hazard.kind === 'van';
           if (traffic) {
             run.struckTraffic.set(index, {
@@ -372,7 +376,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
       }
     } else if (gap < -halfDepth - 0.75) {
       run.passedHazards.add(index);
-      if (run.hazardGaps[index] < 1.8 && run.speed > 12) {
+      if (!run.smashedCrates.has(index) && run.hazardGaps[index] < 1.8 && run.speed > 12) {
         run.closeCalls++;
         run.score += 150;
         run.charge = Math.min(100, run.charge + 22);
@@ -404,7 +408,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.hazardAges = run.course.hazards.map(() => -1);
     run.hazardGaps = run.course.hazards.map(() => Infinity);
     run.passedHazards.clear();
-    run.smashedHazards.clear();
+    run.smashedCrates.clear();
     run.struckTraffic.clear();
     run.usedPads.clear();
     run.truckOutcome = undefined;

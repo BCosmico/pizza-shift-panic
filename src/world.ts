@@ -349,6 +349,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   pizza.parent = root;
 
   const walkingLimbs = new Map<number, TransformNode[]>();
+  const crateNodes = new Map<number, TransformNode[]>();
   const beams = new Map<number, ReturnType<typeof createLightPatch>[]>();
   const hazardNodes = hazards.map((hazard, index) => {
     const node = new TransformNode(hazard.kind, scene);
@@ -377,15 +378,19 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       }
       walkingLimbs.set(index, limbs);
     } else if (hazard.kind === 'crates') {
-      for (const side of [-1, 1]) {
-        const x = side * hazard.width * 0.48;
+      const crates = [-1, 1].map((side) => {
+        const crate = new TransformNode('wooden crate', scene);
+        crate.parent = node;
+        crate.position.set(side * hazard.width * 0.48, 0.57, 0);
         const width = hazard.width * 0.9;
         for (const [slat, color] of ['#dfaf77', '#edc58e', '#e3b67d'].entries()) {
-          box(color, width, 0.36, 1.18, x, 0.19 + slat * 0.38, 0, node);
+          box(color, width, 0.36, 1.18, 0, (slat - 1) * 0.38, 0, crate);
         }
-        const brace = box('#67402c', 0.22, Math.hypot(width - 0.2, 0.93), 0.1, x, 0.57, -0.62, node);
+        const brace = box('#67402c', 0.22, Math.hypot(width - 0.2, 0.93), 0.1, 0, 0, -0.62, crate);
         brace.rotation.z = side * Math.atan2(width - 0.2, 0.93);
-      }
+        return crate;
+      });
+      crateNodes.set(index, crates);
     } else if (hazard.kind === 'barrels') {
       const barrelHeight = 1.65;
       const barrels = hazard.width < 1 ? [0] : [-1, 1];
@@ -553,12 +558,16 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
           });
         }
         if (hazard.kind === 'crates') {
-          const smashed = run.smashedHazards.has(index);
-          const scatter = Math.max(0, (distance - hazard.distance + 2.25) / 18);
-          node.setEnabled(!smashed || scatter < 1);
-          node.position.x += smashed ? scatter * 4.2 : 0;
-          node.position.y += smashed ? Math.sin(Math.min(1, scatter) * Math.PI) * 2.25 : 0;
-          node.rotation.z = smashed ? scatter * 4.4 : 0;
+          const impacts = run.smashedCrates.get(index);
+          crateNodes.get(index)?.forEach((crate, crateIndex) => {
+            const impactTime = impacts?.[crateIndex];
+            const scatter = impactTime === undefined ? 0 : Math.min(1, (run.totalTime - impactTime) / 0.55);
+            const side = crateIndex === 0 ? -1 : 1;
+            crate.setEnabled(scatter < 1);
+            crate.position.set(side * (hazard.width * 0.48 + scatter * 4.2),
+              0.57 + Math.sin(scatter * Math.PI) * 2.25, scatter * 2);
+            crate.rotation.z = -side * scatter * (reducedMotion ? 1.5 : 4.4);
+          });
         }
       });
       pizza.rotation.y = run.elapsed * 0.9;
