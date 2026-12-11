@@ -588,9 +588,38 @@ test('slow and fast riders smash crates while riders high enough clear them', ()
     run.airHeight = height;
     step(run, straight, silence);
     assert.equal(run.hits, 0);
-    assert.equal(run.smashedHazards.has(index), height === 0);
+    assert.equal(run.smashedCrates.has(index), height === 0);
     assert.equal(run.score, height === 0 ? 110 : 0);
     assert.ok(run.speed <= Math.min(TOP_SPEED, speed + 15 * STEP) * speedRetained);
+  }
+});
+
+test('each crate in a pair only flies away after its own collision', () => {
+  const index = hazards.findIndex((hazard) => hazard.kind === 'crates');
+  const crate = hazards[index];
+  for (const first of [0, 1]) {
+    const side = first === 0 ? -1 : 1;
+    const run = createRun('run');
+    run.distance = crate.distance - 1;
+    run.offset = crate.offset + side * crate.width * 0.48;
+    run.speed = 8;
+    const cues: Cue[] = [];
+    const emit = (cue: Cue) => cues.push(cue);
+
+    step(run, straight, emit);
+    const firstImpact = run.totalTime;
+    step(run, straight, emit);
+    assert.equal(run.smashedCrates.get(index)?.[first], firstImpact);
+    assert.equal(run.smashedCrates.get(index)?.[1 - first], undefined);
+    assert.equal(run.score, 110);
+
+    run.offset = crate.offset - side * crate.width * 0.48;
+    step(run, straight, emit);
+    assert.equal(run.smashedCrates.get(index)?.[first], firstImpact);
+    assert.equal(run.smashedCrates.get(index)?.[1 - first], run.totalTime);
+    assert.equal(run.score, 220);
+    assert.equal(run.hits, 0);
+    assert.deepEqual(cues.filter((cue) => cue === 'smash'), ['smash', 'smash']);
   }
 });
 
