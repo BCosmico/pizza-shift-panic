@@ -214,14 +214,18 @@ function streetFork(ramp: Ramp, pizzaSide: number) {
 
 type RoadFeature = { layout: number } & (
   | { kind: 'underpass'; start: number; end: number; ramp: Ramp; piers: readonly Hazard[] }
-  | { kind: 'promenade'; start: number; end: number; planters: readonly Hazard[]; pad: typeof pads[number] }
   | { kind: 'roadworks'; start: number; end: number; barricades: readonly Hazard[] }
   | { kind: 'drainage'; start: number; end: number; ramp: Ramp }
   | { kind: 'court'; start: number; end: number; island: Hazard });
 
-function roadFeature(section: number, side: number): RoadFeature | undefined {
-  switch ((section - 1) % 5) {
-    case 0:
+function roadFeature(section: number, seed: number, side: number): RoadFeature | undefined {
+  if (section === 0) return undefined;
+  // Mix the shift seed and delivery number before taking two bits for the layout.
+  let choice = seed ^ Math.imul(section, 0x9e3779b1);
+  choice = Math.imul(choice ^ (choice >>> 16), 0x85ebca6b);
+  choice = Math.imul(choice ^ (choice >>> 13), 0xc2b2ae35);
+  switch ((choice ^ (choice >>> 16)) >>> 30) {
+    case 2:
       return {
         kind: 'underpass', layout: 0, start: 224, end: 352,
         ramp: { lip: 316, offset: 8.65, halfWidth: 2.35, length: 60, rise: 3.8, kick: 2.2 },
@@ -230,15 +234,7 @@ function roadFeature(section: number, side: number): RoadFeature | undefined {
           { kind: 'pier', distance: 304, offset: 1.2, width: 0.8, length: 1.4 },
         ],
       };
-    case 1:
-      return {
-        kind: 'promenade', layout: 1, start: 224, end: 352,
-        planters: [256, 294, 332].map((distance, index) => ({
-          kind: 'island', distance, offset: index === 1 ? 5.85 : -5.85, width: 6.1, length: 2.8,
-        })),
-        pad: { distance: 346, offset: 3.4, width: 1.75 },
-      };
-    case 2:
+    case 0:
       return {
         kind: 'roadworks', layout: 0, start: 252, end: 346,
         barricades: [
@@ -246,12 +242,12 @@ function roadFeature(section: number, side: number): RoadFeature | undefined {
           { kind: 'barricade', distance: 326, offset: -4, width: 4, length: 2 },
         ],
       };
-    case 3:
+    case 1:
       return {
         kind: 'drainage', layout: 1, start: 272, end: 344,
         ramp: { lip: 272, offset: 4.65 * side, halfWidth: 1.9, length: 10, rise: 1.6, kick: 12, landing: 333 },
       };
-    case 4:
+    case 3:
       return {
         kind: 'court', layout: 2, start: 880, end: 980,
         island: { kind: 'island', distance: 895, offset: 2.8 * side, width: 1.8, length: 4.5 },
@@ -259,7 +255,7 @@ function roadFeature(section: number, side: number): RoadFeature | undefined {
   }
 }
 
-// Rotate the early routes so a familiar set piece has a different lead-in on each delivery.
+// Each road feature uses a route with room for its approaches and exits.
 const layouts = [
   {
     turns: [[55, 180, -38], [220, 350, 69], [398, 586, -63], [658, 808, 54]],
@@ -303,9 +299,8 @@ const layouts = [
 export function makeCourse(section: number, seed = 0) {
   const deliveryOffset = section % 2 === 0 ? 4 : -4;
   const side = Math.sign(deliveryOffset);
-  const feature = roadFeature(section, side);
-  const extraWidth = feature?.kind === 'court' ? 5.5
-    : feature?.kind === 'underpass' || feature?.kind === 'promenade' ? 4.5 : 0;
+  const feature = roadFeature(section, seed, side);
+  const extraWidth = feature?.kind === 'court' ? 5.5 : feature?.kind === 'underpass' ? 4.5 : 0;
   const widthAt = feature && extraWidth > 0 ? (distance: number) => roadWidth(distance)
     + extraWidth * (smooth(feature.start, feature.start + 17, distance) - smooth(feature.end - 18, feature.end, distance))
     : roadWidth;
@@ -367,13 +362,11 @@ export function makeCourse(section: number, seed = 0) {
   if (feature?.kind === 'roadworks') hazardsOutsideFeature.push(...feature.barricades);
   if (feature?.kind === 'court') hazardsOutsideFeature.push(feature.island);
   if (feature?.kind === 'underpass') hazardsOutsideFeature.push(...feature.piers);
-  if (feature?.kind === 'promenade') hazardsOutsideFeature.push(...feature.planters);
   const coursePads = pads.map((pad) => {
     const offset = lane(pad.distance, pad.offset);
     // Keep the approach to the split ramp clear of an automatic speed boost.
     return { ...pad, offset: pad.distance === 587 ? Math.abs(pad.offset) * side : offset };
   }).filter((pad) => !feature || pad.distance < feature.start || pad.distance > feature.end);
-  if (feature?.kind === 'promenade') coursePads.push(feature.pad);
   return {
     section,
     seed,

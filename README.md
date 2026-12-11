@@ -44,6 +44,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.10.2** removes Promenade Chicanes and randomly picks one of the four remaining road sections for every delivery after Market Mile. A section can appear twice in a row.
+
 **v0.10.1** puts two new road sections immediately after Market Mile for playtesting.
 
 - **Split-Level Underpass** splits the street into a low route around bridge supports and a raised route with a drop and landing boost.
@@ -94,7 +96,7 @@ Start outside the shop and launch off the first ramp into a hill climb. Drop int
 1. Launch from a short countdown and hit the center ramp. Watch the air-height readout and feel the boost on touchdown.
 2. Read the crossing van and choose a route at the market. The alley trades a wide line for a taller jump and a faster exit.
 3. Steer between the gold lines into the delivery bay. It alternates sides on successive stretches. The scooter brakes automatically in the bay and the score tally adds 500 delivery points plus 25 points per whole second left.
-4. Ride through the connector into the next generated stretch. Split-Level Underpass, Promenade Chicanes, Roadworks Crossover, Drainage Dip, and Delivery Court rotate in that order. Your score carries over, and the shift keeps going until you run out of time.
+4. Ride through the connector into the next generated stretch. Each delivery can feature Split-Level Underpass, Roadworks Crossover, Drainage Dip, or Delivery Court. Your score carries over, and the shift keeps going until you run out of time.
 
 Every shift starts in daylight. Later deliveries shuffle daylight, dusk, night, dawn, rain, and snow. Each condition appears once per shuffle, and consecutive courses always have different conditions. Conditions blend during the delivery tally. Rain and snow change the sky and visibility while the scooter handles the same way. The browser's reduced-motion preference hides moving precipitation.
 
