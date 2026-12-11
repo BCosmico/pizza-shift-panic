@@ -150,6 +150,25 @@ test.describe('phone controls', () => {
     await expect(right).toBeVisible();
     await expect(page.locator('[data-drive]')).toHaveCount(2);
     const canvas = page.locator('#road');
+    const controls = page.locator('.touch-controls');
+    await page.keyboard.press('ArrowLeft');
+    await expect(controls).toHaveCSS('opacity', '0');
+    await expect(controls).toBeHidden();
+    await canvas.tap();
+    await expect(controls).toHaveCSS('opacity', '1');
+
+    await page.evaluate(() => {
+      const pad = { mapping: 'standard', axes: [0.8], buttons: [] };
+      Object.defineProperty(navigator, 'getGamepads', {
+        configurable: true,
+        value: () => [pad],
+      });
+    });
+    await expect(controls).toHaveCSS('opacity', '0');
+    await canvas.tap();
+    await expect(controls).toHaveCSS('opacity', '1');
+    await page.evaluate(() => Reflect.deleteProperty(navigator, 'getGamepads'));
+
     const canvasSize = () => canvas.evaluate((node: HTMLCanvasElement) => ({
       width: node.width, height: node.height, visibleRatio: node.clientWidth / node.clientHeight,
       visibleHeight: node.clientHeight,

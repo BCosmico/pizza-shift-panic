@@ -44,6 +44,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.8.2** fades out the on-screen arrows when you use a keyboard or gamepad and brings them back when you touch the screen.
+
 **v0.8.1** moves Restart next to Sound, leaving the bottom row for steering.
 
 **v0.8.0** adds fullscreen play, a controls guide on the start screen, and on-screen steering and restart buttons along the bottom of the game.
