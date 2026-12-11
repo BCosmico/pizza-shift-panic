@@ -151,16 +151,6 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       }
     }
   }
-  if (feature?.kind === 'promenade') {
-    strip('promenade paving', feature.start, feature.end, (s) => 0.7 - roadWidth(s), (s) => roadWidth(s) - 0.7,
-      '#534d64', aboveRoad(0.018));
-    for (const { distance, offset } of feature.planters) {
-      const lane = offset > 0 ? -3.4 : 3.4;
-      for (let s = distance - 10; s <= distance + 1; s += 4) {
-        strip('chicane guide', s, s + 0.8, lane - 0.6, lane + 0.6, '#edcc9d', aboveRoad(0.04));
-      }
-    }
-  }
   strip('delivery box', DELIVERY_START, DELIVERY_END, bay - DELIVERY_HALF_WIDTH, bay + DELIVERY_HALF_WIDTH, '#946029', 0.017);
   for (const side of [-1, 1]) {
     const edge = bay + side * DELIVERY_HALF_WIDTH;

@@ -294,11 +294,7 @@ function boot() {
     const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;
     const feature = run.course.feature;
-    const promenadePlanter = feature?.kind === 'promenade' && run.distance >= feature.start
-      ? feature.planters.find(({ distance, length }) => run.distance < distance + length + 1) : undefined;
-    const newRoadHint = feature?.kind === 'underpass' && run.distance >= feature.start && run.distance < feature.ramp.lip
-      ? 'LOW ROAD ↑ · HIGH ROAD →'
-      : promenadePlanter ? (promenadePlanter.offset > 0 ? '← PROMENADE' : 'PROMENADE →') : undefined;
+    const underpassHint = feature?.kind === 'underpass' && run.distance >= feature.start && run.distance < feature.ramp.lip;
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
       : loose ? (Math.abs(pizzaGap) < 0.75 ? 'HOLD UNDER THE PIZZA' : pizzaGap > 0 ? 'CATCH PIZZA →' : '← CATCH PIZZA')
       : run.onRooftop ? (run.distance < roof.ramp.lip
@@ -312,7 +308,7 @@ function boot() {
         && run.distance <= DELIVERY_END ? (run.airHeight > 0 ? bayHint : 'BAY JUMP ↑')
       : run.airHeight > 0 && run.distance > 885 && run.distance <= DELIVERY_END ? bayHint
       : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
-      : newRoadHint ? newRoadHint
+      : underpassHint ? 'LOW ROAD ↑ · HIGH ROAD →'
       : run.distance > DELIVERY_END ? 'OVERSHOT · ROLL ON TO RETRY'
       : run.distance > 885 ? bayHint
         : run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
