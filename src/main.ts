@@ -63,20 +63,22 @@ function setText(node: HTMLElement, value: string) {
   if (node.textContent !== value) node.textContent = value;
 }
 
-function boot() {
+async function boot() {
   const canvas = element<HTMLCanvasElement>('road');
   const newSeed = () => Math.floor(Math.random() * 2 ** 32);
   let run = createRun('menu', newSeed());
-  let world: ReturnType<typeof createWorld>;
+  let world: Awaited<ReturnType<typeof createWorld>>;
+  play.disabled = true;
   try {
-    world = createWorld(canvas, run.course);
+    world = await createWorld(canvas, run.course);
   } catch (error) {
     console.error(error);
-    setText(summary, 'This game needs a browser with WebGL 2 and hardware acceleration enabled.');
+    setText(summary, 'Could not load the 3D game. Check your connection and WebGL 2 support, then reload.');
     play.disabled = true;
     sound.disabled = true;
     return;
   }
+  play.disabled = false;
   const audio = createAudio();
   const held = new Set<string>();
   const touchButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-drive]'));

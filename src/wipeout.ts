@@ -1,3 +1,4 @@
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
@@ -20,7 +21,7 @@ export function bounceHeight(age: number, height: number, velocity: number) {
   return 0;
 }
 
-export function createWipeout(scene: Scene, material: (color: string) => StandardMaterial) {
+export function createWipeout(scene: Scene, material: (color: string) => StandardMaterial, courier: AbstractMesh) {
   const root = new TransformNode('wipeout', scene);
   root.setEnabled(false);
   function block(parent: TransformNode, color: string, width: number, height: number, depth: number, y = 0) {
@@ -41,21 +42,18 @@ export function createWipeout(scene: Scene, material: (color: string) => Standar
 
   const body = new TransformNode('tumbling rider', scene);
   body.parent = root;
-  block(body, '#f08d48', 0.65, 0.7, 0.46);
-  const helmet = disk(body, '#227c77', 0.66, 0.52, 8);
-  helmet.position.y = 0.6;
-  const visor = block(body, '#a2e8c1', 0.38, 0.13, 0.12, 0.64);
-  visor.position.z = 0.31;
-  const limbs = Array.from({ length: 4 }, (_, index) => {
-    const side = index % 2 ? 1 : -1;
-    const arm = index < 2;
-    const joint = new TransformNode(arm ? 'shoulder' : 'hip', scene);
-    joint.parent = body;
-    joint.position.set(side * (arm ? 0.32 : 0.21), arm ? 0.24 : -0.31, 0);
-    block(joint, arm ? '#d38248' : '#223349', 0.23, arm ? 0.63 : 0.68, 0.25, -0.29);
-    const tip = block(joint, arm ? '#f5bc80' : '#252234', 0.22, 0.17, 0.26, -0.61);
-    tip.position.z = arm ? 0 : 0.07;
-    return joint;
+  // Keep the glTF handedness transform and rotate each limb at its authored origin.
+  const crashCourier = courier.clone('tumbling courier', body, true)!;
+  crashCourier.position.y -= 1.35;
+  const parts = courier.getChildMeshes(true).map(mesh => {
+    const copy = mesh.clone(mesh.name, crashCourier, true)!;
+    copy.rotationQuaternion = null;
+    return copy;
+  });
+  const limbs = ['Arm.L', 'Arm.R', 'Leg.L', 'Leg.R'].map(name => {
+    const part = parts.find(mesh => mesh.name === name);
+    if (!part) throw new Error(`Missing courier joint ${name}`);
+    return part;
   });
 
   const debris = Array.from({ length: 16 }, (_, index) => {

@@ -1,3 +1,7 @@
+import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
+import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import courierUrl from './assets/courier.glb?url';
+import scooterUrl from './assets/scooter.glb?url';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import { Camera } from '@babylonjs/core/Cameras/camera.js';
@@ -656,7 +660,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   };
 }
 
-export function createWorld(canvas: HTMLCanvasElement, firstCourse: Course) {
+export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course) {
   const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, disableWebGL2Support: false }, false);
   if (engine.webGLVersion < 2) {
     engine.dispose();
@@ -702,45 +706,42 @@ export function createWorld(canvas: HTMLCanvasElement, firstCourse: Course) {
 
   const bike = new TransformNode('scooter', scene);
   const looseBox = new TransformNode('airborne pizza box', scene);
-  box('#ffe6a5', 1.05, 0.17, 0.99, 0, 0, 0, looseBox);
-  box('#e65358', 0.55, 0.023, 0.31, 0, 0.095, 0, looseBox);
+  box('#ffe6a5', 0.68, 0.12, 0.47, 0, 0, 0, looseBox);
+  box('#e65358', 0.40, 0.018, 0.25, 0, 0.069, 0, looseBox);
   looseBox.setEnabled(false);
   const shadow = CreateCylinder('scooter shadow', { diameter: 1.25, height: 0.012, tessellation: 8 }, scene);
   shadow.material = material('#2f2c42');
   shadow.scaling.z = 1.55;
   const rider = new TransformNode('rider rig', scene);
   rider.parent = bike;
-  for (const z of [-0.82, 0.84]) {
-    const wheel = CreateCylinder('wheel', { diameter: 0.72, height: 0.25, tessellation: 10 }, scene);
-    wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(0, 0.38, z);
-    wheel.material = material('#1d192b');
-    wheel.parent = rider;
+  const [courier, scooter] = (await Promise.all([
+    ImportMeshAsync(courierUrl, scene, { pluginExtension: '.glb' }),
+    ImportMeshAsync(scooterUrl, scene, { pluginExtension: '.glb' }),
+  ])).map(({ meshes }) => meshes[0]);
+  for (const model of [courier, scooter]) {
+    model.parent = rider;
+    for (const mesh of model.getChildMeshes()) mesh.isPickable = false;
   }
-  box('#e45358', 0.76, 0.48, 1.96, 0, 0.68, 0, rider);
-  box('#f05a54', 0.63, 0.91, 0.42, 0, 0.94, 0.66, rider);
-  const lamp = box('#f9da9b', 0.83, 0.14, 0.17, 0, 1.23, 0.7, rider);
-  const lampEmitter = lamp.position.add(new Vector3(0, 0, 0.09));
+  // Local to the rig, just ahead of the modeled front lens.
+  const lampEmitter = new Vector3(0, 1.23, 0.80);
   const lampDirection = new Vector3(0, -Math.sin(scooterLampPitch), Math.cos(scooterLampPitch));
   const lampOrigin = Vector3.Zero();
   const lampAim = Vector3.Zero();
   const scooterLight = createScooterBeam(rider, lampEmitter);
-  box('#f08d48', 0.75, 0.63, 0.48, 0, 1.27, -0.09, rider);
   const pizzaPack = new TransformNode('pizza pack', scene);
+  box('#e8bc78', 0.68, 0.11, 0.47, 0, 0.055, 0, pizzaPack);
+  box('#ffe6a5', 0.65, 0.10, 0.45, 0, 0.16, 0.01, pizzaPack);
+  box('#e65358', 0.40, 0.018, 0.25, 0, 0.219, 0.01, pizzaPack);
+  const strapPieces = [-0.245, 0.245].flatMap(x => [
+    box('#563e36', 0.043, 0.015, 0.49, x, 0.2175, 0, pizzaPack),
+    box('#563e36', 0.043, 0.22, 0.014, x, 0.11, -0.24, pizzaPack),
+    box('#563e36', 0.043, 0.22, 0.014, x, 0.11, 0.24, pizzaPack),
+  ]);
+  const straps = Mesh.MergeMeshes(strapPieces);
+  if (straps) straps.parent = pizzaPack;
+  // The GLB rack has a level load surface at y = 0.925.
   pizzaPack.parent = rider;
-  box('#eec76a', 0.93, 0.61, 0.65, 0, 1.08, -0.68, pizzaPack);
-  box('#ee6a52', 0.93, 0.14, 0.08, 0, 1.11, -1.02, pizzaPack);
-  box('#f4e3ba', 0.61, 0.18, 0.1, 0, 1.28, -1.02, pizzaPack);
-  for (const side of [-1, 1]) {
-    const arm = box('#d38248', 0.24, 0.26, 0.74, side * 0.36, 1.4, 0.31, rider);
-    arm.rotation.x = 0.18;
-    box('#223349', 0.23, 0.42, 0.71, side * 0.28, 0.81, 0.2, rider);
-  }
-  const helmet = CreateCylinder('helmet', { diameter: 0.68, height: 0.56, tessellation: 8 }, scene);
-  helmet.material = material('#227c77');
-  helmet.position.set(0, 1.91, 0.06);
-  helmet.parent = rider;
-  box('#a2e8c1', 0.36, 0.1, 0.13, 0, 1.99, -0.23, rider);
+  pizzaPack.position.set(0, 0.925, -0.91);
   const trail = box('#ff9651', 0.38, 0.27, 1.15, 0, 0.59, -1.63, rider);
   const sparks = Array.from({ length: 10 }, (_, index) =>
     box(index % 2 ? '#ffcc61' : '#f48548', 0.07, 0.075, 0.16, 0, 0, 0, bike));
@@ -748,7 +749,7 @@ export function createWorld(canvas: HTMLCanvasElement, firstCourse: Course) {
   const target = Vector3.Zero();
   let wheelie = 0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const wipeout = createWipeout(scene, material);
+  const wipeout = createWipeout(scene, material, courier);
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
