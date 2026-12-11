@@ -123,8 +123,9 @@ def shaft(name, start, end, radius, sides, color):
 for label, z in [("Rear", -.82), ("Front", .84)]:
     sections = [(-.137,.287),(-.104,.36),(.104,.36),(.137,.287)]
     rings = [[(x,.38+r*cos(tau*i/10),z+r*sin(tau*i/10)) for i in range(10)] for x,r in sections]
-    wheel_colors = ["rubber", "tread", "rubber"]
-    loft(label + " tire", rings, 10, "alloy", lambda ring, _: wheel_colors[ring])
+    # Alternating facets make the spin readable on a ten-sided tire.
+    wheel_colors = [("rubber", "tread"), ("tread", "rubber"), ("rubber", "tread")]
+    loft(label + " tire", rings, 10, "alloy", lambda ring, side: wheel_colors[ring][side % 2])
     shaft(label + " hub", (-.149,.38,z), (.149,.38,z), .092, 6, "steel")
 
 body("Rear cowl", [(.42,.44,.77,-1.13,.05),
@@ -184,10 +185,26 @@ triangles = sum(len(obj.data.loop_triangles) for obj in parts)
 assert triangles <= 650, triangles
 bpy.ops.wm.save_as_mainfile(filepath=str(HERE / "scooter.blend"), compress=True)
 # Keep named parts in the source while the runtime scooter draws as one mesh.
-bpy.ops.object.select_all(action="SELECT")
-bpy.context.view_layer.objects.active = parts[0]
-bpy.ops.object.join()
-bpy.context.object.name = "Scooter"
-bpy.context.object.data.name = "Scooter mesh"
+# The wheels stay separate nodes, with origins on their axles, so the game can spin them.
+def join(objs, name, mesh_name):
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objs:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    bpy.context.object.name = name
+    bpy.context.object.data.name = mesh_name
+    return bpy.context.object
+
+groups = {"Rear wheel": [], "Front wheel": [], "Scooter": []}
+for obj in parts:
+    label = obj.name.split()[0]
+    groups[label + " wheel" if obj.name.endswith((" tire", " hub")) and label in ("Rear", "Front") else "Scooter"].append(obj)
+for name, objs in groups.items():
+    joined = join(objs, name, name + " mesh")
+    if name != "Scooter":
+        z = .84 if name.startswith("Front") else -.82
+        bpy.context.scene.cursor.location = (0, -z, .38)
+        bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
 bpy.ops.export_scene.gltf(filepath=str(HERE.parents[1] / "src/assets/scooter.glb"), export_format="GLB")
 print(f"Scooter exported: {triangles} triangles")
