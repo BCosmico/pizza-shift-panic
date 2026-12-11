@@ -30,6 +30,7 @@ const summary = element('summary');
 const results = element('results');
 const play = element<HTMLButtonElement>('play');
 const sound = element<HTMLButtonElement>('sound');
+const restart = element<HTMLButtonElement>('restart');
 const clock = element('clock');
 const score = element('score');
 const speed = element('speed');
@@ -148,7 +149,7 @@ function boot() {
     }
     start();
   });
-  element<HTMLButtonElement>('touch-retry').addEventListener('click', start);
+  restart.addEventListener('click', start);
   sound.addEventListener('click', () => {
     audio.unlock();
     const muted = audio.toggle();
@@ -196,6 +197,7 @@ function boot() {
     tally.hidden = shownPhase !== 'delivery';
     const live = shownPhase === 'countdown' || shownPhase === 'run' || shownPhase === 'delivery';
     hud.hidden = !live;
+    restart.hidden = !live;
     overlay.hidden = live;
     if (!live) cabinet.classList.remove('boosting', 'impact');
     if (live) return;

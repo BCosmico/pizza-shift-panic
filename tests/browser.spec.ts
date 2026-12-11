@@ -186,7 +186,10 @@ test.describe('phone controls', () => {
     await expect(right).not.toHaveAttribute('data-held', '');
     await expect(left).not.toHaveAttribute('data-held', '');
     await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(20);
-    await page.getByRole('button', { name: 'Restart', exact: true }).tap();
+    const actions = page.locator('.game-actions');
+    await expect(actions.getByRole('button', { name: 'Sound on' })).toBeVisible();
+    await expect(page.locator('.touch-controls').getByRole('button')).toHaveCount(2);
+    await actions.getByRole('button', { name: 'Restart', exact: true }).tap();
     await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
     await page.evaluate(async () => {
       if (document.fullscreenElement) await document.exitFullscreen();
