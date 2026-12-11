@@ -1,6 +1,6 @@
 import {
   clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, rooftopHeight, STEP,
-  TRACK_END, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, truckDistance,
+  TRACK_END, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, truckDistance, underpassDeck,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -131,7 +131,8 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
 
 export function riderHeight(run: Run) {
   const roof = run.course.rooftop;
-  return run.onRooftop ? rooftopHeight(run.distance, roof) : run.airHeight;
+  return run.onRooftop ? rooftopHeight(run.distance, roof)
+    : Math.max(run.airHeight, underpassDeck(run.course, run.distance, run.offset));
 }
 
 function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' | 'truckHit' = 'hit') {
@@ -186,7 +187,7 @@ function launch(run: Run, ramp: Ramp, base: number, emit: (cue: Cue) => void) {
   emit(base > 0 ? 'chain' : 'launch');
 }
 
-function updateJump(run: Run, previousDistance: number, emit: (cue: Cue) => void) {
+function updateJump(run: Run, previousDistance: number, previousOffset: number, emit: (cue: Cue) => void) {
   const roof = run.course.rooftop;
   const overRoof = run.distance >= roof.start && run.distance < roof.end
     && Math.abs(run.offset - roof.offset) <= roof.halfWidth;
@@ -209,7 +210,8 @@ function updateJump(run: Run, previousDistance: number, emit: (cue: Cue) => void
     const previousHeight = run.airHeight;
     run.airVelocity -= GRAVITY * STEP;
     run.airHeight = Math.max(0, run.airHeight + run.airVelocity * STEP);
-    if (run.peakHeight === 0) return; // A drop from the deck is not a scored jump.
+    if (run.airHeight <= underpassDeck(run.course, run.distance, run.offset)) run.airHeight = 0;
+    if (run.peakHeight === 0) return; // A drop from the side is not a scored jump.
     run.peakHeight = Math.max(run.peakHeight, run.airHeight);
     run.onRooftop = deck > 0 && run.airVelocity < 0 && previousHeight >= deck && run.airHeight <= deck;
     if (run.airHeight > 0 && !run.onRooftop) return;
@@ -233,7 +235,16 @@ function updateJump(run: Run, previousDistance: number, emit: (cue: Cue) => void
     return;
   }
   const ramp = run.course.ramps.find(crossed);
-  if (ramp) launch(run, ramp, 0, emit);
+  if (ramp) {
+    launch(run, ramp, 0, emit);
+    return;
+  }
+  const previousDeck = underpassDeck(run.course, previousDistance, previousOffset);
+  if (previousDeck > 0 && underpassDeck(run.course, run.distance, run.offset) === 0) {
+    run.airHeight = previousDeck;
+    run.airVelocity = 0;
+    run.peakHeight = 0;
+  }
 }
 
 function updateLoosePizza(run: Run, emit: (cue: Cue) => void) {
@@ -306,6 +317,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   run.impact = Math.max(0, run.impact - STEP);
   run.boost = Math.max(0, run.boost - STEP);
   const previousDistance = run.distance;
+  const previousOffset = run.offset;
   const airborne = run.airHeight > 0;
   const alley = inAlley(run.distance, run.offset);
   run.alley ||= alley;
@@ -326,7 +338,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   if (run.speed < 0.3) run.lateral = 0;
   run.distance += run.speed * STEP;
   run.offset += run.lateral * STEP;
-  updateJump(run, previousDistance, emit);
+  updateJump(run, previousDistance, previousOffset, emit);
   updateLoosePizza(run, emit);
   const height = riderHeight(run);
   const edge = run.course.roadWidth(run.distance) - 0.55;
@@ -349,7 +361,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     const offset = hazardOffset(hazard, run.hazardAges[index]);
     const clearance = Math.abs(run.offset - offset) - halfWidth;
     if (Math.abs(gap) <= halfDepth + 0.75) {
-      if (height > (hazard.kind === 'van' ? 2.6 : 1.9)) return;
+      if (height > (hazard.kind === 'pier' ? 7.2 : hazard.kind === 'van' ? 2.6 : 1.9)) return;
       run.hazardGaps[index] = Math.min(run.hazardGaps[index], clearance);
       if (clearance < 0.52) {
         if (hazard.kind === 'crates') {

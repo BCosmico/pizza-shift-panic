@@ -127,6 +127,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) > 60);
   await expect.poll(() => skyGreen(page)).toBe(nextSky);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
+  await expect(page.locator('#route')).toHaveText('LOW ROAD ↑ · HIGH ROAD →', { timeout: 20_000 });
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await expect(page.locator('#score')).toHaveText('00000');
