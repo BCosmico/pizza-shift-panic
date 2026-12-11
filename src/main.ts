@@ -77,6 +77,8 @@ function boot() {
   const held = new Set<string>();
   const touchButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-drive]'));
   const touchHeld = new Map<string, HTMLElement>();
+  const fadeTouchControls = (faded: boolean) => cabinet.toggleAttribute('data-touch-faded', faded);
+  window.addEventListener('touchstart', () => fadeTouchControls(false), { capture: true, passive: true });
 
   function holdTouch(id: string, button: HTMLElement) {
     touchHeld.set(id, button);
@@ -141,6 +143,7 @@ function boot() {
   let previousHeight = 0;
   let accumulator = 0;
   let padStartHeld = false;
+  let padDirection = 0;
   let paused = document.hidden;
   play.addEventListener('click', () => {
     if (!document.fullscreenElement && document.fullscreenEnabled) {
@@ -161,6 +164,7 @@ function boot() {
     if (!acceptedKeys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     held.add(event.code);
+    if (!event.repeat) fadeTouchControls(true);
     if (event.code === 'KeyR' && !event.repeat && run.phase !== 'menu') start();
   });
   window.addEventListener('keyup', (event) => held.delete(event.code));
@@ -234,12 +238,18 @@ function boot() {
     const pad = navigator.getGamepads?.().find((candidate) => candidate?.mapping === 'standard');
     const pressed = (index: number) => pad?.buttons[index]?.pressed ?? false;
     const startPressed = pressed(9);
+    const padLeft = pressed(14);
+    const padRight = pressed(15);
+    const axis = pad?.axes[0] ?? 0;
+    const stick = Math.abs(axis) > 0.16 ? axis : 0;
+    const direction = Number(padRight) - Number(padLeft) || Math.sign(stick);
+    if ((startPressed && !padStartHeld) || (direction && direction !== padDirection)) fadeTouchControls(true);
     if (startPressed && !padStartHeld) start();
     padStartHeld = startPressed;
-    const axis = pad?.axes[0] ?? 0;
-    const steer = Number(held.has('KeyD') || held.has('ArrowRight') || pressed(15) || touchPressed('right'))
-      - Number(held.has('KeyA') || held.has('ArrowLeft') || pressed(14) || touchPressed('left'));
-    return { steer: steer || (Math.abs(axis) > 0.16 ? axis : 0) };
+    padDirection = direction;
+    const steer = Number(held.has('KeyD') || held.has('ArrowRight') || padRight || touchPressed('right'))
+      - Number(held.has('KeyA') || held.has('ArrowLeft') || padLeft || touchPressed('left'));
+    return { steer: steer || stick };
   }
 
   function renderHud() {
