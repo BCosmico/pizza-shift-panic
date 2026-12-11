@@ -379,15 +379,32 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     } else if (hazard.kind === 'crates') {
       for (const side of [-1, 1]) {
         const x = side * hazard.width * 0.48;
-        box('#d28d55', hazard.width * 0.9, 1.15, 1.18, x, 0.58, 0, node);
-        const brace = box('#82533d', 0.17, 1.25, 0.09, x, 0.58, -0.61, node);
-        brace.rotation.z = side * 0.62;
-        box('#e4aa71', hazard.width * 0.93, 0.16, 1.24, x, 1.13, 0, node);
+        const width = hazard.width * 0.9;
+        for (const [slat, color] of ['#dfaf77', '#edc58e', '#e3b67d'].entries()) {
+          box(color, width, 0.36, 1.18, x, 0.19 + slat * 0.38, 0, node);
+        }
+        const brace = box('#67402c', 0.22, Math.hypot(width - 0.2, 0.93), 0.1, x, 0.57, -0.62, node);
+        brace.rotation.z = side * Math.atan2(width - 0.2, 0.93);
       }
     } else if (hazard.kind === 'barrels') {
-      for (const side of [-1, 1]) {
-        box('#e87250', hazard.width * 0.88, 1.35, 1.18, side * hazard.width * 0.48, 0.68, 0, node);
-        box('#ffd58d', hazard.width * 0.89, 0.23, 1.2, side * hazard.width * 0.48, 0.91, 0, node);
+      const barrelHeight = 1.65;
+      const barrels = hazard.width < 1 ? [0] : [-1, 1];
+      const diameter = 2 * hazard.width / barrels.length;
+      for (const side of barrels) {
+        const parts = [
+          { color: '#596474', height: barrelHeight, y: barrelHeight / 2, scale: 0.94 },
+          { color: '#f3bb35', height: 0.34, y: 1.04, scale: 0.96 },
+          { color: '#303947', height: 0.13, y: 0.065, scale: 1 },
+          { color: '#303947', height: 0.13, y: barrelHeight - 0.065, scale: 1 },
+        ];
+        for (const part of parts) {
+          const mesh = CreateCylinder('steel barrel', { diameter: 1, height: part.height, tessellation: 12 }, scene);
+          mesh.parent = node;
+          mesh.material = material(part.color);
+          mesh.isPickable = false;
+          mesh.scaling.set(diameter * part.scale, 1, hazard.length * 2 * part.scale);
+          mesh.position.set(side * diameter / 2, part.y, 0);
+        }
       }
     } else {
       const color = hazard.paint ?? (hazard.kind === 'van' ? '#e5c4a0' : hazard.kind === 'cart' ? '#4ac6a0' : '#ffba50');

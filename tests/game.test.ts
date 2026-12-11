@@ -573,19 +573,24 @@ test('ramps launch once and higher jumps give faster and longer automatic landin
   assert.ok(high.boost > low.boost && high.boostSpeed > low.boostSpeed && high.speed > low.speed);
 });
 
-test('airborne riders clear crates while grounded riders smash them for points', () => {
+test('slow and fast riders smash crates while riders high enough clear them', () => {
   const index = hazards.findIndex((hazard) => hazard.kind === 'crates');
   const crate = hazards[index];
-  for (const height of [0, 4]) {
+  for (const { speed, height, speedRetained } of [
+    { speed: 0, height: 0, speedRetained: 0.75 },
+    { speed: TOP_SPEED, height: 0, speedRetained: 0.94 },
+    { speed: TOP_SPEED, height: 4, speedRetained: 1 },
+  ]) {
     const run = createRun('run');
     run.distance = crate.distance - 1;
     run.offset = crate.offset;
-    run.speed = TOP_SPEED;
+    run.speed = speed;
     run.airHeight = height;
     step(run, straight, silence);
     assert.equal(run.hits, 0);
     assert.equal(run.smashedHazards.has(index), height === 0);
     assert.equal(run.score, height === 0 ? 110 : 0);
+    assert.ok(run.speed <= Math.min(TOP_SPEED, speed + 15 * STEP) * speedRetained);
   }
 });
 
