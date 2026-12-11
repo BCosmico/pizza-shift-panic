@@ -38,12 +38,14 @@ test('production build renders the stage, accepts keyboard input and restarts', 
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
+  await page.addInitScript(() => { Math.random = () => 0.5; });
   await page.goto('/');
   const play = page.getByRole('button', { name: 'Start delivery' });
   await expect(play).toBeEnabled();
   await expect(page.getByRole('group', { name: 'Controls' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Steer left' })).toBeHidden();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'menu');
+  await expect.poll(() => skyGreen(page)).toBe(157); // This shift opens at dawn.
   // Sample the canvas during a frame and confirm the city and road draw beyond the clear color.
   await expect.poll(() => roadColors(page), { timeout: 10_000 }).toBeGreaterThan(35);
   await play.click();
@@ -73,8 +75,8 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // Keep the truck ramp in the middle for this keyboard route.
-  await page.addInitScript(() => { Math.random = () => 4 / 2 ** 32; });
+  // Pick Market Mile then Underpass, with the opening truck ramp centered.
+  await page.addInitScript(() => { Math.random = () => 103 / 2 ** 32; });
   await page.goto('/');
   const speedLines = page.locator('.speed-lines');
   await expect(speedLines).toBeHidden();

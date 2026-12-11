@@ -295,7 +295,7 @@ test('acceleration is automatic and steering is the only control', () => {
 
 test('hills vary across courses and leave a flat, matching connector', () => {
   const first = makeCourse(0);
-  const next = makeCourse(1);
+  const next = courseWithFeature('drainage', 1);
   assert.ok(first.elevation(156) - first.elevation(72) > 20);
   assert.ok(first.elevation(170) - first.elevation(274) >= 35);
   assert.notEqual(first.elevation(450), next.elevation(450));
@@ -323,14 +323,19 @@ function courseWithFeature(kind: RoadKind, section: number) {
   throw new Error(`No ${kind} fixture for delivery ${section + 1}`);
 }
 
-test('all four road features are eligible on every generated delivery and can repeat', () => {
-  const seeds = Array.from({ length: 32 }, (_, seed) => seed);
-  for (const seed of seeds) assert.equal(makeCourse(0, seed).feature, undefined);
-  for (let section = 1; section <= 8; section++) {
-    const kinds = new Set(seeds.map((seed) => makeCourse(section, seed).feature?.kind));
-    assert.deepEqual([...kinds].sort(), ['court', 'drainage', 'roadworks', 'underpass']);
+test('all eight course variants can start a shift, repeat, and appear with or without the truck', () => {
+  const seeds = Array.from({ length: 128 }, (_, seed) => seed);
+  const expected = ['court', 'drainage', 'market-mile', 'roadworks', 'street-1', 'street-2', 'street-3', 'underpass'];
+  for (let section = 0; section <= 8; section++) {
+    const variants = new Set(seeds.map((seed) => {
+      const course = makeCourse(section, seed);
+      assert.equal(Boolean(course.truck), section % 2 === 0);
+      assert.equal(course.roadWidth(0), course.roadWidth(TRACK_END));
+      return course.variant;
+    }));
+    assert.deepEqual([...variants].sort(), expected);
   }
-  assert.ok(seeds.some((seed) => makeCourse(1, seed).feature?.kind === makeCourse(2, seed).feature?.kind));
+  assert.ok(seeds.some((seed) => makeCourse(0, seed).variant === makeCourse(1, seed).variant));
 });
 
 test('the underpass low road clears both piers and the high road earns a landing boost', () => {
@@ -607,7 +612,7 @@ test('riding straight down the middle misses the bay and costs time', () => {
 });
 
 test('a hands-off shift runs out of time at the first missed bay', () => {
-  const run = createRun('run', 4); // This attempt has the truck ramp in the middle.
+  const run = createRun('run', 103); // Market Mile with a centered truck ramp.
   advance(run, LIMIT, straight);
   assert.equal(run.phase, 'timeout');
   assert.equal(run.deliveries, 0);
