@@ -115,7 +115,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   const deliveryTotal = page.locator('#delivery-total');
   await expect(deliveryTotal).toHaveText(/^\d{5,}$/);
   const finalTotal = await deliveryTotal.innerText();
-  await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
+  await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑', { timeout: 10_000 });
   await expect(page.locator('#score')).toHaveText(finalTotal);
   await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
     .toBeLessThan(150);

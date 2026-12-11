@@ -353,9 +353,9 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
       run.hazardGaps[index] = Math.min(run.hazardGaps[index], clearance);
       if (clearance < 0.52) {
         run.passedHazards.add(index);
-        if (hazard.kind === 'crates' && run.speed >= 17) {
+        if (hazard.kind === 'crates') {
           run.smashedHazards.add(index);
-          run.speed *= 0.94;
+          run.speed *= 0.72 + 0.22 * Math.min(run.speed / 17, 1);
           run.charge = Math.min(100, run.charge + 12);
           run.score += 110;
           emit('smash');
