@@ -1,3 +1,6 @@
+import { loadProps, surface, tiles } from './city.ts';
+import type { Tile } from './city.ts';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
 import courierUrl from './assets/courier.glb?url';
@@ -50,11 +53,12 @@ function boxMesh(scene: Scene, material: StandardMaterial, width: number, height
   return mesh;
 }
 
-function* buildStretch(scene: Scene, material: (color: string) => StandardMaterial,
+function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => StandardMaterial,
   course: Course, origin: Vector3, root: TransformNode,
-  streetlight: StandardMaterial, headlight: StandardMaterial,
+  streetlight: StandardMaterial, headlight: StandardMaterial, neon: StandardMaterial[],
   vehicles: Awaited<ReturnType<typeof loadVehicles>>,
-  mountPedestrian: Awaited<ReturnType<typeof loadPedestrians>>): Generator<void, Stretch> {
+  mountPedestrian: Awaited<ReturnType<typeof loadPedestrians>>,
+  prop: Awaited<ReturnType<typeof loadProps>>): Generator<void, Stretch> {
   const { center, elevation, approach: feature, finish, hazards, pads, ramps, roadWidth } = course;
   const scenery = new Map<string, Mesh[]>();
 
@@ -66,14 +70,16 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     scenery.set(key, batch);
   }
 
-  function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent?: TransformNode) {
-    const mat = material(color);
+  function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent?: TransformNode, tile?: Tile) {
+    const mat = material(color, tile);
     const mesh = boxMesh(scene, mat, width, height, depth, x, y, z, parent ?? root);
     if (!parent) batchMesh(mesh, mat, z);
     return mesh;
   }
 
   function strip(name: string, from: number, to: number, left: Width, right: Width, color: string, lift: Width = 0, rightLift = lift) {
+    const tile = surface(name);
+    const uvs: number[] = [];
     const positions: number[] = [];
     const indices: number[] = [];
     const segments = Math.ceil((to - from) / 4);
@@ -83,6 +89,11 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       const y = elevation(s);
       positions.push(x + offsetAt(left, s), y + offsetAt(lift, s), s,
         x + offsetAt(right, s), y + offsetAt(rightLift, s), s);
+      if (tile) {
+        const scale = tile === 'asphalt' ? 6 : 3;
+        const v = (s + course.section * TRACK_END) / scale;
+        uvs.push(offsetAt(left, s) / scale, v, offsetAt(right, s) / scale, v);
+      }
       if (index < segments) {
         const i = index * 2;
         indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
@@ -91,12 +102,13 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     const data = new VertexData();
     const normals: number[] = [];
     VertexData.ComputeNormals(positions, indices, normals);
+    if (tile) data.uvs = uvs;
     data.positions = positions;
     data.indices = indices;
     data.normals = normals;
     const mesh = new Mesh(name, scene);
     data.applyToMesh(mesh);
-    const mat = material(color);
+    const mat = material(color, tile);
     mesh.material = mat;
     mesh.isPickable = false;
     mesh.parent = root;
@@ -155,7 +167,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       const x = center(distance);
       const y = elevation(distance);
       box('#42455c', right - left, 0.85, 5, x + (left + right) / 2, y + 7.55, distance);
-      box('#57566c', 0.8, 7.2, 1.3, x + left, y + 3.6, distance);
+      box('#57566c', 0.8, 7.2, 1.3, x + left, y + 3.6, distance, undefined, 'paving');
       box('#f9c286', 2.1, 0.1, 0.36, x + (i === 0 ? 2 : -2), y + 7.08, distance - 1.5);
       for (let s = distance - 10; s <= distance + 2; s += 4) {
         const lane = i === 0 ? 2 : -2;
@@ -294,7 +306,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     return seed / 4294967296;
   }
 
-  const facades = ['#713c52', '#544871', '#78627b', '#a65457', '#435d6b', '#98705e'];
+  const facades = ['#d87864', '#90769e', '#e7aa7b', '#c95958', '#459293', '#efbe85'];
   const truckRamp = course.truck?.ramp;
   const scrapeWalls: ScrapeWall[] = [];
   function connector(seam: number) {
@@ -303,7 +315,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     const width = 17.8;
     box('#343247', width + 1, 0.6, 40, x, y + 6.5, seam);
     for (const side of [-1, 1]) {
-      box('#4b445a', 0.55, 6.3, 40, x + side * width / 2, y + 3.05, seam);
+      box('#4b445a', 0.55, 6.3, 40, x + side * width / 2, y + 3.05, seam, undefined, 'paving');
       box('#aa7768', 0.1, 0.17, 40, x + side * (width / 2 - 0.29), y + 1.05, seam);
     }
     for (const offset of [-16, -8, 0, 8, 16]) {
@@ -325,15 +337,33 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       const x = wall + sign * width / 2;
       const color = facades[Math.floor(random() * facades.length)];
       const foundation = y - Math.min(y, elevation(z - depth / 2), elevation(z + depth / 2));
-      box(color, width, height + foundation, depth, x, y + (height - foundation) / 2 - 0.5, z);
+      box(color, width, height + foundation, depth, x, y + (height - foundation) / 2 - 0.5, z, undefined, 'stucco');
+      const front = wall - sign * 0.08;
+      box('#ffffff', 0.16, 2.15, depth - 1, front, y + 1.15, z, undefined, 'shop');
+      const block = Math.floor(s / 9);
+      if (block % 2 === 0) {
+        box('#433547', 0.22, 2.45, 0.95, front, y + 1.21, z, undefined, 'steel');
+        box('#433547', 0.25, 0.24, depth, front, y + 2.48, z);
+      }
+      if ((block + sign) % 3 === 0) {
+        const panel = wall - sign * 1.05;
+        box('#29263e', 2.12, 2.42, 0.3, panel, y + 4.65, z);
+        box('#ffffff', 1.85, 2.15, 0.32, panel, y + 4.65, z, undefined, block % 2 ? 'bolt' : 'disc');
+        const glow = neon[Math.abs(block % 2)];
+        const patch = createLightPatch(root, glow, 'lamp', roadHeight);
+        patch.place(wall - sign * 3.8, z, 0, 0.6);
+        batchMesh(patch.mesh, glow, z);
+      }
+      // The short end faces the chase camera between neighbouring shops.
+      box('#bdcbdf', width * 0.74, 1.65, 0.1, x, y + 1.7, z - depth / 2, undefined, 'windows');
       if (truckRamp && Math.abs(z - truckRamp.lip) < TRUCK_LEAD + 25) {
         scrapeWalls.push({ x: wall, from: z - depth / 2, to: z + depth / 2 });
       }
-      box('#29263e', width + 0.25, 0.38, depth + 0.3, x, y + height - 0.45, z);
-      for (let floor = 3; floor < height - 0.7; floor += 3.2) {
-        for (const shift of [-1.6, 1.6]) {
-          box(random() > 0.46 ? '#f3aa64' : '#322e4d', 0.1, 0.85, 0.94,
-            wall - sign * 0.06, y + floor, z + shift);
+      box(height < 9 ? '#a4473b' : '#30283e', width + 0.25, 0.38, depth + 0.3, x, y + height - 0.45, z);
+      for (let floor = 4; floor < height - 1.3; floor += 3.2) {
+        box('#bdcbdf', 0.15, 1.6, depth - 1.2, front, y + floor, z, undefined, 'windows');
+        if (random() > 0.42) {
+          box('#ffffff', width * 0.74, 1.6, 0.1, x, y + floor, z - depth / 2, undefined, 'shop');
         }
       }
       if ((s > 330 && s < 480) || random() > 0.75) {
@@ -347,6 +377,8 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
       if (s % 3 === 0 && Math.floor(s / 9) % 4 === 0) {
         const pole = wall - sign * 2;
         box('#433547', 0.13, 5.2, 0.13, pole, y + 2.6, z);
+        box('#433547', 0.42, 0.65, 0.42, pole, y + 0.32, z);
+        box('#433547', 1.48, 0.18, 0.52, pole - sign * 0.63, y + 5.3, z);
         box('#ffce72', 1.18, 0.2, 0.44, pole - sign * 0.54, y + 5.12, z);
         const pool = createLightPatch(root, streetlight, 'lamp', roadHeight);
         pool.place(pole - sign * 3, z);
@@ -399,13 +431,19 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   arch(DELIVERY_START, '#ffcb57', court ? roadWidth(DELIVERY_START) + 0.4 : 7.75, baySide > 0 ? 'DELIVERY >' : '< DELIVERY');
   const shop = center(DELIVERY_START) + (roadWidth(DELIVERY_START) + 4) * baySide;
   const shopY = elevation(DELIVERY_START);
-  box('#9e434d', 7, 5.7, 8, shop, shopY + 2.7, DELIVERY_START + 3);
-  box('#ffb95c', 0.16, 2.7, 4.7, shop - 3.54 * baySide, shopY + 2.45, DELIVERY_START + 3);
-  const pizza = CreateCylinder('pizza beacon', { diameter: 4.7, height: 0.42, tessellation: 3 }, scene);
-  pizza.position.set(shop, shopY + 8.4, DELIVERY_START + 3);
-  pizza.rotation.set(Math.PI / 2, 0, Math.PI);
-  pizza.material = material('#ffc555');
-  pizza.parent = root;
+  const shopZ = DELIVERY_START + 3;
+  box('#d64248', 7, 5.7, 8, shop, shopY + 2.7, shopZ, undefined, 'stucco');
+  box('#702c46', 7.4, 0.35, 8.4, shop, shopY + 5.6, shopZ);
+  box('#ffffff', 0.16, 2.7, 6, shop - 3.54 * baySide, shopY + 2.05, shopZ, undefined, 'shop');
+  box('#ffffff', 3, 3, 0.1, shop, shopY + 3, shopZ - 4.05, undefined, 'slice');
+  for (let i = 0; i < 10; i++) {
+    box(i % 2 ? '#fff3bf' : '#de5a52', 1.7, 0.24, 0.7,
+      shop - 4 * baySide, shopY + 3.6, shopZ - 3.15 + i * 0.7).rotation.z = baySide * 0.24;
+  }
+  box('#433547', 0.28, 2.7, 0.28, shop, shopY + 6.7, shopZ);
+  const pizza = prop('Beacon', root);
+  pizza.position.set(shop, shopY + 8.4, shopZ);
+  pizza.rotationQuaternion = null;
 
   const pedestrianWalks = new Map<number, ReturnType<typeof mountPedestrian>>();
   let pedestrianVariant = course.section;
@@ -419,7 +457,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     if (hazard.crossing) node.rotation.y = Math.sign(hazard.crossing) * Math.PI / 2;
     if (hazard.kind === 'barricade') {
       box('#71424a', hazard.width * 2, 0.27, hazard.length * 2, 0, 0.14, 0, node);
-      box('#fb894c', hazard.width * 2, 0.82, 0.4, 0, 0.66, 0, node);
+      box('#fb894c', hazard.width * 2, 0.82, 0.4, 0, 0.66, 0, node, 'steel');
       for (const x of [-3, -1.5, 0, 1.5, 3]) {
         box('#ffd2a1', 0.46, 0.62, 0.06, x, 0.66, -0.22, node).rotation.z = -0.45;
       }
@@ -432,19 +470,16 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         roadworkLights.push(box('#fff4ab', 0.25, 0.14, 0.12, x, 2.19, -0.16, node));
       }
       for (const x of [-3.6, 3.6]) {
-        const cone = CreateCylinder('traffic cone', { diameterTop: 0.11, diameterBottom: 0.53, height: 0.7, tessellation: 6 }, scene);
-        cone.material = material('#ff975a');
-        cone.parent = node;
-        cone.position.set(x, 0.55, -1.55);
+        prop('Cone', node).position.set(x, 0.2, -1.55);
       }
     } else if (hazard.kind === 'pier') {
-      box('#6e6577', hazard.width * 2, 7.2, hazard.length * 2, 0, 3.6, 0, node);
+      box('#6e6577', hazard.width * 2, 7.2, hazard.length * 2, 0, 3.6, 0, node, 'paving');
       box('#d7a47a', hazard.width * 2, 0.38, 0.04, 0, 0.93, -hazard.length - 0.02, node);
     } else if (hazard.kind === 'island') {
-      box('#ddab87', hazard.width * 2, 0.35, hazard.length * 2, 0, 0.16, 0, node);
+      box('#ddab87', hazard.width * 2, 0.35, hazard.length * 2, 0, 0.16, 0, node, 'paving');
       box('#6d5268', hazard.width * 1.65, 0.62, hazard.length * 1.68, 0, 0.55, 0, node);
       for (const z of [-2.6, 0, 2.6]) {
-        box('#477565', hazard.width * 1.35, 0.62, 1.8, 0, 1, z, node);
+        box('#477565', hazard.width * 1.35, 0.62, 1.8, 0, 1, z, node, 'stucco');
         box('#77a477', hazard.width * 0.85, 0.27, 1.35, 0, 1.33, z, node);
       }
     } else if (hazard.kind === 'pedestrian') {
@@ -454,34 +489,18 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         const crate = new TransformNode('wooden crate', scene);
         crate.parent = node;
         crate.position.set(side * hazard.width * 0.48, 0.57, 0);
-        const width = hazard.width * 0.9;
-        for (const [slat, color] of ['#dfaf77', '#edc58e', '#e3b67d'].entries()) {
-          box(color, width, 0.36, 1.18, 0, (slat - 1) * 0.38, 0, crate);
-        }
-        const brace = box('#67402c', 0.22, Math.hypot(width - 0.2, 0.93), 0.1, 0, 0, -0.62, crate);
-        brace.rotation.z = side * Math.atan2(width - 0.2, 0.93);
+        prop('Crate', crate).scaling.x *= hazard.width * 0.9;
         return crate;
       });
       crateNodes.set(index, crates);
     } else if (hazard.kind === 'barrels') {
-      const barrelHeight = 1.65;
       const barrels = hazard.width < 1 ? [0] : [-1, 1];
       const diameter = 2 * hazard.width / barrels.length;
       for (const side of barrels) {
-        const parts = [
-          { color: '#596474', height: barrelHeight, y: barrelHeight / 2, scale: 0.94 },
-          { color: '#f3bb35', height: 0.34, y: 1.04, scale: 0.96 },
-          { color: '#303947', height: 0.13, y: 0.065, scale: 1 },
-          { color: '#303947', height: 0.13, y: barrelHeight - 0.065, scale: 1 },
-        ];
-        for (const part of parts) {
-          const mesh = CreateCylinder('steel barrel', { diameter: 1, height: part.height, tessellation: 12 }, scene);
-          mesh.parent = node;
-          mesh.material = material(part.color);
-          mesh.isPickable = false;
-          mesh.scaling.set(diameter * part.scale, 1, hazard.length * 2 * part.scale);
-          mesh.position.set(side * diameter / 2, part.y, 0);
-        }
+        const drum = prop('Drum', node);
+        drum.scaling.x *= diameter;
+        drum.scaling.z *= hazard.length * 2;
+        drum.position.x = side * diameter / 2;
       }
     } else {
       const lamps = vehicles.mountHazard(hazard, node);
@@ -505,7 +524,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
     if (merged) {
       merged.parent = root;
       merged.isPickable = false;
-      if (merged.material === streetlight) {
+      if (merged.material === streetlight || neon.some(mat => merged.material === mat)) {
         merged.hasVertexAlpha = true;
         merged.applyFog = false;
       }
@@ -621,6 +640,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const updateAtmosphere = createAtmosphere(scene, camera);
   const streetlight = lightMaterial(scene, 'streetlight pool', '#ffbc62');
   const headlight = lightMaterial(scene, 'headlight beam', '#fdf1bd');
+  const neon = [lightMaterial(scene, 'pink spill', '#ff4582'), lightMaterial(scene, 'cyan spill', '#36eaff')];
   camera.minZ = 0.3;
   camera.maxZ = 165;
   camera.fov = 0.82;
@@ -637,37 +657,57 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   displayObserver.observe(canvas);
   scene.onDisposeObservable.addOnce(() => displayObserver.disconnect());
   const materials = new Map<string, StandardMaterial>();
-  function material(color: string) {
-    const cached = materials.get(color);
+  const textures = new Map<Tile, Texture>();
+  const luminous: StandardMaterial[] = [];
+  const walls: StandardMaterial[] = [];
+  function material(color: string, tile?: Tile) {
+    const key = tile ? color + tile : color;
+    const cached = materials.get(key);
     if (cached) return cached;
-    const mat = new StandardMaterial(color, scene);
+    const mat = new StandardMaterial(key, scene);
     mat.diffuseColor = Color3.FromHexString(color);
     mat.emissiveColor = mat.diffuseColor.scale(0.26);
     mat.specularColor = Color3.Black();
-    materials.set(color, mat);
+    if (tile) {
+      let texture = textures.get(tile);
+      if (!texture) {
+        texture = new Texture(tiles[tile], scene, false, true, Texture.NEAREST_NEAREST_MIPLINEAR);
+        textures.set(tile, texture);
+      }
+      mat.diffuseTexture = texture;
+      if (tile === 'stucco') walls.push(mat);
+      if (['bolt', 'disc', 'shop', 'slice', 'windows'].includes(tile)) luminous.push(mat);
+    }
+    materials.set(key, mat);
     return mat;
   }
   function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent: TransformNode) {
     return boxMesh(scene, material(color), width, height, depth, x, y, z, parent);
   }
+  const roofs = ['#a4473b', '#30283e'].map(color => ({ mat: material(color), base: Color3.FromHexString(color) }));
+  const snowColor = Color3.FromHexString('#d8efff');
+  const road = material('#454356', 'asphalt');
+  const dryRoad = road.diffuseColor.clone();
+  const wetRoad = Color3.FromHexString('#242338');
   const lampFixtures = [material('#ffce72'), material('#fff3bf'), material('#f9da9b')];
   const fixtureEmissions = lampFixtures.map((fixture) => fixture.emissiveColor.clone());
 
   const bike = new TransformNode('scooter', scene);
   const looseBox = new TransformNode('airborne pizza box', scene);
   box('#ffe6a5', 0.68, 0.12, 0.47, 0, 0, 0, looseBox);
-  box('#e65358', 0.40, 0.018, 0.25, 0, 0.069, 0, looseBox);
+  boxMesh(scene, material('#ffffff', 'slice'), 0.4, 0.018, 0.36, 0, 0.069, 0, looseBox);
   looseBox.setEnabled(false);
   const shadow = CreateCylinder('scooter shadow', { diameter: 1.25, height: 0.012, tessellation: 8 }, scene);
   shadow.material = material('#2f2c42');
   shadow.scaling.z = 1.55;
   const rider = new TransformNode('rider rig', scene);
   rider.parent = bike;
-  const [courier, scooter, vehicles, mountPedestrian] = await Promise.all([
+  const [courier, scooter, vehicles, mountPedestrian, prop] = await Promise.all([
     ImportMeshAsync(courierUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
     ImportMeshAsync(scooterUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
     loadVehicles(scene),
     loadPedestrians(scene),
+    loadProps(scene),
   ]);
   for (const model of [courier, scooter]) {
     model.parent = rider;
@@ -686,7 +726,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const pizzaPack = new TransformNode('pizza pack', scene);
   box('#e8bc78', 0.68, 0.11, 0.47, 0, 0.055, 0, pizzaPack);
   box('#ffe6a5', 0.65, 0.10, 0.45, 0, 0.16, 0.01, pizzaPack);
-  box('#e65358', 0.40, 0.018, 0.25, 0, 0.219, 0.01, pizzaPack);
+  boxMesh(scene, material('#ffffff', 'slice'), 0.4, 0.018, 0.36, 0, 0.219, 0.01, pizzaPack);
   const strapPieces = [-0.245, 0.245].flatMap(x => [
     box('#563e36', 0.043, 0.015, 0.49, x, 0.2175, 0, pizzaPack),
     box('#563e36', 0.043, 0.22, 0.014, x, 0.11, -0.24, pizzaPack),
@@ -708,7 +748,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
-    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, vehicles, mountPedestrian) };
+    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop) };
   }
 
   function finish(work: Generator<void, Stretch>) {
@@ -829,7 +869,12 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
       spark.position.set(-run.skid * age * 0.85, 0.1 + Math.sin(age * Math.PI) * 0.42, -0.7 - 2.45 * age);
       spark.scaling.setAll(1.3 - age);
     });
-    const night = updateAtmosphere(run, delta, reducedMotion.matches);
+    const { night, wet, frost } = updateAtmosphere(run, delta, reducedMotion.matches);
+    for (const { mat, base } of roofs) Color3.LerpToRef(base, snowColor, frost, mat.diffuseColor);
+    Color3.LerpToRef(dryRoad, wetRoad, wet, road.diffuseColor);
+    for (const glow of neon) glow.alpha = night * 0.19 + wet * 0.32;
+    for (const mat of walls) mat.diffuseColor.scaleToRef(0.26 - 0.22 * night, mat.emissiveColor);
+    for (const mat of luminous) mat.diffuseColor.scaleToRef(0.25 + 0.72 * night, mat.emissiveColor);
     streetlight.alpha = night * 0.48;
     headlight.alpha = night * 0.54;
     lampFixtures.forEach((fixture, index) =>

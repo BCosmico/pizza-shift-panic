@@ -45,7 +45,7 @@ test('production build renders the stage, accepts keyboard input and restarts', 
   await expect(page.getByRole('group', { name: 'Controls' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Steer left' })).toBeHidden();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'menu');
-  await expect.poll(() => skyGreen(page)).toBe(157); // This shift opens at dawn.
+  await expect.poll(() => skyGreen(page)).toBe(92); // Dawn panorama zenith.
   // Sample the canvas during a frame and confirm the city and road draw beyond the clear color.
   await expect.poll(() => roadColors(page), { timeout: 10_000 }).toBeGreaterThan(35);
   await play.click();
@@ -80,7 +80,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await page.goto('/');
   const speedLines = page.locator('.speed-lines');
   await expect(speedLines).toBeHidden();
-  await expect.poll(() => skyGreen(page)).toBe(171);
+  await expect.poll(() => skyGreen(page)).toBe(90);
   await page.getByRole('button', { name: 'Start delivery' }).click();
   await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/, { timeout: 14_000 });
   await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
@@ -124,7 +124,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   let nextSky = 0;
   await expect.poll(async () => {
     nextSky = await skyGreen(page);
-    return [72, 23, 157, 103, 189].includes(nextSky);
+    return nextSky === 32; // Seeded transition from daylight to violet dusk.
   }).toBe(true);
   await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) > 60);
   await expect.poll(() => skyGreen(page)).toBe(nextSky);
@@ -133,7 +133,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await expect(page.locator('#score')).toHaveText('00000');
-  await expect.poll(() => skyGreen(page)).toBe(171);
+  await expect.poll(() => skyGreen(page)).toBe(90);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   expect(errors).toEqual([]);
 });

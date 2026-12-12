@@ -1,0 +1,27 @@
+# Market Mile and Midnight Express
+
+The [market](concepts/market.png) sets the daylight colors and striped awnings. The [downtown street](concepts/metro.png) sets the violet dusk skyline, cyan and pink signs and lit windows. The same shops stay in place as the lighting changes. [Road props](concepts/props.png), [pizza shop](concepts/slice.png) and [clouds](concepts/sky.png) guided the silhouettes. A second pass explored [weather](concepts/skies.png), [shop lighting](concepts/shops.png) and [track materials](concepts/track.png).
+
+The PNG references have matching ComfyUI API graphs in [concepts](concepts). Submit each JSON as the prompt to a local ComfyUI server with Z-Image-Turbo, Qwen 3 4B and ae.safetensors installed. The graphs include the exact filenames, seeds and prompts. Only the baked textures and GLB ship to players.
+
+## Rebuild from the repository root
+
+Use Python 3 with Pillow and Blender 5.3.1.
+
+```powershell
+python art/city/paint.py
+& 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' -b --python-exit-code 1 -P art/city/props.py
+```
+
+[paint.py](paint.py) draws 64 × 64 tiles and six 1536 × 128 panorama strips. Keep the row order aligned with [atmosphere.ts](../../src/atmosphere.ts). The shader in [city.ts](../../src/city.ts) samples by camera direction, mixes adjacent delivery conditions and fades the skyline into fog. Asphalt repeats every six course units. Other track tiles repeat every three. The UV origin includes the section distance to keep the pattern continuous through the tunnel.
+
+[props.py](props.py) regenerates [street.blend](street.blend), the runtime GLB and the [scale preview](preview.png). The preview imports the scooter after export. The four meshes share one matte material with vertex colors. Positive game Z points down the course. The crate and beacon have faces on both sides.
+
+| Mesh | Triangles | Fit in game units |
+| --- | ---: | --- |
+| Crate | 336 | Center at 0.57 high, 1.12 tall, 1.236 deep. Scale each box to 0.9 times the hazard half-width. Keep separate scatter pivots. |
+| Drum | 352 | Ground origin, 1.65 tall. Fit diameter to the single or paired obstacle and depth to twice the hazard half-length. |
+| Cone | 96 | 0.59 square base at 0.2 above the road, 0.7 tall on the barricade. |
+| Beacon | 92 | Four units wide, spins around vertical at 8.4 above the shop ground. |
+
+Inspect the start, the paired crates, a steep descent, both delivery sides and the tunnel on a subsequent delivery. Check daylight, dusk, night, dawn, rain and snow. Run `npm test`, `npm run build` and `npm run test:e2e` before release.
