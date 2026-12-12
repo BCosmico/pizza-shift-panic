@@ -1,0 +1,110 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "z_image_turbo_bf16.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_3_4b.safetensors",
+      "type": "lumina2",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "ae.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "text": "A 3D render of a single low polygon videogame character model for a late 1990s arcade racing game. Asset viewer on a seamless neutral slate-gray floor and gray backdrop. Full-body view of a realistic adult city pedestrian mid-stride walking toward screen right. Mostly side profile with the view turned about 25 degrees toward the front, from a slightly elevated chase camera angle. Adult human proportions, small head, narrow realistic hands, long legs, all of both shoes visible. Chunky triangular planar facets wrap around the solid volumes of the face, hair, cloth, bent elbows and boots. Very low triangle count. A side key light and soft contact shadow show this is a solid three-dimensional model. Painted diffuse colors, simplified scuffed matte cloth, visible sparse hard-edged pixel texture at a 128x128 texel density. Broad clearly separated color groups, clean silhouette. Single character in the middle of the frame. Middle-aged woman, medium-brown complexion, dark chin-length angular bob, short faded coral work coat with wide lapels and a plain broad hem at the hips, deep plum straight-leg trousers and dark flat shoes. Small off-white paper grocery bag tucked tightly against her left hip."
+    }
+  },
+  "5": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+      "conditioning": [
+        "4",
+        0
+      ]
+    }
+  },
+  "6": {
+    "class_type": "EmptySD3LatentImage",
+    "inputs": {
+      "width": 640,
+      "height": 640,
+      "batch_size": 1
+    }
+  },
+  "7": {
+    "class_type": "ModelSamplingAuraFlow",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "shift": 3.0
+    }
+  },
+  "8": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "7",
+        0
+      ],
+      "positive": [
+        "4",
+        0
+      ],
+      "negative": [
+        "5",
+        0
+      ],
+      "latent_image": [
+        "6",
+        0
+      ],
+      "seed": 31391,
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "res_multistep",
+      "scheduler": "simple",
+      "denoise": 1.0
+    }
+  },
+  "9": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "8",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "9",
+        0
+      ],
+      "filename_prefix": "pizza-pedestrians/market-shopper"
+    }
+  }
+}

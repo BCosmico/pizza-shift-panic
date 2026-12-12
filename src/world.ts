@@ -25,6 +25,7 @@ import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 import { createTruckEffects } from './truck-effects.ts';
 import type { ScrapeWall } from './truck-effects.ts';
 import { loadVehicles } from './vehicles.ts';
+import { loadPedestrians } from './pedestrians.ts';
 
 const WHEEL_RADIUS = 0.36;
 
@@ -52,7 +53,8 @@ function boxMesh(scene: Scene, material: StandardMaterial, width: number, height
 function* buildStretch(scene: Scene, material: (color: string) => StandardMaterial,
   course: Course, origin: Vector3, root: TransformNode,
   streetlight: StandardMaterial, headlight: StandardMaterial,
-  vehicles: Awaited<ReturnType<typeof loadVehicles>>): Generator<void, Stretch> {
+  vehicles: Awaited<ReturnType<typeof loadVehicles>>,
+  mountPedestrian: Awaited<ReturnType<typeof loadPedestrians>>): Generator<void, Stretch> {
   const { center, elevation, approach: feature, finish, hazards, pads, ramps, roadWidth } = course;
   const scenery = new Map<string, Mesh[]>();
 
@@ -405,7 +407,8 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   pizza.material = material('#ffc555');
   pizza.parent = root;
 
-  const walkingLimbs = new Map<number, TransformNode[]>();
+  const pedestrianWalks = new Map<number, ReturnType<typeof mountPedestrian>>();
+  let pedestrianVariant = course.section;
   const crateNodes = new Map<number, TransformNode[]>();
   const beams = new Map<number, { lateral: number; front: number; patches: ReturnType<typeof createLightPatch>[] }>();
   const roadworkLights: Mesh[] = [];
@@ -445,26 +448,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         box('#77a477', hazard.width * 0.85, 0.27, 1.35, 0, 1.33, z, node);
       }
     } else if (hazard.kind === 'pedestrian') {
-      const jacket = ['#d46891', '#69e6af', '#ffd378'][index % 3];
-      box(jacket, 0.52, 0.58, 0.32, 0, 1.15, 0, node);
-      box('#d79c73', 0.34, 0.36, 0.34, 0, 1.63, 0, node);
-      box('#443547', 0.4, 0.13, 0.44, 0, 1.81, 0.035, node);
-      box('#f0b376', 0.25, 0.34, 0.19, 0.13, 1.05, -0.23, node);
-      const limbs: TransformNode[] = [];
-      for (const side of [-1, 1]) {
-        const leg = new TransformNode('pedestrian hip', scene);
-        const arm = new TransformNode('pedestrian shoulder', scene);
-        leg.parent = node;
-        arm.parent = node;
-        leg.position.set(side * 0.13, 0.89, 0);
-        arm.position.set(side * 0.32, 1.38, 0);
-        box('#363451', 0.18, 0.72, 0.19, 0, -0.36, 0, leg);
-        box('#201c31', 0.2, 0.14, 0.34, 0, -0.79, 0.07, leg);
-        box(jacket, 0.14, 0.46, 0.17, 0, -0.24, 0, arm);
-        box('#d79c73', 0.12, 0.12, 0.13, 0, -0.51, 0, arm);
-        limbs.push(leg, arm);
-      }
-      walkingLimbs.set(index, limbs);
+      pedestrianWalks.set(index, mountPedestrian(pedestrianVariant++, node));
     } else if (hazard.kind === 'crates') {
       const crates = [-1, 1].map((side) => {
         const crate = new TransformNode('wooden crate', scene);
@@ -600,14 +584,12 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
               node.position.z - Math.sin(yaw) * lateral + Math.cos(yaw) * front, yaw);
           });
         }
-        if (hazard.kind === 'pedestrian') {
+        const walk = pedestrianWalks.get(index);
+        if (walk) {
           const age = run.hazardAges[index];
           const progress = crossingProgress(hazard, age);
           const stride = progress > 0 && progress < 1 ? Math.sin(age * 16) : 0;
-          node.position.y += Math.abs(stride) * 0.065;
-          walkingLimbs.get(index)?.forEach((limb, joint) => {
-            limb.rotation.x = stride * (joint === 0 || joint === 3 ? 0.65 : -0.65);
-          });
+          walk(stride);
         }
         if (hazard.kind === 'crates') {
           const impacts = run.smashedCrates.get(index);
@@ -681,10 +663,11 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   shadow.scaling.z = 1.55;
   const rider = new TransformNode('rider rig', scene);
   rider.parent = bike;
-  const [courier, scooter, vehicles] = await Promise.all([
+  const [courier, scooter, vehicles, mountPedestrian] = await Promise.all([
     ImportMeshAsync(courierUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
     ImportMeshAsync(scooterUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
     loadVehicles(scene),
+    loadPedestrians(scene),
   ]);
   for (const model of [courier, scooter]) {
     model.parent = rider;
@@ -725,7 +708,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
-    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, vehicles) };
+    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, vehicles, mountPedestrian) };
   }
 
   function finish(work: Generator<void, Stretch>) {
