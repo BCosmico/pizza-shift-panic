@@ -9,20 +9,7 @@ The rider uses an approved image as a visual reference, a scripted Blender scene
 1. Start with the camera and pose. The Radikal Bikers references established an upright rider on a step-through scooter, bent elbows and boots on the floorboard. Moto Racer informed the strong color separation at chase-camera distance. Use reference images to identify these features. The original generation used text conditioning.
 2. Explore a few distinct silhouettes with the same pose and palette. The first pass produced [Bolt](../rider-concepts/01-bolt.png), [Checker](../rider-concepts/02-checker.png) and [Slice](../rider-concepts/03-slice.png). Compare at thumbnail size. Record which elements the art direction selects. Here it selected Slice’s worn orange jacket and pizza emblem, Bolt’s faceted teal helmet and ivory lightning, then asked for realistic adult proportions.
 3. For the proportion pass, specify adult limb lengths, shoulders roughly twice helmet width, seat contact, hands at the bars and the whole scooter in frame. Keep the requested geometry and texture budgets in the brief, then measure them in the export. The [approved PNG](../rider-concepts/slice-bolt-adult.png) and [API workflow](../rider-concepts/slice-bolt-adult.api.json) preserve the actual result and complete prompt.
-4. To reproduce the concept, run ComfyUI with Z-Image-Turbo BF16 in `diffusion_models`, Qwen 3 4B in `text_encoders` and `ae.safetensors` in `vae`. Exact filenames, node connections, seed and sampler settings are in the API JSON. This pass used a 640 × 640 latent, 8 steps, CFG 1, `res_multistep` and the simple scheduler. On the original 8 GB RTX 2080 Super setup the server used `--fp16-unet --fp16-text-enc` and model offloading. Use the server address reported by the local installation.
-
-From the repo root, submit the saved graph to a running instance using PowerShell. The finished PNG appears in the ComfyUI output directory under `pizza-courier`. The history endpoint records the exact output filename and any execution errors. Other clients can send the same JSON over HTTP.
-
-```powershell
-$server = 'http://127.0.0.1:8188'
-$graph = Get-Content art/rider-concepts/slice-bolt-adult.api.json -Raw | ConvertFrom-Json
-$body = @{ prompt = $graph } | ConvertTo-Json -Depth 50
-$job = Invoke-RestMethod "$server/prompt" -Method Post -ContentType application/json -Body $body
-# Query after the queue finishes.
-Invoke-RestMethod "$server/history/$($job.prompt_id)"
-```
-
-For another character, change the text in node 4 and the seed in node 8. Give node 10 a distinct filename prefix. Keep the selected graph and image together. The original concept PNGs also embed their API graph in the PNG `prompt` metadata.
+4. Follow the [ComfyUI quick start](../comfyui.md) to submit the saved graph. The courier image appears under `pizza-courier` in the configured output directory. The original concept PNGs also embed their API graph in the PNG `prompt` metadata.
 
 ## Build the model
 

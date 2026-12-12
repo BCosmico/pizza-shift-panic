@@ -10,7 +10,7 @@ The [courier workflow](../courier/README.md) starts with variants in ComfyUI, th
 | Truck-event cars | [Hot hatch](event-car-a.png) | [Sport coupe](event-car-b.png) |
 | Oncoming truck | [Round lamps and steel bumper](truck-a.png) | [Square lamps and split windshield](truck-b.png) |
 
-Each PNG embeds the graph used to generate it. The matching `.api.json` files can be submitted directly to ComfyUI. They reuse the courier's Z-Image-Turbo graph, 640 × 640 latent, eight steps, sampler and scheduler. The prompts and seeds differ by concept.
+Each PNG embeds the graph used to generate it. Use the [ComfyUI quick start](../comfyui.md) to submit the matching `.api.json` file. The vehicle graphs reuse the courier's Z-Image-Turbo settings and vary the prompts and seeds.
 
 ## Fit for the model pass
 
