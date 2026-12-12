@@ -97,7 +97,7 @@ export interface Run {
   boostSpeed: number;
   airHeight: number;
   airVelocity: number;
-  airGravity: number;
+  truckJump: boolean;
   onRooftop: boolean;
   loosePizza?: LoosePizza;
   peakHeight: number;
@@ -124,7 +124,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
   return {
     phase, section: 0, course, deliveries: 0, deliveryTime: 0, totalTime: 0, skid: 0,
     distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: 2.5,
-    charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, airGravity: GRAVITY,
+    charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, truckJump: false,
     peakHeight: 0, onRooftop: false,
     bestJump: 0, jumps: 0, score: 0, hits: 0, closeCalls: 0, alley: false,
     impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
@@ -172,9 +172,8 @@ function launch(run: Run, ramp: Ramp, base: number, emit: (cue: Cue) => void) {
   run.peakHeight = run.airHeight;
   const onInnerHalf = (run.offset - ramp.offset) * Math.sign(ramp.offset) <= 0;
   const kick = onInnerHalf ? ramp.shortKick ?? ramp.kick : ramp.kick;
-  run.airVelocity = ramp.truckJump ? kick : kick * clamp(run.speed / TOP_SPEED, 0.35, 1.22);
-  // Give the tall truck a steep arc without delaying the landing into the next ramp.
-  run.airGravity = ramp.truckJump ? TRUCK_JUMP_GRAVITY : GRAVITY;
+  run.truckJump = !!ramp.truckJump;
+  run.airVelocity = run.truckJump ? kick : kick * clamp(run.speed / TOP_SPEED, 0.35, 1.22);
   const truckRamp = run.course.truck?.ramp;
   if (truckRamp && ramp.lip < truckRamp.lip) {
     // A fast first jump still needs to touch down before the narrow truck ramp.
@@ -214,8 +213,11 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
   }
   if (run.airHeight > 0) {
     const previousHeight = run.airHeight;
-    run.airVelocity -= run.airGravity * STEP;
-    run.airHeight = Math.max(0, run.airHeight + run.airVelocity * STEP);
+    // The truck closes by distance. Advance its jump at the same rate even
+    // when a boost starts or expires in midair, preserving the street-speed arc.
+    const dt = run.truckJump ? (run.distance - previousDistance) / TOP_SPEED : STEP;
+    run.airVelocity -= (run.truckJump ? TRUCK_JUMP_GRAVITY : GRAVITY) * dt;
+    run.airHeight = Math.max(0, run.airHeight + run.airVelocity * dt);
     if (run.airHeight <= underpassDeck(run.course, run.distance, run.offset)) run.airHeight = 0;
     if (run.peakHeight === 0) return; // A drop from the side is not a scored jump.
     run.peakHeight = Math.max(run.peakHeight, run.airHeight);
@@ -223,7 +225,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     if (run.airHeight > 0 && !run.onRooftop) return;
     run.airHeight = 0;
     run.airVelocity = 0;
-    run.airGravity = GRAVITY;
+    run.truckJump = false;
     const height = run.peakHeight;
     run.bestJump = Math.max(run.bestJump, height);
     run.jumps++;
@@ -463,7 +465,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.boost = 0;
     run.airHeight = 0;
     run.airVelocity = 0;
-    run.airGravity = GRAVITY;
+    run.truckJump = false;
     run.onRooftop = false;
     run.loosePizza = undefined;
     emit('recovery');

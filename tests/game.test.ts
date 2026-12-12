@@ -678,6 +678,25 @@ test('the truck flings three parked cars and can be jumped at street and boost s
   }
 });
 
+test('the Tower jump clears the roof and lands at the same distance as speed changes', () => {
+  for (const [speed, boost] of [[10, 0], [TOP_SPEED, 0], [56, 4], [56, 0.4]]) {
+    const run = createRun('run', 1250);
+    const { ramp } = run.course.truck!;
+    run.distance = ramp.lip - 12;
+    run.offset = ramp.offset;
+    run.speed = speed;
+    run.boost = boost;
+    run.boostSpeed = 56;
+    for (let frame = 0; frame < 180 && !run.jumps; frame++) step(run, idle, silence);
+    assert.equal(run.truckOutcome, 'clear');
+    assert.equal(run.hits, 0);
+    assert.equal(run.jumps, 1);
+    assert.ok(run.bestJump > TRUCK_HEIGHT);
+    const landing = run.distance - ramp.lip;
+    assert.ok(landing > 44 && landing < 48, `landing at ${landing} for speed ${speed}`);
+  }
+});
+
 test('missing the truck ramp causes one wipeout even at the edge of the road', () => {
   const run = createRun('run');
   const { ramp } = run.course.truck!;

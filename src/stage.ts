@@ -157,8 +157,8 @@ export const TRUCK_LEAD = 75;
 export const TRUCK_HALF_LENGTH = 6;
 // Longitudinal profile of the oncoming GLB, measured from its road-level origin.
 export const TRUCK_CARGO_FRONT = -2;
-export const TRUCK_CAB_HEIGHT = 6.2;
-export const TRUCK_HEIGHT = 9.4;
+export const TRUCK_CAB_HEIGHT = 10.5;
+export const TRUCK_HEIGHT = 12.4;
 
 function makeTruckEvent(section: number, seed: number) {
   const random = makeRandom(seed ^ Math.imul(section + 1, 0x9e3779b1));

@@ -366,6 +366,9 @@ def truck(body):
     body.box(0,8.73,2.01,18.62,.16,.08,"cargo_dark")
     body.box(0,8.39,2.013,17.92,.14,.08,"cargo_light")
     body.box(0,1.37,-5.79,18.0,.38,.36,"trim")
+    # Extend the cargo walls above the chassis, leaving the axle and skirt heights fixed.
+    body.points[:] = [(x, y + max(0, y - 2) * (12.4 - 9.4) / (9.4 - 2), z)
+                      for x, y, z in body.points]
     # The cab is centered in the much broader cargo body.
     cab_start = len(body.points)
     body.body([(1.65,5.03,1.62,4.27,.20),(2.08,5.16,1.61,4.33,.24),
@@ -383,14 +386,33 @@ def truck(body):
         face_detail(body,side,"glass",.12,.24,.82,.93,(s*.10,0,0))
         body.box(s*5.23,2.77,4.29,.85,.10,.13,"trim")
         body.box(s*5.68,3.13,4.38,.26,.72,.28,"trim")
-        body.box(s*4.02,2.30,5.826,1.29,.51,.13,"cream")
-        body.box(s*4.03,2.30,5.90,1.10,.38,.055,"lamp")
-        body.box(s*3.68,4.58,4.15,.61,.21,.44,"amber")
     body.panel([(-2.63,1.83,5.84),(2.63,1.83,5.84),(2.63,2.65,5.84),
                 (-2.63,2.65,5.84)], "vents")
-    # Keep the bumper and scraper pad heights while raising the cab above them.
-    body.points[cab_start:] = [(x, 1.48 + (y - 1.48) * 1.55, z)
+    # Fit the visor and marker lights under the 10.5-unit cab limit.
+    h = 10.5 - .34
+    scale = (h - 1.48) / (4.54 - 1.48)
+    body.points[cab_start:] = [(x * 1.10, 1.48 + (y - 1.48) * scale, z)
                                for x, y, z in body.points[cab_start:]]
+    body.box(0,h-.05,4.77,11.44,.36,1.87,"dark")
+    body.box(0,h+.08,4.8,11.38,.14,1.83,"light")
+    for x in [-4.9,-4.25,-1,0,1,4.25,4.9]:
+        body.box(x,h+.22,5.46,.42,.23,.27,"amber")
+    for s in (-1,1):
+        body.box(s*6.45,h*.59,2.4,.51,h*.80,.60,"trim")
+        body.box(s*6.45,h*.91,2.4,.56,h*.17,.65,"steel")
+        body.box(s*6.45,h*.992,2.4,.61,.11,.67,"shade")
+        body.box(s*7.99,4.13,2.12,2.54,3.98,.17,"cargo_dark")
+        for y in (2.73,3.3,3.87,4.44,5.01,5.58):
+            body.box(s*7.99,y,2.23,2.11,.16,.12,"steel")
+        for y in (2.4,2.98):
+            body.box(s*4.32,y,5.95,1.54,.48,.06,"trim")
+            body.box(s*4.32,y,5.99,1.27,.31,.04,"lamp")
+        body.box(s*5.91,h*.66,4.10,.46,1.58,.40,"trim")
+    body.box(0,3.04,5.85,6.42,2.86,.13,"steel")
+    body.box(0,3.04,5.93,6.16,2.61,.06,"shade")
+    for y in (2.05,2.53,3.01,3.49,3.97):
+        body.box(0,y,5.98,5.99,.12,.04,"bright")
+    body.box(0,3.04,6.005,.34,2.57,.03,"steel")
     body.box(0,1.14,5.65,19.2,.73,.60,"trim")
     for s in (-1, 1):
         lo, hi = sorted((s*1.60,s*8.98))
@@ -418,7 +440,7 @@ SPECS = [
           ("pink",("ef72a1","ffaabf","ae477a","f98ab0")),
           ("gold",("ffbc57","ffda80","ba772e","ffd071"))]],
     ("oncoming-truck", "Oncoming Truck", truck, {"paint":"cf453e","light":"f1624e",
-        "dark":"96363b","roof":"e45143"}, -1, 1200),
+        "dark":"96363b","roof":"e45143"}, -1, 1700),
 ]
 
 
