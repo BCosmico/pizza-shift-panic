@@ -1,3 +1,7 @@
+@font-face { font-family: 'Pizza Pixel 10'; src: url('./assets/fonts/pizza-pixel-10.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Pizza Pixel 15'; src: url('./assets/fonts/pizza-pixel-15.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Pizza Pixel 20'; src: url('./assets/fonts/pizza-pixel-20.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Pizza Pixel 25'; src: url('./assets/fonts/pizza-pixel-25.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
 :root {
   color-scheme: dark;
   --ink: #18151f;
@@ -6,12 +10,22 @@
   --mint: #83f0bd;
   --heat: #ff755d;
   --gold: #ffd05c;
-  --mono: 'IBM Plex Mono', monospace;
-  --display: 'Barlow Condensed', 'Arial Narrow', Impact, sans-serif;
+  /* One pixel scale for all text: --p is one canvas pixel (the 3D view renders 480 px wide, or 360
+     in portrait), --ps is half of that for small text and --pb is 1.5x for the biggest lettering.
+     Jersey N has capitals N pixel rows tall, so bigger text gets finer detail, not bigger pixels. */
+  --p: max(1px, round(down, calc(100vw / 480), 1px));
+  --ps: max(1px, round(down, calc(var(--p) / 2), 1px));
+  --pb: max(1px, round(down, calc(var(--p) * 1.5), 1px));
+  --mono: 'Pizza Pixel 10', monospace;
   background: #18151f;
   color: var(--cream);
   font-family: var(--mono);
+  font-size: calc(var(--ps) * 18.667);
+  font-synthesis: none;
+  -webkit-font-smoothing: none;
+  text-rendering: optimizeSpeed;
 }
+@media (orientation: portrait) { :root { --p: max(1px, round(down, calc(100vw / 360), 1px)); } }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -30,11 +44,11 @@ main, main * {
   padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
     6px max(12px, env(safe-area-inset-left));
 }
-.wordmark { font: 800 24px/1 var(--display); text-transform: uppercase; letter-spacing: .08em; }
-.wordmark span { color: var(--heat); font-size: .85em; }
-.version { color: var(--muted); font: 400 11px/1 var(--mono); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.wordmark { font: 400 calc(var(--ps) * 27)/1 'Pizza Pixel 15'; text-transform: uppercase; }
+.wordmark span { color: var(--heat); }
+.version { color: var(--muted); font: 400 calc(var(--ps) * 18.667)/1 var(--mono); text-transform: none; white-space: nowrap; }
 .game-actions { display: flex; flex: none; gap: 6px; }
-button { cursor: pointer; font-family: inherit; }
+button { cursor: pointer; font-family: inherit; text-transform: uppercase; }
 button:focus-visible { outline: 3px solid var(--mint); outline-offset: 4px; }
 .quiet { background: #241e2a; color: var(--cream); border: 1px solid #6c545f; padding: 7px 10px; }
 #cabinet {
@@ -92,15 +106,15 @@ button:focus-visible { outline: 3px solid var(--mint); outline-offset: 4px; }
 #cabinet.impact::after { box-shadow: inset 0 0 7vw #f05b5470; }
 .overlay { position: absolute; inset: 0; display: flex; overflow: auto; padding: clamp(12px, 4vw, 64px) max(var(--edge-right), 5%) max(16px, var(--edge-bottom)) max(var(--edge-left), 5%); background: linear-gradient(90deg, #160f1ef9, #211325eb 37%, #2113254a 76%, #2113250a); }
 .panel { width: min(540px, 100%); margin-block: auto; }
-.eyebrow { color: var(--mint); font-weight: 600; text-transform: uppercase; letter-spacing: .15em; margin: 0 0 .45rem; }
-h1 { font: italic 900 clamp(34px, 8.7vw, 122px)/.79 var(--display); text-transform: uppercase; margin: 0; color: var(--cream); text-shadow: 3px 4px #a44252, 6px 7px #4e253d; letter-spacing: -.025em; }
-.panel > p:not(.eyebrow) { line-height: 1.5; font-size: clamp(11px, 1.6vw, 15px); max-width: 34ch; color: #ffe4cd; margin: 1.1rem 0; }
-.play { display: flex; align-items: center; gap: 20px; border: 0; background: var(--gold); color: #271823; padding: .56em .9em; box-shadow: 4px 4px #a7474c; font: 800 clamp(16px, 2.4vw, 26px)/1 var(--display); text-transform: uppercase; letter-spacing: .06em; }
+.eyebrow { color: var(--mint); font-weight: 700; text-transform: uppercase; margin: 0 0 .45rem; }
+h1 { font: 400 calc(var(--p) * 41)/.85 'Pizza Pixel 25'; text-transform: uppercase; margin: 0; color: var(--cream); }
+.panel > p:not(.eyebrow) { line-height: 1.3; max-width: 34ch; color: #ffe4cd; margin: 1.1rem 0; }
+.play { display: flex; align-items: center; gap: 20px; border: 0; background: var(--gold); color: #271823; padding: .56em .9em; box-shadow: 4px 4px #a7474c; font: 400 calc(var(--ps) * 34)/1 'Pizza Pixel 20'; text-transform: uppercase; }
 .play:hover { background: #ffe59d; }
-.controls { display: grid; gap: 5px; margin: 0 0 1rem; color: var(--muted); font-size: 11px; }
+.controls { display: grid; gap: 5px; margin: 0 0 1rem; color: var(--muted); }
 .controls h2 { font-size: 1em; margin: 0; color: var(--cream); text-transform: uppercase; }
 .controls strong { color: var(--cream); }
-kbd { display: inline-block; font: 600 11px var(--mono); background: #312634; border: 1px solid #725866; padding: 1px 4px; min-width: 19px; text-align: center; color: var(--cream); }
+kbd { display: inline-block; font: 400 1em var(--mono); background: #312634; border: 1px solid #725866; padding: 1px 4px; min-width: 19px; text-align: center; color: var(--cream); }
 kbd + kbd { margin-left: 2px; }
 .touch-controls {
   display: none;
@@ -128,7 +142,7 @@ kbd + kbd { margin-left: 2px; }
   border-radius: 6px;
   background: #312634;
   color: var(--cream);
-  font: 800 clamp(16px, 4vw, 24px)/1 var(--display);
+  font: 400 calc(var(--ps) * 34)/1 'Pizza Pixel 20';
   text-transform: uppercase;
   cursor: pointer;
   touch-action: none;
@@ -148,13 +162,13 @@ kbd + kbd { margin-left: 2px; }
   vertical-align: middle;
 }
 [data-drive='left'] .steer-arrow { transform: scaleX(-1); }
-#hud { pointer-events: none; position: absolute; inset: 0; text-shadow: 2px 2px #1c1323; }
+#hud { pointer-events: none; position: absolute; inset: 0; }
 .hud-top, .hud-bottom { position: absolute; left: var(--edge-left); right: var(--edge-right); display: flex; justify-content: space-between; }
 .hud-top { top: 4%; display: grid; grid-template-columns: 1fr minmax(0, 3fr) 1fr; gap: 6px; align-items: start; }
 .hud-bottom { bottom: calc(var(--edge-bottom) + var(--steer-height) + 10px); align-items: end; }
 .readout { display: grid; line-height: .9; }
-.readout span, .gauges label { font-size: clamp(8px, 1.35vw, 13px); text-transform: uppercase; font-weight: 600; color: var(--cream); }
-.readout strong { font: italic 900 clamp(28px, 5vw, 61px)/.9 var(--display); color: var(--gold); }
+.readout span, .gauges label { text-transform: uppercase; color: var(--cream); }
+.readout strong { font: 400 calc(var(--p) * 34)/.9 'Pizza Pixel 20'; color: var(--gold); }
 .readout.align-right { text-align: right; }
 .gauges { width: min(38%, 220px); display: grid; gap: 3px; }
 .gauges label { display: flex; justify-content: space-between; gap: 8px; }
@@ -166,12 +180,12 @@ progress::-moz-progress-bar { background: var(--gold); }
 #boost::-moz-progress-bar { background: var(--mint); }
 .hud-messages { display: grid; gap: 3px; text-align: center; }
 .hud-messages > :empty { display: none; }
-.route { color: var(--mint); font: 800 clamp(11px, 2vw, 24px)/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
-.callout { color: var(--gold); font: italic 900 clamp(17px, 3.2vw, 42px)/1 var(--display); text-transform: uppercase; text-shadow: 2px 2px #7f3347, 3px 4px #221626; }
+.route { color: var(--mint); font: 400 calc(var(--ps) * 27)/1 'Pizza Pixel 15'; text-transform: uppercase; }
+.callout { font: 400 calc(var(--p) * 27)/1 'Pizza Pixel 15'; text-transform: uppercase; }
 #cabinet[data-phase='delivery'] .hud-top { display: block; }
 #cabinet[data-phase='delivery'] :is(.hud-top .readout, .hud-bottom) { visibility: hidden; }
 #cabinet[data-phase='delivery'] .hud-messages { position: absolute; inset: 0 0 auto; }
-#cabinet[data-phase='delivery'] .callout { font-size: clamp(56px, 13vw, 145px); }
+#cabinet[data-phase='delivery'] .callout { font: 400 calc(var(--pb) * 41)/1 'Pizza Pixel 25'; --px: var(--pb); }
 .delivery-tally {
   position: absolute;
   bottom: calc(var(--edge-bottom) + var(--steer-height) + 10px);
@@ -181,13 +195,12 @@ progress::-moz-progress-bar { background: var(--gold); }
   padding: clamp(9px, 2vw, 16px);
   border: 1px solid #866071;
   background: #1c1323ed;
-  font-size: clamp(10px, 2.4vw, 14px);
   font-variant-numeric: tabular-nums;
 }
 .delivery-tally > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .delivery-tally dd { margin: 0; color: var(--mint); white-space: nowrap; }
 .delivery-tally .delivery-total { border-top: 1px solid #866071; margin-top: 6px; padding-top: 4px; }
-.delivery-tally .delivery-total dd { color: var(--gold); font: italic 900 clamp(25px, 6vw, 46px)/1 var(--display); }
+.delivery-tally .delivery-total dd { color: var(--gold); font: 400 calc(var(--p) * 34)/1 'Pizza Pixel 20'; }
 @media (prefers-reduced-motion: no-preference) {
   #cabinet[data-phase='delivery'] .callout { animation: pizza-stamp 240ms ease-out; }
   @keyframes pizza-stamp {
@@ -198,28 +211,61 @@ progress::-moz-progress-bar { background: var(--gold); }
 }
 .results { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; margin: .5rem 0 1rem; }
 .results div { display: grid; gap: 2px; }
-.results dt { font-size: 11px; color: var(--muted); }
-.results dd { margin: 0; font-weight: 600; color: var(--gold); }
-#cabinet[data-phase='timeout'] h1 { font-size: clamp(32px, 7vw, 91px); }
+.results dt { color: var(--muted); }
+.results dd { margin: 0; color: var(--gold); }
 
 @media (max-width: 620px) {
-  .wordmark { font-size: 18px; }
-  .eyebrow { font-size: 10px; }
   .panel > p:not(.eyebrow) { margin: .58rem 0; }
-  .results { gap: .4rem; margin: .35rem 0 .55rem; font-size: 10px; }
+  .results { gap: .4rem; margin: .35rem 0 .55rem; }
 }
 @media (orientation: portrait) {
   .overlay { background: linear-gradient(0deg, #160f1ef9, #211325ee 28%, #21132542 80%, #21132512); }
   .panel { margin-block-end: 0; }
-  h1 { font-size: clamp(42px, 13vw, 86px); }
   .play { min-height: 46px; }
-  .readout strong { font-size: clamp(28px, 9vw, 48px); }
-  .readout span, .gauges label { font-size: 10px; }
   .gauges { width: min(45%, 220px); }
 }
-@media (max-height: 540px) {
+@media (max-height: 600px) {
   .overlay { padding-block-start: 10px; }
-  h1 { font-size: clamp(32px, 13dvh, 74px); }
+  h1 { font: 400 calc(var(--p) * 34)/.85 'Pizza Pixel 20'; }
+  .play { font: 400 calc(var(--ps) * 27)/1 'Pizza Pixel 15'; }
   .panel > p:not(.eyebrow) { margin: .6rem 0; }
   .controls { margin-bottom: .65rem; }
 }
+
+/* Shared arcade shading for sign-style text (class "shade"): three hard colour bands over a
+   one-pixel outline and a three-pixel extrusion. The back layer is a ::before copy of the text
+   that main.ts keeps in data-text. Every offset is a whole font pixel. */
+.shade {
+  --hi: #fffbd2; --mid: #ffd05c; --lo: #ff9a2e; --edge: #c22a46; --px: var(--ps);
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  /* The real text only provides layout and accessibility; two pseudo-element copies draw it. */
+  color: transparent !important;
+  text-shadow: none;
+}
+.shade::before, .shade::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  white-space: pre-line;
+  text-align: inherit;
+}
+.shade::before {
+  z-index: -1;
+  color: var(--edge);
+  -webkit-text-stroke: calc(var(--px) * 2) var(--edge);
+  text-shadow: var(--px) var(--px) #4e253d, calc(var(--px) * 2) calc(var(--px) * 2) #3a1c3a, calc(var(--px) * 3) calc(var(--px) * 3) #2a1530;
+}
+.shade::after {
+  color: transparent;
+  background: linear-gradient(var(--hi) 0 38%, var(--mid) 38% 70%, var(--lo) 70%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.shade.mint { --hi: #e6fff1; --mid: #83f0bd; --lo: #3fbf8a; --edge: #1d5a4c; }
+.shade.cream { --hi: #fffdf0; --mid: #fff1d2; --lo: #e8c8a0; --edge: #8a3a52; }
+.callout.shade, .route.shade { display: block; }
+h1.shade { margin-bottom: 24px; display: block; }
+h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
+#cabinet[data-phase='delivery'] .callout.shade { --px: var(--pb); }

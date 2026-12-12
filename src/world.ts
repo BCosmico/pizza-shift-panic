@@ -29,6 +29,10 @@ import { createTruckEffects } from './truck-effects.ts';
 import type { ScrapeWall } from './truck-effects.ts';
 import { loadVehicles } from './vehicles.ts';
 import { loadPedestrians } from './pedestrians.ts';
+import { createSprites, FX } from './effects.ts';
+import type { Sprites } from './effects.ts';
+import { mountSign } from './signs.ts';
+import type { SignKind } from './signs.ts';
 
 const WHEEL_RADIUS = 0.36;
 
@@ -58,7 +62,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   streetlight: StandardMaterial, headlight: StandardMaterial, neon: StandardMaterial[],
   vehicles: Awaited<ReturnType<typeof loadVehicles>>,
   mountPedestrian: Awaited<ReturnType<typeof loadPedestrians>>,
-  prop: Awaited<ReturnType<typeof loadProps>>): Generator<void, Stretch> {
+  prop: Awaited<ReturnType<typeof loadProps>>, sprites: Sprites): Generator<void, Stretch> {
   const { center, elevation, approach: feature, finish, hazards, pads, ramps, roadWidth } = course;
   const scenery = new Map<string, Mesh[]>();
 
@@ -408,27 +412,17 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     ' ': ['00', '00', '00', '00', '00'],
   };
 
-  function arch(s: number, color: string, width: number, label: string) {
+  function arch(s: number, color: string, width: number, kind: SignKind) {
     const x = center(s);
     const y = elevation(s);
-    for (const side of [-1, 1]) box('#3c263f', 0.48, 7.2, 0.6, x + side * width, y + 3.55, s);
-    box('#3c263f', width * 2 + 0.5, 1.6, 0.65, x, y + 6.8, s);
-    box(color, width * 2 - 0.65, 0.18, 0.12, x, y + 7.38, s - 0.4);
-    const letters = Array.from(label, (char) => glyphs[char]);
-    const pixel = 0.21;
-    let left = x - pixel * letters.reduce((sum, rows) => sum + rows[0].length + 1, 0) / 2;
-    for (const rows of letters) {
-      rows.forEach((row, i) => {
-        for (let j = 0; j < row.length; j++) {
-          if (row[j] === '1') box(color, pixel, pixel, 0.12, left + j * pixel, y + 7.07 - i * pixel, s - 0.4);
-        }
-      });
-      left += pixel * (rows[0].length + 1);
-    }
+    for (const side of [-1, 1]) box('#3c263f', 0.48, 8.2, 0.6, x + side * width, y + 4.05, s);
+    box('#3c263f', width * 2 + 0.5, 3.4, 0.65, x, y + 7.4, s);
+    box(color, width * 2 - 0.65, 0.2, 0.12, x, y + 5.78, s - 0.4);
+    mountSign(scene, root, kind, x, y + 7.4, s - 0.34, baySide);
   }
-  if (course.section === 0) arch(9, '#f76c6f', 7.75, 'PIZZA');
-  if (course.alley) arch(336, '#69e6af', 9.9, 'ALLEY >');
-  arch(DELIVERY_START, '#ffcb57', court ? roadWidth(DELIVERY_START) + 0.4 : 7.75, baySide > 0 ? 'DELIVERY >' : '< DELIVERY');
+  if (course.section === 0) arch(9, '#f76c6f', 7.75, 'pizza');
+  if (course.alley) arch(336, '#69e6af', 9.9, 'alley');
+  arch(DELIVERY_START, '#ffcb57', court ? roadWidth(DELIVERY_START) + 0.4 : 7.75, 'delivery');
   const shop = center(DELIVERY_START) + (roadWidth(DELIVERY_START) + 4) * baySide;
   const shopY = elevation(DELIVERY_START);
   const shopZ = DELIVERY_START + 3;
@@ -512,7 +506,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   });
 
   const truck = truckRamp && new TransformNode('oncoming truck', scene);
-  const truckEffects = course.truck && createTruckEffects(scene, root, course, course.truck.cars, scrapeWalls);
+  const truckEffects = course.truck && createTruckEffects(scene, root, course, course.truck.cars, scrapeWalls, sprites);
   if (truck) {
     truck.parent = root;
     truck.setEnabled(false);
@@ -637,7 +631,8 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const scene = new Scene(engine);
   scene.skipPointerMovePicking = true;
   const camera = new UniversalCamera('chase', Vector3.Zero(), scene);
-  const updateAtmosphere = createAtmosphere(scene, camera);
+  const updateAtmosphere = createAtmosphere(scene);
+  const sprites = createSprites(scene, camera, 600);
   const streetlight = lightMaterial(scene, 'streetlight pool', '#ffbc62');
   const headlight = lightMaterial(scene, 'headlight beam', '#fdf1bd');
   const neon = [lightMaterial(scene, 'pink spill', '#ff4582'), lightMaterial(scene, 'cyan spill', '#36eaff')];
@@ -737,9 +732,17 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   // The GLB rack has a level load surface at y = 0.925.
   pizzaPack.parent = rider;
   pizzaPack.position.set(0, 0.925, -0.91);
-  const trail = box('#ff9651', 0.38, 0.27, 1.15, 0, 0.59, -1.63, rider);
-  const sparks = Array.from({ length: 10 }, (_, index) =>
-    box(index % 2 ? '#ffcc61' : '#f48548', 0.07, 0.075, 0.16, 0, 0, 0, bike));
+  // Billboard effects: exhaust smoke, landing dust and splashes keep their world position once emitted.
+  const puffs: { x: number; y: number; z: number; age: number; kind: 'smoke' | 'dust'; vx: number }[] = [];
+  const splashes: { x: number; y: number; z: number; age: number }[] = [];
+  const fxPoint = Vector3.Zero();
+  const rainDrops = Array.from({ length: 90 }, (_, i) => ({
+    x: (i * 37 % 91) / 91, y: (i * 53 % 89) / 89, z: (i * 29 % 97) / 97, speed: 0.8 + (i * 17 % 13) / 26 }));
+  const flakes = Array.from({ length: 80 }, (_, i) => ({
+    x: (i * 41 % 83) / 83, y: (i * 59 % 79) / 79, z: (i * 23 % 89) / 89, speed: 0.6 + (i * 19 % 11) / 22, size: (i * 7 % 5) / 5 }));
+  const WEATHER_DEPTH = 46;
+  let puffClock = 0;
+  let wasAirborne = false;
 
   const target = Vector3.Zero();
   let wheelie = 0;
@@ -748,7 +751,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
-    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop) };
+    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites) };
   }
 
   function finish(work: Generator<void, Stretch>) {
@@ -770,6 +773,40 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
       TRACK_END,
     ));
     return prepare(course, origin);
+  }
+
+  // Weather particles are fixed in the world, so the rider drives through them.
+  const weatherZ = (seed: number, z: number) => z - 6 + (((seed * WEATHER_DEPTH - z + 6) % WEATHER_DEPTH) + WEATHER_DEPTH) % WEATHER_DEPTH;
+  function drawWeather(wet: number, frost: number, run: Run, x: number, y: number, z: number, step: number) {
+    const { elevation } = active.course;
+    const ground = (zz: number) => active.origin.y + elevation(zz - active.origin.z);
+    if (wet > 0.02) {
+      const fall = 24;
+      rainDrops.slice(0, Math.ceil(rainDrops.length * wet)).forEach((drop, i) => {
+        drop.y -= step * fall * drop.speed / 15;
+        const dx = x + (drop.x - 0.5) * 26, dz = weatherZ(drop.z, z);
+        if (drop.y <= 0) {
+          drop.y = 1; // normalized height; restart at the top
+          if (splashes.length < 36 && i % 2 === 0) splashes.push({ x: dx, y: ground(dz) + 0.05, z: dz, age: 0 });
+        }
+        sprites.add(FX.rain, dx, ground(dz) + drop.y * 13, dz, 0.55, 0.75 * wet, 0.1, 2.4);
+      });
+    }
+    for (let i = splashes.length - 1; i >= 0; i--) {
+      const splash = splashes[i];
+      splash.age += step;
+      if (splash.age > 0.33) { splashes.splice(i, 1); continue; }
+      sprites.add(FX.splash + Math.min(2, Math.floor(splash.age / 0.11)), splash.x, splash.y, splash.z, 0.9, 1 - splash.age * 2);
+    }
+    if (frost > 0.02) {
+      flakes.slice(0, Math.ceil(flakes.length * frost)).forEach((flake, i) => {
+        flake.y -= step * 2.6 * flake.speed / 15;
+        if (flake.y <= 0) flake.y = 1;
+        const dz = weatherZ(flake.z, z);
+        const dx = x + (flake.x - 0.5) * 26 + Math.sin(run.totalTime * (0.7 + flake.speed) + i) * 0.8;
+        sprites.add(FX.flake, dx, ground(dz) + 0.3 + flake.y * 13, dz, 0.25 + flake.size * 0.3, 0.95 * frost, 0);
+      });
+    }
   }
 
   function draw(run: Run, delta: number, distance = run.distance, offset = run.offset, surfaceHeight = riderHeight(run)) {
@@ -861,15 +898,69 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022);
     rider.rotation.x = (run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch;
-    trail.setEnabled(run.boost > 0);
-    trail.scaling.z = 1 + 0.33 * Math.sin(run.elapsed * 49);
-    sparks.forEach((spark, index) => {
-      const age = (run.totalTime * 6 + run.deliveryTime * 6 + index / sparks.length) % 1;
-      spark.setEnabled(Math.abs(run.skid) > 0.18 && run.speed > 2 && surfaceHeight < 0.15);
-      spark.position.set(-run.skid * age * 0.85, 0.1 + Math.sin(age * Math.PI) * 0.42, -0.7 - 2.45 * age);
-      spark.scaling.setAll(1.3 - age);
-    });
+    const step = Math.min(delta, 0.1);
+    const pose = rider.computeWorldMatrix(true);
+    const emit = (px: number, py: number, pz: number) => Vector3.TransformCoordinatesToRef(new Vector3(px, py, pz), pose, fxPoint);
+    // Boost: stacked flame sprites behind the rack, plus smoke that stays where it was left.
+    if (run.boost > 0 && !cutting) {
+      const frame = Math.floor(run.elapsed * 18);
+      for (let i = 0; i < 3; i++) {
+        const at = emit(0, 0.5 + i * 0.1, -1.45 - i * 0.62);
+        sprites.add(FX.flame + (frame + i * 2) % 6, at.x, at.y + 0.25, at.z, 1.7 - i * 0.3, 1 - i * 0.18, 0, 1.2);
+      }
+      if (!reducedMotion.matches) {
+        for (puffClock += step * 28; puffClock >= 1; puffClock--) {
+          const at = emit((Math.random() - 0.5) * 0.3, 0.55, -2.2);
+          puffs.push({ x: at.x, y: at.y, z: at.z, age: 0, kind: 'smoke', vx: 0 });
+        }
+      }
+    }
+    // Hard landing: dust rolls out to both sides.
+    const airborne = run.airHeight > 0.5;
+    if (wasAirborne && !airborne && run.airHeight <= 0 && !showingCrash && !reducedMotion.matches) {
+      for (let i = 0; i < 6; i++) {
+        puffs.push({ x: x + (i % 2 ? 0.5 : -0.5), y: y + height + 0.35, z: z - 0.4 + (i >> 1) * 0.5, age: -i * 0.02,
+          kind: 'dust', vx: (i % 2 ? 1 : -1) * (5 + (i >> 1) * 1.8) });
+      }
+    }
+    wasAirborne = airborne;
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const puff = puffs[i];
+      puff.age += step;
+      const life = puff.kind === 'smoke' ? 0.65 : 0.45;
+      if (puff.age > life) { puffs.splice(i, 1); continue; }
+      if (puff.age < 0) continue;
+      const t = puff.age / life;
+      if (puff.kind === 'smoke') {
+        sprites.add(FX.smoke + Math.min(5, Math.floor(t * 6)), puff.x, puff.y + t * 1.1, puff.z, 0.9 + t * 2.2, 0.85 * (1 - t));
+      } else {
+        sprites.add(FX.dust + Math.min(2, Math.floor(t * 3)), puff.x + puff.vx * puff.age * (1 - t * 0.5), puff.y + t * 0.4, puff.z, 1.6 + t * 2.6, 1 - t);
+      }
+    }
+    // Skid sparks fly out behind the rear wheel.
+    if (Math.abs(run.skid) > 0.18 && run.speed > 2 && surfaceHeight < 0.15) {
+      const yaw = bike.rotation.y;
+      for (let i = 0; i < 10; i++) {
+        const age = (run.totalTime * 6 + run.deliveryTime * 6 + i / 10) % 1;
+        const lx = -run.skid * age * 0.85, lz = -0.7 - 2.45 * age;
+        sprites.add(FX.spark + i % 2, x + lx * Math.cos(yaw) + lz * Math.sin(yaw),
+          bike.position.y + 0.1 + Math.sin(age * Math.PI) * 0.42,
+          z - lx * Math.sin(yaw) + lz * Math.cos(yaw), 0.9 * (1.3 - age), 1, age * 7);
+      }
+    }
+    // Wipeout: an impact flash with flying scraps.
+    if (showingCrash && crashAge < 0.8) {
+      if (crashAge < 0.35) sprites.add(FX.star + Math.min(2, Math.floor(crashAge * 9)), x, y + height + 1.1, z, 3 + crashAge * 11, 1 - crashAge * 2.4, crashAge * 2);
+      for (let i = 0; i < 8; i++) {
+        const angle = i * 2.4 + run.hits;
+        const speed = 5 + i % 3 * 2;
+        sprites.add([FX.glint, FX.scrap, FX.slice, FX.plank][i % 4], x + Math.cos(angle) * speed * crashAge,
+          y + height + 1 + (4 + i % 3) * crashAge - 12 * crashAge ** 2, z + Math.sin(angle) * speed * crashAge + 1,
+          i % 4 === 0 ? 0.9 : 1.2, 1 - Math.max(0, crashAge - 0.5) / 0.3, crashAge * (i % 2 ? 9 : -9));
+      }
+    }
     const { night, wet, frost } = updateAtmosphere(run, delta, reducedMotion.matches);
+    drawWeather(wet, frost, run, x, y, z, step);
     for (const { mat, base } of roofs) Color3.LerpToRef(base, snowColor, frost, mat.diffuseColor);
     Color3.LerpToRef(dryRoad, wetRoad, wet, road.diffuseColor);
     for (const glow of neon) glow.alpha = night * 0.19 + wet * 0.32;
@@ -911,6 +1002,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;
     camera.fov += ((run.boost > 0 ? boostFov : normalFov) - sweep * 0.19 - camera.fov) * blend;
+    sprites.draw();
     scene.render();
   }
 

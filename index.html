@@ -9,7 +9,7 @@
   <body>
     <main>
       <header class="masthead">
-        <div class="wordmark"><span aria-hidden="true">◈</span> Pizza Panic Shift <small id="version" class="version"></small></div>
+        <div class="wordmark"><span aria-hidden="true">◈</span> <span class="shade cream">Pizza Panic Shift</span> <small id="version" class="version"></small></div>
         <div class="game-actions">
           <button id="restart" class="quiet" type="button" hidden>Restart</button>
           <button id="sound" class="quiet" type="button" aria-pressed="false">Sound on</button>
@@ -22,19 +22,19 @@
         </div>
         <div id="hud" hidden>
           <div class="hud-top">
-            <div class="readout"><span>Time left</span><strong id="clock"></strong></div>
+            <div class="readout"><span class="shade cream">Time left</span><strong id="clock" class="shade"></strong></div>
             <div class="hud-messages">
-              <div id="callout" class="callout"></div>
-              <div id="route" class="route"></div>
+              <div id="callout" class="callout shade"></div>
+              <div id="route" class="route shade mint"></div>
             </div>
-            <div class="readout align-right"><span>Score</span><strong id="score">00000</strong></div>
+            <div class="readout align-right"><span class="shade cream">Score</span><strong id="score" class="shade">00000</strong></div>
           </div>
           <div class="hud-bottom">
-            <div class="readout"><strong id="speed">0</strong><span>KM/H</span></div>
+            <div class="readout"><strong id="speed" class="shade">0</strong><span class="shade cream">KM/H</span></div>
             <div class="gauges">
-              <label for="progress">Delivery <span id="remaining"></span></label>
+              <label for="progress"><span class="shade cream">Delivery</span> <span id="remaining" class="shade cream"></span></label>
               <progress id="progress" max="940" value="0"></progress>
-              <label for="boost">Boost <span id="boost-state"></span></label>
+              <label for="boost"><span class="shade cream">Boost</span> <span id="boost-state" class="shade cream"></span></label>
               <progress id="boost" max="100" value="35"></progress>
             </div>
           </div>
@@ -47,7 +47,7 @@
         <div id="overlay" class="overlay">
           <div class="panel">
             <p id="eyebrow" class="eyebrow">Market Mile</p>
-            <h1 id="headline">Pizza Panic<br />Shift</h1>
+            <h1 id="headline" class="shade cream">Pizza Panic<br />Shift</h1>
             <p id="summary">Hit the ramps, land for a boost, and blast through the night market. Line up with the gold delivery bay.</p>
             <dl id="results" class="results" hidden></dl>
             <div class="controls" role="group" aria-labelledby="control-heading">

@@ -1,7 +1,3 @@
-import '@fontsource/barlow-condensed/latin-800.css';
-import '@fontsource/barlow-condensed/latin-900-italic.css';
-import '@fontsource/ibm-plex-mono/latin-400.css';
-import '@fontsource/ibm-plex-mono/latin-600.css';
 import './style.css';
 import { version } from '../package.json';
 import { createAudio } from './audio.ts';
@@ -63,7 +59,20 @@ function setText(node: HTMLElement, value: string) {
   if (node.textContent !== value) node.textContent = value;
 }
 
+/** Keeps each shaded text's back layer (a ::before copy) in sync with its text. */
+function mirrorShadedText() {
+  const sync = (node: HTMLElement) => { if (node.dataset.text !== node.innerText) node.dataset.text = node.innerText; };
+  const observer = new MutationObserver((records) => {
+    for (const { target } of records) sync((target instanceof HTMLElement ? target : target.parentElement)?.closest<HTMLElement>('.shade') ?? document.body);
+  });
+  document.querySelectorAll<HTMLElement>('.shade').forEach((node) => {
+    sync(node);
+    observer.observe(node, { childList: true, characterData: true, subtree: true });
+  });
+}
+
 async function boot() {
+  mirrorShadedText();
   const canvas = element<HTMLCanvasElement>('road');
   const newSeed = () => Math.floor(Math.random() * 2 ** 32);
   let run = createRun('menu', newSeed());
