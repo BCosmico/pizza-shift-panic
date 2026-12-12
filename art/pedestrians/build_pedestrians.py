@@ -12,6 +12,8 @@ from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
 SIZE = 128
+BODY_WIDTH = 1.15
+BODY_DEPTH = 1.20
 DESIGNS = {
     "market-shopper": {
         "swatches": ("cc6c6d", "a24d5a", "e59187", "49334d", "644058",
@@ -118,6 +120,12 @@ def xyz(x, height, forward):
     return Vector((x, -forward, height))
 
 
+def fuller(rings):
+    """Broaden clothing and shoes in the ground plane without changing height."""
+    return [(x * BODY_WIDTH, height, z * BODY_DEPTH, width * BODY_WIDTH, depth * BODY_DEPTH)
+            for x, height, z, width, depth in rings]
+
+
 class MeshPart:
     def __init__(self, name, pivot, material, swatches):
         self.name = name
@@ -184,10 +192,10 @@ def build(name, design, output):
         return MeshPart(label, (x, y, z), material, swatches)
 
     body = part("Body", 0, 0)
-    body.loft([(0, hem, .006, shoulder * (.99 if shopper else .85), .129 if shopper else .113),
-               (0, 1.02 * tall, 0, shoulder * .84, .104),
-               (0, 1.405 * tall, .008, shoulder, .109),
-               (0, 1.489 * tall, .012, .073, .062)], 8,
+    coat = [(0, hem, .006, shoulder * (.99 if shopper else .85), .129 if shopper else .113),
+            (0, 1.02 * tall, 0, shoulder * .84, .104),
+            (0, 1.405 * tall, .008, shoulder, .109)]
+    body.loft(fuller(coat) + [(0, 1.489 * tall, .012, .073, .062)], 8,
               ["seam", "coat", "coat_light"], lambda i, j: panel(i, j, [98, 89, 61, 50]))
     body.loft([(0, 1.466 * tall, .019, .064, .059),
                (0, 1.573 * tall, .023, .056, .054)], 5, ["skin"], caps=(False, False))
@@ -205,23 +213,25 @@ def build(name, design, output):
                    (0, 1.779 * tall, -.013, .089, .085)], 6, ["hair", "hair_light"])
         body.loft([(0, 1.704 * tall, .011, .108, .099),
                    (0, height, -.012, .078, .077)], 8, ["hair"])
-        body.loft([(-.218, .805, .008, .053, .079),
-                   (-.218, 1.077, .012, .062, .087)], 4, ["accessory"])
-        body.loft([(-.215, 1.048, .014, .021, .021),
-                   (-.214, 1.117, .014, .03, .025)], 4, ["accent"], caps=(False, False))
+        bag_x = -.218 * BODY_WIDTH
+        body.loft([(bag_x, .805, .008, .053, .079),
+                   (bag_x, 1.077, .012, .062, .087)], 4, ["accessory"])
+        body.loft([(bag_x + .003, 1.048, .014, .021, .021),
+                   (bag_x + .004, 1.117, .014, .03, .025)], 4, ["accent"], caps=(False, False))
     elif commuter:
         body.loft([(0, 1.724 * tall, -.004, .095, .081),
                    (0, 1.778 * tall, -.010, .092, .081),
                    (0, height, -.010, .077, .073)], 7, ["hair", "hair_light"])
-        body.loft([(0, 1.02, -.164, .108, .06),
-                   (0, 1.09, -.156, .143, .075),
-                   (0, 1.43, -.156, .143, .075),
-                   (0, 1.48, -.154, .11, .049)], 4, ["accessory_dark", "accessory", "accessory_dark"])
+        pack_z = -.156 - .109 * (BODY_DEPTH - 1)
+        body.loft([(0, 1.02, pack_z - .008, .108, .06),
+                   (0, 1.09, pack_z, .143, .075),
+                   (0, 1.43, pack_z, .143, .075),
+                   (0, 1.48, pack_z + .002, .11, .049)], 4, ["accessory_dark", "accessory", "accessory_dark"])
         for side in (-1, 1):
             x = side * .11
-            body.loft([(x, 1.17, .087, .025, .02),
-                       (x, 1.41, .052, .029, .043),
-                       (x, 1.47, -.026, .035, .12)], 4, ["accessory", "accessory_dark"],
+            body.loft(fuller([(x, 1.17, .087, .025, .02),
+                              (x, 1.41, .052, .029, .043),
+                              (x, 1.47, -.026, .035, .12)]), 4, ["accessory", "accessory_dark"],
                       caps=(False, False))
     else:
         body.loft([(0, 1.58, -.05, .085, .06), (0, 1.72, -.05, .09, .065)],
@@ -233,23 +243,24 @@ def build(name, design, output):
 
     for side, label in ((-1, "L"), (1, "R")):
         x = side * (shoulder + .012)
-        arm = part("Arm." + label, x, 1.394 * tall, .013)
-        arm.loft([(x, .976 * tall, .045, .045, .052),
-                  (x, 1.19 * tall, -.008, .054, .063),
-                  (x, 1.369 * tall, .01, .068, .075),
-                  (x - side * .017, 1.446 * tall, .013, .048, .054)],
+        arm = part("Arm." + label, x * BODY_WIDTH, 1.394 * tall, .013 * BODY_DEPTH)
+        arm.loft(fuller([(x, .976 * tall, .045, .045, .052),
+                         (x, 1.19 * tall, -.008, .054, .063),
+                         (x, 1.369 * tall, .01, .068, .075),
+                         (x - side * .017, 1.446 * tall, .013, .048, .054)]),
                  5, ["coat", "coat", "accent" if commuter else "coat_light"], caps=(False, True))
-        arm.loft([(x, .889 * tall, .054, .033, .037),
-                  (x, .993 * tall, .045, .038, .041)], 4, ["skin"], caps=(True, False))
+        arm.loft([(x * BODY_WIDTH, .889 * tall, .054 * BODY_DEPTH, .033, .037),
+                  (x * BODY_WIDTH, .993 * tall, .045 * BODY_DEPTH, .038, .041)],
+                 4, ["skin"], caps=(True, False))
         triangles += arm.finish()
         x = side * hip
-        leg = part("Leg." + label, x, .908 * tall)
-        leg.loft([(x, .102, -.007, .057, .061),
-                  (x, .478 * tall, .012, .072, .076),
-                  (x - side * .025, 1.004 * tall, 0, .075, .084)], 5,
+        leg = part("Leg." + label, x * BODY_WIDTH, .908 * tall)
+        leg.loft(fuller([(x, .102, -.007, .057, .061),
+                         (x, .478 * tall, .012, .072, .076),
+                         (x - side * .025, 1.004 * tall, 0, .075, .084)]), 5,
                  ["pants_light", "pants"], caps=(False, False))
-        leg.loft([(x, 0, .036, .064, .118), (x, .035, .036, .066, .118),
-                  (x, .109, .022, .063, .095), (x, .143, -.009, .057, .06)],
+        leg.loft(fuller([(x, 0, .036, .064, .118), (x, .035, .036, .066, .118),
+                         (x, .109, .022, .063, .095), (x, .143, -.009, .057, .06)]),
                  5, ["sole", "shoe", "shoe"])
         triangles += leg.finish()
 

@@ -2,7 +2,7 @@
 
 The [approved ComfyUI concepts](../pedestrian-concepts/README.md) establish the three silhouettes and palettes. The Blender builder follows the [courier workflow](../courier/README.md) with rigid faceted parts and one packed, nearest-filtered 128 × 128 color atlas per figure. Eyes, brows, cheeks and lips are painted into the atlas. A small nose mesh gives each head depth in profile.
 
-The three Blender files have ground-level origins and export facing positive Z. The arms and legs use shoulder and hip pivots for the game’s crosswalk walk cycle. The figures stand about 1.8 to 1.9 units tall, with the bag and backpack kept near the body.
+The three Blender files have ground-level origins and export facing positive Z. The arms and legs use shoulder and hip pivots for the game’s crosswalk walk cycle. The figures stand about 1.8 to 1.9 units tall. The clothing and shoes are broadened for the chase-camera silhouette, with the bag and backpack kept near the body.
 
 ## Regenerate the models and approval images
 
