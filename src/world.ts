@@ -631,7 +631,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const scene = new Scene(engine);
   scene.skipPointerMovePicking = true;
   const camera = new UniversalCamera('chase', Vector3.Zero(), scene);
-  const updateAtmosphere = createAtmosphere(scene);
+  const updateAtmosphere = createAtmosphere(scene, camera);
   const sprites = createSprites(scene, camera, 600);
   const streetlight = lightMaterial(scene, 'streetlight pool', '#ffbc62');
   const headlight = lightMaterial(scene, 'headlight beam', '#fdf1bd');
@@ -732,12 +732,11 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   // The GLB rack has a level load surface at y = 0.925.
   pizzaPack.parent = rider;
   pizzaPack.position.set(0, 0.925, -0.91);
-  // Billboard effects: exhaust smoke, landing dust and splashes keep their world position once emitted.
+  // Billboard effects: exhaust smoke, landing dust and rain splashes keep their world position once emitted.
   const puffs: { x: number; y: number; z: number; age: number; kind: 'smoke' | 'dust'; vx: number }[] = [];
   const splashes: { x: number; y: number; z: number; age: number }[] = [];
+  let splashClock = 0;
   const fxPoint = Vector3.Zero();
-  const rainDrops = Array.from({ length: 90 }, (_, i) => ({
-    x: (i * 37 % 91) / 91, y: (i * 53 % 89) / 89, z: (i * 29 % 97) / 97, speed: 0.8 + (i * 17 % 13) / 26 }));
   const flakes = Array.from({ length: 80 }, (_, i) => ({
     x: (i * 41 % 83) / 83, y: (i * 59 % 79) / 79, z: (i * 23 % 89) / 89, speed: 0.6 + (i * 19 % 11) / 22, size: (i * 7 % 5) / 5 }));
   const WEATHER_DEPTH = 46;
@@ -780,23 +779,19 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function drawWeather(wet: number, frost: number, run: Run, x: number, y: number, z: number, step: number) {
     const { elevation } = active.course;
     const ground = (zz: number) => active.origin.y + elevation(zz - active.origin.z);
+    // Splash rings where drops reach the road, scattered ahead of the rider and faded with the rain.
     if (wet > 0.02) {
-      const fall = 24;
-      rainDrops.slice(0, Math.ceil(rainDrops.length * wet)).forEach((drop, i) => {
-        drop.y -= step * fall * drop.speed / 15;
-        const dx = x + (drop.x - 0.5) * 26, dz = weatherZ(drop.z, z);
-        if (drop.y <= 0) {
-          drop.y = 1; // normalized height; restart at the top
-          if (splashes.length < 36 && i % 2 === 0) splashes.push({ x: dx, y: ground(dz) + 0.05, z: dz, age: 0 });
-        }
-        sprites.add(FX.rain, dx, ground(dz) + drop.y * 13, dz, 0.55, 0.75 * wet, 0.1, 2.4);
-      });
+      for (splashClock += step * 26 * wet; splashClock >= 1; splashClock--) {
+        if (splashes.length >= 40) break;
+        const sz = z + 3 + Math.random() * 30;
+        splashes.push({ x: x + (Math.random() - 0.5) * 15, y: ground(sz) + 0.06, z: sz, age: 0 });
+      }
     }
     for (let i = splashes.length - 1; i >= 0; i--) {
       const splash = splashes[i];
       splash.age += step;
       if (splash.age > 0.33) { splashes.splice(i, 1); continue; }
-      sprites.add(FX.splash + Math.min(2, Math.floor(splash.age / 0.11)), splash.x, splash.y, splash.z, 0.9, 1 - splash.age * 2);
+      sprites.add(FX.splash + Math.min(2, Math.floor(splash.age / 0.11)), splash.x, splash.y, splash.z, 0.9, 0.85 * (1 - splash.age * 2) * Math.min(1, wet * 2));
     }
     if (frost > 0.02) {
       flakes.slice(0, Math.ceil(flakes.length * frost)).forEach((flake, i) => {

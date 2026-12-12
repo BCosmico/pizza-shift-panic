@@ -1,7 +1,11 @@
 import { createSky } from './city.ts';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
+import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import { DELIVERY_CUT } from './game.ts';
 import type { Run } from './game.ts';
@@ -29,11 +33,75 @@ const conditions = [
   palette('#aebdcb', '#e4efff', '#909caf', 1.05, 112, 0.24, 'snow'),
 ];
 
-export function createAtmosphere(scene: Scene) {
+function rainfall(scene: Scene, camera: Camera) {
+  const material = new StandardMaterial('rain', scene);
+  material.disableLighting = true;
+  material.backFaceCulling = false;
+  material.emissiveColor = Color3.FromHexString('#b7d9f4');
+  const mesh = new Mesh('rain', scene);
+  mesh.parent = camera;
+  mesh.setEnabled(false);
+  mesh.isPickable = false;
+  mesh.applyFog = false;
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.material = material;
+  const particles = Array.from({ length: 150 }, (_, i) => ({
+    depth: (i * 43 % 197) / 197,
+    x: (i * 73 % 197) / 197,
+    height: (i * 97 % 197) / 197,
+    size: (i * 29 % 197) / 197,
+    fallSpeed: (i * 67 % 197) / 197,
+  }));
+  const verticesPerParticle = 4;
+  const vertexCount = particles.length * verticesPerParticle;
+  const positions = new Float32Array(vertexCount * 3);
+  mesh.setVerticesData(VertexBuffer.PositionKind, positions, true);
+  mesh.setIndices(particles.flatMap((_, i) => {
+    const vertex = i * verticesPerParticle;
+    return [vertex, vertex + 1, vertex + 2, vertex, vertex + 2, vertex + 3];
+  }));
+  const near = 3.5;
+  const depthRange = 24;
+  const wrap = (value: number) => value - Math.floor(value);
+  return (amount: number, time: number, travel: number, speed: number) => {
+    mesh.setEnabled(amount > 0);
+    if (amount <= 0) return;
+    material.alpha = amount * 0.42;
+    particles.forEach((particle, i) => {
+      // Move the volume toward the camera while keeping each particle's size in world units.
+      const depth = wrap(particle.depth - travel / depthRange) * depthRange;
+      const z = near + depth;
+      const fallSpeed = 9 + 5 * particle.fallSpeed;
+      const height = wrap(particle.height - time * fallSpeed / 18) * 18;
+      const y = height - 9;
+      const wind = time * 1.6;
+      const widthPhase = wrap(particle.x + wind / 32) * 32;
+      const x = widthPhase - 16;
+      // Shrink at the volume edges so particles recycle without popping into view.
+      const edge = clamp(Math.min(depth, depthRange - depth, height, 18 - height) / 2, 0, 1);
+      const offset = i * verticesPerParticle * 3;
+      const width = (0.011 + 0.015 * particle.size) * edge;
+      const exposure = (0.025 + 0.018 * particle.size) * edge;
+      const tailX = x - 1.6 * exposure;
+      const tailY = y + fallSpeed * exposure;
+      const tailZ = z + speed * exposure;
+      positions.set([
+        x - width, y, z, x + width, y, z,
+        tailX + width, tailY, tailZ, tailX - width, tailY, tailZ,
+      ], offset);
+    });
+    mesh.updateVerticesData(VertexBuffer.PositionKind, positions);
+  };
+}
+
+export function createAtmosphere(scene: Scene, camera: Camera) {
   scene.fogMode = Scene.FOGMODE_LINEAR;
   scene.fogStart = 47;
   const light = new HemisphericLight('sky light', new Vector3(-0.3, 0.9, -0.5), scene);
   const sky = createSky(scene, conditions.length);
+  const rain = rainfall(scene, camera);
+  let time = 0;
+  let travel = 0;
   let activeRun: Run | undefined;
   let section = 0;
   let from = conditions[0];
@@ -57,6 +125,8 @@ export function createAtmosphere(scene: Scene) {
       from = conditions[Math.floor((run.course.seed >>> 0) * conditions.length / 2 ** 32)];
       remaining = conditions.filter((condition) => condition !== from);
       to = drawCondition();
+      time = 0;
+      travel = 0;
     }
     while (section < run.section) {
       section++;
@@ -75,10 +145,14 @@ export function createAtmosphere(scene: Scene) {
     light.intensity = from.intensity + (to.intensity - from.intensity) * mix;
     scene.fogEnd = from.visibility + (to.visibility - from.visibility) * mix;
 
+    time += delta;
+    const speed = run.phase === 'run' || run.phase === 'delivery' ? run.speed : 0;
+    travel += speed * delta;
     const outgoing = reducedMotion ? 0 : 1 - mix;
     const incoming = reducedMotion ? 0 : mix;
     const wet = (from.weather === 'rain' ? outgoing : 0) + (to.weather === 'rain' ? incoming : 0);
     const frost = (from.weather === 'snow' ? outgoing : 0) + (to.weather === 'snow' ? incoming : 0);
+    rain(wet, time, travel, speed);
     return { night: from.illumination * (1 - mix) + to.illumination * mix, wet, frost };
   };
 }
