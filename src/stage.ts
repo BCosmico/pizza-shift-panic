@@ -155,13 +155,16 @@ function makeRandom(seed: number) {
 
 export const TRUCK_LEAD = 75;
 export const TRUCK_HALF_LENGTH = 6;
-export const TRUCK_HEIGHT = 4;
+// Longitudinal profile of the oncoming GLB, measured from its road-level origin.
+export const TRUCK_CARGO_FRONT = -2;
+export const TRUCK_CAB_HEIGHT = 6.2;
+export const TRUCK_HEIGHT = 9.4;
 
 function makeTruckEvent(section: number, seed: number) {
   const random = makeRandom(seed ^ Math.imul(section + 1, 0x9e3779b1));
   const ramp: Ramp = {
     lip: 119 + random() * 10, offset: (random() * 2 - 1) * 5.7,
-    halfWidth: 1.3, length: 5.5, rise: 1, kick: 16.5, truckJump: true,
+    halfWidth: 1.3, length: 8, rise: 2.45, kick: 34, truckJump: true,
   };
   const cars: Hazard[] = ['#52d3b9', '#ef72a1', '#ffbc57'].map((paint, index) => ({
     kind: 'taxi', distance: ramp.lip + 31 + index * 8.5, offset: index % 2 === 0 ? -3.2 : 3.2,
@@ -172,6 +175,10 @@ function makeTruckEvent(section: number, seed: number) {
 
 export function truckDistance(ramp: Ramp, riderDistance: number) {
   return ramp.lip + 37 - (riderDistance - ramp.lip) * 0.7;
+}
+
+export function truckPitch(elevation: (distance: number) => number, distance: number) {
+  return -Math.atan((elevation(distance + 1) - elevation(distance - 1)) / 2);
 }
 
 function truckHazards(hazards: Hazard[], event: ReturnType<typeof makeTruckEvent> | undefined) {

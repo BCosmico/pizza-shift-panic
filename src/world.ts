@@ -17,13 +17,14 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
 import { createLightPatch, createScooterBeam, findLightHit, lightMaterial, scooterLampPitch, scooterLampReach } from './night-lights.ts';
 import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
-  rampSurface, rooftopHeight, TRACK_END, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, truckDistance, underpassDeck } from './stage.ts';
+  rampSurface, rooftopHeight, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
 import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
-import { createTruckEffects, SCRAPER_REACH } from './truck-effects.ts';
+import { createTruckEffects } from './truck-effects.ts';
 import type { ScrapeWall } from './truck-effects.ts';
+import { loadVehicles } from './vehicles.ts';
 
 const WHEEL_RADIUS = 0.36;
 
@@ -50,7 +51,8 @@ function boxMesh(scene: Scene, material: StandardMaterial, width: number, height
 
 function* buildStretch(scene: Scene, material: (color: string) => StandardMaterial,
   course: Course, origin: Vector3, root: TransformNode,
-  streetlight: StandardMaterial, headlight: StandardMaterial): Generator<void, Stretch> {
+  streetlight: StandardMaterial, headlight: StandardMaterial,
+  vehicles: Awaited<ReturnType<typeof loadVehicles>>): Generator<void, Stretch> {
   const { center, elevation, approach: feature, finish, hazards, pads, ramps, roadWidth } = course;
   const scenery = new Map<string, Mesh[]>();
 
@@ -405,7 +407,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
 
   const walkingLimbs = new Map<number, TransformNode[]>();
   const crateNodes = new Map<number, TransformNode[]>();
-  const beams = new Map<number, ReturnType<typeof createLightPatch>[]>();
+  const beams = new Map<number, { lateral: number; front: number; patches: ReturnType<typeof createLightPatch>[] }>();
   const roadworkLights: Mesh[] = [];
   const hazardNodes = hazards.map((hazard, index) => {
     const node = new TransformNode(hazard.kind, scene);
@@ -498,21 +500,9 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         }
       }
     } else {
-      const color = hazard.paint ?? (hazard.kind === 'van' ? '#e5c4a0' : hazard.kind === 'cart' ? '#4ac6a0' : '#ffba50');
-      const hasHeadlights = hazard.kind === 'taxi' || hazard.kind === 'van';
-      box(color, hazard.width * 1.9, 0.85, hazard.length * 1.9, 0, 0.85, 0, node);
-      box(hazard.kind === 'van' ? color : '#3b415e', hazard.width * 1.66, hazard.kind === 'van' ? 1.48 : 0.64,
-        hazard.length * 1.18, 0, hazard.kind === 'van' ? 1.73 : 1.58, 0.27, node);
-      for (const side of [-1, 1]) {
-        box('#1b1a2c', 0.45, 0.63, 0.73, side * hazard.width * 0.85, 0.37, -hazard.length * 0.55, node);
-        box('#1b1a2c', 0.45, 0.63, 0.73, side * hazard.width * 0.85, 0.37, hazard.length * 0.55, node);
-        box('#f96769', 0.25, 0.25, 0.13, side * hazard.width * 0.75, 0.88, -hazard.length * 0.97, node);
-        if (hasHeadlights) {
-          box('#fff3bf', 0.39, 0.22, 0.15, side * hazard.width * 0.63, 0.92, hazard.length * 0.97, node);
-        }
-      }
-      if (hasHeadlights) {
-        beams.set(index, [-1, 1].map(() => createLightPatch(root, headlight, 'vehicle', roadHeight)));
+      const lamps = vehicles.mountHazard(hazard, node);
+      if (lamps) {
+        beams.set(index, { ...lamps, patches: [-1, 1].map(() => createLightPatch(root, headlight, 'vehicle', roadHeight)) });
       }
     }
     return node;
@@ -523,32 +513,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
   if (truck) {
     truck.parent = root;
     truck.setEnabled(false);
-    const front = -TRUCK_HALF_LENGTH;
-    const width = 19.2;
-    box('#292939', width - 0.5, 0.65, 11.6, 0, 0.9, 0, truck);
-    box('#9e293b', width, TRUCK_HEIGHT - 1.15, 8, 0, (TRUCK_HEIGHT + 1.15) / 2, 1.85, truck);
-    box('#df5041', 10.1, TRUCK_HEIGHT - 1.15, 3.65, 0, (TRUCK_HEIGHT + 1.15) / 2, -3.93, truck);
-    box('#1c3246', 8.6, 1.05, 0.15, 0, 3.05, -5.8, truck);
-    box('#2f2532', 4.9, 0.88, 0.15, 0, 1.92, -5.8, truck);
-    box('#57414b', width, 0.95, 0.36, 0, 1.01, front + 0.18, truck);
-    for (const side of [-1, 1]) {
-      const extension = SCRAPER_REACH - width / 2;
-      box('#795661', extension + 0.3, 0.48, 0.52, side * (width + extension) / 2, 1.23, front + 0.24, truck);
-      box('#a17966', 0.38, 0.72, 0.68, side * (SCRAPER_REACH - 0.19), 1.23, front + 0.24, truck);
-      for (const axle of [-3.6, 2.45, 4.7]) {
-        const tire = CreateCylinder('truck tire', { diameter: 1.85, height: 1.05, tessellation: 10 }, scene);
-        tire.parent = truck;
-        tire.material = material('#1b1a2c');
-        tire.position.set(side * 8.35, 0.92, axle);
-        tire.rotation.z = Math.PI / 2;
-      }
-      box('#fff3bf', 1.3, 0.5, 0.18, side * 4.1, 1.78, -5.85, truck);
-      box('#ff8c43', 0.76, 0.23, 0.52, side * 3.65, TRUCK_HEIGHT, -3.8, truck);
-      for (let mark = 0; mark < 5; mark++) {
-        const stripe = box('#ffc555', 0.35, 0.93, 0.09, side * (1.3 + mark * 1.6), 1.02, front - 0.035, truck);
-        stripe.rotation.z = side * 0.64;
-      }
-    }
+    vehicles.mountTruck(truck);
   }
 
   for (const batch of scenery.values()) {
@@ -587,7 +552,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         truckEffects?.scrape(visible ? z : undefined, run.totalTime, run.speed * 0.7, reducedMotion);
         if (visible) {
           truck.position.set(center(z), elevation(z), z);
-          truck.rotation.x = -Math.atan((elevation(z + 1) - elevation(z - 1)) / 2);
+          truck.rotation.x = truckPitch(elevation, z);
         }
       }
       hazardNodes.forEach((node, index) => {
@@ -598,7 +563,7 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         truckEffects?.impact(hazard, impact?.backwards ? age : Infinity, reducedMotion);
         const vehicleBeams = beams.get(index);
         const showBeams = night > 0 && !impact && Math.abs(hazard.distance - distance) < 115;
-        vehicleBeams?.forEach(({ mesh }) => mesh.setEnabled(showBeams));
+        vehicleBeams?.patches.forEach(({ mesh }) => mesh.setEnabled(showBeams));
         if (impact) {
           if (impact.backwards) {
             const travel = (impact.speed + 9) * Math.min(age, 0.75) + 3 * Math.min(1, Math.max(0, age - 0.75));
@@ -627,10 +592,10 @@ function* buildStretch(scene: Scene, material: (color: string) => StandardMateri
         node.setEnabled(true);
         node.position.set(center(hazard.distance) + hazardOffset(hazard, run.hazardAges[index]),
           elevation(hazard.distance), hazard.distance);
-        if (showBeams) {
-          vehicleBeams?.forEach((beam, side) => {
-            const lateral = (side === 0 ? -1 : 1) * hazard.width * 0.63;
-            const front = hazard.length * 0.97;
+        if (showBeams && vehicleBeams) {
+          vehicleBeams.patches.forEach((beam, side) => {
+            const lateral = (side === 0 ? -1 : 1) * vehicleBeams.lateral;
+            const { front } = vehicleBeams;
             beam.place(node.position.x + Math.cos(yaw) * lateral + Math.sin(yaw) * front,
               node.position.z - Math.sin(yaw) * lateral + Math.cos(yaw) * front, yaw);
           });
@@ -716,10 +681,11 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   shadow.scaling.z = 1.55;
   const rider = new TransformNode('rider rig', scene);
   rider.parent = bike;
-  const [courier, scooter] = (await Promise.all([
-    ImportMeshAsync(courierUrl, scene, { pluginExtension: '.glb' }),
-    ImportMeshAsync(scooterUrl, scene, { pluginExtension: '.glb' }),
-  ])).map(({ meshes }) => meshes[0]);
+  const [courier, scooter, vehicles] = await Promise.all([
+    ImportMeshAsync(courierUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
+    ImportMeshAsync(scooterUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
+    loadVehicles(scene),
+  ]);
   for (const model of [courier, scooter]) {
     model.parent = rider;
     for (const mesh of model.getChildMeshes()) mesh.isPickable = false;
@@ -759,7 +725,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
-    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight) };
+    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, vehicles) };
   }
 
   function finish(work: Generator<void, Stretch>) {

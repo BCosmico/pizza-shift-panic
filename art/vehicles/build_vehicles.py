@@ -1,0 +1,446 @@
+"""Build and export the selected traffic models with Blender's bundled Python."""
+
+from math import cos, sin, tau
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+HERE = Path(__file__).resolve().parent
+ASSETS = HERE.parents[1] / "src" / "assets"
+SIZE = 64
+COMMON = {
+    "rubber": "211e28", "tread": "34323c", "rim": "a9a7a3", "hub": "666571",
+    "trim": "393747", "shade": "282634", "steel": "777784", "bright": "a7a4aa",
+    "glass": "303747", "reflection": "465365", "lamp": "fff0ba", "red": "f74f44",
+    "red_dark": "a62c39", "amber": "ffae38", "plate": "cccad0", "cream": "fff0ca",
+    "gold": "ffca48", "blue": "3d526e", "blue_dark": "313b55", "seat": "535052",
+    "paint": "ffc548", "light": "ffdb6a", "dark": "c1812c", "roof": "f7d15c",
+    "cargo": "932e3a", "cargo_light": "b74a49", "cargo_dark": "702839", "bronze": "a17143",
+}
+
+
+def xyz(point):
+    x, y, z = point
+    return Vector((x, -z, y))
+
+
+def atlas(name, colors):
+    """Reserve the bottom half for paint chips and the top for repeating details."""
+    pixels = [colors["trim"]] * (SIZE * SIZE)
+    uv = {}
+
+    def rectangle(x0, y0, x1, y1, color):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                pixels[y * SIZE + x] = colors[color]
+
+    for i, color in enumerate(colors):
+        x, y = 8 * (i % 8), 8 * (i // 8)
+        rectangle(x, y, x + 8, y + 8, color)
+        uv[color] = ((x + 4) / SIZE, (y + 4) / SIZE)
+
+    panels = {"checkers": (0, 32, 32, 40), "taxi_sign": (0, 40, 20, 44),
+              "stripes": (0, 44, 32, 60),
+              "vents": (36, 32, 62, 45), "door_ribs": (36, 47, 62, 62)}
+    for panel, (x0, y0, x1, y1) in panels.items():
+        uv[panel] = [((x + dx) / SIZE, (y + dy) / SIZE)
+                     for x, y, dx, dy in [(x0, y0, .5, .5), (x1, y0, -.5, .5),
+                                           (x1, y1, -.5, -.5), (x0, y1, .5, -.5)]]
+    for x in range(0, 32, 4):
+        for y in (32, 36):
+            rectangle(x, y, x + 4, y + 4, "shade" if (x + y) % 8 else "gold")
+    rectangle(0, 40, 20, 44, "cream")
+    for i, glyph in enumerate(("111010010010", "010101111101", "101010010101", "111010010111")):
+        for j, pixel in enumerate(glyph):
+            if pixel == "1":
+                x, y = 2 + i * 4 + j % 3, 43 - j // 3
+                rectangle(x, y, x + 1, y + 1, "shade")
+    for y in range(44, 60):
+        for x in range(32):
+            rectangle(x, y, x + 1, y + 1, "gold" if (x - y) % 12 < 6 else "shade")
+    rectangle(36, 32, 62, 45, "shade")
+    for y in (34, 37, 40, 43):
+        rectangle(37, y, 61, y + 1, "steel")
+    rectangle(36, 47, 62, 62, "paint")
+    for y in (50, 54, 58):
+        rectangle(37, y, 61, y + 1, "dark")
+        rectangle(37, y + 1, 61, y + 2, "light")
+
+    image = bpy.data.images.new(name + " paint", width=SIZE, height=SIZE, alpha=False)
+    rgba = {color: [int(color[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1]
+            for color in colors.values()}
+    image.pixels.foreach_set([channel for pixel in pixels for channel in rgba[pixel]])
+    image.pack()
+    material = bpy.data.materials.new(name + " atlas")
+    material.use_nodes = True
+    nodes = material.node_tree.nodes
+    shader = nodes.get("Principled BSDF")
+    shader.inputs["Roughness"].default_value = .86
+    texture = nodes.new("ShaderNodeTexImage")
+    texture.image = image
+    texture.interpolation = "Closest"
+    material.node_tree.links.new(texture.outputs["Color"], shader.inputs["Base Color"])
+    return material, uv
+
+
+class MeshBuilder:
+    def __init__(self, material, uv):
+        self.material = material
+        self.uv = uv
+        self.points = []
+        self.faces = []
+        self.finishes = []
+
+    def add(self, points, faces, finishes):
+        start = len(self.points)
+        self.points.extend(points)
+        self.faces.extend([tuple(start + i for i in face) for face in faces])
+        self.finishes.extend(finishes)
+
+    def panel(self, corners, finish):
+        self.add(corners, [(0, 1, 2, 3)], [finish])
+
+    def loft(self, rings, sides, cap, finishes):
+        sections = len(rings) - 1
+        faces = [tuple(reversed(range(sides)))]
+        colors = [cap]
+        for section in range(sections):
+            for side in range(sides):
+                a = section * sides + side
+                b = section * sides + (side + 1) % sides
+                faces.append((a, b, b + sides, a + sides))
+                colors.append(finishes[side])
+        faces.append(tuple(range(sections * sides, len(rings) * sides)))
+        self.add([p for ring in rings for p in ring], faces, colors + [cap])
+
+    def box(self, x, y, z, width, height, depth, finish):
+        w, h, d = width / 2, height / 2, depth / 2
+        rings = [[(x + a*w, y + b*h, z + c*d) for a, b in
+                  [(-1, -1), (1, -1), (1, 1), (-1, 1)]] for c in (-1, 1)]
+        self.loft(rings, 4, finish, [finish] * 4)
+
+    def body(self, sections, cap="paint", finish=None, band=None):
+        rings = []
+        for z, half, bottom, top, bevel in sections:
+            ring = [(-half + bevel, bottom, z), (half - bevel, bottom, z),
+                    (half, bottom + bevel, z), (half, top - bevel, z),
+                    (half - bevel, top, z), (-half + bevel, top, z),
+                    (-half, top - bevel, z), (-half, bottom + bevel, z)]
+            if band:
+                edge = max(bottom + bevel + .003, min(band, top - bevel - .003))
+                ring.insert(3, (half, edge, z))
+                ring.insert(8, (-half, edge, z))
+            rings.append(ring)
+        colors = ["shade", "dark", "paint", "light", "light", "light", "paint", "dark"]
+        if band:
+            colors = ["shade", "blue_dark", "blue", "paint", "light", "light",
+                      "light", "paint", "blue", "blue_dark"]
+        self.loft(rings, len(colors), cap, [finish] * len(colors) if finish else colors)
+
+    def finish(self, name, origin=(0, 0, 0), direction=1):
+        pivot = xyz((direction * origin[0], origin[1], direction * origin[2]))
+        data = bpy.data.meshes.new(name)
+        data.from_pydata([xyz((direction*x, y, direction*z)) - pivot
+                         for x, y, z in self.points], [], self.faces)
+        data.materials.append(self.material)
+        uv = data.uv_layers.new()
+        for polygon, finish in zip(data.polygons, self.finishes, strict=True):
+            coords = self.uv[finish]
+            if isinstance(coords, tuple):
+                coords = [coords] * len(polygon.vertices)
+            for loop, coordinate in zip(polygon.loop_indices, coords, strict=True):
+                uv.data[loop].uv = coordinate
+        mesh = bmesh.new()
+        mesh.from_mesh(data)
+        bmesh.ops.recalc_face_normals(mesh, faces=list(mesh.faces))
+        mesh.to_mesh(data)
+        mesh.free()
+        data.calc_loop_triangles()
+        obj = bpy.data.objects.new(name, data)
+        bpy.context.collection.objects.link(obj)
+        obj.location = pivot
+        return obj
+
+
+def interpolate(sections, z):
+    for left, right in zip(sections, sections[1:]):
+        if z <= right[0]:
+            t = (z - left[0]) / (right[0] - left[0])
+            return tuple(a + t * (b - a) for a, b in zip(left[1:], right[1:]))
+    return sections[-1][1:]
+
+
+def fenders(body, sections, axles, radius, sill, band=None):
+    """Cut the wheel openings into the lower shell with four-sided arch profiles."""
+    arch = radius + .075
+    stations = {z for z, *_ in sections}
+    for axle in axles:
+        stations.update(round(axle + arch * sin(tau * i / 8), 5) for i in range(-2, 3))
+    rings = []
+    for z in sorted(stations):
+        half, top = interpolate(sections, z)
+        dx = min(abs(z - axle) for axle in axles)
+        opening = radius + max(0, arch**2 - dx**2)**.5 if dx < arch + .00001 else sill
+        bottom = max(sill, opening - .055)
+        rings.append((z, half, bottom, top, min(.10, (top - bottom) * .38)))
+    body.body(rings, band=band)
+    body.box(0, .40, 0, sections[1][1] * 1.14, .26, (sections[-1][0] - sections[0][0]) * .84, "shade")
+
+
+def wheel(material, uv, name, x, z, radius, width, hub, direction):
+    wheel = MeshBuilder(material, uv)
+    sign = 1 if x > 0 else -1
+    sections = [(-.5, .81), (-.33, 1), (.31, 1), (.5, .81), (.53, .46)]
+    rings = [[(x + sign * width * step, radius + radius * scale * cos(tau * i / 8),
+               z + radius * scale * sin(tau * i / 8)) for i in range(8)] for step, scale in sections]
+    faces = [tuple(reversed(range(8)))]
+    colors = ["rubber"]
+    for j, color in enumerate(("rubber", "tread", "rubber", hub)):
+        for i in range(8):
+            a, b = 8*j + i, 8*j + (i + 1) % 8
+            faces.append((a, b, b + 8, a + 8))
+            colors.append("rubber" if j == 1 and i % 2 else color)
+    faces.append(tuple(range(32, 40)))
+    wheel.add([p for ring in rings for p in ring], faces, colors + ["hub"])
+    return wheel.finish(name, (x, radius, z), direction)
+
+
+def mix(a, b, t):
+    return tuple(left + (right - left) * t for left, right in zip(a, b))
+
+
+def face_detail(body, face, finish, u0, v0, u1, v1, offset):
+    points = []
+    for u, v in [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]:
+        p = mix(mix(face[0], face[1], u), mix(face[3], face[2], u), v)
+        points.append(tuple(a + b for a, b in zip(p, offset)))
+    body.panel(points, finish)
+
+
+def cabin(body, base, roof, rear_glass=True, side_split=.52):
+    """A sloped roof with separate glass, pillars and colored window reflections."""
+    def ring(section):
+        half, y, rear, front = section
+        return [(-half, y, rear), (half, y, rear), (half, y, front), (-half, y, front)]
+
+    bottom, top = ring(base), ring(roof)
+    body.loft([bottom, top], 4, "roof", ["paint", "paint", "paint", "paint"])
+    for edge, offset in enumerate(((0, 0, -.009), (.009, 0, 0),
+                                   (0, 0, .009), (-.009, 0, 0))):
+        after = (edge + 1) % 4
+        face = (bottom[edge], bottom[after], top[after], top[edge])
+        if edge == 0 and not rear_glass:
+            continue
+        splits = [(0.08, .92)]
+        if edge % 2 and side_split:
+            split = side_split if edge == 1 else 1 - side_split
+            splits = [(.07, split - .022), (split + .022, .93)]
+        for lo, hi in splits:
+            face_detail(body, face, "glass", lo, .10, hi, .89, offset)
+            face_detail(body, face, "reflection", lo + .015, .70, hi - .012, .86,
+                        tuple(value * 1.25 for value in offset))
+
+
+def car_details(body, half, front, rear, y):
+    for sign in (-1, 1):
+        body.box(sign * half * .72, y, front, half * .36, .20, .045, "lamp")
+        body.box(sign * half * .70, y, rear, half * .42, .24, .045, "red")
+        body.box(sign * half * .91, y, rear - .003, .13, .24, .048, "red_dark")
+    body.box(0, y - .045, rear - .022, .37, .13, .025, "plate")
+    body.panel([(-half*.42,y-.13,front+.028),(half*.42,y-.13,front+.028),
+                (half*.42,y+.08,front+.028),(-half*.42,y+.08,front+.028)], "vents")
+
+
+def taxi(body):
+    axles, radius = (-1.59, 1.58), .40
+    fenders(body, [(-2.66, 1.31, .99), (-2.46, 1.43, 1.13), (-1.17, 1.43, 1.15),
+                   (1.10, 1.41, 1.14), (2.43, 1.39, .99), (2.63, 1.28, .94)], axles, radius, .42)
+    cabin(body, (1.27, 1.13, -1.52, 1.25), (1.02, 1.73, -.97, .68))
+    body.body([(-.38,.29,1.71,1.87,.022),(.08,.27,1.71,1.87,.022)], "cream", "cream")
+    body.panel([(.24,1.741,-.382),(-.24,1.741,-.382),(-.24,1.842,-.382),
+                (.24,1.842,-.382)], "taxi_sign")
+    body.panel([(-.23,1.741,.082),(.23,1.741,.082),(.23,1.842,.082),
+                (-.23,1.842,.082)], "taxi_sign")
+    body.box(0, .53, -2.63, 2.67, .23, .20, "dark")
+    body.box(0, .52, 2.59, 2.59, .24, .19, "dark")
+    body.box(0, .79, -2.657, 2.48, .26, .07, "shade")
+    car_details(body, 1.28, 2.625, -2.70, .83)
+    for s in (-1, 1):
+        body.panel([(s*1.437,.85,-1.05),(s*1.429,.85,1.03),
+                    (s*1.429,.97,1.03),(s*1.437,.97,-1.05)], "checkers")
+        for z in (-.6,.39):
+            body.box(s*1.419,1.07,z,.043,.063,.20,"dark")
+        body.box(s*1.36,1.30,.82,.22,.11,.21,"trim")
+    return axles, 1.22, radius, .35, "rim"
+
+
+def van(body):
+    axles, radius = (-1.71, 1.60), .43
+    fenders(body, [(-2.76,1.45,1.25),(-2.61,1.54,1.37),(-1.3,1.54,1.37),
+                   (.69,1.54,1.36),(1.72,1.48,1.23),(2.62,1.42,.96),
+                   (2.74,1.37,.91)], axles, radius, .44, band=.88)
+    body.body([(-2.72,1.47,1.22,2.52,.11),(-2.54,1.54,1.23,2.60,.14),
+               (.50,1.54,1.25,2.60,.14),(.76,1.49,1.25,2.51,.13)])
+    cabin(body, (1.46,1.20,.34,2.12),(1.27,2.26,.34,.92),
+          rear_glass=False, side_split=None)
+    body.box(0,.57,-2.73,2.96,.21,.23,"trim")
+    body.box(0,.53,2.69,2.77,.23,.22,"trim")
+    body.box(0,.78,-2.785,.44,.17,.028,"plate")
+    body.box(0,1.59,-2.729,.028,1.49,.018,"dark")
+    for s in (-1, 1):
+        body.panel([(s*1.551,1.50,-2.34),(s*1.551,1.50,.25),
+                    (s*1.551,2.29,.25),(s*1.551,2.29,-2.34)], "roof")
+        body.box(s*1.32,1.34,-2.74,.19,.52,.06,"red_dark")
+        body.box(s*1.32,1.46,-2.78,.14,.21,.025,"red")
+        body.box(s*1.32,1.18,-2.78,.14,.12,.025,"amber")
+        body.box(s*.96,.82,2.752,.49,.24,.055,"lamp")
+        body.box(s*1.43,1.64,1.40,.26,.18,.23,"trim")
+        body.box(s*.17,1.33,-2.75,.13,.06,.055,"trim")
+    return axles, 1.33, radius, .33, "rim"
+
+
+def cart(body):
+    axles, radius = (-1.04, .98), .30
+    fenders(body, [(-1.72,.97,.72),(-1.55,1.09,.77),(.50,1.09,.75),
+                   (1.54,1.08,.72),(1.69,.99,.67)], axles, radius, .32)
+    body.box(0,.73,-1.12,1.96,.13,1.08,"dark")
+    body.box(0,.94,-1.64,2.02,.37,.11,"paint")
+    body.panel([(-.88,.80,-1.697),(.88,.80,-1.697),(.88,1.07,-1.697),
+                (-.88,1.07,-1.697)], "door_ribs")
+    body.box(0,.96,-.59,1.94,.37,.095,"paint")
+    body.box(0,1.36,.92,1.70,.037,.04,"trim")
+    body.body([(-.79,.99,1.77,1.89,.042),(1.04,.98,1.77,1.89,.042)],"cream","cream")
+    # Leave the cabin open so the posts and seats give the cart its silhouette.
+    for s in (-1, 1):
+        body.box(s*.95,.94,-1.111,.10,.37,.948,"paint")
+        body.box(s*.46,.79,-.08,.68,.17,.59,"seat")
+        body.box(s*.46,1.01,-.36,.68,.47,.14,"seat")
+        body.box(s*.84,1.32,-.59,.066,.99,.067,"trim")
+        body.box(s*.83,1.28,.92,.07,1.05,.07,"trim")
+        body.box(s*.78,.62,-1.732,.21,.11,.065,"red")
+    body.box(0,.47,-1.70,2.02,.16,.17,"trim")
+    body.box(0,.81,.97,1.70,.22,.36,"dark")
+    body.box(-.43,.97,.74,.075,.29,.075,"trim")
+    outer = [(-.43 + .19*cos(tau*i/8), 1.13 + .08*sin(tau*i/8),
+              .69 + .17*sin(tau*i/8)) for i in range(8)]
+    inner = [mix((-.43,1.13,.69), point, .77) for point in outer]
+    body.add(outer + inner, [(i,(i+1)%8,(i+1)%8 + 8,i+8) for i in range(8)], ["trim"] * 8)
+    body.box(-.43,1.13,.691,.34,.044,.055,"trim")
+    return axles, .91, radius, .30, "hub"
+
+
+def hatch(body):
+    axles, radius = (-1.62, 1.40), .41
+    fenders(body, [(-2.64,1.31,1.13),(-2.43,1.41,1.18),(-1.06,1.42,1.21),
+                   (.80,1.39,1.19),(2.38,1.36,.99),(2.63,1.25,.94)], axles, radius, .38)
+    cabin(body, (1.33,1.17,-2.55,1.07),(1.13,1.86,-1.96,.42))
+    body.box(0,.57,-2.61,2.66,.25,.23,"trim")
+    body.box(0,.53,2.61,2.56,.22,.21,"trim")
+    body.box(0,.81,-2.647,2.48,.29,.08,"dark")
+    car_details(body,1.30,2.638,-2.695,.86)
+    for s in (-1, 1):
+        body.box(s*1.413,1.10,.07,.044,.058,.18,"shade")
+        body.box(s*1.34,1.32,.68,.21,.115,.20,"trim")
+    return axles, 1.23, radius, .35, "bronze"
+
+
+def truck(body):
+    # Build facing forward, then turn the whole assembly toward the player on export.
+    body.box(0,1.17,-.28,17.1,.64,10.99,"shade")
+    body.box(0,5.53,-1.95,19.2,7.66,7.90,"cargo")
+    body.box(0,9.30,-1.95,19.04,.20,7.82,"cargo_light")
+    body.box(0,1.78,-1.95,19.21,.16,7.91,"cargo_dark")
+    for s in (-1, 1):
+        for z in (-4.65,-2.98,-1.31,.36,1.78):
+            body.box(s*9.608,5.52,z,.05,7.14,.11,"cargo_light")
+        body.box(s*9.64,1.97,-1.95,.11,.19,7.60,"steel")
+        body.box(s*9.63,9.02,-1.95,.095,.15,7.69,"cargo_dark")
+        body.box(s*1.24,5.32,-5.921,.105,6.52,.075,"cargo_dark")
+        for x in (4.92,9.23):
+            body.box(s*x,8.94,-5.93,.31,.17,.058,"amber")
+        body.box(s*9.17,8.94,2.02,.36,.19,.075,"amber")
+        body.box(s*7.92,1.96,-5.94,.72,.24,.082,"red")
+    body.box(0,5.38,-5.943,.088,6.69,.042,"cargo_dark")
+    body.box(0,8.73,2.01,18.62,.16,.08,"cargo_dark")
+    body.box(0,8.39,2.013,17.92,.14,.08,"cargo_light")
+    body.box(0,1.37,-5.79,18.0,.38,.36,"trim")
+    # The cab is centered in the much broader cargo body.
+    cab_start = len(body.points)
+    body.body([(1.65,5.03,1.62,4.27,.20),(2.08,5.16,1.61,4.33,.24),
+               (4.79,5.02,1.48,4.26,.23),(5.70,4.80,1.47,3.08,.18),
+               (5.81,4.69,1.44,2.94,.15)])
+    body.body([(2.02,5.02,4.23,4.54,.12),(4.84,4.88,4.13,4.54,.14)], "paint")
+    windscreen = [(-4.77,3.01,5.752),(4.77,3.01,5.752),
+                  (4.74,4.15,4.867),(-4.74,4.15,4.867)]
+    for lo, hi in ((.035,.488),(.512,.965)):
+        face_detail(body,windscreen,"glass",lo,.04,hi,.98,(0,0,.026))
+        face_detail(body,windscreen,"reflection",lo+.023,.76,hi-.025,.92,(0,0,.035))
+    for s in (-1, 1):
+        side = [(s*4.99,2.51,2.53),(s*4.89,2.51,5.15),
+                (s*4.82,4.03,4.93),(s*5.09,4.03,2.53)]
+        face_detail(body,side,"glass",.12,.24,.82,.93,(s*.10,0,0))
+        body.box(s*5.23,2.77,4.29,.85,.10,.13,"trim")
+        body.box(s*5.68,3.13,4.38,.26,.72,.28,"trim")
+        body.box(s*4.02,2.30,5.826,1.29,.51,.13,"cream")
+        body.box(s*4.03,2.30,5.90,1.10,.38,.055,"lamp")
+        body.box(s*3.68,4.58,4.15,.61,.21,.44,"amber")
+    body.panel([(-2.63,1.83,5.84),(2.63,1.83,5.84),(2.63,2.65,5.84),
+                (-2.63,2.65,5.84)], "vents")
+    # Keep the bumper and scraper pad heights while raising the cab above them.
+    body.points[cab_start:] = [(x, 1.48 + (y - 1.48) * 1.55, z)
+                               for x, y, z in body.points[cab_start:]]
+    body.box(0,1.14,5.65,19.2,.73,.60,"trim")
+    for s in (-1, 1):
+        lo, hi = sorted((s*1.60,s*8.98))
+        body.panel([(lo,.84,5.962),(hi,.84,5.962),(hi,1.42,5.962),(lo,1.42,5.962)],"stripes")
+        body.box(s*10.99,1.21,5.66,3.18,.45,.52,"steel")
+        body.box(s*12.69,1.24,5.62,.62,.65,.69,"bright")
+        body.box(s*12.69,1.24,5.971,.46,.49,.057,"shade")
+    return (-4.56,-2.24,3.63), 8.33, .94, 1.32, "steel"
+
+
+SPECS = [
+    ("city-taxi", "City Taxi", taxi, {}, 1, 850),
+    ("crossing-van", "Crossing Van", van, {"paint":"e8ddc1","light":"f4e9d1",
+        "dark":"c2b9a2","roof":"f0e5cc"}, 1, 960),
+    ("crossing-van-coral", "Crossing Van Coral", van, {"paint":"f97756","light":"ff9c75",
+        "dark":"bf5946","roof":"ff916e"}, 1, 960),
+    ("crossing-van-teal", "Crossing Van Teal", van, {"paint":"4fe5cc","light":"83eddb",
+        "dark":"348e89","roof":"78ddcd"}, 1, 960),
+    ("utility-cart", "Utility Cart", cart, {"paint":"46a99a","light":"70c4af",
+        "dark":"2d756e","roof":"f6e5bb"}, 1, 900),
+    *[("event-hatch-" + key, "Event Hatch " + key.title(), hatch, dict(zip(
+       ("paint","light","dark","roof"), shades)), 1, 840)
+      for key, shades in [
+          ("teal",("52d3b9","81e7cd","328c87","6bdcca")),
+          ("pink",("ef72a1","ffaabf","ae477a","f98ab0")),
+          ("gold",("ffbc57","ffda80","ba772e","ffd071"))]],
+    ("oncoming-truck", "Oncoming Truck", truck, {"paint":"cf453e","light":"f1624e",
+        "dark":"96363b","roof":"e45143"}, -1, 1200),
+]
+
+
+def build():
+    for filename, name, shape, palette, direction, budget in SPECS:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.context.preferences.filepaths.save_version = 0
+        material, uv = atlas(name, COMMON | palette)
+        body = MeshBuilder(material, uv)
+        axles, track, radius, width, hub = shape(body)
+        body.finish(name + " body", direction=direction)
+        for i, z in enumerate(axles):
+            for side, sign in (("L", -1), ("R", 1)):
+                wheel(material, uv, f"Axle {i + 1}.{side}", sign * track, z, radius, width, hub, direction)
+        triangles = sum(len(obj.data.loop_triangles) for obj in bpy.context.scene.objects)
+        assert triangles <= budget, (filename, triangles, budget)
+        if filename in {"city-taxi", "crossing-van", "utility-cart", "event-hatch-teal", "oncoming-truck"}:
+            bpy.ops.wm.save_as_mainfile(filepath=str(HERE / (filename + ".blend")), compress=True)
+        bpy.ops.export_scene.gltf(filepath=str(ASSETS / (filename + ".glb")),
+                                  export_format="GLB", export_yup=True)
+        print(f"{filename}: {triangles} triangles", flush=True)
+
+
+if __name__ == "__main__":
+    build()

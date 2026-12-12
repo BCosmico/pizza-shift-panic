@@ -1,0 +1,61 @@
+import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import taxiUrl from './assets/city-taxi.glb?url';
+import vanUrl from './assets/crossing-van.glb?url';
+import coralVanUrl from './assets/crossing-van-coral.glb?url';
+import tealVanUrl from './assets/crossing-van-teal.glb?url';
+import cartUrl from './assets/utility-cart.glb?url';
+import tealHatchUrl from './assets/event-hatch-teal.glb?url';
+import pinkHatchUrl from './assets/event-hatch-pink.glb?url';
+import goldHatchUrl from './assets/event-hatch-gold.glb?url';
+import truckUrl from './assets/oncoming-truck.glb?url';
+import type { Hazard } from './stage.ts';
+
+// Exported half-extents and lamp positions in model units.
+const shapes = {
+  taxi: { url: taxiUrl, width: 1.47, length: 2.71, lamps: [0.92, 2.65] as const },
+  hatch: { width: 1.445, length: 2.722, lamps: [0.94, 2.66] as const },
+  van: { url: vanUrl, width: 1.56, length: 2.82, lamps: [0.96, 2.78] as const },
+  cart: { url: cartUrl, width: 1.09, length: 1.785, lamps: undefined },
+};
+const paintVariants = new Map([
+  ['#f97756', { ...shapes.van, url: coralVanUrl }], ['#4fe5cc', { ...shapes.van, url: tealVanUrl }],
+  ['#52d3b9', { ...shapes.hatch, url: tealHatchUrl }], ['#ef72a1', { ...shapes.hatch, url: pinkHatchUrl }],
+  ['#ffbc57', { ...shapes.hatch, url: goldHatchUrl }],
+]);
+const urls = [taxiUrl, vanUrl, cartUrl, truckUrl, ...Array.from(paintVariants.values(), ({ url }) => url)];
+
+export async function loadVehicles(scene: Scene) {
+  const templates = new Map(await Promise.all(urls.map(async (url) => {
+    const { meshes } = await ImportMeshAsync(url, scene, { pluginExtension: '.glb' });
+    const template = meshes[0];
+    template.setEnabled(false);
+    for (const mesh of meshes) mesh.isPickable = false;
+    return [url, template] as const;
+  })));
+
+  function mount(url: string, parent: TransformNode) {
+    const model = templates.get(url)!.clone(`${parent.name} model`, parent)!;
+    model.setEnabled(true);
+    return model;
+  }
+
+  return {
+    mountTruck(parent: TransformNode) {
+      mount(truckUrl, parent);
+    },
+    mountHazard(hazard: Hazard, parent: TransformNode) {
+      if (hazard.kind !== 'taxi' && hazard.kind !== 'van' && hazard.kind !== 'cart') return;
+      const shape = (hazard.paint && paintVariants.get(hazard.paint)) || shapes[hazard.kind];
+      const model = mount(shape.url, parent);
+      const widthScale = hazard.width / shape.width;
+      const lengthScale = hazard.length / shape.length;
+      model.scaling.x *= widthScale;
+      model.scaling.z *= lengthScale;
+      if (shape.lamps) {
+        return { lateral: shape.lamps[0] * widthScale, front: shape.lamps[1] * lengthScale };
+      }
+    },
+  };
+}

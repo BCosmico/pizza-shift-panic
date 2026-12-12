@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
-import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END } from '../src/stage.ts';
+import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
 import type { Course } from '../src/stage.ts';
 
 function fixture(section: number, choices: Partial<Course['sections']>) {
@@ -690,6 +690,18 @@ test('missing the truck ramp causes one wipeout even at the edge of the road', (
   assert.equal(run.hits, 1);
   assert.equal(cues.filter((cue) => cue === 'truckHit').length, 1);
   assert.ok(run.elapsed >= WIPEOUT_PENALTY + 1.2 - STEP);
+});
+
+test('a jump above the cab still hits the taller cargo roof', () => {
+  const run = createRun('run');
+  const { ramp } = run.course.truck!;
+  run.course = { ...run.course, elevation: () => 0 };
+  run.speed = TOP_SPEED;
+  run.airHeight = TRUCK_HEIGHT - 1;
+  // The truck and scooter meet 37 / 1.7 units beyond the ramp.
+  run.distance = ramp.lip + 37 / 1.7;
+  step(run, idle, () => {});
+  assert.equal(run.truckOutcome, 'hit');
 });
 
 test('ramps launch once and higher jumps give faster and longer automatic landing boosts', () => {

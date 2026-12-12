@@ -33,3 +33,4 @@ Build the asset against the measurements from step 1. Use geometry for the outli
 
 The [courier workflow](courier/README.md) walks through the full path from reference and ComfyUI concept to Blender, GLB and a chase-camera frame.
 The [scooter workflow](scooter/README.md) shows how to reuse an approved concept and build a second asset around an existing model’s contact points.
+The [traffic vehicle workflow](vehicles/README.md) shows how to fit approved Blender models to course hazards and reuse geometry across paint variants.

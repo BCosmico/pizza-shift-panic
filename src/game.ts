@@ -1,6 +1,7 @@
 import {
   clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, rooftopHeight, STEP,
-  TRACK_END, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, truckDistance, underpassDeck,
+  TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
+  truckDistance, truckPitch, underpassDeck,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -14,6 +15,7 @@ export const WIPEOUT_PENALTY = 2;
 export const ROOFTOP_POINTS = 250;
 export const PIZZA_CATCH_POINTS = 200;
 const GRAVITY = 20;
+const TRUCK_JUMP_GRAVITY = 50;
 const DELIVERY_POINTS = 500;
 const POINTS_PER_SECOND = 25;
 
@@ -95,6 +97,7 @@ export interface Run {
   boostSpeed: number;
   airHeight: number;
   airVelocity: number;
+  airGravity: number;
   onRooftop: boolean;
   loosePizza?: LoosePizza;
   peakHeight: number;
@@ -121,7 +124,8 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
   return {
     phase, section: 0, course, deliveries: 0, deliveryTime: 0, totalTime: 0, skid: 0,
     distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: 2.5,
-    charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, peakHeight: 0, onRooftop: false,
+    charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, airGravity: GRAVITY,
+    peakHeight: 0, onRooftop: false,
     bestJump: 0, jumps: 0, score: 0, hits: 0, closeCalls: 0, alley: false,
     impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
     hazardGaps: course.hazards.map(() => Infinity), passedHazards: new Set(), smashedCrates: new Map(),
@@ -169,6 +173,8 @@ function launch(run: Run, ramp: Ramp, base: number, emit: (cue: Cue) => void) {
   const onInnerHalf = (run.offset - ramp.offset) * Math.sign(ramp.offset) <= 0;
   const kick = onInnerHalf ? ramp.shortKick ?? ramp.kick : ramp.kick;
   run.airVelocity = ramp.truckJump ? kick : kick * clamp(run.speed / TOP_SPEED, 0.35, 1.22);
+  // Give the tall truck a steep arc without delaying the landing into the next ramp.
+  run.airGravity = ramp.truckJump ? TRUCK_JUMP_GRAVITY : GRAVITY;
   const truckRamp = run.course.truck?.ramp;
   if (truckRamp && ramp.lip < truckRamp.lip) {
     // A fast first jump still needs to touch down before the narrow truck ramp.
@@ -208,7 +214,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
   }
   if (run.airHeight > 0) {
     const previousHeight = run.airHeight;
-    run.airVelocity -= GRAVITY * STEP;
+    run.airVelocity -= run.airGravity * STEP;
     run.airHeight = Math.max(0, run.airHeight + run.airVelocity * STEP);
     if (run.airHeight <= underpassDeck(run.course, run.distance, run.offset)) run.airHeight = 0;
     if (run.peakHeight === 0) return; // A drop from the side is not a scored jump.
@@ -217,6 +223,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     if (run.airHeight > 0 && !run.onRooftop) return;
     run.airHeight = 0;
     run.airVelocity = 0;
+    run.airGravity = GRAVITY;
     const height = run.peakHeight;
     run.bestJump = Math.max(run.bestJump, height);
     run.jumps++;
@@ -279,11 +286,18 @@ function updateTruck(run: Run, previousDistance: number, height: number, emit: (
     emit('truckSmash');
   });
 
-  const gap = distance - run.distance;
-  if (Math.abs(gap) <= TRUCK_HALF_LENGTH + 0.75 && height < TRUCK_HEIGHT) {
+  const forward = run.distance - distance;
+  const { elevation } = run.course;
+  const rise = height + elevation(run.distance) - elevation(distance);
+  const pitch = truckPitch(elevation, distance);
+  // Test in the same pitched frame as the rendered truck.
+  const localHeight = rise * Math.cos(pitch) + forward * Math.sin(pitch);
+  const localForward = forward * Math.cos(pitch) - rise * Math.sin(pitch);
+  if (Math.abs(localForward) <= TRUCK_HALF_LENGTH + 0.75
+    && localHeight < (localForward < TRUCK_CARGO_FRONT ? TRUCK_CAB_HEIGHT : TRUCK_HEIGHT)) {
     run.truckOutcome = 'hit';
     hit(run, run.offset, emit, 'truckHit');
-  } else if (gap < -TRUCK_HALF_LENGTH - 0.75) {
+  } else if (forward > TRUCK_HALF_LENGTH + 0.75) {
     run.truckOutcome = 'clear';
     emit('truckClear');
   }
@@ -449,6 +463,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.boost = 0;
     run.airHeight = 0;
     run.airVelocity = 0;
+    run.airGravity = GRAVITY;
     run.onRooftop = false;
     run.loosePizza = undefined;
     emit('recovery');
