@@ -4,17 +4,17 @@ Use the identifiers in this guide when describing routes, filing bugs, or changi
 
 ## Glossary
 
-| Term | Meaning in this game |
-| --- | --- |
-| **Shift** | One run from start to timeout. The score carries across deliveries within the shift. |
-| **Delivery** | The ride to the next gold bay. Player-facing numbering starts at 1. In code, `section` is the current delivery index and starts at 0. |
-| **Course** | The assembled road and gameplay data for one delivery, represented by `Course`. |
-| **Slot** | A position in the course that accepts a defined pool of road options. |
-| **Variation** | One road option that can be drawn for a slot. The code calls it a **variant** and records its ID in `Course.sections`. |
-| **Road feature** | Extra geometry or gameplay data attached to a variation. The game stores it as `RoadFeature`. |
-| **Event** | A scripted encounter with an activation rule. It unfolds during play and can emit cues or record an outcome. |
-| **Cue** | A named simulation signal consumed by the HUD, audio, or presentation code. |
-| **Condition** | The course's weather and lighting preset, such as dawn, rain, or snow. |
+| Term | Meaning in this game | Examples |
+| --- | --- | --- |
+| **Shift** | One run from start to timeout. The score carries across deliveries within the shift. | A shift with three completed deliveries before timeout. |
+| **Delivery** | The ride to the next gold bay. Player-facing numbering starts at 1. In code, `section` is the current delivery index and starts at 0. | Delivery 1 is `section === 0`. Delivery 2 is `section === 1`. |
+| **Course** | The assembled road and gameplay data for one delivery, represented by `Course`. | `makeCourse(0, 1250)` assembles the course for delivery 1 in the shift seeded with `1250`. |
+| **Slot** | A position in the course that accepts a defined pool of road options. | `approach`, `finish` |
+| **Variation** | One road option that can be drawn for a slot. The code calls it a **variant** and records its ID in `Course.sections`. | `underpass` in the `approach` slot, `court` in the `finish` slot |
+| **Road feature** | Extra geometry or gameplay data attached to a variation. The game stores it as `RoadFeature`. | Bridge piers in `underpass`, the planter island in `court` |
+| **Event** | A scripted encounter with an activation rule. It unfolds during play and can emit cues or record an outcome. | The oncoming truck encounter on odd-numbered deliveries. |
+| **Cue** | A named simulation signal consumed by the HUD, audio, or presentation code. | `truckWarning` on approach, `truckClear` on a successful pass |
+| **Condition** | The course's weather and lighting preset. | Dawn lighting, rain with reduced visibility |
 
 ## Courses and road variants
 
