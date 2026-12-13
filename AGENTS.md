@@ -4,6 +4,8 @@ Single-player browser arcade game. The scooter drives automatically and the play
 
 ## Where to start
 
+Read the [game syntax guide](GAME_SYNTAX.md) for the variant IDs, coordinate conventions, and simulation and rendering boundaries.
+
 | Change | Entry point |
 | --- | --- |
 | Handling, jump and landing boost, collisions, scoring, delivery and retry | [src/game.ts](src/game.ts) owns the mutable `Run` and the browser-independent `createRun` / `step` API. |

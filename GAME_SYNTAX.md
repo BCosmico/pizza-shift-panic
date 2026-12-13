@@ -1,0 +1,54 @@
+# Pizza Panic Shift game syntax
+
+Use the identifiers in this guide when describing routes, filing bugs, or changing the game. A **shift** is one run from start to timeout. A **delivery** is a player-numbered attempt to reach the next gold bay. A **course** is the road and gameplay data for that delivery.
+
+## Courses and road variants
+
+`makeCourse(section, seed)` in [src/stage.ts](src/stage.ts) assembles a `Course`. The same zero-based `section` and shift `seed` produce the same course. Delivery 1 is `section === 0`. Use **slot** for a position within the course and **variant** for the option drawn for that slot. Report a route as a set of `Course.sections` values, such as `approach: 'underpass'` and `finish: 'court'`.
+
+| `Course.sections` key | Variant IDs |
+| --- | --- |
+| `opening` | `uphill-switchback`, `boulevard` |
+| `approach` | `traffic-street`, `underpass`, `roadworks`, `drainage` |
+| `market` | `market-alley`, `market-street` |
+| `junction` | `pizza-fork`, `crosswalk` |
+| `crossing` | `twin-vans`, `narrow-street` |
+| `late` | `rooftop-chain`, `rolling-street` |
+| `finish` | `bay-jump`, `court`, `street-bay` |
+
+Each slot draws from its own pool starting on delivery 1. The original Market Mile supplied pieces such as `market-alley` and `rooftop-chain`. **Market Mile** is the historical full-course name. Use the individual variant IDs for current courses.
+
+- `Course.approach` and `Course.finish` expose optional `RoadFeature` data. `Course.features` contains the features that were drawn. The current feature kinds are `underpass`, `roadworks`, `drainage`, and `court`.
+- `Course.alley`, `Course.rooftop`, `Course.jumps.vans`, and `Course.jumps.delivery` are optional. `Course.rampForks` contains the ramp pairs present on the course.
+- The **truck event** is `Course.truck`, with a ramp and the cars the truck hits. It is scheduled on odd-numbered deliveries, which are even `section` values. It can coexist with any slot draw. **Twin Van Crossing** is the separate `twin-vans` variant.
+- A **condition** is a weather and lighting preset in [src/atmosphere.ts](src/atmosphere.ts). The first condition comes from the shift seed and later ones draw from a shuffled pool. Condition selection and blending live in rendering.
+
+## Coordinates and course objects
+
+| Identifier | Convention |
+| --- | --- |
+| `distance` | Course-local distance along the road. It wraps at `TRACK_END` when the rider enters the next course. |
+| `offset` | Lateral distance from the local road center. Negative is left, zero is centered, and positive is right. |
+| `center(distance)`, `elevation(distance)`, `roadWidth(distance)` | Lateral center, road height, and drivable half-width at that distance. Use the functions on the current `Course` for placement and collision checks. |
+| `Hazard` | A traffic vehicle, pedestrian, prop, or obstacle. `distance` and `offset` locate its center. `width` and `length` are half-extents in the hazard's own orientation. A crossing hazard turns sideways and uses signed `crossing` travel from its original offset. `hazardOffset(hazard, age)` gives its live offset. |
+| `Ramp` | `lip` is the takeoff distance. The incline starts at `lip - length`, spans `offset ± halfWidth`, and rises by `rise`. `kick` controls launch velocity. Optional fields cover a short side, a target landing distance, a pizza toss, or a truck jump. |
+| `Course.pads` | Boost strips. A pad has a center `distance`, an `offset`, and a lateral half-width stored as `width`. |
+| `deliveryOffset` | Center of the gold bay. Its side alternates with delivery number. `DELIVERY_START`, `DELIVERY_END`, and `DELIVERY_HALF_WIDTH` define the scoring bounds. |
+
+Use the assembled course's `hazards`, `ramps`, and `pads` at runtime. The simulation indexes hazard ages, impacts, and used pads against those course arrays. When editing the truck event, preserve the truck cars at the end of the hazard array because the simulation uses that ordering.
+
+## Simulation and presentation
+
+- [src/game.ts](src/game.ts) owns the mutable `Run`. Use `createRun(phase, seed)` and `step(run, { steer }, emit)` to reproduce gameplay without a browser. `step` advances one fixed `STEP` of 1/60 second. Steering ranges from `-1` for full left to `1` for full right, with `0` for neutral. Throttle is automatic.
+- `Run.phase` uses `menu`, `countdown`, `run`, `delivery`, and `timeout`. The delivery phase brakes and shows the tally. Once it ends, the rider enters the connector in the `run` phase. During that handoff, `run.deliveries > run.section` means the current delivery has already scored.
+- `elapsed` tracks time charged to the current delivery. `deliverySecondsLeft(run)` gives the remaining time. `totalTime` is used for timing effects during the shift. Course transitions reset hazard and pad tracking and carry the score forward.
+- A **cue** is a simulation signal, such as `land`, `truckClear`, `deliver`, or `recovery`. When changing a cue, check the `Cue` union in [src/game.ts](src/game.ts), the HUD message map in [src/main.ts](src/main.ts), and [src/audio.ts](src/audio.ts).
+- [src/main.ts](src/main.ts) translates controls into steering and interpolates simulation state. [src/world.ts](src/world.ts) renders that state and prepares the next course from the same seed and section used by the simulation. Keep visible geometry and collision data aligned.
+
+## Working on a variant
+
+1. Pick the compatible slot in `sectionVariants` and add a kebab-case ID. Define its bend and grade steps in `roadProfiles` and wire its content into `makeCourse`. Use `RoadFeature` where the simulation or renderer needs extra geometry data.
+2. Derive ramps, hazards, markings, guidance, and collisions from the same course data. Check their approach and exit space, especially beside adjacent variants and the scheduled truck.
+3. Check section 0, a later section, and the flat connector. Test a draw with the variant and a draw with another option from the same slot. Use the `fixture`, `advance`, and `drive` helpers in [tests/game.test.ts](tests/game.test.ts) as examples. Follow [AGENTS.md](AGENTS.md#fast-verification) for the applicable commands.
+
+When reporting a problem, include the shift seed if available, the player-facing delivery number, the variant ID, and the distance and offset where it happened. That is enough to reconstruct the course and narrow down the affected mechanic.

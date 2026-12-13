@@ -115,6 +115,8 @@ The first delivery can start in daylight, dusk, night, dawn, rain, or snow. Each
 
 ### Course data
 
+The [game syntax guide](GAME_SYNTAX.md) lists all variant IDs and explains how to work with course data.
+
 | What the player sees | Repo terminology |
 | --- | --- |
 | A route assembled per delivery | `makeCourse(section, seed)` draws `Course.sections.opening`, `approach`, `market`, `junction`, `crossing`, `late`, and `finish` from `sectionVariants`. The zero-based `section` is the delivery number minus one. |
