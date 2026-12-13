@@ -37,19 +37,25 @@ test('graphics preview persists across reload, rotation and starting a delivery'
   const road = page.locator('#road');
   const sharp = page.getByRole('radio', { name: 'Sharp' });
   const retro = page.getByRole('radio', { name: 'Retro' });
+  const scanlines = () => page.locator('#cabinet').evaluate((node) =>
+    getComputedStyle(node, '::after').backgroundImage);
   await expect(sharp).toBeEnabled();
   await expect(sharp).toBeChecked();
+  expect(await scanlines()).toBe('none');
   await expect(page.getByRole('radio')).toHaveCount(2);
   await expect(road).toHaveAttribute('width', '1280');
   await retro.check();
+  expect(await scanlines()).toContain('repeating-linear-gradient');
   await expect(road).toHaveAttribute('width', '480');
   await page.reload();
   await expect(retro).toBeEnabled();
   await expect(retro).toBeChecked();
+  expect(await scanlines()).toContain('repeating-linear-gradient');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(road).toHaveAttribute('height', '360');
   await retro.press('ArrowRight');
   await expect(sharp).toBeChecked();
+  expect(await scanlines()).toBe('none');
   await expect(road).toHaveAttribute('width', '390');
   await page.locator('#play').click();
   await expect(page.locator('#graphics')).toBeHidden();
