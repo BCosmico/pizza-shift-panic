@@ -160,6 +160,37 @@ export const TRUCK_CARGO_FRONT = -2;
 export const TRUCK_CAB_HEIGHT = 10.5;
 export const TRUCK_HEIGHT = 12.4;
 
+// Distances keep the warning, rumble and falling panels together through boosts.
+export const TREMOR_LEAD = 50;
+export const FRACTURE_LEAD = 24;
+
+export function tremorStrength(remaining: number) {
+  return smooth(FRACTURE_LEAD - 16, FRACTURE_LEAD, remaining)
+    * (1 - smooth(FRACTURE_LEAD, TREMOR_LEAD, remaining));
+}
+
+function makeCollapse(section: number, seed: number) {
+  const random = makeRandom(seed ^ Math.imul(section + 1, 0x517cc1b7));
+  const side = random() < 0.5 ? -1 : 1;
+  const ramp: Ramp = {
+    lip: 168, offset: side * (2.8 + random() * 1.4), halfWidth: 2.15, length: 11, rise: 2.4, kick: 15,
+  };
+  // Safe side is zero at the full-width break, where only the jump clears it.
+  const breaks = [
+    { start: 52, end: 64, safe: side },
+    { start: 108, end: 120, safe: -side },
+    { start: ramp.lip, end: ramp.lip + 28, safe: 0 },
+  ];
+  return { ramp, breaks };
+}
+
+export function collapseTarget(course: Course, distance: number) {
+  const event = course.collapse;
+  if (!event || distance >= event.ramp.lip) return;
+  const next = event.breaks.find(gap => distance < gap.end)!;
+  return { offset: next.safe * 3.5 || event.ramp.offset, jump: !next.safe };
+}
+
 function makeTruckEvent(section: number, seed: number) {
   const random = makeRandom(seed ^ Math.imul(section + 1, 0x9e3779b1));
   const ramp: Ramp = {
@@ -308,6 +339,7 @@ export function makeCourse(section: number, seed = 0) {
     }, 0);
 
   const truck = section % 2 === 0 ? makeTruckEvent(section, seed) : undefined;
+  const collapse = truck ? undefined : makeCollapse(section, seed);
   const streetPizzaRoll = random();
   const streetPizzaSide = streetPizzaRoll < 0.25 ? -1 : streetPizzaRoll < 0.5 ? 1 : 0;
   const earlyFork = streetFork({ ...ramps[1], lip: sections.opening === 'uphill-switchback' ? 158 : 184 }, streetPizzaSide);
@@ -319,9 +351,9 @@ export function makeCourse(section: number, seed = 0) {
   const roof = sections.late === 'rooftop-chain' ? { ...rooftop, offset: rooftop.offset * side,
     ramp: { ...rooftop.ramp, offset: rooftop.ramp.offset * side } } : undefined;
   const delivery = sections.finish === 'bay-jump' ? { ...deliveryRamp, offset: deliveryRamp.offset * side } : undefined;
-  const rampForks = marketFork ? [earlyFork, marketFork] : [earlyFork];
+  const rampForks = [...(collapse ? [] : [earlyFork]), ...(marketFork ? [marketFork] : [])];
   const courseRamps = [
-    sections.opening === 'uphill-switchback' ? ramps[0] : { ...ramps[0], lip: 65 },
+    collapse ? collapse.ramp : sections.opening === 'uphill-switchback' ? ramps[0] : { ...ramps[0], lip: 65 },
     ...(truck ? [truck.ramp] : []),
     ...rampForks.flat(),
     ...(sections.approach === 'traffic-street' ? [ramps[2]] : []),
@@ -368,11 +400,11 @@ export function makeCourse(section: number, seed = 0) {
         : pad.distance === 587 && split ? Math.abs(pad.offset) * side : lane(pad.distance, pad.offset),
     }));
   return {
-    section, seed, sections, truck, deliveryOffset, features, approach, finish, alley,
+    section, seed, sections, truck, collapse, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     center: (distance: number) => bendScale * sampleProfile(turns, distance),
     elevation: (distance: number) => gradeScale * sampleProfile(grades, distance),
-    hazards: truckHazards(courseHazards, truck),
+    hazards: collapse ? courseHazards.filter(h => h.distance > 222) : truckHazards(courseHazards, truck),
     ramps: courseRamps,
     rampForks,
     pads: coursePads,

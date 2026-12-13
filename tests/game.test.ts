@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
-import { ALLEY_END, ALLEY_START, clamp, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
+import { ALLEY_END, ALLEY_START, clamp, collapseTarget, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
 import type { Course } from '../src/stage.ts';
 
 function fixture(section: number, choices: Partial<Course['sections']>) {
@@ -55,7 +55,7 @@ function drive(alley: boolean, run = fixtureRun({ market: 'market-alley', approa
       ? alley ? feature.ramp.offset : run.distance < feature.piers[0].distance + 3 ? 2 : -2 : undefined;
     const target = run.distance > 900 ? run.course.deliveryOffset
       : crossover ?? underpass
-        ?? (alley && run.course.alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : truckRampTarget(run) ?? 0);
+        ?? (alley && run.course.alley && run.distance > ALLEY_START - 39 && run.distance < ALLEY_END - 4 ? 10.65 : collapseTarget(run.course, run.distance)?.offset ?? truckRampTarget(run) ?? 0);
     const steer = clamp((target - run.offset) * 1.4, -1, 1);
     step(run, { ...straight, steer }, silence);
   }
@@ -111,7 +111,7 @@ test('steering left after takeoff catches the rooftop and saves delivery time', 
   let roofHeight = 0;
   for (let frame = 0; frame < 60 * LIMIT && run.phase === 'run'; frame++) {
     const target = run.distance > 900 ? run.course.deliveryOffset
-      : run.distance >= roof.launch && run.distance < roof.end ? roof.offset : truckRampTarget(run) ?? 0;
+      : run.distance >= roof.launch && run.distance < roof.end ? roof.offset : collapseTarget(run.course, run.distance)?.offset ?? truckRampTarget(run) ?? 0;
     const score = run.score;
     step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, (cue) => {
       cues.push(cue);
@@ -157,7 +157,7 @@ for (const section of [0, 1, 2, 3, 4, 5]) {
     for (const speed of [TOP_SPEED, 48, 56]) {
       const run = fixtureRun({ market: 'market-alley', junction: 'pizza-fork' }, section);
       const alleyRamp = run.course.ramps.find(({ offset, lip }) => offset > 8 && lip >= ALLEY_START && lip <= ALLEY_END)!;
-      const pizza = run.course.rampForks[1].find((ramp) => ramp.tossesPizza)!;
+      const pizza = run.course.rampForks.at(-1)!.find((ramp) => ramp.tossesPizza)!;
       run.distance = alleyRamp.lip - alleyRamp.length;
       run.offset = alleyRamp.offset;
       run.speed = speed;
@@ -182,7 +182,7 @@ for (const section of [0, 1, 2, 3, 4, 5]) {
     let chained = false;
     for (let frame = 0; frame < 60 * LIMIT && run.phase === 'run'; frame++) {
       const target = chained ? run.course.deliveryOffset : run.onRooftop ? roof.ramp.offset
-        : run.distance >= roof.launch ? roof.offset : truckRampTarget(run) ?? 0;
+        : run.distance >= roof.launch ? roof.offset : collapseTarget(run.course, run.distance)?.offset ?? truckRampTarget(run) ?? 0;
       step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, (cue) => {
         if (cue === 'rooftop') firstPeak = run.peakHeight;
         if (cue === 'chain') {
@@ -245,7 +245,7 @@ for (const section of [0, 1, 2, 3, 4, 5]) {
   test(`catching the floating pizza earns one bonus and missing it still lands normally on delivery ${section + 1}`, () => {
     for (const catchPizza of [true, false]) {
       const run = fixtureRun({ junction: 'pizza-fork' }, section);
-      const ramp = run.course.rampForks[1].find((ramp) => ramp.tossesPizza)!;
+      const ramp = run.course.rampForks.at(-1)!.find((ramp) => ramp.tossesPizza)!;
       run.distance = ramp.lip - 0.3;
       run.offset = ramp.offset;
       run.speed = TOP_SPEED;
@@ -464,9 +464,9 @@ test('each fork launches only the chosen lane and pizza assignments vary by deli
   for (let section = 0; section < 12; section++) {
     const course = makeCourse(section);
     assert.deepEqual(course.rampForks, makeCourse(section).rampForks);
-    assert.equal(course.rampForks.length, course.sections.junction === 'pizza-fork' ? 2 : 1);
-    const [streetFork, marketFork] = course.rampForks;
-    streetPizzaCounts.add(streetFork.filter((ramp) => ramp.tossesPizza).length);
+    assert.equal(course.rampForks.length, Number(!course.collapse) + Number(course.sections.junction === 'pizza-fork'));
+    const marketFork = course.sections.junction === 'pizza-fork' ? course.rampForks.at(-1) : undefined;
+    if (!course.collapse) streetPizzaCounts.add(course.rampForks[0].filter((ramp) => ramp.tossesPizza).length);
     const marketPizza = marketFork?.filter((ramp) => ramp.tossesPizza) ?? [];
     assert.equal(marketPizza.length, marketFork ? 1 : 0);
     if (marketPizza[0]) marketPizzaSides.add(Math.sign(marketPizza[0].offset));
@@ -809,4 +809,61 @@ test('timeout stops the run and retry gets a fresh timer and pads', () => {
   const retry = createRun('countdown');
   assert.equal(retry.elapsed, 0);
   assert.equal(retry.usedPads.size, 0);
+});
+
+test('Street Collapse alternates lanes and clears the gap at street and boost speeds', () => {
+  const sides = new Set<number>();
+  for (const seed of [0, 1008]) {
+    for (const speed of [32, 48]) {
+      const run = createRun('run', seed);
+      Object.assign(run, { distance: TRACK_END - .1, deliveries: 1, speed, boostSpeed: speed, boost: 10 });
+      step(run, idle, silence);
+      const event = run.course.collapse!;
+      sides.add(event.breaks[0].safe);
+      assert.equal(event.breaks[0].safe, -event.breaks[1].safe);
+      assert.deepEqual(event, makeCourse(1, seed).collapse);
+      const cues: Cue[] = [];
+      const warnings: number[] = [];
+      const drops: number[] = [];
+      while (run.distance < 225 && run.phase === 'run') {
+        const target = collapseTarget(run.course, run.distance)?.offset ?? 0;
+        step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, cue => {
+          cues.push(cue);
+          if (cue === 'tremor') warnings.push(run.elapsed);
+          if (cue === 'fracture') drops.push(run.elapsed);
+        });
+        if (run.distance >= event.ramp.lip && run.distance < event.breaks[2].end) assert.ok(run.airHeight > 0);
+      }
+      assert.equal(run.hits, 0);
+      assert.equal(run.collapseOutcome, 'clear');
+      assert.equal(run.score, 500 + Math.round(run.peakHeight * 45));
+      assert.deepEqual(cues, ['tremor', 'collapseWarning', 'fracture', 'tremor', 'fracture',
+        'tremor', 'fracture', 'launch', 'perfect']);
+      for (const [i, drop] of drops.entries()) {
+        assert.ok(drop - warnings[i] >= (speed === TOP_SPEED ? .78 : .5));
+      }
+    }
+  }
+  assert.deepEqual([...sides].sort(), [-1, 1]);
+});
+
+test('each missed break costs one wipeout and respawns on solid road', () => {
+  for (const index of [0, 1, 2]) {
+    const run = fixtureRun({}, 1);
+    const gap = run.course.collapse!.breaks[index];
+    Object.assign(run, { distance: gap.start - .1, speed: TOP_SPEED });
+    step(run, idle, silence);
+    assert.equal(run.falling, 0);
+    assert.equal(run.elapsed, STEP + WIPEOUT_PENALTY);
+    advance(run, .55);
+    assert.equal(run.falling, undefined);
+    assert.ok(run.distance > gap.end);
+    assert.equal(run.hits, 1);
+    while (run.distance < 225 && run.phase === 'run') {
+      const target = collapseTarget(run.course, run.distance)?.offset ?? 0;
+      step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, silence);
+    }
+    assert.equal(run.hits, 1);
+    assert.equal(run.score, index === 2 ? 0 : 250 + Math.round(run.peakHeight * 45));
+  }
 });

@@ -9,6 +9,8 @@ const notes: Record<Cue, readonly number[]> = {
   chain: [294, 440, 659, 988], catch: [523, 784, 1047],
   deliver: [392, 523, 659, 784, 1047], timeout: [392, 330, 220],
   recovery: [210, 165, 210],
+  collapseWarning: [95, 78, 64, 48], tremor: [], fracture: [], fall: [155, 95, 55, 34],
+  escape: [392, 523, 784], perfect: [392, 523, 784, 1047],
   truckWarning: [110, 110, 85], truckSmash: [], truckHit: [74, 44, 230, 93],
   truckClear: [349, 523, 698],
 };
@@ -58,7 +60,7 @@ export function createAudio() {
     }
     const audio = context;
     const output = master;
-    if (cue === 'truckSmash') {
+    if (cue === 'truckSmash' || cue === 'fracture' || cue === 'tremor') {
       if (!impactNoise) {
         impactNoise = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.46), audio.sampleRate);
         const samples = impactNoise.getChannelData(0);
@@ -73,11 +75,24 @@ export function createAudio() {
       const envelope = audio.createGain();
       const time = audio.currentTime;
       source.buffer = impactNoise;
+      if (cue === 'fracture') source.playbackRate.value = 0.55;
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(2850, time);
-      filter.frequency.exponentialRampToValueAtTime(160, time + 0.27);
-      envelope.gain.setValueAtTime(0.52, time);
-      envelope.gain.exponentialRampToValueAtTime(0.001, time + 0.43);
+      if (cue === 'tremor') {
+        // A rolling bass swell under the sharper sound of pavement breaking.
+        source.playbackRate.value = .42;
+        filter.frequency.setValueAtTime(95, time);
+        filter.frequency.exponentialRampToValueAtTime(340, time + .65);
+        envelope.gain.setValueAtTime(.01, time);
+        envelope.gain.linearRampToValueAtTime(.8, time + .28);
+        envelope.gain.linearRampToValueAtTime(.45, time + .4);
+        envelope.gain.linearRampToValueAtTime(1, time + .67);
+        envelope.gain.exponentialRampToValueAtTime(.001, time + 1);
+      } else {
+        filter.frequency.setValueAtTime(2850, time);
+        filter.frequency.exponentialRampToValueAtTime(160, time + 0.27);
+        envelope.gain.setValueAtTime(0.52, time);
+        envelope.gain.exponentialRampToValueAtTime(0.001, time + 0.43);
+      }
       source.connect(filter).connect(envelope).connect(output);
       source.start(time);
       return;

@@ -3,7 +3,7 @@ import { version } from '../package.json';
 import { createAudio } from './audio.ts';
 import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
-import { ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
+import { collapseTarget, ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 
 function element<T extends HTMLElement>(id: string) {
@@ -50,6 +50,8 @@ const messages: Record<Cue, string> = {
   chain: 'CHAIN JUMP!',
   catch: `PIZZA CATCH +${PIZZA_CATCH_POINTS}`,
   smash: 'CRATE SMASH +110', deliver: 'PIZZA!', timeout: '',
+  collapseWarning: 'STREET COLLAPSE!', tremor: '', fracture: '', fall: `SINKHOLE! −${WIPEOUT_PENALTY} SEC`,
+  escape: 'COLLAPSE ESCAPED! +250', perfect: 'PERFECT ESCAPE! +500',
   truckWarning: 'ONCOMING TRUCK!', truckSmash: '', truckHit: `TRUCK WIPEOUT! −${WIPEOUT_PENALTY} SEC`,
   truckClear: 'TRUCK CLEARED!',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
@@ -285,7 +287,7 @@ async function boot() {
 
   function emit(cue: Cue) {
     audio.play(cue);
-    if (cue === 'truckSmash') return;
+    if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture') return;
     cueText = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!` : messages[cue];
     cueUntil = run.elapsed + (cue === 'truckWarning' ? 2 : cue === 'warning' || cue === 'crosswalk' ? 1.65 : 1.05);
   }
@@ -342,6 +344,9 @@ async function boot() {
     const leftRoof = roof && roof.offset < 0;
     const rooftopHint = roof && run.distance > roof.launch - 36
       && (run.distance < roof.launch || (run.airHeight > 0.5 && run.distance < roof.ramp.lip));
+    const target = collapseTarget(run.course, run.distance);
+    const gap = target ? target.offset - run.offset : 0;
+    const label = target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
     const truckRamp = run.course.truck?.ramp;
     const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;
@@ -352,6 +357,7 @@ async function boot() {
       : loose ? (Math.abs(pizzaGap) < 0.75 ? 'HOLD UNDER THE PIZZA' : pizzaGap > 0 ? 'CATCH PIZZA →' : '← CATCH PIZZA')
       : run.onRooftop && roof ? (run.distance < roof.ramp.lip
         ? 'CHAIN RAMP ↑' : 'FOLLOW THE GREEN DECK')
+      : target && run.falling === undefined ? (Math.abs(gap) < 1 ? label + ' ↑' : gap > 0 ? label + ' →' : '← ' + label)
       : truckHint ? (Math.abs(truckGap) <= 0.65 ? 'TRUCK RAMP ↑' : truckGap > 0 ? 'TRUCK RAMP →' : '← TRUCK RAMP')
       : rooftopHint ? (leftRoof ? '← ROOFTOP · STREET ↑' : 'STREET ↑ · ROOFTOP →')
       : forkHint ? forkHint
@@ -392,7 +398,7 @@ async function boot() {
         if (run.section !== section) {
           previousDistance -= TRACK_END;
           cueUntil = 0;
-        } else if (run.distance < previousDistance) {
+        } else if (run.distance < previousDistance || run.distance - previousDistance > 2) {
           previousDistance = run.distance;
           previousOffset = run.offset;
           previousHeight = riderHeight(run);

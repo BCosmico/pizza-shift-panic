@@ -1,3 +1,4 @@
+import { buildCollapse } from './collapse.ts';
 import { loadProps, surface, tiles } from './city.ts';
 import type { Tile } from './city.ts';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
@@ -20,7 +21,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
 import { createLightPatch, createScooterBeam, findLightHit, lightMaterial, scooterLampPitch, scooterLampReach } from './night-lights.ts';
 import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
-  rampSurface, rooftopHeight, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck } from './stage.ts';
+  rampSurface, rooftopHeight, tremorStrength, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
@@ -81,7 +82,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     return mesh;
   }
 
-  function strip(name: string, from: number, to: number, left: Width, right: Width, color: string, lift: Width = 0, rightLift = lift) {
+  function strip(name: string, from: number, to: number, left: Width, right: Width, color: string, lift: Width = 0, rightLift = lift, parent?: TransformNode) {
     const tile = surface(name);
     const uvs: number[] = [];
     const positions: number[] = [];
@@ -115,8 +116,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     const mat = material(color, tile);
     mesh.material = mat;
     mesh.isPickable = false;
-    mesh.parent = root;
-    batchMesh(mesh, mat, (from + to) / 2);
+    mesh.parent = parent ?? root;
+    if (!parent) batchMesh(mesh, mat, (from + to) / 2);
   }
 
   const from = course.section === 0 ? -35 : 0;
@@ -127,8 +128,24 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     const base = elevation(start);
     return base + (elevation(start + roadSegment) - base) * (z - start) / roadSegment;
   }
-  strip('ground', from, TRACK_END, -110, 110, '#282437', -0.44);
-  strip('road', from, TRACK_END, (s) => -roadWidth(s), roadWidth, '#454356');
+  const breaks = course.collapse?.breaks ?? [];
+  function pavement(start: number, end: number) {
+    strip('ground', start, end, -110, 110, '#282437', -0.44);
+    strip('road', start, end, (s) => -roadWidth(s), roadWidth, '#454356');
+  }
+  let cursor = from;
+  for (const gap of breaks) {
+    pavement(cursor, gap.start);
+    cursor = gap.end;
+    strip('ground', gap.start, gap.end, -110, s => -roadWidth(s), '#282437', -0.44);
+    strip('ground', gap.start, gap.end, roadWidth, 110, '#282437', -0.44);
+    if (gap.safe) {
+      strip('road', gap.start, gap.end, gap.safe > 0 ? 0 : s => -roadWidth(s),
+        gap.safe > 0 ? roadWidth : 0, '#454356');
+    }
+  }
+  pavement(cursor, TRACK_END);
+  const collapse = course.collapse && buildCollapse(scene, root, course, course.collapse, vehicles, sprites, strip, box);
   for (const sign of [-1, 1]) {
     strip('curb', from, TRACK_END, (s) => sign * roadWidth(s) - 0.22, (s) => sign * roadWidth(s) + 0.22, '#e48776', 0.06);
     strip('sidewalk', from, TRACK_END,
@@ -192,6 +209,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   }
   yield;
   for (let s = course.section === 0 ? -18 : 26; s < TRACK_END - 22; s += 11) {
+    if (breaks.some(g => s + 8.5 >= g.start && s < g.end)) continue;
     if (course.features.some((part) => s + 8.5 >= part.start && s < part.end)) continue;
     strip('lane mark', s, s + 3.4, -0.07, 0.07, '#b59684', 0.029);
     if (s < DELIVERY_START) {
@@ -201,6 +219,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     if (Math.floor(s / 11) % 12 === 0) yield;
   }
   for (let s = 170; s < DELIVERY_START - 20; s += 15) {
+    if (breaks.some(g => s >= g.start && s < g.end)) continue;
     if (elevation(s + 5) > elevation(s) - 1.6) continue;
     for (const side of [-1, 1]) {
       const shoulder = side * (roadWidth(s) - 0.8);
@@ -223,6 +242,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const scooterBeam = createLightPatch(root, headlight, 'scooter', scooterSurface);
   scooterBeam.mesh.name = 'scooter headlight beam';
   for (const ramp of [...ramps, ...rooftopRamps]) {
+    if (ramp === course.collapse?.ramp) continue;
     const base = roof && ramp === roof.ramp ? roof.height : 0;
     const upperRoad = feature?.kind === 'underpass' && ramp === feature.ramp;
     const color = upperRoad ? '#366e79' : ramp.truckJump ? '#176278' : ramp.tossesPizza ? '#af5731'
@@ -533,7 +553,11 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     updateScooterLight(origin, aim, onRooftop, enabled) {
       scooterOnRoof = onRooftop;
       const hit = enabled ? findLightHit(origin, aim, scooterSurface) : undefined;
-      scooterBeam.mesh.setEnabled(hit !== undefined && hit > 0);
+      const overHole = hit !== undefined && breaks.some(g => {
+        const z = origin.z + aim.z * hit;
+        return z >= g.start && z < g.end && g.safe * (origin.x + aim.x * hit - center(z)) <= 0;
+      });
+      scooterBeam.mesh.setEnabled(hit !== undefined && hit > 0 && !overHole);
       if (hit === undefined || hit <= 0) return hit;
       scooterBeam.mesh.visibility = Math.min(1, (scooterLampReach - hit) / 5);
       scooterBeam.place(origin.x + aim.x * hit, origin.z + aim.z * hit, Math.atan2(aim.x, aim.z),
@@ -541,6 +565,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       return hit;
     },
     update(run, distance, night, reducedMotion) {
+      collapse?.(distance, reducedMotion);
       for (const light of roadworkLights) light.setEnabled(reducedMotion || run.totalTime % 0.8 < 0.5);
       if (truck && truckRamp) {
         const z = truckDistance(truckRamp, distance);
@@ -878,7 +903,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
       ? ease(run.deliveryTime / 1.6) * ease((DELIVERY_CUT - run.deliveryTime) / 1.1) : 0;
     const wheelieTarget = run.boost > 0 && run.airHeight <= 0 && !cutting && !reducedMotion.matches ? 1 : 0;
     wheelie += (wheelieTarget - wheelie) * (1 - Math.exp(-delta * (wheelieTarget ? 15 : 5)));
-    bike.position.set(x, y + height + 0.02 + wheelie * 0.21, z);
+    bike.position.set(x, y + height - 31 * (run.falling ?? 0) ** 2 + 0.02 + wheelie * 0.21, z);
     if (!reducedMotion.matches) wheelRoll = (wheelRoll + run.speed * Math.min(delta, 0.1) / WHEEL_RADIUS) % (Math.PI * 2);
     for (const wheel of wheels) wheel.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), wheelRoll);
     const loose = run.loosePizza;
@@ -891,14 +916,15 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     }
     const crash = run.crash;
     const crashAge = crash ? run.totalTime - crash.time : Infinity;
-    const showingCrash = crash?.section === run.section && run.phase === 'run'
+    const showingCrash = run.falling === undefined && crash?.section === run.section && run.phase === 'run'
       && crashAge < WIPEOUT_DURATION && !reducedMotion.matches;
     rider.setEnabled(!showingCrash || crashAge > 0.48);
     rider.scaling.setAll(showingCrash ? Math.min(1, 0.15 + Math.max(0, crashAge - 0.48) * 7) : 1);
     if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation);
     else wipeout.hide();
     shadow.position.set(x, y + underpassDeck(active.course, distance, offset) + 0.04, z);
-    shadow.setEnabled(run.airHeight > 0.7);
+    const overGap = active.course.collapse?.breaks.some(g => distance >= g.start && distance < g.end);
+    shadow.setEnabled(run.airHeight > 0.7 && !overGap);
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
     rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72);
     rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22;
@@ -1003,11 +1029,13 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     const desiredY = y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * 2.3;
     camera.position.y += (Math.max(desiredY, cameraGround + 1.75) - camera.position.y) * blend;
     camera.position.z = z - Math.cos(orbit) * reach;
-    const shake = !reducedMotion.matches && run.impact > 0.43
-      ? Math.sin(run.impact * 107) * (run.impact - 0.43) : 0;
+    const quake = reducedMotion.matches ? 0 : active.course.collapse?.breaks.reduce(
+      (strength, gap) => Math.max(strength, tremorStrength(gap.start - distance)), 0) ?? 0;
+    const shake = reducedMotion.matches ? 0 : run.impact > 0.43
+      ? Math.sin(run.impact * 107) * (run.impact - 0.43) : quake * (.24 * Math.sin(distance * 1.12) + .11 * Math.sin(distance * 2.3));
     const lookElevation = (elevation(distance + 13) - elevation(distance)) * 0.72 * (1 - sweep);
     target.set(x + ((center(distance + 16) - center(distance)) * 0.76 + shake) * (1 - sweep),
-      y + lookElevation + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * 1.6, z + 17 * (1 - sweep));
+      y + lookElevation + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * 1.6, z + 17 * (1 - sweep));
     camera.setTarget(target);
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;

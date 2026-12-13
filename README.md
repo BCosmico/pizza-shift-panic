@@ -47,6 +47,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.17.0** adds [Street Collapse](art/street-collapse/street-collapse.mp4) on even deliveries. Watch for spreading cracks and dust, steer across two failing lanes, then follow the cyan arrows to jump past a falling bus. Earn 250 points for escaping or 500 for a clean run.
+
 **v0.16.2** adds a graphics button and a G shortcut to switch between Sharp and Retro during a delivery.
 
 **v0.16.1** removes CRT scanlines from Sharp and keeps them in Retro.
@@ -121,6 +123,7 @@ The [game syntax guide](GAME_SYNTAX.md) lists all variant IDs and explains how t
 | --- | --- |
 | A route assembled per delivery | `makeCourse(section, seed)` draws `Course.sections.opening`, `approach`, `market`, `junction`, `crossing`, `late`, and `finish` from `sectionVariants`. The zero-based `section` is the delivery number minus one. |
 | Bridge piers, roadworks, the channel, and the plaza | `Course.features` holds the `RoadFeature` data for the selected approach and finish. |
+| Street Collapse | On even deliveries, follow the safe side twice, then take the cyan ramp past the falling bus. A successful jump earns 250 points, doubled for a clean escape, plus the usual landing boost. A fall costs a wipeout and returns you to solid pavement beyond that break. |
 | Oncoming truck | `Course.truck` holds the truck event on odd-numbered deliveries. |
 | Traffic, pedestrians, ramps, boost strips, and alternate lines | `Course.hazards`, `ramps`, `pads`, `rampForks`, `rooftop`, and `jumps` describe the course contents. `deliveryOffset` sets the bay side. |
 | Sky, lighting, rain, and snow | `conditions` in [src/atmosphere.ts](src/atmosphere.ts) controls the weather and time of day. |

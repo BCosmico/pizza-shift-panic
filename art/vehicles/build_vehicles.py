@@ -423,7 +423,29 @@ def truck(body):
     return (-4.56,-2.24,3.63), 8.33, .94, 1.32, "steel"
 
 
+def bus(body):
+    body.box(0, 2.43, 0, 3.56, 3.74, 11.84, "paint")
+    body.box(0, 4.33, 0, 3.47, .16, 11.65, "light")
+    body.box(0, .63, 0, 3.6, .35, 12, "shade")
+    body.box(0, 1.06, 0, 3.59, .25, 11.89, "cream")
+    for side in (-1, 1):
+        for index in range(7):
+            z = (index - 3) * 1.64
+            body.box(side * 1.79, 3.06, z, .04, 1.73, 1.6, "glass")
+            body.box(side * 1.816, 3.63, z, .02, .44, 1.44, "reflection")
+        body.box(0, 3.03, side * 5.94, 3.22, 1.76, .05, "glass")
+        body.box(0, 3.62, side * 5.98, 1.95, .4, .04, "shade")
+        for x in (-1.47, 1.47):
+            for y in (1.34, 1.74):
+                body.box(x, y, side * 5.97, .35, .29, .08, "red" if side < 0 else "lamp")
+    for y in (1.4, 1.56, 1.72, 1.88):
+        body.box(0, y, -5.95, 1.85, .09, .06, "trim")
+    body.box(0, .96, -5.98, .83, .25, .04, "plate")
+    return (-3.75, 4.1), 1.64, .69, .46, "rim"
+
+
 SPECS = [
+    ("city-bus", "City Bus", bus, {"paint":"ffbf17", "light":"ffdf61"}, 1, 1200),
     ("city-taxi", "City Taxi", taxi, {}, 1, 850),
     ("crossing-van", "Crossing Van", van, {"paint":"e8ddc1","light":"f4e9d1",
         "dark":"c2b9a2","roof":"f0e5cc"}, 1, 960),
@@ -457,7 +479,7 @@ def build():
                 wheel(material, uv, f"Axle {i + 1}.{side}", sign * track, z, radius, width, hub, direction)
         triangles = sum(len(obj.data.loop_triangles) for obj in bpy.context.scene.objects)
         assert triangles <= budget, (filename, triangles, budget)
-        if filename in {"city-taxi", "crossing-van", "utility-cart", "event-hatch-teal", "oncoming-truck"}:
+        if filename in {"city-bus", "city-taxi", "crossing-van", "utility-cart", "event-hatch-teal", "oncoming-truck"}:
             bpy.ops.wm.save_as_mainfile(filepath=str(HERE / (filename + ".blend")), compress=True)
         bpy.ops.export_scene.gltf(filepath=str(ASSETS / (filename + ".glb")),
                                   export_format="GLB", export_yup=True)

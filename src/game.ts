@@ -1,6 +1,6 @@
 import {
   clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, rooftopHeight, STEP,
-  TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
+  FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
   truckDistance, truckPitch, underpassDeck,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
@@ -40,6 +40,7 @@ export function deliveryTally(run: Run) {
 export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
 export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
   | 'rooftop' | 'chain' | 'catch' | 'smash' | 'deliver' | 'timeout' | 'recovery'
+  | 'collapseWarning' | 'tremor' | 'fracture' | 'fall' | 'escape' | 'perfect'
   | 'truckWarning' | 'truckSmash' | 'truckHit' | 'truckClear';
 
 export interface Input {
@@ -116,6 +117,9 @@ export interface Run {
   smashedCrates: Map<number, [leftImpactTime?: number, rightImpactTime?: number]>;
   struckTraffic: Map<number, TrafficImpact>;
   usedPads: Set<number>;
+  collapseJump?: boolean;
+  collapseOutcome?: 'miss' | 'clear';
+  falling?: number;
   truckOutcome?: 'hit' | 'clear';
 }
 
@@ -139,9 +143,9 @@ export function riderHeight(run: Run) {
     : Math.max(run.airHeight, underpassDeck(run.course, run.distance, run.offset));
 }
 
-function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' | 'truckHit' = 'hit') {
+function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' = 'hit') {
   if (run.impact > 0) {
-    if (cue !== 'hit') emit(cue);
+    if (cue !== 'hit' && cue !== 'fall') emit(cue);
     return;
   }
   run.crash = {
@@ -152,6 +156,9 @@ function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' |
   run.loosePizza = undefined;
   run.speed *= 0.65;
   run.boost = 0;
+  if (run.course.collapse && (run.collapseJump || run.distance <= run.course.collapse.ramp.lip) && !run.collapseOutcome) {
+    run.collapseOutcome = 'miss';
+  }
   run.hits++;
   run.score = Math.max(0, run.score - 75);
   if (run.deliveries === run.section) {
@@ -174,6 +181,8 @@ function launch(run: Run, ramp: Ramp, base: number, emit: (cue: Cue) => void) {
   const kick = onInnerHalf ? ramp.shortKick ?? ramp.kick : ramp.kick;
   run.truckJump = !!ramp.truckJump;
   run.airVelocity = run.truckJump ? kick : kick * clamp(run.speed / TOP_SPEED, 0.35, 1.22);
+  run.collapseJump = ramp === run.course.collapse?.ramp;
+  if (run.collapseJump) run.airVelocity = ramp.kick;
   const truckRamp = run.course.truck?.ramp;
   if (truckRamp && ramp.lip < truckRamp.lip) {
     // A fast first jump still needs to touch down before the narrow truck ramp.
@@ -213,9 +222,9 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
   }
   if (run.airHeight > 0) {
     const previousHeight = run.airHeight;
-    // The truck closes by distance. Advance its jump at the same rate even
-    // when a boost starts or expires in midair, preserving the street-speed arc.
-    const dt = run.truckJump ? (run.distance - previousDistance) / TOP_SPEED : STEP;
+    // Event jumps follow distance so changes in speed cannot shorten the crossing.
+    const crossingGap = run.collapseJump;
+    const dt = run.truckJump || crossingGap ? (run.distance - previousDistance) / TOP_SPEED : STEP;
     run.airVelocity -= (run.truckJump ? TRUCK_JUMP_GRAVITY : GRAVITY) * dt;
     run.airHeight = Math.max(0, run.airHeight + run.airVelocity * dt);
     if (run.airHeight <= underpassDeck(run.course, run.distance, run.offset)) run.airHeight = 0;
@@ -226,6 +235,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     run.airHeight = 0;
     run.airVelocity = 0;
     run.truckJump = false;
+    run.collapseJump = false;
     const height = run.peakHeight;
     run.bestJump = Math.max(run.bestJump, height);
     run.jumps++;
@@ -240,7 +250,12 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
       run.speed = Math.max(run.speed, 52);
       run.score += ROOFTOP_POINTS;
     }
-    emit(run.onRooftop ? 'rooftop' : 'land');
+    if (crossingGap && run.collapseOutcome !== 'clear') {
+      const perfect = !run.collapseOutcome;
+      run.score += perfect ? 500 : 250;
+      run.collapseOutcome = 'clear';
+      emit(perfect ? 'perfect' : 'escape');
+    } else emit(run.onRooftop ? 'rooftop' : 'land');
     return;
   }
   const ramp = run.course.ramps.find(crossed);
@@ -332,6 +347,20 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   run.totalTime += STEP;
   run.impact = Math.max(0, run.impact - STEP);
   run.boost = Math.max(0, run.boost - STEP);
+  if (run.falling !== undefined) {
+    run.falling += STEP;
+    if (deliverySecondsLeft(run) === 0) {
+      run.phase = 'timeout';
+      emit('timeout');
+    } else if (run.falling >= 0.5) {
+      const gap = run.course.collapse!.breaks.find(g => run.distance >= g.start && run.distance < g.end)!;
+      run.distance = gap.end + 1;
+      run.offset = gap.safe * 2;
+      run.lateral = 0;
+      run.falling = undefined;
+    }
+    return;
+  }
   const previousDistance = run.distance;
   const previousOffset = run.offset;
   const airborne = run.airHeight > 0;
@@ -364,6 +393,23 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     hit(run, -run.offset, emit);
   }
 
+  const collapse = run.course.collapse;
+  if (collapse) {
+    if (previousDistance < 5 && run.distance >= 5) emit('collapseWarning');
+    for (const gap of collapse.breaks) {
+      const remaining = gap.start - run.distance;
+      if (previousDistance < gap.start - TREMOR_LEAD && remaining <= TREMOR_LEAD) emit('tremor');
+      if (previousDistance < gap.start - FRACTURE_LEAD && remaining <= FRACTURE_LEAD) emit('fracture');
+      if (run.distance >= gap.start && run.distance < gap.end && height === 0 && gap.safe * run.offset < 0.55) {
+        // The fall has its own recovery animation, including during wall-hit immunity.
+        hit(run, gap.safe, emit, 'fall');
+        run.crash = undefined;
+        run.collapseOutcome = 'miss';
+        run.falling = 0;
+        break;
+      }
+    }
+  }
   updateTruck(run, previousDistance, height, emit);
   run.course.hazards.forEach((hazard, index) => {
     const gap = hazard.distance - run.distance;
@@ -440,6 +486,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.struckTraffic.clear();
     run.usedPads.clear();
     run.truckOutcome = undefined;
+    run.collapseOutcome = undefined;
   } else if (!continuing && deliverySecondsLeft(run) === 0) {
     run.phase = 'timeout';
     emit('timeout');

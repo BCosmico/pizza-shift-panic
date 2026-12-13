@@ -1,6 +1,7 @@
 import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import busUrl from './assets/city-bus.glb?url';
 import taxiUrl from './assets/city-taxi.glb?url';
 import vanUrl from './assets/crossing-van.glb?url';
 import coralVanUrl from './assets/crossing-van-coral.glb?url';
@@ -24,7 +25,7 @@ const paintVariants = new Map([
   ['#52d3b9', { ...shapes.hatch, url: tealHatchUrl }], ['#ef72a1', { ...shapes.hatch, url: pinkHatchUrl }],
   ['#ffbc57', { ...shapes.hatch, url: goldHatchUrl }],
 ]);
-const urls = [taxiUrl, vanUrl, cartUrl, truckUrl, ...Array.from(paintVariants.values(), ({ url }) => url)];
+const urls = [busUrl, taxiUrl, vanUrl, cartUrl, truckUrl, ...Array.from(paintVariants.values(), ({ url }) => url)];
 
 export async function loadVehicles(scene: Scene) {
   const templates = new Map(await Promise.all(urls.map(async (url) => {
@@ -42,6 +43,9 @@ export async function loadVehicles(scene: Scene) {
   }
 
   return {
+    mountBus(parent: TransformNode) {
+      mount(busUrl, parent);
+    },
     mountTruck(parent: TransformNode) {
       mount(truckUrl, parent);
     },

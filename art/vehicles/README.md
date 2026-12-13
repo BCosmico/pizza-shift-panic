@@ -4,6 +4,7 @@ The selected concepts are [Taxi A](../vehicle-concepts/taxi-a.png), [Van B](../v
 
 | Vehicle | Blender source | GLB | Preview | Triangles |
 | --- | --- | --- | --- | ---: |
+| City bus | [BLEND](city-bus.blend) | [GLB](../../src/assets/city-bus.glb) | [Street Collapse](../street-collapse/street-collapse.mp4) | 892 |
 | City taxi | [BLEND](city-taxi.blend) | [GLB](../../src/assets/city-taxi.glb) | [Front and rear](city-taxi-preview.png) | 834 |
 | Crossing van | [BLEND](crossing-van.blend) | [Cream](../../src/assets/crossing-van.glb), [coral](../../src/assets/crossing-van-coral.glb), [teal](../../src/assets/crossing-van-teal.glb) | [Front and rear](crossing-van-preview.png) | 932 each |
 | Utility cart | [BLEND](utility-cart.blend) | [GLB](../../src/assets/utility-cart.glb) | [Front and rear](utility-cart-preview.png) | 838 |
