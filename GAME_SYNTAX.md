@@ -9,13 +9,10 @@ Use the identifiers in this guide when describing routes, filing bugs, or changi
 | **Shift** | One run from start to timeout. The score carries across deliveries within the shift. |
 | **Delivery** | The ride to the next gold bay. Player-facing numbering starts at 1. In code, `section` is the current delivery index and starts at 0. |
 | **Course** | The assembled road and gameplay data for one delivery, represented by `Course`. |
-| **Slot / variant** | A slot is a position in the assembled road. A variant is the option drawn for that slot. For example, `underpass` is an `approach` variant. |
-| **Road feature** | Extra geometry and gameplay data for Underpass, Roadworks, Drainage Dip, or Delivery Court. The game stores it as `RoadFeature`. |
-| **Truck event** | On deliveries 1, 3, 5, and so on, a large oncoming truck smashes three parked cars and meets the rider near the opening stretch. Follow the cyan markings and the `TRUCK RAMP` HUD prompt to line up with the jump ramp and clear the truck. A collision causes a wipeout and time penalty. The encounter is stored in `Course.truck`. Its cues are `truckWarning`, `truckSmash`, `truckHit`, and `truckClear`. |
-| **Twin Van Crossing** | The `twin-vans` crossing variant. Two vans cross in sequence, with a split ramp for a short jump between them or a long jump over both. |
-| **Gold bay** | The delivery zone. Line up while grounded to trigger automatic braking and score the delivery. |
-| **Connector** | The flat link the rider crosses after a successful delivery to enter the next course. |
-| **Wipeout / recovery** | A wipeout is a collision that costs time. Recovery is the retry of the bay approach after an overshoot when time remains. |
+| **Slot** | A position in the course that accepts a defined pool of road options. |
+| **Variation** | One road option that can be drawn for a slot. The code calls it a **variant** and records its ID in `Course.sections`. |
+| **Road feature** | Extra geometry or gameplay data attached to a variation. The game stores it as `RoadFeature`. |
+| **Event** | A scripted encounter with an activation rule. It unfolds during play and can emit cues or record an outcome. |
 | **Cue** | A named simulation signal consumed by the HUD, audio, or presentation code. |
 | **Condition** | The course's weather and lighting preset, such as dawn, rain, or snow. |
 
@@ -37,7 +34,8 @@ Each slot draws from its own pool starting on delivery 1. The original Market Mi
 
 - `Course.approach` and `Course.finish` expose optional `RoadFeature` data. `Course.features` contains the features that were drawn. The current feature kinds are `underpass`, `roadworks`, `drainage`, and `court`.
 - `Course.alley`, `Course.rooftop`, `Course.jumps.vans`, and `Course.jumps.delivery` are optional. `Course.rampForks` contains the ramp pairs present on the course.
-- `Course.truck` holds the event ramp and the cars the truck hits. The event is scheduled on even `section` values and can coexist with any slot draw.
+- **Twin Van Crossing** is the `twin-vans` variation. Two vans cross in sequence, with a split ramp for a short jump between them or a long jump over both.
+- The **truck event** can coexist with any slot draw. On deliveries 1, 3, 5, and so on (even `section` values), an oncoming truck smashes three parked cars near the opening stretch. The rider follows cyan markings and the `TRUCK RAMP` prompt to jump clear. A collision costs time. `Course.truck` holds the ramp and cars. Its cues are `truckWarning`, `truckSmash`, `truckHit`, and `truckClear`.
 - [src/atmosphere.ts](src/atmosphere.ts) selects the first condition from the shift seed and draws later conditions from a shuffled pool. Condition selection and blending live in rendering.
 
 ## Coordinates and course objects
