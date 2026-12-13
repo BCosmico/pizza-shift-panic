@@ -19,10 +19,11 @@ Open [http://localhost:5173](http://localhost:5173) and select **Start delivery*
 | --- | --- | --- |
 | Steer | A/D or ←/→ | Left stick or D-pad |
 | Restart | R | Start |
+| Switch graphics | G | — |
 
 Preview two graphics modes on the start screen. **Retro** keeps the original chunky pixels and CRT scanlines and can help on slower devices. **Sharp** (default) removes the scanlines and matches the game area in physical display pixels, preserving its aspect ratio up to 1920 × 1080 in landscape or 1080 × 1920 in portrait. The game remembers your choice when browser storage is available.
 
-The start screen lists the keyboard, gamepad, and touch controls. Selecting **Start delivery** enters fullscreen where the browser supports it. Otherwise the game fills the browser viewport. The on-screen steering arrows sit along the bottom of the road view. **Restart** sits next to **Sound** in the header.
+The start screen lists the keyboard, gamepad, and touch controls. Selecting **Start delivery** enters fullscreen where the browser supports it. Otherwise the game fills the browser viewport. The on-screen steering arrows sit along the bottom of the road view. During a delivery, tap **Sharp** or **Retro** next to **Restart** and **Sound** or press **G** to switch graphics while the clock keeps running.
 
 The scooter accelerates on its own. On every device, hold either arrow to steer — the keyboard, the on-screen buttons, and a gamepad all work the same way. Acceleration, boost, and delivery braking are automatic.
 
@@ -45,6 +46,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## Releases
+
+**v0.16.2** adds a graphics button and a G shortcut to switch between Sharp and Retro during a delivery.
 
 **v0.16.1** removes CRT scanlines from Sharp and keeps them in Retro.
 

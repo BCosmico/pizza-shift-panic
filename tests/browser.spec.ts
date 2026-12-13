@@ -62,6 +62,29 @@ test('graphics preview persists across reload, rotation and starting a delivery'
   // Fullscreen may switch back to landscape.
   await expect.poll(() => road.evaluate((canvas: HTMLCanvasElement) =>
     canvas.height === canvas.clientHeight && canvas.width === canvas.clientWidth)).toBe(true);
+  const toggle = page.locator('#toggle-graphics');
+  await expect(toggle).toHaveText('Sharp');
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 10_000 });
+  const distance = () => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value);
+  await expect.poll(distance).toBeGreaterThan(5);
+  const before = await distance();
+  await toggle.click();
+  await expect(toggle).toHaveText('Retro');
+  expect(await scanlines()).toContain('repeating-linear-gradient');
+  await expect.poll(() => road.evaluate((canvas: HTMLCanvasElement) =>
+    canvas.clientHeight > canvas.clientWidth ? canvas.height === 360 : canvas.width === 480)).toBe(true);
+  await page.keyboard.down('g');
+  await page.keyboard.down('g');
+  await page.keyboard.up('g');
+  await expect(toggle).toHaveText('Sharp');
+  expect(await scanlines()).toBe('none');
+  await expect.poll(distance).toBeGreaterThan(before);
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run');
+  await page.keyboard.press('g');
+  await page.reload();
+  await expect(retro).toBeEnabled({ timeout: 10_000 });
+  await expect(retro).toBeChecked();
+  await expect(toggle).toBeHidden();
 });
 
 test.describe('Sharp graphics', () => {
@@ -148,7 +171,9 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
   await expect(speedLines).toBeVisible();
   await expect(page.locator('#route')).toHaveText('TRUCK RAMP ↑');
-  await expect(page.locator('#callout')).toHaveText('TRUCK CLEARED!');
+  // Check every frame before the landing message replaces the truck callout.
+  await page.waitForFunction(() => document.querySelector('#callout')?.textContent === 'TRUCK CLEARED!',
+    null, { polling: 'raf', timeout: 5000 });
   const reach = (distance: number) => page.waitForFunction((meters) =>
     Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance);
   await expect(page.locator('#route')).toHaveText('← PIZZA RAMP · JUMP RAMP →', { timeout: 40_000 });
@@ -282,6 +307,10 @@ test.describe('phone controls', () => {
       if (document.fullscreenElement) await document.exitFullscreen();
     });
     await page.setViewportSize({ width: 360, height: 565 });
+    await page.getByRole('button', { name: 'Sharp graphics, switch mode' }).tap();
+    await expect(page.locator('#toggle-graphics')).toHaveText('Retro');
+    await expect(canvas).toHaveAttribute('height', '360');
+    await expect(actions.getByRole('button', { name: 'Sound on' })).toBeInViewport({ ratio: 1 });
     await expect(left).toBeInViewport({ ratio: 1 });
     await expect.poll(async () => {
       const { width, height } = await canvasSize();

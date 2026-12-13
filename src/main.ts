@@ -88,23 +88,37 @@ async function boot() {
     return;
   }
   const graphics = element<HTMLFieldSetElement>('graphics');
+  const graphicsButton = element<HTMLButtonElement>('toggle-graphics');
+  const options = graphics.querySelectorAll('input');
   const graphicsKey = 'pizza-shift-panic.graphics';
   let savedMode: string | null = null;
   try {
     savedMode = localStorage.getItem(graphicsKey);
   } catch { /* Storage may be blocked. */ }
-  const initialMode = savedMode === 'retro' ? 'retro' : 'sharp';
-  world.setGraphicsMode(initialMode);
-  for (const option of graphics.querySelectorAll('input')) {
+  let currentMode: 'retro' | 'sharp' = savedMode === 'retro' ? 'retro' : 'sharp';
+  function applyGraphics() {
+    world.setGraphicsMode(currentMode);
+    for (const option of options) option.checked = option.value === currentMode;
+    const name = currentMode === 'retro' ? 'Retro' : 'Sharp';
+    setText(graphicsButton, name);
+    graphicsButton.setAttribute('aria-label', name + ' graphics, switch mode');
+  }
+  function selectGraphics(mode: 'retro' | 'sharp') {
+    currentMode = mode;
+    applyGraphics();
+    try {
+      localStorage.setItem(graphicsKey, mode);
+    } catch { /* Keep the selection for this session. */ }
+  }
+  function toggleGraphics() {
+    selectGraphics(currentMode === 'retro' ? 'sharp' : 'retro');
+  }
+  applyGraphics();
+  graphicsButton.addEventListener('click', toggleGraphics);
+  for (const option of options) {
     const mode = option.value;
     if (mode !== 'retro' && mode !== 'sharp') continue;
-    option.checked = mode === initialMode;
-    option.addEventListener('change', () => {
-      world.setGraphicsMode(mode);
-      try {
-        localStorage.setItem(graphicsKey, mode);
-      } catch { /* Keep the selection for this session. */ }
-    });
+    option.addEventListener('change', () => selectGraphics(mode));
   }
   graphics.disabled = false;
   play.disabled = false;
@@ -195,8 +209,13 @@ async function boot() {
   });
 
   window.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.code === 'KeyG') {
+      if (!event.repeat) toggleGraphics();
+      return;
+    }
     if (event.target instanceof HTMLInputElement && graphics.contains(event.target)) return;
-    if (!acceptedKeys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!acceptedKeys.has(event.code)) return;
     event.preventDefault();
     held.add(event.code);
     if (!event.repeat) fadeTouchControls(true);
@@ -237,6 +256,7 @@ async function boot() {
     const live = shownPhase === 'countdown' || shownPhase === 'run' || shownPhase === 'delivery';
     hud.hidden = !live;
     restart.hidden = !live;
+    graphicsButton.hidden = !live;
     overlay.hidden = live;
     if (!live) cabinet.classList.remove('boosting', 'impact');
     if (live) return;

@@ -51,6 +51,12 @@ main, main * {
 button { cursor: pointer; font-family: inherit; text-transform: uppercase; }
 button:focus-visible { outline: 3px solid var(--mint); outline-offset: 4px; }
 .quiet { background: #241e2a; color: var(--cream); border: 1px solid #6c545f; padding: 7px 10px; }
+#toggle-graphics { min-width: 5.5em; color: var(--mint); }
+@media (max-width: 560px) {
+  .masthead:has(#toggle-graphics:not([hidden])) .wordmark { display: none; }
+  .game-actions:has(#toggle-graphics:not([hidden])) { flex: 1; }
+  .game-actions .quiet { flex: 1; padding-inline: 5px; white-space: nowrap; }
+}
 #cabinet {
   --edge-left: max(3%, env(safe-area-inset-left));
   --edge-right: max(3%, env(safe-area-inset-right));
