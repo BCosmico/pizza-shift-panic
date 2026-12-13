@@ -87,6 +87,26 @@ async function boot() {
     sound.disabled = true;
     return;
   }
+  const graphics = element<HTMLFieldSetElement>('graphics');
+  const graphicsKey = 'pizza-shift-panic.graphics';
+  let savedMode: string | null = null;
+  try {
+    savedMode = localStorage.getItem(graphicsKey);
+  } catch { /* Storage may be blocked. */ }
+  const initialMode = savedMode === 'retro' ? 'retro' : 'sharp';
+  world.setGraphicsMode(initialMode);
+  for (const option of graphics.querySelectorAll('input')) {
+    const mode = option.value;
+    if (mode !== 'retro' && mode !== 'sharp') continue;
+    option.checked = mode === initialMode;
+    option.addEventListener('change', () => {
+      world.setGraphicsMode(mode);
+      try {
+        localStorage.setItem(graphicsKey, mode);
+      } catch { /* Keep the selection for this session. */ }
+    });
+  }
+  graphics.disabled = false;
   play.disabled = false;
   const audio = createAudio();
   const held = new Set<string>();
@@ -175,6 +195,7 @@ async function boot() {
   });
 
   window.addEventListener('keydown', (event) => {
+    if (event.target instanceof HTMLInputElement && graphics.contains(event.target)) return;
     if (!acceptedKeys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     held.add(event.code);

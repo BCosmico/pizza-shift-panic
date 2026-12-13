@@ -640,12 +640,24 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   camera.maxZ = 165;
   camera.fov = 0.82;
   let portrait = false;
+  type GraphicsMode = 'retro' | 'sharp';
+  let graphicsMode: GraphicsMode = 'sharp';
+  let pixelRatio = window.devicePixelRatio;
   function resize(width: number, height: number) {
     if (!width || !height) return;
     portrait = height > width;
     camera.fovMode = portrait ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
-    engine.setSize(portrait ? Math.round(360 * width / height) : 480,
-      portrait ? 360 : Math.round(480 * height / width));
+    pixelRatio = window.devicePixelRatio;
+    const long = Math.max(width, height);
+    const short = Math.min(width, height);
+    const scale = graphicsMode === 'sharp'
+      ? Math.min(pixelRatio, 1920 / long, 1080 / short)
+      : (portrait ? 360 : 480) / long;
+    engine.setSize(Math.round(width * scale), Math.round(height * scale));
+  }
+  function setGraphicsMode(mode: GraphicsMode) {
+    graphicsMode = mode;
+    resize(canvas.clientWidth, canvas.clientHeight);
   }
   const displayObserver = new ResizeObserver(([entry]) => resize(entry.contentRect.width, entry.contentRect.height));
   resize(canvas.clientWidth, canvas.clientHeight);
@@ -805,6 +817,9 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   }
 
   function draw(run: Run, delta: number, distance = run.distance, offset = run.offset, surfaceHeight = riderHeight(run)) {
+    if (graphicsMode === 'sharp' && pixelRatio !== window.devicePixelRatio) {
+      resize(canvas.clientWidth, canvas.clientHeight);
+    }
     if (run.section < active.course.section || run.course.seed !== active.course.seed) {
       active.root.dispose();
       outgoing?.root.dispose();
@@ -1001,5 +1016,5 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     scene.render();
   }
 
-  return { engine, draw };
+  return { engine, draw, setGraphicsMode };
 }

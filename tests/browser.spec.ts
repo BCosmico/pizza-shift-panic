@@ -32,6 +32,61 @@ function skyGreen(page: Page) {
     })));
 }
 
+test('graphics preview persists across reload, rotation and starting a delivery', async ({ page }) => {
+  await page.goto('/');
+  const road = page.locator('#road');
+  const sharp = page.getByRole('radio', { name: 'Sharp' });
+  const retro = page.getByRole('radio', { name: 'Retro' });
+  await expect(sharp).toBeEnabled();
+  await expect(sharp).toBeChecked();
+  await expect(page.getByRole('radio')).toHaveCount(2);
+  await expect(road).toHaveAttribute('width', '1280');
+  await retro.check();
+  await expect(road).toHaveAttribute('width', '480');
+  await page.reload();
+  await expect(retro).toBeEnabled();
+  await expect(retro).toBeChecked();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(road).toHaveAttribute('height', '360');
+  await retro.press('ArrowRight');
+  await expect(sharp).toBeChecked();
+  await expect(road).toHaveAttribute('width', '390');
+  await page.locator('#play').click();
+  await expect(page.locator('#graphics')).toBeHidden();
+  // Fullscreen may switch back to landscape.
+  await expect.poll(() => road.evaluate((canvas: HTMLCanvasElement) =>
+    canvas.height === canvas.clientHeight && canvas.width === canvas.clientWidth)).toBe(true);
+});
+
+test.describe('Sharp graphics', () => {
+  test.use({ deviceScaleFactor: 2, viewport: { width: 320, height: 640 } });
+
+  test('matches display pixels and fits the Full HD bounds in either orientation', async ({ page }) => {
+    await page.goto('/');
+    const sharp = page.getByRole('radio', { name: 'Sharp', exact: true });
+    const road = page.locator('#road');
+    await expect(sharp).toBeInViewport({ ratio: 1 });
+    await page.getByRole('radio', { name: 'Retro' }).check();
+    await sharp.check();
+    await expect(road).toHaveAttribute('width', '640');
+    await page.reload();
+    await expect(sharp).toBeEnabled({ timeout: 10_000 });
+    await expect(sharp).toBeChecked();
+    await expect(road).toHaveAttribute('width', '640');
+    await page.setViewportSize({ width: 540, height: 1200 });
+    await expect(road).toHaveAttribute('height', '1920');
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(road).toHaveAttribute('height', '1080');
+    const size = await road.evaluate((canvas: HTMLCanvasElement) => ({
+      width: canvas.width, aspect: canvas.clientWidth / canvas.clientHeight,
+    }));
+    expect(size.width).toBeLessThanOrEqual(1920);
+    expect(size.width / 1080).toBeCloseTo(size.aspect, 2);
+    await page.getByRole('radio', { name: 'Retro' }).check();
+    await expect(road).toHaveAttribute('width', '480');
+  });
+});
+
 test('production build renders the stage, accepts keyboard input and restarts', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
