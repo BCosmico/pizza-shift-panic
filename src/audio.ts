@@ -8,7 +8,7 @@ type Sound = Cue | 'count';
 type Track = 'menu' | 'drive';
 const priority = new Set<Sound>(['warning', 'crosswalk', 'truckWarning', 'collapseWarning', 'deliver', 'timeout']);
 const levels: Partial<Record<Sound, number>> = {
-  warning: .34, truckWarning: .38, near: .22, tremor: .22,
+  warning: .17, truckWarning: .38, near: .22, tremor: .22,
 };
 
 async function load(context: AudioContext, url: string) {

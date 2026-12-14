@@ -47,6 +47,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.18.2** lowers the crossing car warning by 6 dB and softens the short honk during a collision. The truck warning keeps its previous volume.
+
 **v0.18.1** brings *Market* to the menu and results, with *Redline* playing throughout the shift. Listen for two short honks from crossing cars, a lower sustained blast from the oncoming truck and tire squeal on hard turns. [Audio workflow and recording credits](art/audio/README.md#freesound-workflow)
 
 **v0.18.0** adds *Hot on the Corner*, an original arcade soundtrack. Interact with the title screen to hear the theme. The groove continues between deliveries and extra percussion kicks in with five seconds left. Listen for new traffic warnings, a revving scooter, tire scrub and a delivery bell. [Audio workflow and editable score](art/audio/README.md)

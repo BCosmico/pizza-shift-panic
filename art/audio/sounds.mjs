@@ -43,7 +43,7 @@ function wreck(f, length) {
 }
 
 export function trafficImpact(honk) {
-  return mix([0, wreck(127, .33)], [.08, honk, .6]);
+  return mix([0, wreck(127, .33)], [.08, honk, .3]);
 }
 
 // Keep the D minor palette for the arcade jingles.
