@@ -34,6 +34,6 @@ Run `npm version <version> --no-git-tag-version` to update both package files. T
 - Use Node.js 24 as in CI. Install dependencies with `npm ci`.
 - Start with `npm test` for gameplay changes. It runs TypeScript directly with Node, needs no browser, and prints both route timings. The `advance` and `drive` helpers in [tests/game.test.ts](tests/game.test.ts) show how to step a run or complete a route.
 - Run `npm run build` for type checking and the production bundle. GitHub Pages serves `dist/` under a repo subpath, so Vite uses relative asset URLs.
-- For rendering, HUD, or input changes, use `npm run test:e2e`. Playwright builds and serves the production game on port 4173. Install Chromium and Firefox first with `npx playwright install chromium firefox` if needed. The complete delivery and course transition test runs in Chromium.
+- For rendering, HUD, or input changes, use `npm run test:e2e`. Playwright builds and serves the production game on port 4173. Install Chromium and Firefox first with `npx playwright install chromium firefox` if needed. The complete delivery and course transition test runs in Chromium. Firefox can time out intermittently when the suite runs in parallel under load (seen at v0.20.1: 3 to 5 failures that passed alone). For a reliable result, run `npx playwright test --workers=1`, which takes about four minutes.
 
 [README.md](README.md) covers controls and the intended feel. [TASKS.md](TASKS.md) tracks playtesting, and [TECH_STACK.md](TECH_STACK.md) records the prototype design.

@@ -69,7 +69,9 @@ npm run build
 npm run preview
 ```
 
-The simulation tests exercise both routes, traffic timing, crate collisions, jump clearance, landing boost scaling, delivery recovery, and timeout. Playwright serves the production build and checks rendering, the keyboard, audio controls, and restart in Chromium and Firefox. It also tests the first jump and landing boost as part of a full delivery in Chromium.
+The simulation tests exercise both routes, traffic timing, crate collisions, jump clearance, landing boost scaling, delivery recovery, and timeout. Playwright serves the production build and checks rendering, the keyboard, audio controls, and restart in Chromium and Firefox. It also tests the first jump and landing boost as part of a full delivery in Chromium. The full-delivery test also checks that preloaded freight stays hidden in the connector until its encounter is in range.
+
+If Firefox tests time out when the suite runs in parallel, rerun with `npx playwright test --workers=1`. Parallel workers slow software WebGL enough to miss the short waits, and the same tests pass when run one at a time.
 
 ## GitHub Pages
 
