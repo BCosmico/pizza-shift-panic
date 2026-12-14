@@ -125,6 +125,9 @@ async function boot() {
   graphics.disabled = false;
   play.disabled = false;
   const audio = createAudio();
+  // Browsers require a gesture before the title theme can start.
+  window.addEventListener('pointerdown', audio.unlock, { once: true });
+  window.addEventListener('keydown', audio.unlock, { once: true });
   const held = new Set<string>();
   const touchButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-drive]'));
   const touchHeld = new Map<string, HTMLElement>();

@@ -1,6 +1,59 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { LIMIT, WIPEOUT_PENALTY } from '../src/game.ts';
+import clips from '../src/assets/audio/clips.json' with { type: 'json' };
+
+// Inspect the actual decoded buffers and the signal reaching the speakers.
+function monitorAudio() {
+  const starts: number[] = [];
+  let meter: AnalyserNode;
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
+    if (offset !== undefined) starts.push(offset);
+    start.call(this, when, offset, duration);
+  };
+  const create = AudioContext.prototype.createDynamicsCompressor;
+  AudioContext.prototype.createDynamicsCompressor = function () {
+    const limiter = create.call(this);
+    meter = this.createAnalyser();
+    limiter.connect(meter);
+    return limiter;
+  };
+  Object.assign(window, { audioProbe: () => {
+    const samples = new Float32Array(2048);
+    meter?.getFloatTimeDomainData(samples);
+    return { starts, state: meter?.context.state, peak: Math.max(...samples.map(Math.abs)) };
+  } });
+}
+
+function probe(page: Page) {
+  return page.evaluate(() => (window as Window & {
+    audioProbe(): { starts: number[]; state: string; peak: number }
+  }).audioProbe());
+}
+
+test('menu music, mute, tab suspension and countdown audio reach the mixer', async ({ page }) => {
+  await page.addInitScript(monitorAudio);
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Retro' }).check();
+  await expect.poll(async () => (await probe(page)).starts).toContain(clips.music.menu[0]);
+  await expect.poll(async () => (await probe(page)).peak).toBeGreaterThan(.005);
+  await page.locator('#sound').click();
+  await expect.poll(async () => (await probe(page)).peak).toBeLessThan(.0001);
+  await page.locator('#sound').click();
+  await expect.poll(async () => (await probe(page)).peak).toBeGreaterThan(.005);
+  for (const hidden of [true, false]) {
+    await page.evaluate(value => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await expect.poll(async () => (await probe(page)).state).toBe(hidden ? 'suspended' : 'running');
+  }
+  await page.locator('#play').click();
+  await expect.poll(async () => (await probe(page)).starts).toContain(clips.effects.count[0]);
+  await expect.poll(async () => (await probe(page)).starts, { timeout: 10000 }).toContain(clips.music.drive[0]);
+  expect((await probe(page)).starts).toContain(clips.effects.go[0]);
+});
 
 function roadColors(page: Page) {
   return page.locator('#road').evaluate((node: HTMLCanvasElement) =>
@@ -159,6 +212,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(monitorAudio);
   // This shift starts with a centered truck ramp, pizza fork, and twin vans, then an underpass.
   await page.addInitScript(() => { Math.random = () => 1250 / 2 ** 32; });
   await page.goto('/');
@@ -216,6 +270,11 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect.poll(() => skyGreen(page)).toBe(nextSky);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   await expect(page.locator('#route')).toHaveText('LOW ROAD ↑ · HIGH ROAD →', { timeout: 20_000 });
+  const { starts } = await probe(page);
+  expect(starts).toContain(clips.effects.deliver[0]);
+  expect(starts).toContain(clips.effects.truckWarning[0]);
+  expect(starts).toContain(clips.effects.collapseWarning[0]);
+  expect(starts.filter(offset => offset === clips.music.drive[0])).toHaveLength(1);
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await expect(page.locator('#score')).toHaveText('00000');

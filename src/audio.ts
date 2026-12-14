@@ -1,132 +1,202 @@
 import type { Cue, Run } from './game.ts';
+import { deliverySecondsLeft } from './game.ts';
+import clips from './assets/audio/clips.json';
+import effectsUrl from './assets/audio/effects.flac?url';
+import musicUrl from './assets/audio/corner.mp3?url';
 
-const notes: Record<Cue, readonly number[]> = {
-  go: [392, 523, 784], hit: [118, 63, 238, 520, 315], traffic: [91, 52, 310, 610, 415], warning: [340, 295],
-  crosswalk: [520, 660],
-  pad: [300, 450, 600], near: [622, 880], boost: [185, 294, 440],
-  launch: [220, 330, 490], land: [110, 329, 523, 784], smash: [175, 95, 55],
-  rooftop: [220, 440, 659, 880, 1175],
-  chain: [294, 440, 659, 988], catch: [523, 784, 1047],
-  deliver: [392, 523, 659, 784, 1047], timeout: [392, 330, 220],
-  recovery: [210, 165, 210],
-  collapseWarning: [95, 78, 64, 48], tremor: [], fracture: [], fall: [155, 95, 55, 34],
-  escape: [392, 523, 784], perfect: [392, 523, 784, 1047],
-  truckWarning: [110, 110, 85], truckSmash: [], truckHit: [74, 44, 230, 93],
-  truckClear: [349, 523, 698],
-};
+type Sound = Cue | 'count';
+type Track = 'menu' | 'drive';
+const priority = new Set<Sound>(['warning', 'crosswalk', 'truckWarning', 'collapseWarning', 'deliver', 'timeout']);
+
+async function load(context: AudioContext, url: string) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Audio unavailable: ${response.status}`);
+  return context.decodeAudioData(await response.arrayBuffer());
+}
+
+function mixer(context: AudioContext, muted: boolean) {
+  function bus(parent: AudioNode, level = 0) {
+    const node = context.createGain();
+    node.gain.value = level;
+    node.connect(parent);
+    return node;
+  }
+  const limiter = context.createDynamicsCompressor();
+  limiter.threshold.value = -5;
+  limiter.knee.value = 6;
+  limiter.ratio.value = 12;
+  limiter.attack.value = .002;
+  limiter.release.value = .12;
+  limiter.connect(context.destination);
+  const master = bus(limiter, muted ? 0 : .9);
+  const score = bus(master, .26);
+  const engine = bus(master);
+  const tires = bus(master);
+  let effects: AudioBuffer | undefined;
+  let music: AudioBuffer | undefined;
+  // A slow or unsupported file must not block driving or silence the other bus.
+  void load(context, effectsUrl).then(buffer => { effects = buffer; }).catch(() => {});
+  void load(context, musicUrl).then(buffer => { music = buffer; }).catch(() => {});
+
+  // A pulsing exhaust with a softer second firing and some intake rasp.
+  const motor = context.createOscillator();
+  const partials = new Float32Array([0, .45, 1, .24, .38, .11, .13, 0, .08, .04, .05]);
+  motor.setPeriodicWave(context.createPeriodicWave(new Float32Array(partials.length), partials));
+  motor.connect(engine);
+  motor.start();
+  const noise = context.createBufferSource();
+  noise.buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+  const samples = noise.buffer.getChannelData(0);
+  // Keep sound design independent of the random seed drawn on restart.
+  let seed = 41;
+  for (let i = 0; i < samples.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    samples[i] = seed / 2 ** 31 - 1;
+  }
+  const scrub = context.createBiquadFilter();
+  scrub.type = 'bandpass';
+  scrub.Q.value = 1.8;
+  noise.loop = true;
+  noise.connect(scrub).connect(tires);
+  noise.start();
+
+  const active = new Set<AudioScheduledSourceNode>();
+  const last = new Map<Sound, number>();
+  let duckUntil = 0;
+  let count = 0;
+  let currentRun: Run | undefined;
+  let track: Track | undefined;
+  let backing: AudioBufferSourceNode | undefined;
+  let rush: AudioBufferSourceNode | undefined;
+  const pulse = bus(score);
+
+  function play(cue: Sound) {
+    if (muted) return;
+    const now = context.currentTime;
+    if (now - (last.get(cue) ?? -1) < .07) return;
+    last.set(cue, now);
+    const [offset, duration] = clips.effects[cue];
+    if (priority.has(cue)) duckUntil = Math.max(duckUntil, now + duration);
+    let source: AudioScheduledSourceNode;
+    if (effects) {
+      const sample = context.createBufferSource();
+      sample.buffer = effects;
+      const gain = priority.has(cue) ? .44 : cue === 'near' || cue === 'tremor' ? .22 : .32;
+      sample.connect(bus(master, gain));
+      sample.start(now, offset, duration);
+      source = sample;
+    } else {
+      // Keep time-critical signals audible on a slow connection or a failed decode.
+      if (!priority.has(cue) && cue !== 'go') return;
+      const tone = context.createOscillator();
+      const envelope = bus(master);
+      tone.type = 'triangle';
+      tone.frequency.value = cue === 'go' || cue === 'deliver' ? 880 : 370;
+      envelope.gain.linearRampToValueAtTime(.26, now + .01);
+      envelope.gain.exponentialRampToValueAtTime(.001, now + .32);
+      tone.connect(envelope);
+      tone.start(now);
+      tone.stop(now + .32);
+      source = tone;
+    }
+    active.add(source);
+    source.onended = () => active.delete(source);
+  }
+
+  function loop(buffer: AudioBuffer, [offset, duration]: number[], output: GainNode, at: number) {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loopStart = offset;
+    source.loopEnd = offset + duration;
+    source.loop = true;
+    source.connect(output);
+    source.start(at, offset);
+    return source;
+  }
+
+  function update(run: Run) {
+    const now = context.currentTime;
+    if (currentRun !== run) {
+      currentRun = run;
+      for (const source of active) source.stop();
+      last.clear();
+      count = duckUntil = 0;
+    }
+    const driving = run.phase === 'run';
+    const delivery = run.phase === 'delivery';
+    const seconds = run.phase === 'countdown' ? Math.ceil(run.countdown) : 0;
+    if (effects && seconds !== count) {
+      count = seconds;
+      if (count) play('count');
+    }
+
+    // Both loops share a downbeat. Keep them running through the tally and connector.
+    const next = driving || delivery ? 'drive' : run.phase === 'countdown' ? undefined : 'menu';
+    if (music && track !== next) {
+      backing?.stop(now + .02);
+      rush?.stop(now + .02);
+      backing = rush = undefined;
+      track = next;
+      if (track) {
+        const at = now + .02;
+        backing = loop(music, clips.music[track], score, at);
+        if (track === 'drive') rush = loop(music, clips.music.rush, pulse, at);
+      }
+    }
+    const urgent = driving && run.section === run.deliveries && deliverySecondsLeft(run) <= 5;
+    pulse.gain.setTargetAtTime(urgent ? .46 : 0, now, .045);
+    const level = seconds ? 0 : now < duckUntil ? .12 : delivery ? .2 : driving ? .34 : .26;
+    score.gain.setTargetAtTime(level, now, seconds ? .004 : now < duckUntil ? .012 : .1);
+
+    const air = run.airHeight > 0;
+    const steering = Math.min(1, Math.abs(run.lateral) / 11.5);
+    const moving = driving && run.falling === undefined;
+    const pitch = 32 + run.speed * 1.48 + (air ? 10 : 0) + (run.boost > 0 ? 5 : 0);
+    motor.frequency.setTargetAtTime(pitch - 2 * steering + .7 * Math.sin(now * 8), now, .065);
+    engine.gain.setTargetAtTime(moving ? .044 + run.speed * .00068 : 0, now, .045);
+    scrub.frequency.setTargetAtTime(750 + 21 * run.speed + 460 * steering, now, .045);
+    const slide = moving && !air ? steering * run.speed * .004 + .06 * run.impact : 0;
+    tires.gain.setTargetAtTime(delivery ? .35 * run.speed / 44 : slide, now, .04);
+  }
+
+  function setMuted(value: boolean) {
+    muted = value;
+    master.gain.setTargetAtTime(muted ? 0 : .9, context.currentTime, .012);
+  }
+
+  return { update, play, setMuted };
+}
 
 export function createAudio() {
   let context: AudioContext | undefined;
-  let master: GainNode | undefined;
-  let motor: OscillatorNode | undefined;
-  let motorGain: GainNode | undefined;
-  let impactNoise: AudioBuffer | undefined;
+  let mix: ReturnType<typeof mixer> | undefined;
   let muted = false;
-  const speech = window.speechSynthesis;
-
+  let hidden = false;
   function unlock() {
     try {
       if (!context) {
         context = new AudioContext();
-        master = context.createGain();
-        master.gain.value = muted ? 0 : 0.4;
-        master.connect(context.destination);
-        motor = context.createOscillator();
-        motor.type = 'triangle';
-        motorGain = context.createGain();
-        motorGain.gain.value = 0;
-        motor.connect(motorGain).connect(master);
-        motor.start();
+        mix = mixer(context, muted);
       }
-      if (context.state !== 'running') void context.resume().catch(() => {});
-      speech?.getVoices();
+      if (!hidden && context.state !== 'running') void context.resume().catch(() => {});
     } catch {
       // The game can run in browser profiles where audio is unavailable.
     }
   }
 
-  function play(cue: Cue) {
-    if (!context || !master || muted || context.state !== 'running') return;
-    if (cue === 'deliver') {
-      const voice = speech?.getVoices().find((candidate) => candidate.localService && /^en\b/i.test(candidate.lang));
-      if (voice) {
-        const line = new SpeechSynthesisUtterance('Pizza!');
-        line.voice = voice;
-        line.rate = 1.15;
-        line.pitch = 1.18;
-        line.volume = 0.65;
-        speech.speak(line);
-      }
-    }
-    const audio = context;
-    const output = master;
-    if (cue === 'truckSmash' || cue === 'fracture' || cue === 'tremor') {
-      if (!impactNoise) {
-        impactNoise = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.46), audio.sampleRate);
-        const samples = impactNoise.getChannelData(0);
-        let seed = 41;
-        for (let i = 0; i < samples.length; i++) {
-          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-          samples[i] = seed / 2 ** 31 - 1;
-        }
-      }
-      const source = audio.createBufferSource();
-      const filter = audio.createBiquadFilter();
-      const envelope = audio.createGain();
-      const time = audio.currentTime;
-      source.buffer = impactNoise;
-      if (cue === 'fracture') source.playbackRate.value = 0.55;
-      filter.type = 'lowpass';
-      if (cue === 'tremor') {
-        // A rolling bass swell under the sharper sound of pavement breaking.
-        source.playbackRate.value = .42;
-        filter.frequency.setValueAtTime(95, time);
-        filter.frequency.exponentialRampToValueAtTime(340, time + .65);
-        envelope.gain.setValueAtTime(.01, time);
-        envelope.gain.linearRampToValueAtTime(.8, time + .28);
-        envelope.gain.linearRampToValueAtTime(.45, time + .4);
-        envelope.gain.linearRampToValueAtTime(1, time + .67);
-        envelope.gain.exponentialRampToValueAtTime(.001, time + 1);
-      } else {
-        filter.frequency.setValueAtTime(2850, time);
-        filter.frequency.exponentialRampToValueAtTime(160, time + 0.27);
-        envelope.gain.setValueAtTime(0.52, time);
-        envelope.gain.exponentialRampToValueAtTime(0.001, time + 0.43);
-      }
-      source.connect(filter).connect(envelope).connect(output);
-      source.start(time);
-      return;
-    }
-    const noteLength = cue === 'deliver' ? 0.115 : 0.075;
-    notes[cue].forEach((frequency, index) => {
-      const tone = audio.createOscillator();
-      const envelope = audio.createGain();
-      tone.type = cue === 'hit' || cue === 'traffic' || cue === 'warning' || cue === 'truckWarning'
-        || cue === 'truckHit' ? 'square' : 'triangle';
-      tone.frequency.value = frequency;
-      const start = audio.currentTime + index * noteLength;
-      envelope.gain.setValueAtTime(0.001, start);
-      envelope.gain.exponentialRampToValueAtTime(0.13, start + 0.012);
-      envelope.gain.exponentialRampToValueAtTime(0.001, start + noteLength + 0.06);
-      tone.connect(envelope).connect(output);
-      tone.start(start);
-      tone.stop(start + noteLength + 0.08);
-    });
-  }
-
   function update(run: Run, paused: boolean) {
-    if (!context || !motor || !motorGain) return;
-    motor.frequency.setTargetAtTime(45 + run.speed * 3.2, context.currentTime, 0.05);
-    motorGain.gain.setTargetAtTime(run.phase === 'run' && !paused ? 0.07 + run.speed * 0.0025 : 0,
-      context.currentTime, 0.03);
+    if (hidden !== paused) {
+      hidden = paused;
+      if (context) void (paused ? context.suspend() : context.resume()).catch(() => {});
+    }
+    if (!paused) mix?.update(run);
   }
 
   function toggle() {
     muted = !muted;
-    if (muted) speech?.cancel();
-    if (context && master) master.gain.setTargetAtTime(muted ? 0 : 0.4, context.currentTime, 0.025);
+    mix?.setMuted(muted);
     return muted;
   }
 
-  return { unlock, play, update, toggle };
+  return { unlock, play: (cue: Cue) => mix?.play(cue), update, toggle };
 }

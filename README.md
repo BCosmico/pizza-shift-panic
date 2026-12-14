@@ -47,6 +47,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.18.0** adds *Hot on the Corner*, an original arcade soundtrack. Interact with the title screen to hear the theme. The groove continues between deliveries and extra percussion kicks in with five seconds left. Listen for new traffic warnings, a revving scooter, tire scrub and a delivery bell. [Audio workflow and editable score](art/audio/README.md)
+
 **v0.17.0** adds [Street Collapse](art/street-collapse/street-collapse.mp4) on even deliveries. Watch for spreading cracks and dust, steer across two failing lanes, then follow the cyan arrows to jump past a falling bus. Earn 250 points for escaping or 500 for a clean run.
 
 **v0.16.2** adds a graphics button and a G shortcut to switch between Sharp and Retro during a delivery.
@@ -134,7 +136,7 @@ Crashes scrub speed and send the rider, wheels, and pizza flying. The scooter sn
 
 Steering is the only control. Lean into the bends, thread the gaps, and let the automatic throttle carry you through the shift.
 
-Build the stage with chunky geometry, flat lighting, high-contrast road markings, low-resolution textures, and a few bright shop signs. Keep the timer and route cues crisp. Use engine pitch, tire scrub, a crossing cue, and a delivery bell before investing in music or elaborate effects.
+Build the stage with chunky geometry, flat lighting, high-contrast road markings, low-resolution textures, and a few bright shop signs. Keep the timer and route cues crisp. Lower the music during warnings and delivery jingles so players can hear them over the scooter.
 
 The first slice is a single-player browser game with keyboard, gamepad, and touch controls. The generated stretches use the same neighborhood scenery. Vehicles, campaign progression, multiplayer, and advanced retro shaders are deferred.
 

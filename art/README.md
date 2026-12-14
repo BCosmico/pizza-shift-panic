@@ -1,5 +1,7 @@
 # Game art workflow
 
+For music, sound effects, Audacity projects and local ACE-Step concepts, use the [audio workflow](audio/README.md).
+
 Use this workflow for characters, vehicles, buildings, props, road surfaces, signs, effects and interface art. The game uses a late-1990s arcade look. Start with a clear silhouette, broad color groups and a few details that survive the game’s low render resolution. Use faceted geometry and small painted textures where they suit the asset. Take cues from references and design original assets for this game.
 
 ## Quick start for a 3D asset
