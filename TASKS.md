@@ -13,6 +13,8 @@ The [v1.0 roadmap](V1_ROADMAP.md) tracks the commercial release. Use the pending
 
 ## Pending playtesting
 
+Use **Records → Save session report** after returning to the main menu and before reloading. Ask permission before keeping a tester's file. Keep reports outside Git. Label the test device and graphics mode separately. Compare the truck, collapse, cargo, gates and connector frame buckets. Record any resolution drop, confusing prompt or unexpected contact with the delivery number and seed. [Report details](README.md#local-playtest-report).
+
 - [ ] Ask five first-time players to do three attempts each. Record finish times, route choices, contacts, missed deliveries, restarts, and where players first got confused.
 - [ ] Tune the largest handling or readability issue first and repeat the same test. Aim for four of five players to finish by their third attempt without coaching.
 - [ ] Measure frame pacing at a 1080p browser viewport on a representative desktop with a hardware-accelerated browser. Target 60 FPS.

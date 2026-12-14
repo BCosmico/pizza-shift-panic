@@ -309,6 +309,28 @@ function sampleProfile(profile: Profile, distance: number) {
   return profile.reduce((value, [start, end, change]) => value + change * smooth(start, end, distance), 0);
 }
 
+// Keep the market alley open as a high-risk bypass. Both animated obstacles
+// settle before contact, so braking or boosting cannot change the safe lane.
+export function freightEvent(section: number, seed: number) {
+  if (!section) return;
+  const side = makeRandom(seed ^ Math.imul(section, 0x45d9f3b))() < .5 ? -1 : 1;
+  const cargo = section % 2 === 1;
+  return {
+    kind: cargo ? 'cargo' as const : 'gates' as const,
+    distance: 420, warning: 350, target: cargo ? -side * 4 : 0,
+    panels: cargo ? [{ offset: side * 3.95, width: 8.1, height: 4, depth: 3 }]
+      : [-1, 1].map(sign => ({ offset: sign * 5.65, width: 4.7, height: 3, depth: 1 })),
+  };
+}
+
+export function freightPose(event: NonNullable<ReturnType<typeof freightEvent>>, distance: number) {
+  const open = 1 - smooth(event.warning, event.distance - 15, distance);
+  return event.panels.map(panel => ({
+    ...panel, offset: panel.offset + (event.kind === 'gates' ? Math.sign(panel.offset) * 5.5 * open : 0),
+    lift: event.kind === 'cargo' ? open * 5 : 0,
+  }));
+}
+
 export function makeCourse(section: number, seed = 0) {
   const deliveryOffset = section % 2 === 0 ? 4 : -4;
   const side = Math.sign(deliveryOffset);
@@ -391,6 +413,8 @@ export function makeCourse(section: number, seed = 0) {
   if (approach?.kind === 'underpass') courseHazards.push(...approach.piers);
   if (finish?.kind === 'court') courseHazards.push(finish.island);
 
+  const freight = freightEvent(section, seed);
+  const traffic = freight ? courseHazards.filter(h => h.distance < freight.warning - 8 || h.distance > freight.distance + 32) : courseHazards;
   const coursePads = pads.filter((pad) => pad.offset < 8 || alley)
     .filter((pad) => !features.some((feature) => pad.distance >= feature.start && pad.distance <= feature.end))
     .map((pad) => ({
@@ -400,11 +424,12 @@ export function makeCourse(section: number, seed = 0) {
         : pad.distance === 587 && split ? Math.abs(pad.offset) * side : lane(pad.distance, pad.offset),
     }));
   return {
+    district: section % 2 ? 'Port Electric' : 'Downtown', freight,
     section, seed, sections, truck, collapse, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     center: (distance: number) => bendScale * sampleProfile(turns, distance),
     elevation: (distance: number) => gradeScale * sampleProfile(grades, distance),
-    hazards: collapse ? courseHazards.filter(h => h.distance > 222) : truckHazards(courseHazards, truck),
+    hazards: collapse ? traffic.filter(h => h.distance > 222) : truckHazards(traffic, truck),
     ramps: courseRamps,
     rampForks,
     pads: coursePads,

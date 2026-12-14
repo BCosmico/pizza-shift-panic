@@ -326,6 +326,8 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect.poll(() => skyGreen(page)).toBe(nextSky);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   await expect(page.locator('#route')).toHaveText('LOW ROAD ↑ · HIGH ROAD →', { timeout: 20_000 });
+  await expect(page.locator('#route')).toHaveText(/CARGO/, { timeout: 15_000 });
+  await reach(426);
   const { starts } = await probe(page);
   expect(starts).toContain(clips.effects.deliver[0]);
   expect(starts).toContain(clips.effects.tire[0]);

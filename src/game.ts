@@ -1,5 +1,5 @@
 import {
-  clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, rooftopHeight, STEP,
+  freightPose, clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
   truckDistance, truckPitch, underpassDeck,
 } from './stage.ts';
@@ -41,6 +41,7 @@ export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
 export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
   | 'rooftop' | 'chain' | 'catch' | 'smash' | 'deliver' | 'timeout' | 'recovery'
   | 'collapseWarning' | 'tremor' | 'fracture' | 'fall' | 'escape' | 'perfect'
+  | 'freightWarning' | 'freightClear' | 'freightHit'
   | 'truckWarning' | 'truckSmash' | 'truckHit' | 'truckClear';
 
 export interface Input {
@@ -109,6 +110,8 @@ export interface Run {
   closeCalls: number;
   alley: boolean;
   impact: number;
+  contact?: string;
+  freightOutcome?: 'hit' | 'clear';
   crash?: Crash;
   checkpoint: number;
   hazardAges: number[];
@@ -150,11 +153,12 @@ export function riderHeight(run: Run) {
     : Math.max(run.airHeight, underpassDeck(run.course, run.distance, run.offset));
 }
 
-function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' = 'hit') {
+function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' = 'hit', contact: string = cue) {
   if (run.impact > 0) {
     if (cue !== 'hit' && cue !== 'fall') emit(cue);
     return;
   }
+  run.contact = contact;
   run.crash = {
     section: run.section, distance: run.distance, offset: run.offset, height: riderHeight(run),
     speed: run.speed, side: Math.sign(direction || -run.lateral || 1), time: run.totalTime,
@@ -397,7 +401,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   if (Math.abs(run.offset) > edge) {
     run.offset = clamp(run.offset, -edge, edge);
     run.lateral = 0;
-    hit(run, -run.offset, emit);
+    hit(run, -run.offset, emit, 'hit', 'Road edge');
   }
 
   const collapse = run.course.collapse;
@@ -418,6 +422,25 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     }
   }
   updateTruck(run, previousDistance, height, emit);
+  const freight = run.course.freight;
+  if (freight && !run.freightOutcome && run.distance >= freight.warning) {
+    if (previousDistance < freight.warning) emit('freightWarning');
+    const gap = freight.distance - run.distance;
+    const depth = freight.panels[0].depth / 2 + .75;
+    if (Math.abs(gap) <= depth) {
+      for (const panel of freightPose(freight, run.distance)) {
+        const dx = run.offset + run.course.center(run.distance) - run.course.center(freight.distance) - panel.offset;
+        if (Math.abs(dx) >= panel.width / 2 + .52 || height > panel.height + panel.lift) continue;
+        run.freightOutcome = 'hit';
+        hit(run, dx, emit, 'freightHit', freight.kind);
+        break;
+      }
+    } else if (gap < -depth && previousDistance <= freight.distance + depth) {
+      run.freightOutcome = 'clear';
+      run.score += 300;
+      emit('freightClear');
+    }
+  }
   run.course.hazards.forEach((hazard, index) => {
     const gap = hazard.distance - run.distance;
     if (hazard.crossing && gap < (hazard.crossingLead ?? 70)) {
@@ -428,13 +451,17 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     const halfWidth = hazard.crossing ? hazard.length : hazard.width;
     const halfDepth = hazard.crossing ? hazard.width : hazard.length;
     const offset = hazardOffset(hazard, run.hazardAges[index]);
-    const clearance = Math.abs(run.offset - offset) - halfWidth;
+    const dx = run.offset - offset;
+    const clearance = Math.abs(dx) - halfWidth;
     if (Math.abs(gap) <= halfDepth + 0.75) {
-      if (height > (hazard.kind === 'pier' ? 7.2 : hazard.kind === 'van' ? 2.6 : 1.9)) return;
+      const top = hazard.kind === 'pier' ? 7.2 : hazard.kind === 'van' ? 2.6
+        : hazard.kind === 'island' ? 1.47 : hazard.kind === 'crates' ? 1.14
+        : hazard.kind === 'barrels' ? 1.65 : hazard.kind === 'barricade' ? (Math.abs(dx) < 1.52 ? 2.35 : 1.07) : 1.9;
+      if (height > top) return;
       run.hazardGaps[index] = Math.min(run.hazardGaps[index], clearance);
       if (clearance < 0.52) {
         if (hazard.kind === 'crates') {
-          const crate = run.offset < offset ? 0 : 1;
+          const crate = dx < 0 ? 0 : 1;
           const impacts = run.smashedCrates.get(index) ?? [];
           if (impacts[crate] !== undefined) return;
           impacts[crate] = run.totalTime;
@@ -452,7 +479,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
               speed: run.speed, time: run.totalTime,
             });
           }
-          hit(run, run.offset - offset, emit, traffic ? 'traffic' : 'hit');
+          hit(run, dx, emit, traffic ? 'traffic' : 'hit', hazard.kind);
         }
       }
     } else if (gap < -halfDepth - 0.75) {
@@ -495,6 +522,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.usedPads.clear();
     run.truckOutcome = undefined;
     run.collapseOutcome = undefined;
+    run.freightOutcome = undefined;
   } else if (!continuing && deliverySecondsLeft(run) === 0) {
     run.phase = 'timeout';
     emit('timeout');

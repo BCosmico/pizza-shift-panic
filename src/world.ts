@@ -23,7 +23,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
 import { createLightPatch, createScooterBeam, findLightHit, lightMaterial, scooterLampPitch, scooterLampReach } from './night-lights.ts';
-import { ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
+import { freightPose, ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
   rampSurface, rooftopHeight, tremorStrength, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
@@ -333,7 +333,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     return seed / 4294967296;
   }
 
-  const facades = ['#d87864', '#90769e', '#e7aa7b', '#c95958', '#459293', '#efbe85'];
+  const docks = course.district === 'Port Electric';
+  const facades = docks ? ['#23526b', '#396d7a', '#446581', '#27475c'] : ['#d87864', '#90769e', '#e7aa7b', '#c95958', '#459293', '#efbe85'];
   const truckRamp = course.truck?.ramp;
   const scrapeWalls: ScrapeWall[] = [];
   function connector(seam: number) {
@@ -359,13 +360,43 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       if (gap || (sign === baySide && Math.abs(z - DELIVERY_START) < 14)) continue;
       const depth = 6 + random() * 2;
       const width = 5 + random() * 5;
-      const height = 4 + random() * 15;
+      const height = docks ? 5 + random() * 4 : 4 + random() * 15;
       const wall = center(z) + sign * (roadWidth(z) + 3.1);
       const x = wall + sign * width / 2;
       const color = facades[Math.floor(random() * facades.length)];
       const foundation = y - Math.min(y, elevation(z - depth / 2), elevation(z + depth / 2));
       box(color, width, height + foundation, depth, x, y + (height - foundation) / 2 - 0.5, z, undefined, 'stucco');
       const front = wall - sign * 0.08;
+      if (docks) {
+        // Ribbed warehouses, stacked shipping containers and quayside cranes.
+        const block = Math.floor(s / 9);
+        const paint = block % 2 ? '#f37540' : '#2ab9bc';
+        box('#30283e', .2, 3.8, depth - 1, front, y + 1.9, z, undefined, 'steel');
+        box('#64ffed', .3, .18, depth, front, y + 4, z);
+        box('#bdcbdf', width * .8, 1.15, .12, x, y + 3.5, z - depth / 2, undefined, 'windows');
+        if (block % 4 === 0) {
+          const pool = createLightPatch(root, streetlight, 'lamp', roadHeight);
+          pool.place(wall - sign * 3.8, z);
+          batchMesh(pool.mesh, streetlight, z);
+        }
+        box(paint, width + .2, .4, depth + .2, x, y + height - .45, z);
+        if (block % 3 === 0) {
+          for (let tier = 0; tier < 2; tier++) {
+            box(tier ? '#c75743' : paint, 2.2, 2, 5, wall - sign * 1.15, y + 1 + tier * 2, z, undefined, 'steel');
+            box('#ffe290', 2.2, .13, 5.1, wall - sign * 1.15, y + .25 + tier * 2, z);
+          }
+        }
+        if ((block + sign) % 7 === 0) {
+          const mast = wall + sign * 1.8;
+          box('#ff9b39', 1.2, 15, 1.2, mast, y + 7.5, z);
+          box('#ff9b39', 13, .8, .9, mast - sign * 3, y + 13, z);
+          box('#29263e', 2.8, 2.1, 2, mast - sign * 1.5, y + 11.6, z, undefined, 'windows');
+          for (const cable of [-.6, .6]) box('#30283e', .08, 3, .08, mast - sign * 8 + cable, y + 11.5, z);
+          box(paint, 3.3, 1.5, 1.7, mast - sign * 8, y + 9.6, z, undefined, 'steel');
+        }
+        if (truckRamp) scrapeWalls.push({ x: wall, from: z - depth / 2, to: z + depth / 2 });
+        continue;
+      }
       box('#ffffff', 0.16, 2.15, depth - 1, front, y + 1.15, z, undefined, 'shop');
       const block = Math.floor(s / 9);
       if (block % 2 === 0) {
@@ -528,6 +559,37 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     return node;
   });
 
+  const event = course.freight;
+  const panels = event?.panels.map(panel => {
+    const node = new TransformNode(event.kind, scene);
+    node.parent = root;
+    const { width, height, depth } = panel;
+    box(event.kind === 'cargo' ? '#dc5537' : '#f59934', width, height, depth, 0, height / 2, 0, node, 'steel');
+    for (const edge of [-1, 1]) {
+      box('#ffedac', .18, height, depth + .08, edge * (width / 2 - .13), height / 2, 0, node);
+    }
+    for (let i = -width / 2 + .75; i < width / 2 - .5; i += 1.15) {
+      box('#262038', .5, 1.1, .06, i, 1, -.04 - depth / 2, node).rotation.z = .43;
+    }
+    return node;
+  });
+  if (event) {
+    const z = event.distance;
+    const x = center(z);
+    const y = elevation(z);
+    const span = roadWidth(z) + .9;
+    for (const sign of [-1, 1]) {
+      box('#433547', .7, 10, .8, x + sign * span, y + 5, z);
+      for (let d = z - 42; d < z; d += 6) {
+        const lane = event.target + sign * 1.65;
+        strip('guide', d, d + 3.5, lane - .15, lane + .15, '#63ffcb', aboveRoad(.05));
+      }
+    }
+    box('#ff9b39', span * 2 + .7, .8, .8, x, y + 10, z);
+    if (event.kind === 'cargo') {
+      for (const sign of [-1, 1]) box('#30283e', .11, 6, .11, x + event.panels[0].offset + sign * 3, y + 7, z);
+    }
+  }
   const truck = truckRamp && new TransformNode('oncoming truck', scene);
   const truckEffects = course.truck && createTruckEffects(scene, root, course, course.truck.cars, scrapeWalls, sprites);
   if (truck) {
@@ -569,6 +631,13 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     },
     update(run, distance, night, reducedMotion) {
       collapse?.(distance, reducedMotion);
+      if (event && panels) {
+        const visible = Math.abs(event.distance - distance) < 165;
+        for (const panel of panels) panel.setEnabled(visible);
+        if (visible) freightPose(event, distance).forEach(({ offset, lift }, i) => {
+          panels[i].position.set(center(event.distance) + offset, elevation(event.distance) + lift, event.distance);
+        });
+      }
       for (const light of roadworkLights) light.setEnabled(reducedMotion || run.totalTime % 0.8 < 0.5);
       if (truck && truckRamp) {
         const z = truckDistance(truckRamp, distance);
@@ -589,6 +658,11 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         const vehicleBeams = beams.get(index);
         const showBeams = night > 0 && !impact && Math.abs(hazard.distance - distance) < 115;
         vehicleBeams?.patches.forEach(({ mesh }) => mesh.setEnabled(showBeams));
+        // Beyond the far plane or behind the chase camera, skip pose updates.
+        if (!impact && (hazard.distance - distance > 175 || hazard.distance - distance < -25)) {
+          node.setEnabled(false);
+          return;
+        }
         if (impact) {
           if (impact.backwards) {
             const travel = (impact.speed + 9) * Math.min(age, 0.75) + 3 * Math.min(1, Math.max(0, age - 0.75));
@@ -670,6 +744,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   let portrait = false;
   type GraphicsMode = 'retro' | 'sharp';
   let graphicsMode: GraphicsMode = 'sharp';
+  let mobileCap = Infinity;
   let pixelRatio = window.devicePixelRatio;
   function resize(width: number, height: number) {
     if (!width || !height) return;
@@ -679,11 +754,17 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     const long = Math.max(width, height);
     const short = Math.min(width, height);
     const scale = graphicsMode === 'sharp'
-      ? Math.min(pixelRatio, 1920 / long, 1080 / short)
+      ? Math.min(pixelRatio, mobileCap, 1920 / long, 1080 / short)
       : (portrait ? 360 : 480) / long;
     engine.setSize(Math.round(width * scale), Math.round(height * scale));
   }
+  function limitMobileResolution() {
+    if (mobileCap !== Infinity || pixelRatio <= 1) return;
+    mobileCap = 1;
+    resize(canvas.clientWidth, canvas.clientHeight);
+  }
   function setGraphicsMode(mode: GraphicsMode) {
+    mobileCap = Infinity;
     graphicsMode = mode;
     resize(canvas.clientWidth, canvas.clientHeight);
   }
@@ -1084,5 +1165,5 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     scene.render();
   }
 
-  return { engine, draw, setGraphicsMode, paint };
+  return { engine, draw, setGraphicsMode, paint, limitMobileResolution };
 }

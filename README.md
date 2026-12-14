@@ -23,6 +23,8 @@ Open [http://localhost:5173](http://localhost:5173) and select **Start delivery*
 
 Preview two graphics modes on the start screen. **Retro** keeps the original chunky pixels and CRT scanlines and can help on slower devices. **Sharp** (default) removes the scanlines and matches the game area in physical display pixels, preserving its aspect ratio up to 1920 × 1080 in landscape or 1080 × 1920 in portrait. The game remembers your choice when browser storage is available.
 
+On high-density touchscreens, Sharp reduces the rendering resolution to one pixel per CSS pixel after two consecutive two-second windows below 28 FPS. Switching modes or reloading resets this temporary limit. Retro remains available manually.
+
 The start screen lists the keyboard, gamepad, and touch controls. Selecting **Start delivery** enters fullscreen where the browser supports it. Otherwise the game fills the browser viewport. The on-screen steering arrows sit along the bottom of the road view. During a delivery, tap **Sharp** or **Retro** next to **Restart** and **Sound** or press **G** to switch graphics while the clock keeps running.
 
 The scooter accelerates on its own. On every device, hold either arrow to steer — the keyboard, the on-screen buttons, and a gamepad all work the same way. Acceleration, boost, and delivery braking are automatic.
@@ -42,6 +44,20 @@ Records track peak score before crash deductions, consecutive deliveries, highes
 Progress saves in this browser on this site. Clearing site data removes it. If storage is unavailable, you can still earn rewards during the current page session.
 
 See [LICENSE](LICENSE) for permissions and [audio credits](art/audio/README.md#sources-and-rights) for source details.
+
+## Districts and freight
+
+Start Downtown. Even deliveries take you through Port Electric, with container stacks, low warehouses and orange cranes. The truck and Street Collapse still alternate at the opening. From delivery two, look for a second warning at 350 m. Follow the mint lane through the obstacle at 420 m.
+
+- **Cargo drop** on even deliveries. Steer away from the descending container to the marked side.
+- **Closing gates** on odd deliveries from three onward. Line up down the middle before the gates close.
+- The market alley, when present, stays open as a bypass. Clearing either event earns 300 points. A hit costs the usual two seconds and you keep steering.
+
+## Local playtest report
+
+After a shift, choose **Main menu → Records → Save session report** to download JSON for the current page visit. The game keeps this report in memory only. Reloading clears it. No report is sent to a server. Downloaded copies remain on the device until deleted. The persistent gameplay profile is separate.
+
+The report includes the build, controls, route seeds and variants, encounter outcomes, wipeouts, missed bays, shortcuts, unlocks, retries, visible riding time and frame statistics. Slow frames exceed 34 ms. Frame buckets cover the openings, freight, connectors and remaining district sections. Exclude reports marked `test` and other developer sessions from human playtests. No player identifier or cross-day tracking is included. This voluntary sample cannot establish visitor conversion or retention. Review portal rules and privacy requirements before adding any remote collection.
 
 ## Build and test
 
@@ -158,7 +174,7 @@ Steering is the only control. Lean into the bends, thread the gaps, and let the 
 
 Build the stage with chunky geometry, flat lighting, high-contrast road markings, low-resolution textures, and a few bright shop signs. Keep the timer and route cues crisp. Lower the music during warnings and delivery jingles so players can hear them over the scooter.
 
-The first slice is a single-player browser game with keyboard, gamepad, and touch controls. The generated stretches use the same neighborhood scenery. Vehicles, campaign progression, multiplayer, and advanced retro shaders are deferred.
+The first slice is a single-player browser game with keyboard, gamepad, and touch controls. The generated stretches alternate between two districts. Vehicles, campaign progression, multiplayer, and advanced retro shaders are deferred.
 
 - [Proposed tech stack](TECH_STACK.md)
 - [Pending tasks and playtest targets](TASKS.md)

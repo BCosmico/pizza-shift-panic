@@ -4,7 +4,7 @@ import clips from './assets/audio/clips.json';
 import effectsUrl from './assets/audio/effects.flac?url';
 import musicUrl from './assets/audio/music.mp3?url';
 
-type Sound = Cue | 'count';
+type Sound = Exclude<Cue, 'freightWarning' | 'freightHit' | 'freightClear'> | 'count';
 type Track = 'menu' | 'drive';
 const priority = new Set<Sound>(['warning', 'crosswalk', 'truckWarning', 'collapseWarning', 'deliver', 'timeout']);
 const levels: Partial<Record<Sound, number>> = {
@@ -238,5 +238,6 @@ export function createAudio() {
     return muted;
   }
 
-  return { unlock, celebrate: () => mix?.celebrate(), play: (cue: Cue) => mix?.play(cue), update, toggle };
+  return { unlock, celebrate: () => mix?.celebrate(), play: (cue: Cue) => mix?.play(cue === 'freightWarning' ? 'warning'
+    : cue === 'freightHit' ? 'hit' : cue === 'freightClear' ? 'truckClear' : cue), update, toggle };
 }

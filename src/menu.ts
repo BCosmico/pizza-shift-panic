@@ -5,7 +5,8 @@ const node = (id: string) => document.getElementById(id)!;
 const button = (id: string) => node(id) as HTMLButtonElement;
 
 export function createMenu(progress: ReturnType<typeof createProgression>,
-  paint: (id: string, preview?: boolean) => void, begin: (daily: Challenge) => void) {
+  paint: (id: string, preview?: boolean) => void, begin: (daily: Challenge) => void,
+  session: ReturnType<typeof import('./session.ts').createSession>) {
   const home = node('home');
   const shop = node('shop');
   const history = node('history');
@@ -62,10 +63,25 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   button('next').onclick = () => preview(1);
   button('prev').onclick = () => preview(-1);
   button('purchase').onclick = () => {
-    if (progress.selectPaint(paints[index].id)) preview(0);
+    const id = paints[index].id;
+    const buying = !progress.snapshot().profile.owned.includes(id);
+    if (progress.selectPaint(id)) {
+      if (buying) session.unlock(id);
+      preview(0);
+    }
     button('next').focus();
   };
+  button('report').onclick = () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(session.report(), null, 2)], { type: 'application/json' }));
+    link.download = 'pizza-session.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
   button('bests').onclick = () => {
+    const report = session.report();
+    node('performance').textContent = 'This visit · ' + report.attempts + ' attempts · '
+      + Math.round(report.activeMs / 1000) + ' s riding · ' + (report.fps ?? '—') + ' FPS';
     home.hidden = true;
     history.hidden = false;
     const r = progress.snapshot().profile.records;

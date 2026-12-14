@@ -53,6 +53,10 @@ Each slot draws from its own pool starting on delivery 1. The original Market Mi
 
 Use the assembled course's `hazards`, `ramps`, and `pads` at runtime. The simulation indexes hazard ages, impacts, and used pads against those course arrays. When editing the truck event, preserve the truck cars at the end of the hazard array because the simulation uses that ordering.
 
+## Districts and freight events
+
+`Course.district` alternates Downtown and Port Electric. The second district uses the same road profiles, flat connectors and hazard coordinates. `Course.freight` is absent on delivery one. On even deliveries it selects `cargo` with a seeded safe side. On odd deliveries from three onward it selects `gates` with a center opening. At 350 m the warning starts. At 405 m the panels settle. At 420 m the scooter passes them. `freightPose` provides the panel positions and half of each panel's full width and depth defines the collision bounds. A clear awards 300 once. The rider can resume steering through a hit. `Run.freightOutcome` resets at the connector and on retry.
+
 ## Simulation and presentation
 
 - [src/game.ts](src/game.ts) owns the mutable `Run`. Use `createRun(phase, seed)` and `step(run, { steer }, emit)` to reproduce gameplay without a browser. `step` advances one fixed `STEP` of 1/60 second. Steering ranges from `-1` for full left to `1` for full right, with `0` for neutral. Throttle is automatic.

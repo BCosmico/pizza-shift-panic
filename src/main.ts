@@ -1,4 +1,5 @@
 import './style.css';
+import { createSession, frameBudget } from './session.ts';
 import { createMenu } from './menu.ts';
 import { dailyGoal, type Challenge } from './unlocks.ts';
 import { milestones } from './records.ts';
@@ -45,6 +46,7 @@ const timeBonus = element('time-bonus');
 const deliveryTotal = element('delivery-total');
 
 const messages: Record<Cue, string> = {
+  freightWarning: 'FREIGHT ALERT!', freightClear: 'CLEAR! +300', freightHit: `IMPACT! −${WIPEOUT_PENALTY} SEC`,
   go: 'GO!', hit: `WIPEOUT! −${WIPEOUT_PENALTY} SEC`, traffic: `TRAFFIC FLIP! −${WIPEOUT_PENALTY} SEC`,
   warning: 'CROSS TRAFFIC!', crosswalk: 'CROSSWALK!', pad: 'HOT STRIP!',
   near: 'CLOSE CALL +150', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
@@ -77,6 +79,11 @@ function mirrorShadedText() {
 
 async function boot() {
   mirrorShadedText();
+  const session = createSession(version, navigator.webdriver || import.meta.env.DEV || location.hostname === 'localhost');
+  const coarse = matchMedia('(pointer: coarse)');
+  let slow = frameBudget();
+  window.addEventListener('keydown', () => session.device('keyboard'), true);
+  window.addEventListener('pointerdown', e => session.device(e.pointerType === 'touch' ? 'touch' : 'pointer'), true);
   const canvas = element<HTMLCanvasElement>('road');
   const newSeed = () => Math.floor(Math.random() * 2 ** 32);
   let run = createRun('menu', newSeed());
@@ -110,6 +117,7 @@ async function boot() {
   }
   function selectGraphics(mode: 'retro' | 'sharp') {
     currentMode = mode;
+    slow = frameBudget();
     applyGraphics();
     try {
       localStorage.setItem(graphicsKey, mode);
@@ -202,13 +210,15 @@ async function boot() {
   let padStartHeld = false;
   let padDirection = 0;
   let paused = document.hidden;
+  let resumed = false;
   let daily: Challenge | undefined;
   let padAction = '';
   let firstDelivery = false;
   let celebrationUntil = 0;
+  let announcedHits = 0;
   const milestone = element('milestone');
   const coach = element('coach');
-  const menu = createMenu(progression, world.paint, challenge => launch(challenge));
+  const menu = createMenu(progression, world.paint, challenge => launch(challenge), session);
   element('home-button').onclick = () => {
     daily = undefined;
     run = createRun('menu', newSeed());
@@ -253,6 +263,8 @@ async function boot() {
   });
   document.addEventListener('visibilitychange', () => {
     paused = document.hidden;
+    resumed = !paused;
+    session.riding(!paused && run.phase === 'run');
     countdownFrame = performance.now();
     accumulator = 0;
     held.clear();
@@ -261,14 +273,16 @@ async function boot() {
   });
 
   function start() {
+    const previous = run.phase;
     progression.start(run, daily);
     firstDelivery = !progression.snapshot().profile.records.pizzas;
-    celebrationUntil = 0;
+    celebrationUntil = announcedHits = 0;
     setText(milestone, '');
     audio.unlock();
     clearTouch();
     const seed = daily?.seed ?? (run.phase === 'menu' ? run.course.seed : newSeed());
     run = run.phase === 'menu' ? createRun('countdown', seed) : retryRun(run, seed, !!daily);
+    session.start(run, previous, !!daily);
     cabinet.dataset.seed = String(run.course.seed);
     cabinet.dataset.mode = daily ? 'daily' : 'regular';
     countdownFrame = performance.now();
@@ -286,6 +300,7 @@ async function boot() {
   function showPhase() {
     if (shownPhase === run.phase) return;
     shownPhase = run.phase;
+    session.riding(!paused && run.phase === 'run');
     cabinet.dataset.phase = shownPhase;
     tally.hidden = shownPhase !== 'delivery';
     const live = shownPhase === 'countdown' || shownPhase === 'run' || shownPhase === 'delivery';
@@ -299,10 +314,16 @@ async function boot() {
   }
 
   function emit(cue: Cue) {
+    session.cue(run, cue);
     const previous = progression.snapshot();
     progression.record(run, cue);
+    if (cue === 'traffic' || cue === 'truckHit' || cue === 'hit' || cue === 'fall' || cue === 'freightHit') {
+      if (announcedHits === run.hits || run.deliveries > run.section) return;
+      announcedHits = run.hits;
+    }
     audio.play(cue);
     const current = progression.snapshot();
+    for (const id of current.profile.earned.slice(previous.profile.earned.length)) session.unlock(id);
     const records = milestones(previous.before.records, previous.profile.records, current.profile.records);
     if (records.length) {
       setText(milestone, 'New best · ' + records.join(' + '));
@@ -326,6 +347,7 @@ async function boot() {
     if ((startPressed && !padStartHeld) || (direction && direction !== padDirection)) fadeTouchControls(true);
     const action = pressed(1) ? 'back' : pressed(0) ? 'select' : pressed(12) ? 'up' : pressed(13) ? 'down'
       : direction < 0 ? 'left' : direction > 0 ? 'right' : '';
+    if (action || startPressed) session.device('gamepad');
     if (!overlay.hidden && action && action !== padAction) menu.navigate(action);
     padAction = action;
     if (startPressed && !padStartHeld && !menu.inPanel()) start();
@@ -379,7 +401,12 @@ async function boot() {
     const feature = run.course.approach;
     const alley = run.course.alley;
     const underpassHint = feature?.kind === 'underpass' && run.distance >= feature.start && run.distance < feature.ramp.lip;
+    const event = run.course.freight;
+    const approaching = event && run.distance >= event.warning && run.distance < event.distance && !run.freightOutcome;
+    const freightHint = approaching && event ? (run.offset > 8.6 && alley ? 'ALLEY BYPASS ↑'
+      : event.kind === 'gates' ? 'GATES · CENTER ↑' : event.target < 0 ? '← CARGO · KEEP LEFT' : 'CARGO · KEEP RIGHT →') : '';
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
+      : freightHint ? freightHint
       : loose ? (Math.abs(pizzaGap) < 0.75 ? 'HOLD UNDER THE PIZZA' : pizzaGap > 0 ? 'CATCH PIZZA →' : '← CATCH PIZZA')
       : run.onRooftop && roof ? (run.distance < roof.ramp.lip
         ? 'CHAIN RAMP ↑' : 'FOLLOW THE GREEN DECK')
@@ -409,7 +436,10 @@ async function boot() {
     const dailyStatus = !daily || continuing ? ''
       : progression.snapshot().profile.daily[daily.key]?.won ? 'Daily complete'
       : run.hits ? 'Daily · Crash · Retry for bonus' : 'Daily · ' + run.deliveries + '/' + dailyGoal + ' pizzas';
-    setText(coach, lesson || (!hint && run.elapsed >= cueUntil ? dailyStatus : ''));
+    const contact = run.impact > 0 && run.contact && !['truckHit', 'fall'].includes(run.contact)
+      ? run.contact.toUpperCase() + ' · Keep steering' : '';
+    const district = run.phase === 'countdown' || (run.section && run.distance < 30) ? run.course.district : '';
+    setText(coach, contact || lesson || district || (!hint && run.elapsed >= cueUntil ? dailyStatus : ''));
     const banner = run.phase === 'delivery' ? 'PIZZA!'
       : run.phase === 'countdown' ? String(Math.ceil(run.countdown))
         : !continuing && run.elapsed < cueUntil ? cueText : '';
@@ -424,6 +454,10 @@ async function boot() {
     const delta = Math.min(world.engine.getDeltaTime() / 1000, 0.1);
     if (!paused) {
       const input = readInput();
+      const ms = resumed ? 0 : world.engine.getDeltaTime();
+      resumed = false;
+      session.frame(run, input.steer, ms);
+      if (run.phase === 'run' && currentMode === 'sharp' && coarse.matches && slow(ms)) world.limitMobileResolution();
       // Loading a new course can stall rendering. Let the stationary countdown
       // catch up to real time while keeping movement capped at 100 ms per frame.
       if (run.phase === 'countdown') {

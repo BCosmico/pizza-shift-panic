@@ -2,6 +2,10 @@
 
 Single-player browser arcade game. The scooter drives automatically and the player steers. Each delivery stitches together road sections drawn from the shift seed and delivery number, starting with delivery one. The truck event occurs on odd-numbered deliveries. Each course has a fresh clock and a running score. The clock starts at 32 seconds and drops by one second per course to a minimum of 29 seconds. Wipeouts cost time. The narrow gold bay alternates sides. Lining up triggers automatic braking, while missing it costs time and resets the approach if time remains.
 
+## Collaboration
+
+Use subagents for project tasks. The lead agent coordinates ownership, reviews the combined changes and verifies releases. End completed development work with five prioritized next tasks.
+
 ## Where to start
 
 Read the [game syntax guide](GAME_SYNTAX.md) for the variant IDs, coordinate conventions, and simulation and rendering boundaries.
@@ -15,6 +19,7 @@ For work toward the first commercial release, use the [v1.0 checklist and implem
 | Garage, paints and daily routes | [src/menu.ts](src/menu.ts) handles menu navigation. [src/unlocks.ts](src/unlocks.ts) defines paint prices and daily seeds. Save purchases and daily rewards through [src/progression.ts](src/progression.ts). |
 | Road profile, alley, ramps, hazards, boost strips, delivery bay | [src/stage.ts](src/stage.ts) composes section variants in `makeCourse(section, seed)`. Both simulation and rendering consume this data. |
 | Keyboard, gamepad, touch, HUD, phase screens, frame loop | [src/main.ts](src/main.ts) feeds steering into the fixed 60 Hz simulation and interpolates for rendering. HUD markup and styles live in [index.html](index.html) and [src/style.css](src/style.css). |
+| Session reports and mobile frame budget | [src/session.ts](src/session.ts) collects in-memory playtest events and frame timings. [src/menu.ts](src/menu.ts) exports reports on request. |
 | Camera, scooter, scenery, course streaming, crash visuals | [src/world.ts](src/world.ts) builds and draws Babylon.js geometry. [src/wipeout.ts](src/wipeout.ts) animates the crash pieces. |
 | Sound effects and engine audio | [src/audio.ts](src/audio.ts) synthesizes sound from simulation cues. For new cues, also check the HUD message map in `main.ts`. |
 
