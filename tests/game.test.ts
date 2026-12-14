@@ -86,6 +86,7 @@ test('successive courses shorten the clock and the alley can deliver at the mini
     const deliveredSection = run.section;
     for (let frame = 0; frame < 600 && run.section === deliveredSection; frame++) step(run, idle, silence);
     assert.equal(run.section, deliveredSection + 1);
+    assert.equal(run.alley, false);
     assert.equal(deliverySecondsLeft(run), deliveryLimit(run.section));
   }
 });

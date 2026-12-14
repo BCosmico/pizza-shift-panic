@@ -188,7 +188,23 @@ function mixer(context: AudioContext, muted: boolean) {
     master.gain.setTargetAtTime(muted ? 0 : .9, context.currentTime, .012);
   }
 
-  return { update, play, setMuted };
+  function celebrate() {
+    if (muted) return;
+    const now = context.currentTime;
+    const tone = context.createOscillator();
+    const envelope = bus(master);
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(660, now);
+    tone.frequency.setValueAtTime(990, now + .09);
+    envelope.gain.linearRampToValueAtTime(.14, now + .01);
+    envelope.gain.exponentialRampToValueAtTime(.001, now + .32);
+    tone.connect(envelope);
+    tone.start(now);
+    tone.stop(now + .32);
+    active.add(tone);
+    tone.onended = () => active.delete(tone);
+  }
+  return { update, play, setMuted, celebrate };
 }
 
 export function createAudio() {
@@ -222,5 +238,5 @@ export function createAudio() {
     return muted;
   }
 
-  return { unlock, play: (cue: Cue) => mix?.play(cue), update, toggle };
+  return { unlock, celebrate: () => mix?.celebrate(), play: (cue: Cue) => mix?.play(cue), update, toggle };
 }

@@ -1,0 +1,126 @@
+import { challenge, dailyGoal, dailyReward, paints, type Challenge } from './unlocks.ts';
+import type { createProgression } from './progression.ts';
+
+const node = (id: string) => document.getElementById(id)!;
+const button = (id: string) => node(id) as HTMLButtonElement;
+
+export function createMenu(progress: ReturnType<typeof createProgression>,
+  paint: (id: string, preview?: boolean) => void, begin: (daily: Challenge) => void) {
+  const home = node('home');
+  const shop = node('shop');
+  const history = node('history');
+  const headline = node('headline').innerHTML;
+  const summary = node('summary').textContent;
+  let index = 0;
+  let today = challenge();
+
+  function refresh() {
+    const { profile } = progress.snapshot();
+    today = challenge();
+    const best = profile.daily[today.key];
+    node('daily-info').textContent = today.day + ' UTC · ' + (best?.won ? 'Complete' :
+      dailyGoal + ' pizzas without a crash · +' + dailyReward + ' tips') + (best ? ' · Best ' + best.score : '');
+    node('wallet').textContent = profile.balance + ' tips';
+    node('high-score').textContent = profile.records.score + ' pts';
+    paint(profile.equipped);
+  }
+  refresh();
+  for (const id of ['garage', 'daily', 'bests']) button(id).disabled = false;
+  window.setInterval(() => {
+    if (!home.hidden && node('cabinet').dataset.phase === 'menu' && challenge().day !== today.day) refresh();
+  }, 10000);
+
+  function back() {
+    const from = shop.hidden ? 'bests' : 'garage';
+    shop.hidden = history.hidden = true;
+    home.hidden = false;
+    refresh();
+    button(from).focus();
+  }
+  function preview(step: number) {
+    index = (index + step + paints.length) % paints.length;
+    const item = paints[index];
+    const { profile } = progress.snapshot();
+    const owned = profile.owned.includes(item.id);
+    const equipped = profile.equipped === item.id;
+    const buy = button('purchase');
+    node('inventory').textContent = 'Garage · ' + (index + 1) + '/' + paints.length + ' · ' + profile.balance + ' tips';
+    node('paint-name').textContent = item.name;
+    node('paint-name').style.borderColor = item.color;
+    buy.textContent = equipped ? 'Equipped' : owned ? 'Equip' :
+      (item.price > profile.balance ? 'Locked · ' : 'Buy · ') + item.price + ' tips';
+    buy.disabled = equipped || (!owned && item.price > profile.balance);
+    paint(item.id, true);
+  }
+  button('garage').onclick = () => {
+    home.hidden = true;
+    shop.hidden = false;
+    index = paints.findIndex(p => p.id === progress.snapshot().profile.equipped);
+    preview(0);
+    button('next').focus();
+  };
+  button('next').onclick = () => preview(1);
+  button('prev').onclick = () => preview(-1);
+  button('purchase').onclick = () => {
+    if (progress.selectPaint(paints[index].id)) preview(0);
+    button('next').focus();
+  };
+  button('bests').onclick = () => {
+    home.hidden = true;
+    history.hidden = false;
+    const r = progress.snapshot().profile.records;
+    const list = history.querySelector('dl')!;
+    list.replaceChildren();
+    for (const [label, value] of [
+      ['High score', r.score], ['Best shift', r.deliveries + ' pizzas'], ['Biggest jump', r.bestJump.toFixed(1) + ' m'],
+      ['Fastest delivery', r.fastestDelivery ? r.fastestDelivery.toFixed(2) + ' s' : '—'],
+      ['Longest shift', r.longestShift.toFixed(2) + ' s'], ['Lifetime pizzas', r.pizzas], ['Perfect escapes', r.perfectEscapes],
+    ]) {
+      const term = document.createElement('dt');
+      const detail = document.createElement('dd');
+      term.textContent = String(label);
+      detail.textContent = String(value);
+      list.append(term, detail);
+    }
+    button('exit-history').focus();
+  };
+  button('exit-shop').onclick = button('exit-history').onclick = back;
+  button('daily').onclick = () => begin(challenge());
+  window.addEventListener('keydown', event => {
+    if (home.hidden && event.code === 'Escape') back();
+    if (!shop.hidden && ['ArrowLeft', 'ArrowRight'].includes(event.code)) preview(event.code === 'ArrowRight' ? 1 : -1);
+  });
+
+  function reset() {
+    node('headline').innerHTML = headline;
+    node('summary').textContent = summary;
+    node('eyebrow').textContent = 'Market Mile';
+    node('results').hidden = true;
+    node('graphics').hidden = node('menu-actions').hidden = false;
+    document.querySelector<HTMLElement>('.controls')!.hidden = false;
+    button('play').firstChild!.textContent = 'Start delivery ';
+    refresh();
+    button('play').focus();
+    node('overlay').scrollTop = 0;
+  }
+  function navigate(action: string) {
+    if (action === 'back') {
+      if (home.hidden) back();
+      else if (!node('results').hidden) button('home-button').click();
+      return;
+    }
+    if (!shop.hidden && (action === 'left' || action === 'right')) {
+      preview(action === 'left' ? -1 : 1);
+      return;
+    }
+    const items = Array.from(node('overlay').querySelectorAll<HTMLElement>('button:enabled, summary'))
+      .filter(el => el.getClientRects().length);
+    const current = items.findIndex(el => el === document.activeElement);
+    if (action === 'select') (items[current] ?? items[0])?.click();
+    else {
+      const delta = action === 'up' || action === 'left' ? -1 : 1;
+      items[current < 0 ? 0 : (current + delta + items.length) % items.length]?.focus();
+    }
+  }
+  return { reset, navigate, inPanel: () => home.hidden };
+}

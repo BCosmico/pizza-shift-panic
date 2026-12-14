@@ -27,6 +27,8 @@
             <div class="hud-messages">
               <div id="callout" class="callout shade"></div>
               <div id="route" class="route shade mint"></div>
+              <div id="coach"></div>
+              <div id="milestone" role="status"></div>
             </div>
             <div class="readout align-right"><span class="shade cream">Score</span><strong id="score" class="shade">00000</strong></div>
           </div>
@@ -46,11 +48,10 @@
           </dl>
         </div>
         <div id="overlay" class="overlay">
-          <div class="panel">
+          <div class="panel" id="home">
             <p id="eyebrow" class="eyebrow">Market Mile</p>
             <h1 id="headline" class="shade cream">Pizza Panic<br />Shift</h1>
-            <p id="summary">Hit the ramps, land for a boost, and blast through the night market. Line up with the gold delivery bay.</p>
-            <dl id="results" class="results" hidden></dl>
+            <p id="summary">We handle the gas. Steer to the gold bay before time runs out.</p>
             <div class="controls" role="group" aria-labelledby="control-heading">
               <h2 id="control-heading">Controls</h2>
               <div><strong>Keyboard</strong> <kbd>A</kbd><kbd>D</kbd> or <kbd>&larr;</kbd><kbd>&rarr;</kbd> to steer. <kbd>R</kbd> to restart. <kbd>G</kbd> to switch graphics.</div>
@@ -63,7 +64,50 @@
               <label><input type="radio" name="graphics" value="sharp" checked>Sharp</label>
             </fieldset>
             <button type="button" id="play" class="play">Start delivery <span aria-hidden="true">→</span></button>
+            <nav id="menu-actions" aria-label="Shift options">
+              <button id="daily" disabled>Daily run <small id="daily-info"></small></button>
+              <button id="garage" disabled>Garage <small id="wallet"></small></button>
+              <button id="bests" disabled>Records <small id="high-score"></small></button>
+            </nav>
+            <section id="results" aria-label="Shift results" hidden>
+              <dl id="shift-stats"></dl>
+              <div class="tip-strip">
+                <span>Tips earned <strong id="tip-total"></strong></span>
+                <span>Balance <strong id="tip-balance"></strong></span>
+              </div>
+              <button id="home-button">Main menu</button>
+              <p id="daily-result" hidden></p>
+              <p id="next-paint"></p>
+              <p id="next-achievement"></p>
+              <details id="records">
+                <summary>Personal bests <span id="record-count"></span></summary>
+                <dl></dl>
+              </details>
+              <details id="tip-breakdown">
+                <summary>Tip breakdown</summary>
+                <dl></dl>
+              </details>
+              <details id="achievements">
+                <summary>Achievements <span id="achievement-count"></span></summary>
+                <ul></ul>
+              </details>
+            </section>
           </div>
+          <section id="shop" hidden aria-label="Garage">
+            <p class="eyebrow" id="inventory"></p>
+            <h2 id="paint-name" aria-live="polite"></h2>
+            <div class="shop-row">
+              <button id="prev" aria-label="Previous paint">←</button>
+              <button id="purchase"></button>
+              <button id="next" aria-label="Next paint">→</button>
+            </div>
+            <button id="exit-shop">Back to menu</button>
+          </section>
+          <section id="history" hidden>
+            <h2>Personal bests</h2>
+            <dl></dl>
+            <button id="exit-history">Back to menu</button>
+          </section>
         </div>
         <div class="touch-controls" aria-label="On-screen controls">
           <button class="touch-button" type="button" data-drive="left" aria-label="Steer left"><span class="steer-arrow" aria-hidden="true"></span></button>

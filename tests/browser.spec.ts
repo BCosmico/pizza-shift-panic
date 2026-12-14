@@ -169,6 +169,58 @@ test.describe('Sharp graphics', () => {
   });
 });
 
+// The second acceleration tick (0.5 m/s, displayed as 2 km/h) enables steering.
+// Measure inside the browser so Playwright polling delays don't affect the result.
+async function timeRetry(page: Page, device: 'keyboard' | 'touch' | 'gamepad') {
+  await page.evaluate(device => {
+    const speed = document.querySelector('#speed')!;
+    const cabinet = document.querySelector('#cabinet')!;
+    const begin = () => {
+      const start = performance.now();
+      // Capture the first countdown frame before a slow browser round trip
+      // can miss it. The retry is intentionally shorter than a second.
+      const countdown = new MutationObserver(() => {
+        if (cabinet.getAttribute('data-phase') !== 'countdown') return;
+        countdown.disconnect();
+        speed.setAttribute('data-retry-start', [
+          document.querySelector('#clock')!.textContent,
+          document.querySelector('#callout')!.textContent,
+          cabinet.matches('.impact, .boosting'),
+        ].join('/'));
+      });
+      countdown.observe(cabinet, { attributes: true, attributeFilter: ['data-phase'] });
+      const observer = new MutationObserver(() => {
+        if (Number(speed.textContent) < 2) return;
+        observer.disconnect();
+        speed.setAttribute('data-retry-ms', String(performance.now() - start));
+      });
+      observer.observe(speed, { childList: true });
+    };
+    speed.removeAttribute('data-retry-ms');
+    speed.removeAttribute('data-retry-start');
+    if (device === 'gamepad') {
+      const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 9 }));
+      const pad = { mapping: 'standard', axes: [-1], buttons };
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+      begin();
+    } else {
+      const target = device === 'keyboard' ? window : document.querySelector('#restart')!;
+      target.addEventListener(device === 'keyboard' ? 'keydown' : 'touchstart', begin, { once: true, capture: true });
+    }
+  }, device);
+}
+
+async function checkRetry(page: Page, device: string) {
+  const speed = page.locator('#speed');
+  await expect(speed).toHaveAttribute('data-retry-start', `${LIMIT.toFixed(1)}/1/false`);
+  await expect(speed).toHaveAttribute('data-retry-ms', /\d/);
+  const ms = Number(await speed.getAttribute('data-retry-ms'));
+  console.log(`${device} retry to steering: ${Math.round(ms)} ms`);
+  expect(ms).toBeLessThan(2000);
+  // Holding a direction from countdown must take the scooter to the road edge.
+  await expect(page.locator('#callout')).toHaveText(`WIPEOUT! −${WIPEOUT_PENALTY} SEC`);
+}
+
 test('production build renders the stage, accepts keyboard input and restarts', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -198,9 +250,13 @@ test('production build renders the stage, accepts keyboard input and restarts', 
   await expect(page.locator('#callout')).toHaveText(`WIPEOUT! −${WIPEOUT_PENALTY} SEC`);
   await page.keyboard.up('ArrowRight');
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
+  await timeRetry(page, 'keyboard');
   await page.keyboard.press('r');
-  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
-  await expect(page.locator('#clock')).toHaveText(LIMIT.toFixed(1));
+  await page.keyboard.down('ArrowLeft');
+  await checkRetry(page, 'keyboard');
+  await page.keyboard.up('ArrowLeft');
+  await timeRetry(page, 'gamepad');
+  await checkRetry(page, 'gamepad');
   await page.getByRole('button', { name: 'Sound on' }).click();
   await expect(page.getByRole('button', { name: 'Sound off' })).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
@@ -277,10 +333,11 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   expect(starts).toContain(clips.effects.warning[0]);
   expect(starts).toContain(clips.effects.collapseWarning[0]);
   expect(starts.filter(offset => offset === clips.music.drive[0])).toHaveLength(1);
+  await page.evaluate(() => { Math.random = () => 0.5; });
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
   await expect(page.locator('#score')).toHaveText('00000');
-  await expect.poll(() => skyGreen(page)).toBe(90);
+  await expect.poll(() => skyGreen(page)).toBe(92);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   expect(errors).toEqual([]);
 });
@@ -362,8 +419,11 @@ test.describe('phone controls', () => {
     const actions = page.locator('.game-actions');
     await expect(actions.getByRole('button', { name: 'Sound on' })).toBeVisible();
     await expect(page.locator('.touch-controls').getByRole('button')).toHaveCount(2);
+    await timeRetry(page, 'touch');
     await actions.getByRole('button', { name: 'Restart', exact: true }).tap();
-    await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [steeringTouch] });
+    await checkRetry(page, 'touch');
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await page.evaluate(async () => {
       if (document.fullscreenElement) await document.exitFullscreen();
     });

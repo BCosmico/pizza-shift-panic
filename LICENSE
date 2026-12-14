@@ -12,4 +12,6 @@ the hosting platform's terms, including GitHub's viewing and forking rights.
 
 Third-party materials remain subject to their own licenses. This notice
 does not restrict rights granted by those licenses. See art/audio/README.md
-for sound credits and the respective dependency packages for their terms.
+for sound credits, art/effects/fonts/OFL.txt for the Jersey-derived fonts
+and the respective dependency packages for their terms. The published
+build includes font and Babylon.js notices in licenses.txt.

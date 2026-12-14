@@ -1,0 +1,153 @@
+# Pizza Panic Shift v1.0 release roadmap
+
+Based on the v0.17.0 review, 14 December 2026. This is the working checklist for the first commercial browser release.
+
+**Goal** — Get 100 unfamiliar players to try the game, measure voluntary retries and returns, and learn whether continued development can pay for itself. Start testing now. The first milestone is five uncoached players, then 20 independent testers before commercial submission.
+
+The strongest pitch is simple steering through spectacular chaos. The truck and Street Collapse are the most distinctive moments. At review time, results showed shift statistics and offered a retry, but players had little permanent progress to come back to. Prioritize a satisfying second shift and a reason to return tomorrow.
+
+## How to use this file
+
+1. Read [AGENTS.md](AGENTS.md) and [GAME_SYNTAX.md](GAME_SYNTAX.md). Check the current implementation before starting. The baseline above will age.
+2. Pick a task ID within the requested scope. Start with **C1** for playtesting or **C2** for local session measurement. Work on onboarding, device checks and measurement alongside progression.
+3. Keep the simulation deterministic and independent of browser storage, dates, network calls and platform SDKs. Preserve steering-only controls, ordinary random shifts and fast retries.
+4. Check a box once its acceptance criteria are verified. Add a row to the [evidence log](#evidence-log) with the task ID, build, checks, result and remaining gaps. Leave partially verified items open. Keep player identities out of the repository.
+5. Treat the proposed tuning values, milestones and business scenarios as hypotheses. Record changes and their rationale. Preparing a submission is separate from publishing it.
+
+## Release checklist
+
+### Gameplay
+
+- [ ] **G1 · First delivery without coaching.** Teach automatic acceleration, steering, cyan escape ramps, gold bay alignment, crash penalties and the next delivery through brief contextual cues. Observe first-time players during the opening 30 seconds, including the truck. Aim for four of five to deliver by attempt three. Repeat after tuning.
+- [ ] **G2 · Four distinct major events.** Count the truck and Street Collapse toward four. Add two encounters with different decisions, visible warnings and recoverable failures. Candidates include a rising drawbridge, runaway tram, swinging cargo, flooding, a rolling pizza sign or a train crossing. Document activation by delivery and test success, failure and retry for each. Preserve existing odd/even encounters unless explicitly redesigning them.
+- [ ] **G3 · Two visually distinct neighborhoods.** Keep Downtown and add a recognizable second district, such as a neon night market with carts or industrial docks with cranes. Reuse course generation. Check both districts in different conditions, the connector, hazard contrast and mobile performance. A third district can follow.
+- [x] **G4 · Fast, satisfying retry.** Measure from retry input to responsive steering, including countdown. Target under two seconds. Verify keyboard, touch and gamepad, fresh clock, cleared transient effects and a fresh ordinary seed. Daily retries keep their seed.
+- [ ] **G5 · Fair collisions.** Verify visible geometry against actual collision bounds at road edges, ramps, traffic, gaps and the bay. Make it clear what caused a hit, how much time was lost and where control resumes. Reproduce reported failures using seed, delivery, variant and input sequence.
+
+### Retention and progression
+
+- [x] **R1 · Persistent personal records.** Save high score, most consecutive deliveries, biggest jump, longest shift, fastest completed delivery, lifetime pizzas and perfect escapes. Define timing and tie rules. Test reloads, manual restarts, invalid or unavailable storage and repeated results rendering. Count each completed event once.
+- [x] **R2 · Earnable tips.** Award tips for deliveries, shortcuts, clean escapes, close calls and achievements. Show a breakdown. Define when tips are banked and test that retrying, reloading or reopening results cannot duplicate rewards. Aim for a first unlock within five minutes of typical play.
+- [x] **R3 · Eight unlockable cosmetics.** Provide at least eight earned items in addition to the starter scooter. Preview, buy, equip and persist selections. Extend R6 to show the tip gap to the next cosmetic and handle a complete collection. Verify insufficient funds, duplicate purchases and identical handling, visibility and scoring across cosmetics.
+- [x] **R4 · Daily seeded challenge.** Give everyone the same daily route sequence and objective for a given build. Derive a seed from a documented UTC date and rules version outside the simulation. Keep an active shift stable across midnight. Test same-seed retries through all G4 controls, day rollover, local daily records and one-time rewards. Example goal — five deliveries without crashing for 500 tips.
+- [x] **R5 · Fifteen achievements.** Define at least 15 testable conditions covering first successes, mastery and lifetime totals. Test boundaries and one-time awards. Show earned and upcoming achievements. Avoid incentives to deliberately crash during ordinary playtests.
+- [x] **R6 · Results show progress.** Show pizzas, score, personal bests, biggest jump, tips earned and the amount remaining to the next unlock. Keep Play Again immediately accessible. Verify zero deliveries, new records, all items unlocked and small screens.
+
+### Presentation
+
+- [x] **P1 · Original soundtrack.** Add a recognizable menu theme and arcade driving music. Try a low-time variation and delivery or record jingles. Preserve audible warnings, mute controls and pause/resume behavior. Verify looping across course changes.
+- [x] **P2 · Polished menu and garage.** Keep starting a normal shift obvious and quick. Make daily play, records and cosmetic selection discoverable. Verify focus, touch targets, orientation changes and returning from the garage with a controller.
+- [x] **P3 · Record celebrations.** Compare against the previous best before saving. Trigger a brief visual and audio response once per milestone. Respect reduced motion and mute, keep hazards readable and show the final improvement on the results screen.
+- [ ] **P4 · Commercial thumbnail.** Produce a small-size-readable image with the courier and scooter in front, flying pizza, truck or collapsing road behind, and strong orange, yellow and cyan contrast. Check at actual portal tile size. Save source, export and usage rights.
+- [ ] **P5 · Short gameplay trailer.** Record representative gameplay. Open with the truck or collapse, then show steering, a risky jump and a successful delivery. Prepare a 10–20 second vertical cut for short-form video. Verify readability without sound and rights to the audio.
+
+### Commercial readiness
+
+- [ ] **C1 · At least 20 independent playtesters.** Begin with the five-player protocol in [TASKS.md](TASKS.md). Record the first point of confusion, route, contacts, missed bays, finish times and retries. Fix the biggest issue and repeat with fresh players. Include touch and desktop. Separate prompted attempts from voluntary retries.
+- [ ] **C2 · Initial gameplay analytics.** Define the events and denominators below. Verify a complete session, including timeout, retry and tab hiding, against the expected counts. Document data collected, retention, privacy choices and platform restrictions before enabling collection.
+- [ ] **C3 · Device performance.** Target stable 60 FPS at 1080p on a representative desktop and at least 30 FPS on representative lower-end phones. Record frame pacing during both major events and transitions. Test Android Chrome, iPhone Safari, both orientations, slower connections, Sharp and Retro, and two physical controller families. Consider suggesting Retro after sustained frame drops.
+- [ ] **C4 · Commercial rights review.** Inventory models, textures, fonts, generated assets, music, sound, libraries and marketing materials. Record origin, applicable license, commercial permissions and required attribution. Check the game name and publisher requirements. Flag unclear rights for resolution.
+- [ ] **C5 · Portal-compatible build.** Verify embedded sizing, focus, audio, pause, storage fallback, loading and restart in the target portal's QA environment. Let CrazyGames handle fullscreen in its build. Preserve standalone behavior and relative asset URLs for GitHub Pages.
+- [ ] **C6 · Advertising integration plan.** Document eligible placements, frequency limits, pause/resume handling, reward confirmation and failure recovery. Test with simulated callbacks, including duplicate, cancelled and unavailable ads. Preserve a playable ad-free path.
+- [ ] **C7 · CrazyGames submission prepared.** Recheck current requirements, assemble the tested build, title, description, controls, thumbnail, trailer, rights notes and QA results. Record outstanding issues and the submission decision. Track actual launch and results separately.
+
+## Implementation notes
+
+| Area | Start here | Important checks |
+| --- | --- | --- |
+| Records, tips, achievements | [progression](src/progression.ts), [records](src/records.ts), [tips](src/tips.ts), [achievements](src/achievements.ts), [results](src/results.ts) | Capture outcomes before the course resets or a new run replaces it. Keep the existing versioned save readable when adding garage purchases. |
+| Results, garage, onboarding | [index.html](index.html), [src/style.css](src/style.css), [src/main.ts](src/main.ts) | Keep reward calculations out of render loops. Test keyboard, gamepad and touch. |
+| Daily routes and events | [src/stage.ts](src/stage.ts), [src/game.ts](src/game.ts), [src/atmosphere.ts](src/atmosphere.ts) | Pass the chosen seed into `createRun`. Check section 0, later deliveries and the flat connector. Keep cues, collision and rendering aligned. |
+| Districts, effects and audio | [art guide](art/README.md), [src/world.ts](src/world.ts), [src/wipeout.ts](src/wipeout.ts), [src/audio.ts](src/audio.ts) | Check visibility in adverse weather, streaming cost, reduced motion and cue priority. |
+| Verification | [simulation tests](tests/game.test.ts), [browser configuration](playwright.config.ts) | Use Node 24, `npm ci` for setup, `npm test` for gameplay, `npm run build` for types and bundle, and `npm run test:e2e` for rendering, HUD or input. Record physical tests separately. |
+
+### Starting points for balancing
+
+At v0.17.0 the first clock was 32 seconds, falling to 29. Clean automated routes took about 22.4 seconds on the main road and 21.4 through the alley. A wipeout cost two seconds plus lost speed, and missing the bay cost six seconds plus the reapproach. Observe human attempts before changing these values.
+
+The v0.19.0 garage uses eight paint finishes, with prices in [unlocks.ts](src/unlocks.ts). Earlier ideas for future accessories follow. Starter red scooter free. Trial prices in tips — mint scooter 250, racing helmet 500, taxi scooter 1,000, neon scooter 2,000, golden pizza box 5,000 and legendary scooter 10,000. Add at least two more earned items, such as a courier jacket and a checkerboard helmet. Adjust prices against measured time to first unlock.
+
+Achievement ideas include First Slice (first delivery), Still Hot (10 seconds left), Air Delivery (high jump), Rush Hour (five consecutive deliveries), Employee of the Month (100 lifetime pizzas), No Pineapple (finish a shift with a delivery and no vehicle hits) and Unpaid Overtime (15 consecutive deliveries).
+
+## Measurement and launch decisions
+
+Track page or portal entry, start, first steering input, encounter outcome, shortcut choice, wipeout, missed bay, delivery, timeout, retry, unlock and active playtime. Include build, input type, delivery number and relevant variant when available. Use aggregate reporting where possible. Exclude hidden-tab time, automated runs and developer sessions. Report sample sizes and observation windows.
+
+These are internal targets for evaluation. Portal acceptance criteria and actual results may differ.
+
+| Metric | Initial aim | Strong result |
+| --- | ---: | ---: |
+| Visitors starting gameplay | 80% | 90%+ |
+| Mean active session time | 5 min | 10 min+ |
+| Players voluntarily starting another shift after their first timeout | 65–70% | 80%+ |
+| First-time players delivering on attempt one | 50–70% | Review difficulty if outside range |
+| First-time players delivering by attempt three | 80% | 90%+ |
+| Players completing at least three shifts in session one | 50% | Track trend |
+| New players returning on day 1 | 15% | 25%+ |
+| New players returning on day 7 | 5% | 10%+ |
+| Sessions without a technical crash | 99% | 99.9%+ |
+
+Use the full first-time cohort for completion rates, including early exits. Count manual restarts separately. For retention, use only cohorts old enough to have reached the measured day and a permitted way to recognize returns. Report unavailable measures as unknown.
+
+Check how many players reach Street Collapse on delivery two. Compare exits by encounter, route, input type and device. If few players reach it, investigate the first truck, steering and bay before adding more late content. If players finish but rarely retry, test the results screen and first reward. If retries are healthy but returns are weak, test the daily challenge.
+
+## Distribution, marketing and profit
+
+Use GitHub Pages for independent testing and consider itch.io for feedback. Prioritize CrazyGames for commercial evaluation and explore Poki publishing terms before making commitments. Revisit mobile stores after browser retention is proven. A larger premium edition could justify Steam later.
+
+At review time, [CrazyGames](https://docs.crazygames.com/) described an unmonetized 7–21 day Basic Launch evaluated on playtime, retention, conversion to gameplay and click-through rate. Full Launch enables monetization if selected. Recheck the [gameplay requirements](https://docs.crazygames.com/requirements/gameplay/) and current terms before submission.
+
+Try short clips with hooks such as “The road disappeared, but the pizza must arrive” or “Can you deliver 10 pizzas without crashing?” Compare thumbnail clicks with actual starts and playtime. Show the real game in the first seconds.
+
+### Monetization experiments after baseline testing
+
+- Start with optional rewarded ads for double tips, a temporary cosmetic or a daily bonus. A possible continue grants eight seconds at a safe position once per shift. Keep continued runs out of competitive records.
+- Consider interstitials only at natural breaks after several minutes of play. Protect the first session and measure the effect on retries. Never interrupt a delivery.
+- Consider paid cosmetics or an ad-free edition only after demand and platform support are clear. Keep competitive performance independent of spending.
+
+### Revenue assumptions
+
+Budget for zero income until measured. Monthly developer ad revenue equals daily active players × monetized impressions per player per day × 30 × developer revenue per 1,000 impressions ÷ 1,000. Use actual paid impressions and the developer share after platform deductions.
+
+At an illustrative two paid impressions per player daily and $2 developer revenue per 1,000 impressions, 1,000 daily players yield $120/month, 5,000 yield $600 and 10,000 yield $1,200. These are arithmetic examples. Geography, ad availability, session length, seasonality and terms can materially change results.
+
+Track operating costs, asset purchases, promotion, development hours and taxes separately. Calculate profit after costs. Treat €500 and then €1,000 monthly revenue as milestones to investigate, with currency conversion documented. Avoid paid acquisition until measured player value supports it.
+
+## Suggested sequence and scope
+
+The original milestone sketch below is historical. Check the evidence log for what actually shipped. Follow [release instructions](AGENTS.md#versioning) when preparing actual versions.
+
+| Proposed milestone | Focus |
+| --- | --- |
+| v0.18 | R1, R6 and first C1 sessions |
+| v0.19 | R2, R3 and P2 |
+| v0.20 | R4 and R5 |
+| v0.21 | P1 and P3 |
+| v0.22 | G2 and G3 |
+| v0.23 | G1, G4 and G5 tuning based on playtests |
+| v0.24 | C3 device verification and optimization |
+| v0.25 | P4, P5 and C1–C7 commercial review |
+| v1.0 | Review evidence, unresolved risks and distribution decision |
+
+Start measurement, rights checks and device testing early. Suggested effort split — 35% progression and replayability, 25% playtesting and refinement, 15% visual variety and events, 15% distribution and marketing, 10% monetization preparation.
+
+Defer multiplayer, open-world driving, complex physics, extensive campaigns, account infrastructure, online leaderboards, large batches of variants, paid advertising and console ports until player demand justifies them.
+
+## Evidence log
+
+| Date and build | Task IDs | Checks and observed results | Remaining gaps or decisions |
+| --- | --- | --- | --- |
+| 2026-12-14 · v0.17.0 review | Baseline | 69 simulation tests passed during review. Reviewed recorded Street Collapse footage. | Human retention, device performance and profitability remain unverified. |
+| 2026-12-14 · v0.18.0 | P1, C4 audio only | [Original score, cue sources and provenance](art/audio/README.md). Two identical renders. Build and 69 simulation tests passed. 10 browser tests passed with 2 Firefox skips. Verified menu signal, mute and tab suspension in both browsers. Chromium seed 1250 played the truck warning, delivery jingle and collapse warning without restarting the backing track. An accelerated loop check confirmed output after the wrap, the low-time layer, timeout and retry. | Listen on physical phones and headphones. The broader commercial rights review remains open. |
+| 2026-12-14 · local comparison | P1, C4 audio only | Selected Market 1250 for the menu and results. Added tire squeal for harder grounded turns. Build and 69 simulation tests passed. 10 browser tests passed with 2 Firefox skips. Verified switching Coastline and Redline in a local Chromium game. Both music excerpts measured −16.3 LUFS. Both mixes of delivery seed 61 measured −17.1 LUFS. | Choose a driving track and adapt its low-time percussion. Check the generated material during the commercial review. |
+| 2026-12-14 · local Redline build | P1, C4 audio only | Selected Redline as the sole driving track and matched its two-bar urgency layer to the 20-bar loop. [Recorded tire source and CC0 credit](art/audio/README.md#sources-and-rights). Production build and 69 simulation tests passed. 10 browser tests passed with 2 Firefox skips. Chromium started no tire sample on the straight, then started and stopped one during a turn. | Check the mix on phone speakers. Commercial review remains open. |
+| 2026-12-14 · v0.18.1 | P1, C4 audio only | Added the [Freesound workflow and CC0 source inventory](art/audio/README.md#freesound-workflow). Verified reproducible assets, build, 69 simulation tests and 10 browser tests with 2 Firefox skips. Chromium seed 1250 triggered both recorded horns and tire squeal during the delivery. Seed 61 offline mix measured −17.1 LUFS and −3.8 dB true peak. | Physical device listening and broader commercial review remain open. |
+| 2026-12-14 · v0.18.2 | P1 | Crossing car warning reduced 6.02 dB. Halved the collision horn layer and verified identical truck audio and gain. Reproducible audio, build and 69 simulation tests passed. Browser checks of the mix passed 10 tests with 2 Firefox skips. | Redline remains the driving theme. The two new demos are local only. |
+| 2026-12-14 · working tree after v0.18.2 | R1, R2, R5 | 86 Node tests passed. Verified local profile reload, blocked and malformed storage, tally restart, one-time achievement payouts, 15 goals and ties. Automated steering earned 260 tips in 143.7 simulated seconds without achievement bonuses. See [save rules](README.md#records-tips-and-achievements). | Validate pacing with C1 testers. Spending arrives with R3. |
+| 2026-12-14 · working tree after v0.18.2 | R6 | Production build passed. Chromium and Firefox verified zero pizzas, new records, tip details, portrait and landscape layouts, save stability and Play Again. Firefox also tested all achievements earned. The next unlock shows remaining achievement progress. | Add purchase progress when R3 provides cosmetic prices and ownership. |
+| 2026-12-14 · working tree after v0.18.2 | G4 | 0.8 s retry countdown. Fixed slow-frame countdown drift. Full browser run passed 11 checks with 2 intentional Firefox skips and a missed countdown assertion. After observing the first frame directly, all 3 applicable input checks passed in a two-worker rerun. Chromium measured 885 ms keyboard, 845 ms simulated gamepad and 878 ms touch. Firefox measured 872 ms keyboard and 1462 ms simulated gamepad. | Physical controllers and devices remain in C3. Test daily seed preservation with R4. |
+| 2026-12-14 · v0.19.0 | R3, R6, P2 | 90 Node tests passed. Checked old saves, insufficient funds, duplicate purchases, re-equipping and full collection text. Chromium rendered nine distinct paint samples on the same panel of the scooter. Only the GLB enamel texture changes. Chromium and Firefox verified purchases, rotation, simulated controller Back, focus and reload. | Recheck visibility on physical screens in C3. Tune the prices from C1 observations. |
+| 2026-12-14 · v0.19.0 | P3, G1 | Seed 1250 in Chromium produced a combined score and jump banner with one chime, zero chimes when muted and no animation under reduced motion. Tested ties and repeat improvements. The first run explains steering, cyan ramps, gold bays and the clock reset alongside existing hit penalties. | G1 stays open until four of five uncoached players deliver within three attempts. |
+| 2026-12-14 · v0.19.0 | R4, G4 | UTC date and rules v1 select the route. Verified local bests, one-time payout, crash disqualification and rollover. Chromium and Firefox kept the original seed across midnight via keyboard, touch and simulated gamepad. See [daily rules](README.md#records-tips-and-achievements). | Local records depend on the browser clock and site storage. Measure completion rate before changing the five-pizza objective. |
+| 2026-12-14 · v0.19.0 | C4 partial | Added [proprietary notice](LICENSE). Verified production licenses.txt contains the game notice, Jersey font OFL, Babylon.js notices and Apache 2.0 terms. | Review model outputs, music, asset provenance, title and commercial permissions before submission. |
+| 2026-12-14 · v0.19.0 | Release | Node 24, 90 tests passed. Production build passed. Playwright passed 16 tests, with 2 intentional Firefox skips. Chromium retry to steering took 853 ms keyboard, 897 ms simulated gamepad and 1145 ms touch. Firefox measured 851 ms keyboard and simulated gamepad. | C1 and C3 need human and physical device evidence. |

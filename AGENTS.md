@@ -6,9 +6,13 @@ Single-player browser arcade game. The scooter drives automatically and the play
 
 Read the [game syntax guide](GAME_SYNTAX.md) for the variant IDs, coordinate conventions, and simulation and rendering boundaries.
 
+For work toward the first commercial release, use the [v1.0 checklist and implementation notes](V1_ROADMAP.md). Update the relevant task IDs with verification evidence as work lands.
+
 | Change | Entry point |
 | --- | --- |
 | Handling, jump and landing boost, collisions, scoring, delivery and retry | [src/game.ts](src/game.ts) owns the mutable `Run` and the browser-independent `createRun` / `step` API. |
+| Records, tips, achievements and results | [src/progression.ts](src/progression.ts) processes each cue once and saves the profile. [src/results.ts](src/results.ts) reads the shift snapshot. Keep rewards out of rendering. |
+| Garage, paints and daily routes | [src/menu.ts](src/menu.ts) handles menu navigation. [src/unlocks.ts](src/unlocks.ts) defines paint prices and daily seeds. Save purchases and daily rewards through [src/progression.ts](src/progression.ts). |
 | Road profile, alley, ramps, hazards, boost strips, delivery bay | [src/stage.ts](src/stage.ts) composes section variants in `makeCourse(section, seed)`. Both simulation and rendering consume this data. |
 | Keyboard, gamepad, touch, HUD, phase screens, frame loop | [src/main.ts](src/main.ts) feeds steering into the fixed 60 Hz simulation and interpolates for rendering. HUD markup and styles live in [index.html](index.html) and [src/style.css](src/style.css). |
 | Camera, scooter, scenery, course streaming, crash visuals | [src/world.ts](src/world.ts) builds and draws Babylon.js geometry. [src/wipeout.ts](src/wipeout.ts) animates the crash pieces. |

@@ -1,7 +1,12 @@
 import './style.css';
+import { createMenu } from './menu.ts';
+import { dailyGoal, type Challenge } from './unlocks.ts';
+import { milestones } from './records.ts';
 import { version } from '../package.json';
 import { createAudio } from './audio.ts';
-import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
+import { renderResults } from './results.ts';
+import { createProgression } from './progression.ts';
+import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, retryRun, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
 import { collapseTarget, ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
@@ -20,10 +25,7 @@ gameSurface?.addEventListener('selectstart', (event) => event.preventDefault());
 gameSurface?.addEventListener('contextmenu', (event) => event.preventDefault());
 const overlay = element('overlay');
 const hud = element('hud');
-const eyebrow = element('eyebrow');
-const headline = element('headline');
 const summary = element('summary');
-const results = element('results');
 const play = element<HTMLButtonElement>('play');
 const sound = element<HTMLButtonElement>('sound');
 const restart = element<HTMLButtonElement>('restart');
@@ -78,6 +80,7 @@ async function boot() {
   const canvas = element<HTMLCanvasElement>('road');
   const newSeed = () => Math.floor(Math.random() * 2 ** 32);
   let run = createRun('menu', newSeed());
+  const progression = createProgression();
   let world: Awaited<ReturnType<typeof createWorld>>;
   play.disabled = true;
   try {
@@ -195,16 +198,33 @@ async function boot() {
   let previousOffset = 0;
   let previousHeight = 0;
   let accumulator = 0;
+  let countdownFrame = 0;
   let padStartHeld = false;
   let padDirection = 0;
   let paused = document.hidden;
-  play.addEventListener('click', () => {
+  let daily: Challenge | undefined;
+  let padAction = '';
+  let firstDelivery = false;
+  let celebrationUntil = 0;
+  const milestone = element('milestone');
+  const coach = element('coach');
+  const menu = createMenu(progression, world.paint, challenge => launch(challenge));
+  element('home-button').onclick = () => {
+    daily = undefined;
+    run = createRun('menu', newSeed());
+    previousDistance = previousOffset = previousHeight = accumulator = 0;
+    cabinet.dataset.phase = shownPhase = 'menu';
+    menu.reset();
+  };
+  play.addEventListener('click', () => launch(daily));
+  function launch(challenge?: Challenge) {
+    daily = challenge;
     if (!document.fullscreenElement && document.fullscreenEnabled) {
       // The game already fills the viewport if the browser declines fullscreen.
       void gameSurface?.requestFullscreen?.().catch(() => undefined);
     }
     start();
-  });
+  }
   restart.addEventListener('click', start);
   sound.addEventListener('click', () => {
     audio.unlock();
@@ -233,6 +253,7 @@ async function boot() {
   });
   document.addEventListener('visibilitychange', () => {
     paused = document.hidden;
+    countdownFrame = performance.now();
     accumulator = 0;
     held.clear();
     clearTouch();
@@ -240,9 +261,17 @@ async function boot() {
   });
 
   function start() {
+    progression.start(run, daily);
+    firstDelivery = !progression.snapshot().profile.records.pizzas;
+    celebrationUntil = 0;
+    setText(milestone, '');
     audio.unlock();
     clearTouch();
-    run = createRun('countdown', run.phase === 'menu' ? run.course.seed : newSeed());
+    const seed = daily?.seed ?? (run.phase === 'menu' ? run.course.seed : newSeed());
+    run = run.phase === 'menu' ? createRun('countdown', seed) : retryRun(run, seed, !!daily);
+    cabinet.dataset.seed = String(run.course.seed);
+    cabinet.dataset.mode = daily ? 'daily' : 'regular';
+    countdownFrame = performance.now();
     previousDistance = 0;
     previousOffset = 0;
     previousHeight = 0;
@@ -251,6 +280,7 @@ async function boot() {
     cueUntil = 0;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     showPhase();
+    renderHud();
   }
 
   function showPhase() {
@@ -265,31 +295,20 @@ async function boot() {
     overlay.hidden = live;
     if (!live) cabinet.classList.remove('boosting', 'impact');
     if (live) return;
-    setText(eyebrow, 'Shift complete');
-    setText(headline, 'Time’s up!');
-    setText(summary, 'Start another shift to beat your delivery count.');
-    results.hidden = false;
-    results.replaceChildren();
-    const stats = [
-      ['Pizzas', String(run.deliveries)], ['Score', String(Math.floor(run.score))],
-      ['Hits', String(run.hits)], ['Time', `${run.totalTime.toFixed(1)} s`],
-      ['Biggest jump', `${run.bestJump.toFixed(1)} m`],
-    ];
-    for (const [label, value] of stats) {
-      const item = document.createElement('div');
-      const term = document.createElement('dt');
-      const detail = document.createElement('dd');
-      term.textContent = label;
-      detail.textContent = value;
-      item.append(term, detail);
-      results.append(item);
-    }
-    setText(play, 'Retry delivery →');
-    play.focus({ preventScroll: true });
+    renderResults(run, progression.snapshot());
   }
 
   function emit(cue: Cue) {
+    const previous = progression.snapshot();
+    progression.record(run, cue);
     audio.play(cue);
+    const current = progression.snapshot();
+    const records = milestones(previous.before.records, previous.profile.records, current.profile.records);
+    if (records.length) {
+      setText(milestone, 'New best · ' + records.join(' + '));
+      celebrationUntil = performance.now() + 1800;
+      audio.celebrate();
+    }
     if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture') return;
     cueText = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!` : messages[cue];
     cueUntil = run.elapsed + (cue === 'truckWarning' ? 2 : cue === 'warning' || cue === 'crosswalk' ? 1.65 : 1.05);
@@ -305,7 +324,11 @@ async function boot() {
     const stick = Math.abs(axis) > 0.16 ? axis : 0;
     const direction = Number(padRight) - Number(padLeft) || Math.sign(stick);
     if ((startPressed && !padStartHeld) || (direction && direction !== padDirection)) fadeTouchControls(true);
-    if (startPressed && !padStartHeld) start();
+    const action = pressed(1) ? 'back' : pressed(0) ? 'select' : pressed(12) ? 'up' : pressed(13) ? 'down'
+      : direction < 0 ? 'left' : direction > 0 ? 'right' : '';
+    if (!overlay.hidden && action && action !== padAction) menu.navigate(action);
+    padAction = action;
+    if (startPressed && !padStartHeld && !menu.inPanel()) start();
     padStartHeld = startPressed;
     padDirection = direction;
     const steer = Number(held.has('KeyD') || held.has('ArrowRight') || padRight || touchPressed('right'))
@@ -377,6 +400,16 @@ async function boot() {
           : alley && run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'
             : steepDrop ? 'STEEP DESCENT ↓' : '';
     setText(route, hint);
+    if (performance.now() >= celebrationUntil) setText(milestone, '');
+    const lesson = !firstDelivery || run.section ? ''
+      : continuing ? 'Next stop · Fresh clock, same score'
+      : run.phase === 'countdown' || run.elapsed < 2 ? 'Auto gas · Steer left or right'
+      : truckHint ? 'Take cyan to jump the truck'
+      : run.distance > 850 ? 'Gold bay · Line up to auto-brake' : '';
+    const dailyStatus = !daily || continuing ? ''
+      : progression.snapshot().profile.daily[daily.key]?.won ? 'Daily complete'
+      : run.hits ? 'Daily · Crash · Retry for bonus' : 'Daily · ' + run.deliveries + '/' + dailyGoal + ' pizzas';
+    setText(coach, lesson || (!hint && run.elapsed >= cueUntil ? dailyStatus : ''));
     const banner = run.phase === 'delivery' ? 'PIZZA!'
       : run.phase === 'countdown' ? String(Math.ceil(run.countdown))
         : !continuing && run.elapsed < cueUntil ? cueText : '';
@@ -391,7 +424,15 @@ async function boot() {
     const delta = Math.min(world.engine.getDeltaTime() / 1000, 0.1);
     if (!paused) {
       const input = readInput();
-      accumulator += delta;
+      // Loading a new course can stall rendering. Let the stationary countdown
+      // catch up to real time while keeping movement capped at 100 ms per frame.
+      if (run.phase === 'countdown') {
+        const now = performance.now();
+        accumulator += Math.min((now - countdownFrame) / 1000, run.countdown + 0.1);
+        countdownFrame = now;
+      } else {
+        accumulator += delta;
+      }
       while (accumulator >= STEP) {
         const section = run.section;
         previousDistance = run.distance;

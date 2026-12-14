@@ -1,6 +1,9 @@
 import { buildCollapse } from './collapse.ts';
 import { loadProps, surface, tiles } from './city.ts';
 import type { Tile } from './city.ts';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import { paints } from './unlocks.ts';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
@@ -745,6 +748,35 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     model.parent = rider;
     for (const mesh of model.getChildMeshes()) mesh.isPickable = false;
   }
+  // The GLB uses one palette atlas. Replace only the four enamel chips,
+  // preserving the vent pattern, tires, lights and every original UV.
+  const enamel = scooter.getChildMeshes()[0].material as PBRMaterial;
+  const original = enamel.albedoTexture!;
+  const chips = [0xcc403e, 0xed6053, 0x982e37, 0x652c36];
+  const pixels = await original.readPixels() as Uint8Array | null;
+  const { width, height: atlasHeight } = original.getSize();
+  const landscape = window.matchMedia('(orientation: landscape)');
+  let preview = false;
+  let custom: RawTexture | undefined;
+  function paint(id: string, garage = false) {
+    preview = garage;
+    const item = paints.find(p => p.id === id);
+    if (!item?.price || !pixels) {
+      enamel.albedoTexture = original;
+      return;
+    }
+    const base = Color3.FromHexString(item.color);
+    const shades = [base, Color3.Lerp(base, Color3.White(), .32), base.scale(.72), base.scale(.48)];
+    const copy = pixels.slice();
+    for (let i = 0; i < copy.length; i += 4) {
+      const index = chips.indexOf(copy[i] << 16 | copy[i + 1] << 8 | copy[i + 2]);
+      if (index >= 0) copy.set(shades[index].asArray().map(c => Math.round(c * 255)), i);
+    }
+    if (custom) custom.update(copy);
+    else custom = RawTexture.CreateRGBATexture(copy, width, atlasHeight, scene, false, false, Texture.NEAREST_SAMPLINGMODE);
+    enamel.albedoTexture = custom;
+  }
+
   // Both wheels roll about their axles; the tire facets alternate shade so the spin reads.
   const wheels = ['Front wheel', 'Rear wheel'].flatMap((name) =>
     scooter.getDescendants(false, (node) => node.name === name) as TransformNode[]);
@@ -1040,9 +1072,17 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;
     camera.fov += ((run.boost > 0 ? boostFov : normalFov) - sweep * 0.19 - camera.fov) * blend;
+    if (preview) {
+      // Frame the scooter beside the landscape controls or above the portrait drawer.
+      const shift = landscape.matches ? 1.05 : 0;
+      camera.position.set(x + 3.2 - shift * .51, y + 1.65, z - 1.9 - shift * .86);
+      target.set(x - shift * .51, y + (shift ? 1.12 : .28), z - shift * .86);
+      camera.setTarget(target);
+      camera.fov = shift ? .91 : 1.04;
+    }
     sprites.draw();
     scene.render();
   }
 
-  return { engine, draw, setGraphicsMode };
+  return { engine, draw, setGraphicsMode, paint };
 }

@@ -137,6 +137,13 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
   };
 }
 
+export function retryRun(previous: Run, seed: number, daily = false): Run {
+  const freshSeed = !daily && seed === previous.course.seed ? (seed + 1) >>> 0 : seed;
+  const run = createRun('countdown', freshSeed);
+  run.countdown = 0.8;
+  return run;
+}
+
 export function riderHeight(run: Run) {
   const roof = run.course.rooftop;
   return run.onRooftop && roof ? rooftopHeight(run.distance, roof)
@@ -477,6 +484,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.distance -= TRACK_END;
     run.section++;
     run.course = makeCourse(run.section, run.course.seed);
+    run.alley = false;
     run.elapsed = 0;
     run.checkpoint = 0;
     run.hazardAges = run.course.hazards.map(() => -1);

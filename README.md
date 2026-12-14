@@ -27,6 +27,22 @@ The start screen lists the keyboard, gamepad, and touch controls. Selecting **St
 
 The scooter accelerates on its own. On every device, hold either arrow to steer — the keyboard, the on-screen buttons, and a gamepad all work the same way. Acceleration, boost, and delivery braking are automatic.
 
+## Records, tips and achievements
+
+The first countdown lasts 2.5 seconds. In ordinary shifts, Play Again, Restart, R and gamepad Start give you a fresh route after a 0.8-second countdown. Open Personal bests, Tip breakdown or Achievements on the results screen for details.
+
+Each delivery earns 50 tips, plus 15 if you used the alley. The first rooftop landing per course pays 15. A truck clearance or collapse escape pays 15, with 25 instead for a perfect escape. Close calls pay 5. Each of the 15 achievements awards 25 once. Tips are banked as you earn them, including before a manual restart. Spend them in the Garage on eight scooter paints priced from 250 to 10,000 tips. Preview with the arrows and choose Buy to equip. Switching between owned paints is free. Paint has no effect on handling, visibility distance or scoring.
+
+Choose **Daily run** for five deliveries without a crash. The first successful attempt per UTC day earns 500 tips. Crashing ends eligibility for that attempt, but you can keep playing for a daily high score. Daily retries keep the original route and date across midnight. Return to the main menu for a new challenge. The seed is unsigned 32-bit FNV-1a over the ASCII string `v1-YYYY-MM-DD` using the UTC calendar date. The prefix identifies the challenge rules.
+
+Use Tab and Enter or the D-pad and A to navigate. In the garage use left and right to preview and up and down to focus buttons. Escape or gamepad B returns to the menu. The first delivery includes steering, truck and bay hints. New records trigger a short chime and a banner, with the final bests listed after timeout.
+
+Records track peak score before crash deductions, consecutive deliveries, highest landed jump, longest ride and fastest delivery, plus lifetime pizzas and perfect escapes. Ride time includes connectors and excludes countdowns, pauses, tallies and penalty seconds. Delivery time includes penalties. Times compare at hundredths of a second and ties keep the existing record.
+
+Progress saves in this browser on this site. Clearing site data removes it. If storage is unavailable, you can still earn rewards during the current page session.
+
+See [LICENSE](LICENSE) for permissions and [audio credits](art/audio/README.md#sources-and-rights) for source details.
+
 ## Build and test
 
 ```sh
