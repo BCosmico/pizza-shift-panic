@@ -2,10 +2,6 @@
 
 Single-player browser arcade game. The scooter drives automatically and the player steers. Each delivery stitches together road sections drawn from the shift seed and delivery number, starting with delivery one. The truck event occurs on odd-numbered deliveries. Each course has a fresh clock and a running score. The clock starts at 32 seconds and drops by one second per course to a minimum of 29 seconds. Wipeouts cost time. The narrow gold bay alternates sides. Lining up triggers automatic braking, while missing it costs time and resets the approach if time remains.
 
-## Collaboration
-
-Use subagents for project tasks. The lead agent coordinates ownership, reviews the combined changes and verifies releases. End completed development work with five prioritized next tasks.
-
 ## Where to start
 
 Read the [game syntax guide](GAME_SYNTAX.md) for the variant IDs, coordinate conventions, and simulation and rendering boundaries.
