@@ -26,6 +26,35 @@ function monitorAudio() {
   } });
 }
 
+type FreightPanel = { name: string; own: boolean; shown: boolean; rootShown: boolean; z: number };
+
+// Babylon is bundled without a global handle, so capture the scene when the engine registers it.
+function captureScene() {
+  const push = Array.prototype.push;
+  Array.prototype.push = function (...items) {
+    for (const item of items) {
+      if (item && typeof item === 'object' && 'getTransformNodeByName' in item && 'transformNodes' in item) {
+        Object.assign(window, { babylonScene: item });
+        Array.prototype.push = push;
+      }
+    }
+    return push.apply(this, items);
+  };
+}
+
+// Freight panels belong to the stretch built for the next delivery: report their own enabled flag,
+// their effective visibility, and whether the stretch root is already showing them through the connector.
+function freightPanels(page: Page, kind: 'cargo' | 'gates') {
+  return page.evaluate((kind): FreightPanel[] => {
+    type Node = { name: string; parent?: Node; position: { z: number }; isEnabled(checkAncestors?: boolean): boolean };
+    const { babylonScene } = window as Window & { babylonScene?: { transformNodes: Node[] } };
+    return (babylonScene?.transformNodes ?? []).filter(node => node.name === kind).map(node => ({
+      name: node.parent!.name, own: node.isEnabled(false), shown: node.isEnabled(true),
+      rootShown: node.parent!.isEnabled(true), z: node.position.z,
+    }));
+  }, kind);
+}
+
 function probe(page: Page) {
   return page.evaluate(() => (window as Window & {
     audioProbe(): { starts: number[]; state: string; peak: number }
@@ -269,6 +298,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   page.on('pageerror', (error) => errors.push(error.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(monitorAudio);
+  await page.addInitScript(captureScene);
   // This shift starts with a centered truck ramp, pizza fork, and twin vans, then an underpass.
   await page.addInitScript(() => { Math.random = () => 1250 / 2 ** 32; });
   await page.goto('/');
@@ -314,6 +344,13 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(deliveryTotal).toHaveText(/^\d{5,}$/);
   const finalTotal = await deliveryTotal.innerText();
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑', { timeout: 10_000 });
+  // The connector already shows the preloaded delivery 2 stretch. Its cargo container must stay hidden
+  // at its default position until update() moves it into range.
+  await expect.poll(async () => (await freightPanels(page, 'cargo')).filter(panel => panel.rootShown).length,
+    { message: 'delivery 2 stretch is built and shown by the connector' }).toBe(1);
+  expect(await freightPanels(page, 'cargo')).toEqual([
+    expect.objectContaining({ name: 'stretch-1', own: false, shown: false, rootShown: true }),
+  ]);
   await expect(page.locator('#score')).toHaveText(finalTotal);
   await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
     .toBeLessThan(150);
@@ -323,11 +360,18 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
     return nextSky === 32; // Seeded transition from daylight to violet dusk.
   }).toBe(true);
   await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) > 60);
+  // Delivery 2 has started but the freight event at 420 m is still outside the 165 m reveal range.
+  expect(await freightPanels(page, 'cargo')).toEqual([expect.objectContaining({ shown: false })]);
   await expect.poll(() => skyGreen(page)).toBe(nextSky);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   await expect(page.locator('#route')).toHaveText('LOW ROAD ↑ · HIGH ROAD →', { timeout: 20_000 });
   await expect(page.locator('#route')).toHaveText(/CARGO/, { timeout: 15_000 });
   await reach(426);
+  // Inside the reveal range the container is enabled and placed on the course.
+  expect(await freightPanels(page, 'cargo')).toEqual([
+    expect.objectContaining({ own: true, shown: true, z: expect.any(Number) }),
+  ]);
+  expect((await freightPanels(page, 'cargo'))[0].z).toBeGreaterThan(0);
   const { starts } = await probe(page);
   expect(starts).toContain(clips.effects.deliver[0]);
   expect(starts).toContain(clips.effects.tire[0]);

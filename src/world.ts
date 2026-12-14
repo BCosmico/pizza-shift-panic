@@ -563,6 +563,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const panels = event?.panels.map(panel => {
     const node = new TransformNode(event.kind, scene);
     node.parent = root;
+    // The connector shows the next stretch before its first update positions freight.
+    node.setEnabled(false);
     const { width, height, depth } = panel;
     box(event.kind === 'cargo' ? '#dc5537' : '#f59934', width, height, depth, 0, height / 2, 0, node, 'steel');
     for (const edge of [-1, 1]) {
