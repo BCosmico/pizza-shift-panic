@@ -2,11 +2,14 @@ import type { Cue, Run } from './game.ts';
 import { deliverySecondsLeft } from './game.ts';
 import clips from './assets/audio/clips.json';
 import effectsUrl from './assets/audio/effects.flac?url';
-import musicUrl from './assets/audio/corner.mp3?url';
+import musicUrl from './assets/audio/music.mp3?url';
 
 type Sound = Cue | 'count';
 type Track = 'menu' | 'drive';
 const priority = new Set<Sound>(['warning', 'crosswalk', 'truckWarning', 'collapseWarning', 'deliver', 'timeout']);
+const levels: Partial<Record<Sound, number>> = {
+  warning: .34, truckWarning: .38, near: .22, tremor: .22,
+};
 
 async function load(context: AudioContext, url: string) {
   const response = await fetch(url);
@@ -59,6 +62,25 @@ function mixer(context: AudioContext, muted: boolean) {
   noise.loop = true;
   noise.connect(scrub).connect(tires);
   noise.start();
+  let skid: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+
+  function corner(slip: number, speed: number, now: number) {
+    // Separate thresholds prevent chatter near the limit of grip.
+    if (!skid && effects && slip > .32) {
+      const gain = bus(master);
+      const source = loop(effects, clips.effects.tire, gain, now, clips.tireAttack);
+      skid = { source, gain };
+    }
+    if (!skid) return;
+    if (slip < .12) {
+      skid.gain.gain.setTargetAtTime(0, now, .016);
+      skid.source.stop(now + .09);
+      skid = undefined;
+      return;
+    }
+    skid.source.playbackRate.setTargetAtTime(.82 + Math.min(speed, 48) * .004, now, .06);
+    skid.gain.gain.setTargetAtTime(.135 * slip, now, .028);
+  }
 
   const active = new Set<AudioScheduledSourceNode>();
   const last = new Map<Sound, number>();
@@ -81,7 +103,7 @@ function mixer(context: AudioContext, muted: boolean) {
     if (effects) {
       const sample = context.createBufferSource();
       sample.buffer = effects;
-      const gain = priority.has(cue) ? .44 : cue === 'near' || cue === 'tremor' ? .22 : .32;
+      const gain = levels[cue] ?? (priority.has(cue) ? .44 : .32);
       sample.connect(bus(master, gain));
       sample.start(now, offset, duration);
       source = sample;
@@ -103,10 +125,10 @@ function mixer(context: AudioContext, muted: boolean) {
     source.onended = () => active.delete(source);
   }
 
-  function loop(buffer: AudioBuffer, [offset, duration]: number[], output: GainNode, at: number) {
+  function loop(buffer: AudioBuffer, [offset, duration]: number[], output: GainNode, at: number, attack = 0) {
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.loopStart = offset;
+    source.loopStart = offset + attack;
     source.loopEnd = offset + duration;
     source.loop = true;
     source.connect(output);
@@ -155,8 +177,10 @@ function mixer(context: AudioContext, muted: boolean) {
     motor.frequency.setTargetAtTime(pitch - 2 * steering + .7 * Math.sin(now * 8), now, .065);
     engine.gain.setTargetAtTime(moving ? .044 + run.speed * .00068 : 0, now, .045);
     scrub.frequency.setTargetAtTime(750 + 21 * run.speed + 460 * steering, now, .045);
-    const slide = moving && !air ? steering * run.speed * .004 + .06 * run.impact : 0;
+    const slide = moving && !air ? steering * run.speed * .0016 + .06 * run.impact : 0;
     tires.gain.setTargetAtTime(delivery ? .35 * run.speed / 44 : slide, now, .04);
+    const slip = Math.max(0, steering - .45) / .55 * Math.min(1, run.speed / 32);
+    corner(moving && !air ? slip : 0, run.speed, now);
   }
 
   function setMuted(value: boolean) {

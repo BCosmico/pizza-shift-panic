@@ -272,7 +272,9 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#route')).toHaveText('LOW ROAD ↑ · HIGH ROAD →', { timeout: 20_000 });
   const { starts } = await probe(page);
   expect(starts).toContain(clips.effects.deliver[0]);
+  expect(starts).toContain(clips.effects.tire[0]);
   expect(starts).toContain(clips.effects.truckWarning[0]);
+  expect(starts).toContain(clips.effects.warning[0]);
   expect(starts).toContain(clips.effects.collapseWarning[0]);
   expect(starts.filter(offset => offset === clips.music.drive[0])).toHaveLength(1);
   await page.keyboard.press('r');

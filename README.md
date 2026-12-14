@@ -47,6 +47,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.18.1** brings *Market* to the menu and results, with *Redline* playing throughout the shift. Listen for two short honks from crossing cars, a lower sustained blast from the oncoming truck and tire squeal on hard turns. [Audio workflow and recording credits](art/audio/README.md#freesound-workflow)
+
 **v0.18.0** adds *Hot on the Corner*, an original arcade soundtrack. Interact with the title screen to hear the theme. The groove continues between deliveries and extra percussion kicks in with five seconds left. Listen for new traffic warnings, a revving scooter, tire scrub and a delivery bell. [Audio workflow and editable score](art/audio/README.md)
 
 **v0.17.0** adds [Street Collapse](art/street-collapse/street-collapse.mp4) on even deliveries. Watch for spreading cracks and dust, steer across two failing lanes, then follow the cyan arrows to jump past a falling bus. Earn 250 points for escaping or 500 for a clean run.

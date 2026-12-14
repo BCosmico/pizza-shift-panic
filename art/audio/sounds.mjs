@@ -36,24 +36,21 @@ const crunch = (freq, duration) => synth(freq, duration, { noise: 2.6, filter: -
 const sweep = (hz, slide, release) => synth(hz, release, { shape: 1, slide, echo: .054, attack: .012 });
 const air = synth(810, .23, { noise: 1.8, attack: .085, filter: 1560 });
 
-function horn(hz, hold) {
-  return mix(...[1, 1.26, 1.5].map((ratio, i) => [i * .012,
-    synth(hz * ratio, .092, { shape: 2, hold, attack: .02, slide: -.08, filter: -2 * hz })]));
-}
-
 function wreck(f, length) {
   return mix([0, thump(f, .28)], [0, crunch(724, length), .53],
     [.04, crunch(152, length + .1), .86], [.09, synth(f * 3, length, { mod: 22 }), .33],
     [.18, crunch(1920, .13), .24], [.26, crunch(940, .08), .25]);
 }
 
-// The marks use the same D minor palette as the driving score.
+export function trafficImpact(honk) {
+  return mix([0, wreck(127, .33)], [.08, honk, .6]);
+}
+
+// Keep the D minor palette for the arcade jingles.
 export const sounds = {
   count: mix([0, bell(74, .11)], [0, thump(195, .085), .7]),
   go: mix([0, jingle(.065, 74, 81, 86)], [0, sweep(147, 2, .28), .42]),
   hit: mix([0, wreck(141, .23)], [.055, sweep(490, -2.35, .37), .48]),
-  traffic: mix([0, wreck(127, .33)], [.08, horn(285, .095), .52]),
-  warning: mix([0, horn(370, .07)], [.17, horn(330, .09)]),
   crosswalk: mix([0, bell(88, .16)], [.16, bell(83, .16)], [.32, bell(88, .15)]),
   pad: mix([0, sweep(196, 4.8, .3)], [.075, sweep(294, 5, .31)], [0, air, .4]),
   near: mix([0, air], [.04, sweep(800, -3.1, .19), .35]),
@@ -77,7 +74,6 @@ export const sounds = {
   fall: mix([0, sweep(618, -2.56, .46)], [.045, air, .4], [.37, thump(148, .25)]),
   escape: jingle(.076, 62, 65, 69, 74),
   perfect: mix([0, jingle(.075, 74, 77, 81, 86, 89)], [.3, bell(74, .54), .76]),
-  truckWarning: mix([0, horn(175, .22)], [.33, horn(165, .5)]),
   truckSmash: wreck(106, .38),
   truckHit: mix([0, wreck(95, .53)], [.16, wreck(169, .29), .57], [.32, sweep(380, -1.7, .36), .64]),
   truckClear: mix([0, air, .52], [.04, jingle(.09, 65, 69, 72, 77)]),
