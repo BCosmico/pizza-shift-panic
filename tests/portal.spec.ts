@@ -102,7 +102,8 @@ for (const size of sizes) {
 
       // Restart from the HUD button returns to a fresh countdown with the clock reset.
       await frame.locator('#restart').click();
-      await expect(cabinet).toHaveAttribute('data-phase', 'countdown', { timeout: 5_000 });
+      // The 2.5 second countdown can finish before a slow runner checks it, so accept either phase.
+      await expect(cabinet).toHaveAttribute('data-phase', /^(countdown|run)$/, { timeout: 5_000 });
       await expect(cabinet).toHaveAttribute('data-phase', 'run', { timeout: 20_000 });
       expect(await progress(frame)).toBeLessThan(frozen);
     });

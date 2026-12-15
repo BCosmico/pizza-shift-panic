@@ -507,6 +507,42 @@ async function boot() {
     cabinet.classList.toggle('impact', run.impact > 0.47);
   }
 
+  // One fixed simulation step, with the interpolation anchors the renderer uses between steps.
+  function advanceStep(input: Input) {
+    const section = run.section;
+    previousDistance = run.distance;
+    previousOffset = run.offset;
+    previousHeight = riderHeight(run);
+    step(run, input, emit);
+    if (run.section !== section) {
+      previousDistance -= TRACK_END;
+      cueUntil = 0;
+    } else if (run.distance < previousDistance || run.distance - previousDistance > 2) {
+      previousDistance = run.distance;
+      previousOffset = run.offset;
+      previousHeight = riderHeight(run);
+    }
+  }
+
+  // Test hook, enabled only with ?manualClock in the URL. Browser runs then advance the simulation by exact
+  // steps at a steering value the test chooses, so a route no longer depends on frame timing.
+  const manualClock = new URLSearchParams(location.search).has('manualClock');
+  if (manualClock) {
+    Object.assign(window, {
+      stepSimulation(steps: number, steer: number) {
+        for (let i = 0; i < steps; i++) advanceStep({ steer });
+        previousDistance = run.distance;
+        previousOffset = run.offset;
+        previousHeight = riderHeight(run);
+        accumulator = 0;
+        return {
+          phase: run.phase, section: run.section, distance: run.distance, elapsed: run.elapsed, countdown: run.countdown,
+          offset: run.offset, bayOffset: run.course.deliveryOffset,
+        };
+      },
+    });
+  }
+
   cabinet.dataset.phase = 'menu';
   world.draw(run, 1);
   world.engine.runRenderLoop(() => {
@@ -517,30 +553,21 @@ async function boot() {
       resumed = false;
       session.frame(run, input.steer, ms);
       if (run.phase === 'run' && currentMode === 'sharp' && coarse.matches && slow(ms)) world.limitMobileResolution();
-      // Loading a new course can stall rendering. Let the stationary countdown
-      // catch up to real time while keeping movement capped at 100 ms per frame.
-      if (run.phase === 'countdown') {
-        const now = performance.now();
-        accumulator += Math.min((now - countdownFrame) / 1000, run.countdown + 0.1);
-        countdownFrame = now;
-      } else {
-        accumulator += delta;
-      }
-      while (accumulator >= STEP) {
-        const section = run.section;
-        previousDistance = run.distance;
-        previousOffset = run.offset;
-        previousHeight = riderHeight(run);
-        step(run, input, emit);
-        if (run.section !== section) {
-          previousDistance -= TRACK_END;
-          cueUntil = 0;
-        } else if (run.distance < previousDistance || run.distance - previousDistance > 2) {
-          previousDistance = run.distance;
-          previousOffset = run.offset;
-          previousHeight = riderHeight(run);
+      // The manual clock (see stepSimulation) advances only when a test asks it to.
+      if (!manualClock) {
+        // Loading a new course can stall rendering. Let the stationary countdown
+        // catch up to real time while keeping movement capped at 100 ms per frame.
+        if (run.phase === 'countdown') {
+          const now = performance.now();
+          accumulator += Math.min((now - countdownFrame) / 1000, run.countdown + 0.1);
+          countdownFrame = now;
+        } else {
+          accumulator += delta;
         }
-        accumulator -= STEP;
+        while (accumulator >= STEP) {
+          advanceStep(input);
+          accumulator -= STEP;
+        }
       }
     }
     showPhase();
