@@ -7,7 +7,7 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import { clamp, helicopterPose, HELI_CONTACT, HELI_LAND, HELI_SWING_AFTER, HELI_SWING_BEFORE } from './stage.ts';
+import { clamp, helicopterFlight, HELI_CONTACT, HELI_LAND } from './stage.ts';
 import type { Course } from './stage.ts';
 import { FX } from './effects.ts';
 import type { Sprites } from './effects.ts';
@@ -26,7 +26,7 @@ const IMPACT = 6.5;
 const HELI_HEIGHT = 12;
 const DEBRIS_FRAMES = [FX.plank, FX.glint, FX.scrap];
 
-/** Helicopter Disaster: a container that hangs over a lane, drops onto it and is dragged into the roadside. */
+/** Helicopter Disaster: a container that travels over a lane, drops onto it and is dragged into the roadside. */
 export function buildHelicopter(scene: Scene, root: TransformNode, course: Course,
   event: NonNullable<Course['helicopter']>, vehicles: Awaited<ReturnType<typeof loadVehicles>>,
   sprites: Sprites, material: Material) {
@@ -197,7 +197,15 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
 
   const impactPoint = (side: number, z: number) => center(z) + side * (roadWidth(z) + 2.6);
   const BREAK = crash.distance - 10;
-  const breakPose = helicopterPose(event, swings.length - 1, BREAK);
+  const breakPose = helicopterFlight(event, BREAK);
+  // A fixed outline distinguishes the impact footprint from the moving shadow.
+  const target = node('container landing zone', group);
+  const red = '#ff3927';
+  for (const sign of [-1, 1]) {
+    piece(red, event.halfWidth * 2, 0.04, 0.32, 0, 0, sign * event.halfDepth, target);
+    piece(red, 0.28, 0.04, event.halfDepth * 2, sign * event.halfWidth, 0, 0, target);
+    piece('#fff2d6', 3.4, 0.04, 0.36, 0, 0, 0, target).rotation.y = sign * 0.56;
+  }
   const FLIGHT = 16;
   // Lands at the roadside between the camera and the rider, who is then FLIGHT metres past the break.
   const LAND = BREAK + FLIGHT - 5;
@@ -234,41 +242,36 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
     }
     if (!visible) return;
 
-    // Where the container is: hanging, dropping or dragged at this drop, or carried high to the next one.
-    let index = 0;
-    while (index < swings.length - 1 && distance >= swings[index].distance + HELI_SWING_AFTER) index++;
-    const current = helicopterPose(event, index, distance);
-    let x = current.offset, height = current.height, roll = current.roll, z = swings[index].distance;
-    if (index > 0 && distance < swings[index].distance - HELI_SWING_BEFORE) {
-      const from = helicopterPose(event, index - 1, distance);
-      const t = smooth(0, 1, (distance - swings[index - 1].distance - HELI_SWING_AFTER)
-        / (swings[index].distance - HELI_SWING_BEFORE - swings[index - 1].distance - HELI_SWING_AFTER));
-      x = from.offset + (x - from.offset) * t;
-      height = from.height + (height - from.height) * t;
-      roll = from.roll + (roll - from.roll) * t;
-      z = swings[index - 1].distance + (z - swings[index - 1].distance) * t;
+    const { offset: x, height, cargoDistance: z, heliDistance } = helicopterFlight(event, distance);
+    const next = swings.find(swing => distance < swing.distance + event.halfDepth + 0.75);
+    target.setEnabled(!!next && distance >= warning && distance < next.distance + HELI_LAND);
+    if (next) {
+      const s = next.distance;
+      target.position.set(center(s) + next.side * HELI_CONTACT, elevation(s) + 0.09, s);
+      target.rotation.x = -Math.atan((elevation(s + 1) - elevation(s - 1)) / 2);
     }
     // The helicopter flies in at the warning, then stays just ahead of the rider.
     const arrive = smooth(warning - 16, warning + 10, distance);
     const leave = smooth(last.distance + 10, last.distance + 56, distance);
-    const heliZ = Math.max(current.heliDistance - 12, z + 4);
-    const heliX = x * 0.45;
-    const heliY = elevation(heliZ) + HELI_HEIGHT + (1 - arrive) * 36 + leave * 26 + (reduced ? 0 : Math.sin(time * 1.4) * 0.35);
-    heli.position.set(center(heliZ) + heliX, heliY, heliZ);
+    const departure = Math.max(0, distance - BREAK);
+    const heliZ = heliDistance + departure;
+    const heliX = clamp(x, -HELI_CONTACT, HELI_CONTACT);
+    const heliY = elevation(z + departure) + HELI_HEIGHT + (1 - arrive) * 36 + leave * 26 + (reduced ? 0 : Math.sin(time * 1.4) * 0.35);
+    heli.position.set(center(z + departure) + heliX, heliY, heliZ);
     heli.rotation.set(reduced ? 0 : 0.06 + Math.sin(time * 1.1) * 0.03, 0, reduced ? 0 : -heliX * 0.02);
     Quaternion.RotationAxisToRef(Axis.Y, time * (reduced ? 6 : 42), rotor.rotationQuaternion!);
     Quaternion.RotationAxisToRef(Axis.X, time * (reduced ? 6 : 55), tail.rotationQuaternion!);
 
     // The base stays on the collision pose; a small tilt leans the slings toward the hook.
     const baseX = center(z) + x;
-    const baseY = elevation(z) + height;
+    const baseY = elevation(z) + height + (1 - arrive) * 36;
     hook.set(heli.position.x, heli.position.y, heli.position.z);
-    const lean = clamp(-Math.atan2(hook.x - baseX, hook.y - baseY - APEX) * 0.3, -0.3, 0.3) + (reduced ? 0 : roll);
+    const lean = clamp(-Math.atan2(hook.x - baseX, hook.y - baseY - APEX) * 0.3, -0.3, 0.3);
     swinging.position.set(baseX, baseY, z);
     swinging.rotation.z = lean;
     apex.set(baseX - APEX * Math.sin(lean), baseY + APEX * Math.cos(lean), z);
-    cable.setEnabled(!crashed);
-    swinging.setEnabled(!crashed);
+    cable.setEnabled(distance < BREAK);
+    swinging.setEnabled(distance < BREAK);
     cable.position.set((hook.x + apex.x) / 2, (hook.y + apex.y) / 2, (hook.z + apex.z) / 2);
     cable.scaling.z = Vector3.Distance(hook, apex);
     cable.lookAt(hook);
@@ -292,11 +295,11 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
 
     // Shadows on the road: the helicopter's drifts ahead; the container's marks its lane and tightens as it drops.
     const lowness = 1 - clamp(height / 7, 0, 1) * 0.35;
-    heliShadow.position.set(center(heliZ) + heliX, elevation(heliZ) + 0.055, heliZ - 2);
+    heliShadow.position.set(heli.position.x, elevation(heliZ - 2) + 0.055, heliZ - 2);
     heliShadow.setEnabled(true);
     containerShadow.position.set(baseX, elevation(z) + 0.06, z);
     containerShadow.scaling.set(6.4 * lowness, 1, 3 * lowness);
-    containerShadow.setEnabled(!crashed && Math.abs(x) < roadWidth(z) + 3);
+    containerShadow.setEnabled(distance < BREAK && Math.abs(x) < roadWidth(z) + 3);
   }
   update(-1000, 0, true);
   const quake = (distance: number) => {

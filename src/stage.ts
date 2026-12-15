@@ -252,7 +252,7 @@ export function floodDeck(course: Course, distance: number, offset: number) {
 }
 
 export const HELI_SWING_BEFORE = 24;
-export const HELI_SWING_AFTER = 12;
+const HELI_LIFT = 7.5;
 export const HELI_CONTACT = 3.2;
 export const HELI_LANE = 3.6;
 export const HELI_HALF_DEPTH = 1.3;
@@ -282,34 +282,46 @@ export const HELI_HANG = 5.2;
 /** The container lets go this far before its drop distance and is on the road by HELI_LAND. */
 export const HELI_DROP = -9;
 export const HELI_LAND = -3;
-/** Uniform ease used for the drag after the drop. */
 const ease = (t: number) => t * t * (3 - 2 * t);
 
-// Each drop: the container hangs high above the lane it will fall on (side * HELI_CONTACT), jittering
-// outward only and more restlessly as the rider closes in, then falls straight down onto that lane.
-// It stays on the road through the collision window, is then dragged off the road into the roadside
-// target and lifted clear. The pose follows the rider's distance so boosts cannot move the safe lane.
-// Offsets are measured from the local road center.
+// Follow the road toward the strike, braking smoothly to zero forward speed at touchdown.
+// The lead tends to 32 m plus the landing margin on a long approach.
 export function helicopterPose(event: NonNullable<Course['helicopter']>, swing: number, riderDistance: number) {
   const { distance, side } = event.swings[swing];
-  const gap = Math.max(riderDistance - distance, -HELI_SWING_BEFORE);
-  let offset = HELI_CONTACT, height = 0.04, roll = 0;
-  if (gap < HELI_LAND) {
-    const fall = clamp((gap - HELI_DROP) / (HELI_LAND - HELI_DROP), 0, 1);
-    const restless = clamp((gap + 18) / 9, 0, 1) * (1 - fall);
-    offset += (0.1 + 0.2 * restless) * (0.5 - 0.5 * Math.cos(gap * 0.5)) * (1 - fall);
-    height += HELI_HANG * (1 - fall * fall);
-    roll = side * (0.03 + 0.07 * restless) * Math.sin(gap * 0.9) * (1 - fall);
-  } else if (gap > 2.5) {
-    offset += (9.6 - HELI_CONTACT) * ease(clamp((gap - 2.5) / 5, 0, 1));
-    height += 5 * ease(clamp((gap - 7.5) / 4.5, 0, 1));
-  }
-  const last = event.swings[event.swings.length - 1];
+  const gap = riderDistance - distance;
+  const remaining = Math.max(0, HELI_LAND - gap);
+  const cargoDistance = distance - remaining * remaining / (remaining + 32);
+  const fall = clamp((gap - HELI_DROP) / (HELI_LAND - HELI_DROP), 0, 1);
+  const drag = ease(clamp((gap - 2.5) / (HELI_LIFT - 2.5), 0, 1));
+  const lift = ease(clamp((gap - HELI_LIFT) / (12 - HELI_LIFT), 0, 1));
+  // The aircraft pulls ahead as it pays out the cable and drags the load off the road.
+  const pull = ease(clamp((gap - HELI_DROP) / (HELI_LIFT - HELI_DROP), 0, 1));
   return {
-    offset: side * offset,
-    height,
-    roll,
-    heliDistance: Math.min(riderDistance + 36, last.distance + 60),
+    offset: side * (HELI_CONTACT + (9.6 - HELI_CONTACT) * drag),
+    height: 0.04 + HELI_HANG * (1 - fall * fall + lift),
+    cargoDistance,
+    heliDistance: cargoDistance + 4 + 10 * pull,
+  };
+}
+
+// Start reeling in as soon as the load reaches the roadside. Blend into the moving
+// approach, so both the position and forward speed match when the lane settles.
+export function helicopterFlight(event: NonNullable<Course['helicopter']>, distance: number) {
+  const { swings } = event;
+  let index = 0;
+  while (index < swings.length - 1 && distance >= swings[index].distance + HELI_LIFT) index++;
+  const to = helicopterPose(event, index, distance);
+  const end = swings[index].distance - HELI_SWING_BEFORE;
+  if (!index || distance >= end) return to;
+  const start = swings[index - 1].distance + HELI_LIFT;
+  const from = helicopterPose(event, index - 1, distance);
+  const t = ease((distance - start) / (end - start));
+  const across = ease(clamp((distance - start - 3) / (end - start - 3), 0, 1));
+  return {
+    offset: from.offset + (to.offset - from.offset) * across,
+    height: from.height,
+    cargoDistance: from.cargoDistance + (to.cargoDistance - from.cargoDistance) * t,
+    heliDistance: from.heliDistance + (to.heliDistance - from.heliDistance) * t,
   };
 }
 

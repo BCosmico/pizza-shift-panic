@@ -60,7 +60,7 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Oncoming truck.** Follow the cyan markings to the small jump ramp.
 - **Street Collapse.** Cross two failing lanes, then take the cyan ramp past the falling bus. Escaping earns 250 points, or 500 for a perfect escape.
 - **Flash Flood.** Manhole geysers burst and a wall of water carries cars, dumpsters and market stalls down the street. Steer onto the construction scaffold and ride it above the flood. Staying dry earns 300 points. Touching the water is a wipeout and slows you to a crawl.
-- **Helicopter Disaster.** A cargo helicopter loses control of a shipping container and it hangs it over the street. Three times it hangs above one lane and then drops onto it, so ride the other lane. Dodging all three earns 300 points. A hit costs a wipeout, and the container finally crashes behind you.
+- **Helicopter Disaster.** A helicopter carries a shipping container down the street and drops it three times. Watch for the white X inside a red outline and steer into the opposite lane. Dodging all three earns 300 points. A hit costs a wipeout, and the container finally crashes behind you.
 
 Wipeouts cost the usual two seconds. The route hint and cue text name the safe side or the scaffold.
 

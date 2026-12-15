@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createRun, retryRun, riderHeight, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Run } from '../src/game.ts';
 import {
-  clamp, collapseTarget, eventTarget, FLOOD_SPEED, floodDeck, helicopterPose, HELI_DROP, HELI_LAND, makeCourse, MEGA_EVENTS, megaEvent, roadWidth, TRACK_END,
+  clamp, collapseTarget, eventTarget, FLOOD_SPEED, floodDeck, helicopterFlight, helicopterPose, HELI_DROP, HELI_LAND, makeCourse, MEGA_EVENTS, megaEvent, roadWidth, TRACK_END,
 } from '../src/stage.ts';
 import type { MegaEvent } from '../src/stage.ts';
 import { seedForPlan, seedWithEvent } from './seeds.ts';
@@ -181,15 +181,18 @@ test('leaving the scaffold sideways drops the rider into the water once without 
   }
 });
 
-test('helicopterPose hangs the container above its lane, then drops it straight down onto that lane', () => {
+test('the container travels with the helicopter and settles on the collision footprint', () => {
   const course = makeCourse(0, seedWithEvent('helicopter'));
   const heli = course.helicopter!;
   heli.swings.forEach((swing, index) => {
     const at = (gap: number) => helicopterPose(heli, index, swing.distance + gap);
-    // Hanging high above the lane it will fall on, never drifting toward the safe lane.
+    let previousZ = -Infinity;
     for (let gap = -90; gap <= HELI_DROP; gap += 0.25) {
       const pose = at(gap);
       assert.ok(pose.offset * swing.side >= 3.2 - 1e-9 && pose.offset * swing.side < 3.6, `gap ${gap}: ${pose.offset}`);
+      assert.ok(pose.cargoDistance > previousZ && pose.cargoDistance < swing.distance);
+      assert.ok(Math.abs(pose.heliDistance - pose.cargoDistance - 4) < 1e-9);
+      previousZ = pose.cargoDistance;
       assert.ok(pose.height > 5, `gap ${gap}: ${pose.height}`);
     }
     // The drop is straight down: the lateral position stays in the lane while the height only falls.
@@ -204,17 +207,34 @@ test('helicopterPose hangs the container above its lane, then drops it straight 
     const depth = heli.halfDepth + 0.75;
     for (let gap = HELI_LAND; gap <= depth; gap += 0.25) {
       const pose = at(gap);
+      assert.equal(pose.cargoDistance, swing.distance);
       assert.ok(Math.abs(pose.offset - swing.side * 3.2) < 1e-9 && pose.height < 0.1, `gap ${gap}`);
     }
     // Afterwards it is dragged off the road on the same side and lifted clear.
     const after = at(12);
     assert.ok(after.offset * swing.side > roadWidth(swing.distance) && after.height > 4);
-    const { heliDistance, ...far } = at(-90);
-    const { heliDistance: _unused, ...near } = at(-40);
-    assert.deepEqual(far, near);
-    assert.ok(heliDistance > swing.distance - 90 && after.heliDistance > swing.distance);
   });
-  assert.deepEqual(helicopterPose(heli, 1, 120), helicopterPose(heli, 1, 120));
+});
+
+test('the helicopter and load move continuously between drops and line up 24 m ahead', () => {
+  for (const section of sections) for (const seed of SEEDS) {
+    const heli = makeCourse(section, seed).helicopter;
+    if (!heli) continue;
+    let prev = helicopterFlight(heli, 4);
+    for (let d = 4.25; d <= heli.crash.distance - 10; d += 0.25) {
+      const pose = helicopterFlight(heli, d);
+      for (const key of ['cargoDistance', 'heliDistance'] as const) {
+        assert.ok(pose[key] >= prev[key] && pose[key] - prev[key] < 2, key + ' at ' + d);
+      }
+      assert.ok(Math.abs(pose.offset - prev.offset) < 1);
+      assert.ok(Math.abs(pose.height - prev.height) < 0.5);
+      heli.swings.forEach((swing, index) => {
+        if (d >= swing.distance - 24 && d <= swing.distance + 2.5)
+          assert.deepEqual(pose, helicopterPose(heli, index, d));
+      });
+      prev = pose;
+    }
+  }
 });
 
 test('eventTarget keeps the collapse guidance and covers flood and helicopter lanes', () => {

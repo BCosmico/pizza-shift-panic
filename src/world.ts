@@ -1162,12 +1162,16 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     const shake = reducedMotion.matches ? 0 : run.impact > 0.43
       ? Math.sin(run.impact * 107) * (run.impact - 0.43) : quake * (.24 * Math.sin(distance * 1.12) + .11 * Math.sin(distance * 2.3));
     const lookElevation = (elevation(distance + 13) - elevation(distance)) * 0.72 * (1 - sweep);
+    // Ease the aircraft into the landscape frame while keeping the rider and road in view.
+    const flight = active.course.helicopter;
+    const framing = flight && !portrait
+      ? Math.max(0, Math.min(1, distance / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
     target.set(x + ((center(distance + 16) - center(distance)) * 0.76 + shake) * (1 - sweep),
-      y + lookElevation + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * 1.6, z + 17 * (1 - sweep));
+      y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * 1.6, z + 17 * (1 - sweep));
     camera.setTarget(target);
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;
-    camera.fov += ((run.boost > 0 ? boostFov : normalFov) - sweep * 0.19 - camera.fov) * blend;
+    camera.fov += ((run.boost > 0 ? boostFov : normalFov) + framing * 0.19 - sweep * 0.19 - camera.fov) * blend;
     if (preview) {
       // Frame the scooter beside the landscape controls or above the portrait drawer.
       const shift = landscape.matches ? 1.05 : 0;
