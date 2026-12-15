@@ -6,6 +6,7 @@ export const TRACK_END = 1000;
 export const STEP = 1 / 60;
 export const ALLEY_START = 357;
 export const ALLEY_END = 476;
+export const ALLEY_EDGE = 8.3;
 
 export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -24,7 +25,7 @@ export function roadWidth(distance: number, alley = true) {
 }
 
 export function inAlley(distance: number, offset: number) {
-  return distance >= ALLEY_START && distance <= ALLEY_END && offset > 8.3;
+  return distance >= ALLEY_START && distance <= ALLEY_END && offset > ALLEY_EDGE;
 }
 
 export interface Hazard {
@@ -81,11 +82,13 @@ export interface Ramp {
   truckJump?: boolean;
 }
 
+const alleyRamp: Ramp = { lip: 383, offset: 10.1, halfWidth: 2.1, length: 12, rise: 2.8, kick: 16 };
+
 export const ramps: readonly Ramp[] = [
   { lip: 54, offset: 0, halfWidth: 2.35, length: 9, rise: 1.5, kick: 11 },
   { lip: 158, offset: 3.5, halfWidth: 2.15, length: 11, rise: 2.4, kick: 14.5 },
   { lip: 262, offset: -3.8, halfWidth: 2.1, length: 10, rise: 1.65, kick: 12 },
-  { lip: 383, offset: 10.1, halfWidth: 2.1, length: 12, rise: 2.8, kick: 16 },
+  alleyRamp,
   { lip: 505, offset: 3.35, halfWidth: 2.85, length: 14, rise: 1.75, kick: 12 },
   { lip: 608, offset: -3.7, halfWidth: 2.15, length: 11, rise: 2.1, kick: 14 },
   { lip: 721, offset: 0.7, halfWidth: 2.85, length: 15, rise: 3.2, kick: 15.45 },
@@ -132,8 +135,8 @@ export function rampSurface(distance: number, offset: number, courseRamps = ramp
 
 export const pads = [
   { distance: 289, offset: -4, width: 2.2 },
-  { distance: 374, offset: 10.6, width: 1.8 },
-  { distance: 495, offset: 10.6, width: 1.8 },
+  { distance: alleyRamp.lip - alleyRamp.length - PAD_HALF_LENGTH - 1, offset: alleyRamp.offset, width: 1.8 },
+  { distance: ALLEY_END - PAD_HALF_LENGTH, offset: 10.6, width: 1.8 },
   { distance: 587, offset: 4, width: 2 },
   { distance: 700, offset: -4, width: 2 },
 ];
@@ -559,7 +562,6 @@ export function makeCourse(section: number, seed = 0) {
     .filter((pad) => !features.some((feature) => pad.distance >= feature.start && pad.distance <= feature.end))
     .map((pad) => ({
       ...pad,
-      distance: pad.distance === 495 ? 446 : pad.distance,
       offset: pad.offset > 8 ? pad.offset
         : pad.distance === 587 && split ? Math.abs(pad.offset) * side : lane(pad.distance, pad.offset),
     }));

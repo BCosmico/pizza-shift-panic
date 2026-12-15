@@ -4,7 +4,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import { PAD_HALF_LENGTH, rampSurface, type Course } from './stage.ts';
+import { PAD_HALF_LENGTH, type Course } from './stage.ts';
 import type { Run } from './game.ts';
 import ovenRush from './assets/oven-rush.png';
 
@@ -34,9 +34,7 @@ export function createDashPads(scene: Scene) {
         const t = row / 4;
         const z = pad.distance + (2 * t - 1) * PAD_HALF_LENGTH;
         const x = course.center(z) + pad.offset;
-        // The first market-alley pad sits on the ramp, above its painted treads.
-        const ramp = rampSurface(z, pad.offset, course.ramps);
-        const y = ramp > 0 ? course.elevation(z) + ramp + 0.095 : roadHeight(z) + 0.055;
+        const y = roadHeight(z) + 0.055;
         const v = 1 - inset - t * (1 - 2 * inset);
         data.positions.push(x - pad.width, y, z, x + pad.width, y, z);
         data.uvs.push(inset, v, 1 - inset, v);

@@ -15,15 +15,17 @@ import shop from './assets/shop.png';
 import bolt from './assets/bolt.png';
 import disc from './assets/disc.png';
 import slice from './assets/slice.png';
+import panels from './assets/road-panels.png';
 
-export const tiles = { asphalt, paving, steel, stucco, windows, shop, bolt, disc, slice };
+export const tiles = { asphalt, paving, steel, stucco, windows, shop, bolt, disc, slice, panels };
+export const roadPanels = { jump: 0, escape: 1, pizza: 2, elevated: 3, delivery: 4, long: 5, short: 6, alley: 7 };
+export type RoadPanel = keyof typeof roadPanels;
 export type Tile = keyof typeof tiles;
 
 export function surface(name: string): Tile | undefined {
   switch (name) {
-    case 'road': case 'alley': return 'asphalt';
+    case 'road': return 'asphalt';
     case 'sidewalk': case 'court paving': case 'drainage concrete': return 'paving';
-    case 'ramp deck': case 'split ramp left': case 'split ramp right':
     case 'rooftop deck': case 'rooftop descent': return 'steel';
   }
 }

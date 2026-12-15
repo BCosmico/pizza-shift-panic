@@ -3,8 +3,8 @@ import { buildDeliveryZone } from './delivery-zone.ts';
 import { createDashPads } from './dash-pads.ts';
 import { buildFlood } from './flood.ts';
 import { buildHelicopter } from './helicopter.ts';
-import { loadProps, surface, tiles } from './city.ts';
-import type { Tile } from './city.ts';
+import { loadProps, roadPanels, surface, tiles } from './city.ts';
+import type { RoadPanel, Tile } from './city.ts';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { paints } from './unlocks.ts';
@@ -27,7 +27,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
 import { createLightPatch, createScooterBeam, findLightHit, lightMaterial, scooterLampPitch, scooterLampReach } from './night-lights.ts';
-import { floodDeck, freightPose, ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
+import { floodDeck, freightPose, ALLEY_EDGE, ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
   rampSurface, rooftopHeight, tremorStrength, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
@@ -91,8 +91,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     return mesh;
   }
 
-  function strip(name: string, from: number, to: number, left: Width, right: Width, color: string, lift: Width = 0, rightLift = lift, parent?: TransformNode) {
-    const tile = surface(name);
+  function strip(name: string, from: number, to: number, left: Width, right: Width, paint: string | { panel: RoadPanel },
+    lift: Width = 0, rightLift = lift, parent?: TransformNode) {
+    const tile = typeof paint === 'string' ? surface(name) : 'panels';
     const uvs: number[] = [];
     const positions: number[] = [];
     const indices: number[] = [];
@@ -103,7 +104,11 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       const y = elevation(s);
       positions.push(x + offsetAt(left, s), y + offsetAt(lift, s), s,
         x + offsetAt(right, s), y + offsetAt(rightLift, s), s);
-      if (tile) {
+      if (typeof paint !== 'string') {
+        const column = roadPanels[paint.panel];
+        const v = (s - from) / (paint.panel === 'alley' ? 8 : to - from);
+        uvs.push((column + 0.015) / 8, v, (column + 0.985) / 8, v);
+      } else if (tile) {
         const scale = tile === 'asphalt' ? 6 : 3;
         const v = (s + course.section * TRACK_END) / scale;
         uvs.push(offsetAt(left, s) / scale, v, offsetAt(right, s) / scale, v);
@@ -122,7 +127,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     data.normals = normals;
     const mesh = new Mesh(name, scene);
     data.applyToMesh(mesh);
-    const mat = material(color, tile);
+    const mat = material(typeof paint === 'string' ? paint : '#ffffff', tile);
     mesh.material = mat;
     mesh.isPickable = false;
     mesh.parent = parent ?? root;
@@ -164,8 +169,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       (s) => sign * roadWidth(s) + (sign < 0 ? -0.2 : 3.2), '#62526e', 0.03);
   }
   if (course.alley) {
-    strip('alley', ALLEY_START, ALLEY_END, 8.25, roadWidth, '#25585b', 0.017);
-    strip('alley edge', ALLEY_START, ALLEY_END, 8.07, 8.28, '#8ee2bb', 0.026);
+    strip('fast lane', ALLEY_START, ALLEY_END, ALLEY_EDGE, s => roadWidth(s) - 0.22,
+      { panel: 'alley' }, s => roadHeight(s) - elevation(s) + 0.024);
   }
   const bay = course.deliveryOffset;
   const baySide = Math.sign(bay);
@@ -257,8 +262,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     if (ramp === course.collapse?.ramp) continue;
     const base = roof && ramp === roof.ramp ? roof.height : 0;
     const upperRoad = feature?.kind === 'underpass' && ramp === feature.ramp;
-    const color = upperRoad ? '#366e79' : ramp.truckJump ? '#176278' : ramp.tossesPizza ? '#af5731'
-      : ramp.landing !== undefined ? '#946029' : base > 0 ? '#3d8882' : '#a7456d';
+    const panel = ramp.truckJump ? 'escape' : ramp.tossesPizza ? 'pizza'
+      : ramp.landing !== undefined ? 'delivery' : upperRoad || base > 0 ? 'elevated' : 'jump';
     const start = ramp.lip - ramp.length;
     const guideLength = ramp.truckJump ? 24 : ramp.tossesPizza || ramp === roof?.ramp ? 16 : 8;
     const left = ramp.offset - ramp.halfWidth;
@@ -269,11 +274,10 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       strip('high road outer wall', start, ramp.lip, right, right, '#364751', surface, -0.02);
     }
     if (ramp.shortKick !== undefined) {
-      const shortColor = '#b17843';
-      strip('split ramp left', start, ramp.lip, left, ramp.offset, ramp.offset < 0 ? color : shortColor, surface);
-      strip('split ramp right', start, ramp.lip, ramp.offset, right, ramp.offset < 0 ? shortColor : color, surface);
+      strip('split ramp left', start, ramp.lip, left, ramp.offset, { panel: ramp.offset < 0 ? 'long' : 'short' }, surface);
+      strip('split ramp right', start, ramp.lip, ramp.offset, right, { panel: ramp.offset < 0 ? 'short' : 'long' }, surface);
     } else {
-      strip('ramp deck', start, ramp.lip, left, right, color, surface);
+      strip('ramp deck', start, ramp.lip, left, right, { panel }, surface);
     }
     box(upperRoad ? '#364751' : ramp.truckJump ? '#124657' : base > 0 ? '#225352' : '#633048',
       ramp.halfWidth * 2, ramp.rise, 0.33, center(ramp.lip) + ramp.offset,
@@ -281,19 +285,6 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     for (const edge of [left + 0.07, right - 0.07]) {
       strip('ramp guide', start - guideLength, start, edge - 0.11, edge + 0.11, ramp.truckJump ? '#64f5ff' : '#febe62', base + 0.063);
       strip('ramp edge', start, ramp.lip, edge - 0.11, edge + 0.11, ramp.truckJump ? '#64f5ff' : '#ffb55e', (s) => surface(s) + 0.031);
-    }
-    for (let mark = 0; mark < 3; mark++) {
-      const s = start + ramp.length * (0.18 + mark * 0.24);
-      strip('ramp tread', s, s + 0.5, left + 0.4, right - 0.4, '#ffd378', (distance) => surface(distance) + 0.031);
-    }
-    if (ramp.tossesPizza) {
-      // Three stripes taper to a point, marking the pizza ramps from the approach.
-      for (let mark = 0; mark < 3; mark++) {
-        const s = start + ramp.length * (0.28 + mark * 0.24);
-        const width = ramp.halfWidth * (0.56 - mark * 0.16);
-        strip('pizza ramp marker', s, s + 0.68, ramp.offset - width, ramp.offset + width, '#fff0a0',
-          (distance) => surface(distance) + 0.036);
-      }
     }
     yield;
   }
@@ -642,7 +633,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     },
     quake: (distance) => Math.max(flood?.quake(distance) ?? 0, helicopter?.quake(distance) ?? 0),
     update(run, distance, night, reducedMotion) {
-      updateDeliveryZone(distance, run.totalTime, run.deliveries > run.section, reducedMotion);
+      // Shift time pauses during the tally. Continue the same animation phase through the connector.
+      const delivered = run.deliveries > run.section;
+      updateDeliveryZone(distance, run.totalTime + (delivered ? run.deliveryTime : 0), delivered, reducedMotion);
       updatePads(run, reducedMotion);
       collapse?.(distance, reducedMotion);
       flood?.update(distance, run.totalTime, reducedMotion);
@@ -807,7 +800,11 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
         texture = new Texture(tiles[tile], scene, false, true, Texture.NEAREST_NEAREST_MIPLINEAR);
         textures.set(tile, texture);
       }
-      mat.diffuseTexture = texture;
+      if (tile === 'panels') {
+        mat.disableLighting = true;
+        mat.emissiveColor = Color3.Black();
+        mat.emissiveTexture = texture;
+      } else mat.diffuseTexture = texture;
       if (tile === 'stucco') walls.push(mat);
       if (['bolt', 'disc', 'shop', 'slice', 'windows'].includes(tile)) luminous.push(mat);
     }

@@ -3,7 +3,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { Page } from '@playwright/test';
 import { LIMIT, WIPEOUT_PENALTY } from '../src/game.ts';
 import clips from '../src/assets/audio/clips.json' with { type: 'json' };
-import { eventTarget, makeCourse, megaEvent, rampSurface } from '../src/stage.ts';
+import { eventTarget, makeCourse, megaEvent, PAD_HALF_LENGTH } from '../src/stage.ts';
 import type { MegaEvent } from '../src/stage.ts';
 import { seedWithEvent } from './seeds.ts';
 
@@ -397,16 +397,16 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
     const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
     return scene?.meshes.filter(mesh => mesh.name === 'dash pad')
       .map(mesh => Array.from(mesh.getVerticesData('position') ?? []))
-      .find(vertices => vertices[2] === 372);
+      .find(vertices => vertices[2] === 366);
   });
   const course = makeCourse(0, TRUCK_THEN_FLOOD);
-  const pad = course.pads.find(p => p.distance === 374)!;
+  const ramp = course.ramps.find(r => r.lip === 383)!;
   expect(alleyPad).toBeDefined();
-  for (let i = 0; i < alleyPad!.length; i += 3) {
+  expect(alleyPad!.at(-1)).toBe(ramp.lip - ramp.length - 1);
+  expect(alleyPad!.at(-1)! - alleyPad![2]).toBe(2 * PAD_HALF_LENGTH);
+  for (let i = 0; i < alleyPad!.length; i += 6) {
     const z = alleyPad![i + 2];
-    const deck = course.elevation(z) + rampSurface(z, pad.offset, course.ramps);
-    expect(alleyPad![i + 1] - deck).toBeGreaterThan(0.076);
-    expect(alleyPad![i + 1] - deck).toBeLessThan(0.12);
+    expect((alleyPad![i] + alleyPad![i + 3]) / 2).toBeCloseTo(course.center(z) + ramp.offset, 4);
   }
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect.poll(padFrame).not.toEqual([0, 0]);
@@ -433,6 +433,12 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(bonusLabel).toHaveText(/^Time bonus · \d+s × 25$/);
   const seconds = Number((await bonusLabel.textContent())?.match(/(\d+)s/)?.[1]);
   const bonus = seconds * 25;
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('#time-bonus')).not.toHaveText(`+0 / ${bonus}`);
+  const tallyLights = await bayState();
+  await expect.poll(async () => (await bayState()).offset).not.toBe(tallyLights.offset);
+  await expect.poll(async () => (await bayState()).alpha).not.toBe(tallyLights.alpha);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('#time-bonus')).toHaveText(`+${bonus} / ${bonus}`);
   const deliveryTotal = page.locator('#delivery-total');
   await expect(deliveryTotal).toHaveText(/^\d{5,}$/);

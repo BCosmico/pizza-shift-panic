@@ -92,6 +92,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.22.1** keeps the green delivery lights moving throughout the [score tally](art/delivery-zone/delivery.mp4). Checkered ramps now have a single long arrow, while dash pads have two chevrons. Follow the teal markings through [Market Alley](art/dash-pads/alley.mp4) to hit the first pad just before the ramp and the second on landing. Start merging left as you come down.
+
 **v0.22.0** adds [Oven Rush dash pads](art/dash-pads/ovenride.mp4) with a moving orange and pink wave and a flash on contact. Look for the floating pizza slice over the [delivery bay](art/delivery-zone/delivery.mp4). Gold bands rise around the target, then turn green and lower when you score. Reduced motion keeps the markers still. Boost timing, scoring and automatic braking are unchanged.
 
 **v0.21.2** reworks the Helicopter Disaster into drops: the container hangs above a lane and falls straight down onto it, then is dragged into the roadside. Ride the lane without the container overhead. The warning now reads *CONTAINER DROP!* and the achievement is renamed *Heads Up*.

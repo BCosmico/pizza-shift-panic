@@ -62,11 +62,11 @@ export function buildDeliveryZone(root: TransformNode, course: Course, sprites: 
   const y = elevation(z) + 3.45;
   return (distance: number, time: number, delivered: boolean, reducedMotion: boolean) => {
     mat.emissiveColor = delivered ? green : gold;
-    const moving = !reducedMotion && !delivered;
+    const moving = !reducedMotion;
     bands.vOffset = moving ? -(time * 2.5 % 1) : 0;
     mat.alpha = moving ? 0.78 + 0.22 * Math.cos(time * 4 * Math.PI) : 1;
     // Keep the rider visible through the camera sweep after braking.
-    mesh.scaling.y = delivered ? 0.45 : 1;
+    mesh.scaling.y = delivered ? 0.6 : 1;
     const gap = DELIVERY_START - distance;
     if (delivered || gap < -1 || gap > 100) return;
     const bob = reducedMotion ? 0 : 0.18 * Math.sin(time * 6);

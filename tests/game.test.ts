@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRun as startRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
-import { ALLEY_END, ALLEY_START, clamp, collapseTarget, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse as buildCourse, ramps, roadWidth, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
+import { ALLEY_END, ALLEY_START, clamp, collapseTarget, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse as buildCourse, PAD_HALF_LENGTH, ramps, roadWidth, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
 import type { Course } from '../src/stage.ts';
 import { CLASSIC_SEED, seedForPlan, seedWithEvent } from './seeds.ts';
 
@@ -807,6 +807,32 @@ test('each crate in a pair only flies away after its own collision', () => {
     assert.equal(run.score, 220);
     assert.equal(run.hits, 0);
     assert.deepEqual(cues.filter((cue) => cue === 'smash'), ['smash', 'smash']);
+  }
+});
+
+test('dash pads stay clear of ramps and the alley rewards both entry and landing', () => {
+  for (const section of [0, 1, 2]) {
+    for (let seed = 0; seed < 256; seed++) {
+      const course = makeCourse(section, seed);
+      for (const pad of course.pads) {
+        assert.ok(course.ramps.every(ramp => pad.distance + PAD_HALF_LENGTH <= ramp.lip - ramp.length
+          || pad.distance - PAD_HALF_LENGTH >= ramp.lip
+          || Math.abs(pad.offset - ramp.offset) >= pad.width + ramp.halfWidth), `seed ${seed}, section ${section}, pad ${pad.distance}`);
+      }
+    }
+    const run = fixtureRun({ market: 'market-alley' }, section);
+    const ramp = run.course.ramps.find(r => r.lip === 383)!;
+    const [entry, exit] = run.course.pads.filter(p => p.offset > 8);
+    assert.equal(entry.offset, ramp.offset);
+    assert.equal(entry.distance + PAD_HALF_LENGTH, ramp.lip - ramp.length - 1);
+    assert.equal(exit.distance + PAD_HALF_LENGTH, ALLEY_END);
+    Object.assign(run, { distance: ALLEY_START, offset: entry.offset, speed: TOP_SPEED, charge: 0 });
+    const cues: Cue[] = [];
+    for (let i = 0; i < 200 && run.distance < ALLEY_END; i++) {
+      step(run, { steer: run.distance >= 468 ? -1 : 0 }, cue => cues.push(cue));
+    }
+    assert.deepEqual(cues.filter(cue => ['pad', 'launch', 'land'].includes(cue)), ['pad', 'launch', 'land', 'pad']);
+    assert.equal(run.hits, 0);
   }
 });
 

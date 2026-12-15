@@ -6,9 +6,10 @@ import type { Course } from './stage.ts';
 import { FX } from './effects.ts';
 import type { Sprites } from './effects.ts';
 import type { loadVehicles } from './vehicles.ts';
+import type { RoadPanel } from './city.ts';
 
 type Edge = number | ((s: number) => number);
-type Strip = (name: string, from: number, to: number, left: Edge, right: Edge, color: string,
+type Strip = (name: string, from: number, to: number, left: Edge, right: Edge, color: string | { panel: RoadPanel },
   lift?: Edge, rightLift?: Edge, parent?: TransformNode) => void;
 type Box = (color: string, width: number, height: number, depth: number, x: number, y: number,
   z: number, parent?: TransformNode) => Mesh;
@@ -27,17 +28,12 @@ export function buildCollapse(scene: Scene, root: TransformNode, course: Course,
   slab.parent = hinge;
   slab.position.copyFrom(hinge.position).negateInPlace();
   const cyan = '#49faff';
-  strip('road', foot, lip, offset - halfWidth, offset + halfWidth, '#454356', deck, deck, slab);
+  strip('escape ramp', foot, lip, offset - halfWidth, offset + halfWidth, { panel: 'escape' }, deck, deck, slab);
   for (const sign of [-1, 1]) {
     const edge = offset + sign * halfWidth;
     strip('broken edge', foot, lip, edge, edge, '#272137', sign < 0 ? 0 : deck, sign < 0 ? deck : 0, slab);
     strip('guide', foot - 21, foot, edge - .09, edge + .09, cyan, .08);
     strip('edge', foot, lip, edge - .09, edge + .09, '#fff0cc', s => deck(s) + .04, undefined, slab);
-  }
-  for (let s = foot + 1; s < lip - 1; s += 3.5) {
-    const top = (z: number) => deck(z) + .06;
-    strip('arrow stem', s, s + 1, offset - .34, offset + .34, cyan, top, top, slab);
-    strip('arrow tip', s + 1, s + 2.4, z => offset - (s + 2.4 - z), z => offset + (s + 2.4 - z), cyan, top, top, slab);
   }
 
   function group(name: string) {

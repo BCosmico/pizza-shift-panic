@@ -2,6 +2,7 @@
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 import { paintPad } from './designs.js';
+import { paintRoadPanels } from './road-panels.js';
 
 const browser = await chromium.launch();
 try {
@@ -18,6 +19,15 @@ try {
     return canvas.toDataURL();
   });
   writeFileSync(new URL('../../src/assets/oven-rush.png', import.meta.url), Buffer.from(image.split(',')[1], 'base64'));
+  await page.addScriptTag({ content: paintRoadPanels.toString() });
+  const panels = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 256;
+    paintRoadPanels(canvas.getContext('2d'));
+    return canvas.toDataURL();
+  });
+  writeFileSync(new URL('../../src/assets/road-panels.png', import.meta.url), Buffer.from(panels.split(',')[1], 'base64'));
 } finally {
   await browser.close();
 }

@@ -8,13 +8,13 @@ import { execFileSync } from 'node:child_process';
 
 const out = join(tmpdir(), 'pizza-pad-preview');
 const harness = `
-  const { start: initialDistance, steerFrom, steerTo, time, offset, fixed } = window.capture;
+  const { start: initialDistance, steerFrom, steerTo, direction = 1, time, offset, fixed } = window.capture;
   Object.assign(run, { phase: 'run', distance: initialDistance, offset, elapsed: time, totalTime: time,
     speed: 32, score: 1050, charge: 0 });
   window.tick = (frames) => {
     if (fixed) run.totalTime += frames / 60;
     else for (let i = 0; i < frames; i++) {
-      const steer = run.distance >= steerFrom && run.distance < steerTo ? 1 : 0;
+      const steer = run.distance >= steerFrom && run.distance < steerTo ? direction : 0;
       // Skip warnings for encounters before the staged start.
       step(run, { steer }, cue => { if (cue === 'pad' || cue === 'deliver') emit(cue); });
     }
@@ -74,12 +74,13 @@ async function record(key, settings, count) {
   console.log(key, state);
   await page.close();
   return (...args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30',
-    '-i', join(out, key + '%03d.png'), ...args]);
+    '-t', String(count / 30), '-i', join(out, key + '%03d.png'), ...args]);
 }
 const video = ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-movflags', '+faststart'];
 const gif = filter => ['-filter_complex', filter + ',split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer:bayer_scale=3', '-loop', '0'];
 try {
-  const alley = await record('pad-alley', { ...pad, seed: 3, start: 358, offset: 10.6 }, 42);
+  const alley = await record('pad-alley', { ...pad, seed: 3, start: 354, offset: 10.1,
+    steerFrom: 468, steerTo: 500, direction: -1 }, 102);
   alley(...video, 'art/dash-pads/alley.mp4');
   const detail = await record('pad-detail', { ...pad, fixed: 'pad' }, 30);
   detail(...gif('crop=630:400:165:100,scale=480:-2'), 'art/dash-pads/ovenfixed.gif');
@@ -88,7 +89,7 @@ try {
   ride(...gif('fps=15,scale=448:-2'), 'art/dash-pads/ovenride.gif');
   const walls = await record('bay-detail', { ...bay, start: 938, offset: 1.75, fixed: 'bay' }, 60);
   walls(...gif('crop=560:314:390:204'), 'art/delivery-zone/walls-fixed.gif');
-  const delivery = await record('bay-ride', bay, 120);
+  const delivery = await record('bay-ride', bay, 216);
   delivery(...video, 'art/delivery-zone/delivery.mp4');
   delivery(...gif('trim=start_frame=39:end_frame=75,crop=640:360:320:190,setpts=4*(PTS-STARTPTS),fps=20'),
     'art/delivery-zone/walls-slow.gif');
