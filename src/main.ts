@@ -5,8 +5,10 @@ import { dailyGoal, type Challenge } from './unlocks.ts';
 import { milestones } from './records.ts';
 import { version } from '../package.json';
 import { createAudio } from './audio.ts';
-import { renderResults } from './results.ts';
+import { renderResults, renderTips } from './results.ts';
 import { createProgression } from './progression.ts';
+import { createAdController } from './ads.ts';
+import { adProvider } from './adsConfig.ts';
 import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, retryRun, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
 import { eventTarget, ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
@@ -240,7 +242,9 @@ async function boot() {
   play.addEventListener('click', () => launch(daily));
   function launch(challenge?: Challenge) {
     daily = challenge;
-    if (!document.fullscreenElement && document.fullscreenEnabled) {
+    // Portals such as CrazyGames provide fullscreen themselves, so only ask when standalone.
+    const embedded = window.self !== window.top;
+    if (!embedded && !document.fullscreenElement && document.fullscreenEnabled) {
       // The game already fills the viewport if the browser declines fullscreen.
       void gameSurface?.requestFullscreen?.().catch(() => undefined);
     }
@@ -268,12 +272,15 @@ async function boot() {
     if (event.code === 'KeyR' && !event.repeat && run.phase !== 'menu') start();
   });
   window.addEventListener('keyup', (event) => held.delete(event.code));
-  window.addEventListener('blur', () => {
-    held.clear();
-    clearTouch();
-  });
-  document.addEventListener('visibilitychange', () => {
-    paused = document.hidden;
+  // A hidden tab, or an embedding page that takes focus away (iframe portals), pauses the run.
+  // Regaining visibility or focus resumes it, and the first frame after resuming does not advance.
+  let unfocused = false;
+  // Set while a rewarded ad is on screen. It joins the visibility and focus checks.
+  let adPaused = false;
+  function applyPause() {
+    const next = document.hidden || unfocused || adPaused;
+    if (next === paused) return;
+    paused = next;
     resumed = !paused;
     session.riding(!paused && run.phase === 'run');
     countdownFrame = performance.now();
@@ -281,11 +288,47 @@ async function boot() {
     held.clear();
     clearTouch();
     audio.update(run, paused);
+  }
+  window.addEventListener('blur', () => {
+    unfocused = true;
+    applyPause();
   });
+  window.addEventListener('focus', () => {
+    unfocused = false;
+    applyPause();
+  });
+  document.addEventListener('visibilitychange', applyPause);
+
+  const adSource = adProvider();
+  const ads = createAdController({
+    provider: adSource,
+    hooks: {
+      pause() {
+        adPaused = true;
+        applyPause();
+      },
+      resume() {
+        adPaused = false;
+        applyPause();
+        // The break panel took focus, so return it to the boost button or, once granted, Play Again.
+        if (!overlay.hidden) (tipBoost.hidden ? play : tipBoost).focus({ preventScroll: true });
+      },
+      grant({ adId }) {
+        if (progression.grantTipBoost(adId)) renderTips(progression.snapshot(), true);
+      },
+    },
+  });
+  // Intervals keep running in hidden tabs, where requestAnimationFrame does not, so an ad still settles.
+  setInterval(() => ads.tick(), 1000);
+  const tipBoost = element<HTMLButtonElement>('tip-boost');
+  tipBoost.addEventListener('click', () => ads.request('results-tip-boost', 0));
 
   function start() {
+    // An ad on screen owns the results overlay, so a restart waits until it settles.
+    if (ads.isBusy()) return;
     const previous = run.phase;
     progression.start(run, daily);
+    ads.beginShift();
     firstDelivery = !progression.snapshot().profile.records.pizzas;
     celebrationUntil = announcedHits = 0;
     setText(milestone, '');
@@ -321,7 +364,7 @@ async function boot() {
     overlay.hidden = live;
     if (!live) cabinet.classList.remove('boosting', 'impact');
     if (live) return;
-    renderResults(run, progression.snapshot());
+    renderResults(run, progression.snapshot(), adSource.ready());
     document.querySelector<HTMLAnchorElement>('#results .feedback')!.href =
       feedbackUrl(`\nShift seed: ${run.course.seed}\nDelivery at timeout: ${run.section + 1}`);
   }
@@ -362,7 +405,7 @@ async function boot() {
     const action = pressed(1) ? 'back' : pressed(0) ? 'select' : pressed(12) ? 'up' : pressed(13) ? 'down'
       : direction < 0 ? 'left' : direction > 0 ? 'right' : '';
     if (action || startPressed) session.device('gamepad');
-    if (!overlay.hidden && action && action !== padAction) menu.navigate(action);
+    if (!overlay.hidden && action && action !== padAction && !ads.isBusy()) menu.navigate(action);
     padAction = action;
     if (startPressed && !padStartHeld && !menu.inPanel()) start();
     padStartHeld = startPressed;

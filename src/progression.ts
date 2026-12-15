@@ -57,8 +57,12 @@ export function createProgression(openStore: () => Store = () => window.localSto
   }
   let before = profile;
   let tips = emptyTips();
+  // The ad id that doubled this shift's tips. One boost per shift.
+  let boostedBy: string | undefined;
 
   let daily: Challenge | undefined;
+
+  const banked = () => totalTips(tips) * (boostedBy === undefined ? 1 : 2);
 
   function save() {
     try {
@@ -87,12 +91,20 @@ export function createProgression(openStore: () => Store = () => window.localSto
     }
     if (records === profile.records && earned === profile.earned && tips === nextTips && history === profile.daily) return;
     tips = nextTips;
-    profile = { ...profile, records, earned, daily: history, balance: before.balance + totalTips(tips) };
+    profile = { ...profile, records, earned, daily: history, balance: before.balance + banked() };
     save();
   }
 
   return {
     record,
+    // Doubles this shift's tips once. A repeat for the same or another ad id is ignored.
+    grantTipBoost(adId: string): boolean {
+      if (boostedBy !== undefined || !adId) return false;
+      boostedBy = adId;
+      profile = { ...profile, balance: before.balance + banked() };
+      save();
+      return true;
+    },
     selectPaint(id: string) {
       const item = paints.find(p => p.id === id);
       if (!item || profile.equipped === id) return false;
@@ -109,8 +121,9 @@ export function createProgression(openStore: () => Store = () => window.localSto
       daily = challenge;
       before = profile;
       tips = emptyTips();
+      boostedBy = undefined;
     },
-    snapshot: () => ({ before, profile, tips, daily }),
+    snapshot: () => ({ before, profile, tips, daily, boosted: boostedBy !== undefined }),
   };
 }
 

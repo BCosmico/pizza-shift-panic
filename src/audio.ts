@@ -259,6 +259,15 @@ export function createAudio() {
     }
   }
 
+  // A gamepad Start press does not count as user activation, so a context created there can stay suspended.
+  // The next keyboard or pointer gesture resumes it, unless the game is paused.
+  function resumeOnGesture() {
+    if (context && !hidden && context.state !== 'running') void context.resume().catch(() => {});
+  }
+  for (const type of ['pointerdown', 'keydown', 'touchend'] as const) {
+    window.addEventListener(type, resumeOnGesture, { capture: true, passive: true });
+  }
+
   function update(run: Run, paused: boolean) {
     if (hidden !== paused) {
       hidden = paused;

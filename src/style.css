@@ -406,6 +406,11 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
 #shop #purchase:enabled { color: var(--ink); background: var(--gold); }
 #shop #exit-shop { width: 100%; margin-top: .4em; }
 #home-button { width: 100%; }
+#tip-boost { width: 100%; margin: .4em 0; padding: .5em .75em; border: 1px solid #725866; background: #3d2f43; color: var(--gold); }
+#tip-boost:hover { background: #59374a; }
+#tip-boost:focus-visible, #ad-break button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.ad-break { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; gap: 12px; background: #160f1ef2; color: var(--cream); text-align: center; }
+.ad-break button { padding: .6em 1em; border: 0; background: var(--gold); color: #271823; text-transform: uppercase; }
 #next-paint, #daily-result { padding: .4em .75em; margin: 0; color: var(--mint); }
 #coach, #milestone { font: 400 clamp(14px, 1.65vw, 26px)/1 var(--mono); background: #170f21d9; padding: .2em; justify-self: center; color: var(--cream); }
 #milestone { color: var(--gold); text-transform: uppercase; }

@@ -18,7 +18,16 @@ function stat(label: string, value: string | number) {
   return item;
 }
 
-export function renderResults(run: Run, { before, profile, tips, daily }: ShiftProgress) {
+// Display only. Grants happen in progression, never here.
+export function renderTips({ profile, tips, boosted }: ShiftProgress, tipBoost: boolean) {
+  byId('tip-total').textContent = `+${totalTips(tips) * (boosted ? 2 : 1)}`;
+  byId('tip-balance').textContent = String(profile.balance);
+  // CrazyGames rejects rewarded buttons that have no effect, so hide it when there are no tips to double.
+  byId('tip-boost').hidden = !tipBoost || boosted || totalTips(tips) === 0;
+}
+
+export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boolean) {
+  const { before, profile, tips, daily } = progress;
   byId('eyebrow').textContent = 'Shift complete';
   byId('headline').textContent = 'Time’s up!';
   byId('summary').textContent = `Time ${seconds(run.totalTime)} · Hits ${run.hits}`;
@@ -75,8 +84,7 @@ export function renderResults(run: Run, { before, profile, tips, daily }: ShiftP
   list.append(stat('Lifetime pizzas', records.pizzas), stat('Lifetime perfect escapes', records.perfectEscapes));
   byId('record-count').textContent = newBests ? `${newBests} new` : '';
 
-  byId('tip-total').textContent = `+${totalTips(tips)}`;
-  byId('tip-balance').textContent = String(profile.balance);
+  renderTips(progress, tipBoost);
   byId('tip-breakdown').querySelector('dl')!.replaceChildren(
     stat('Deliveries', tips.deliveries), stat('Shortcuts', tips.shortcuts),
     stat('Clean escapes', tips.escapes), stat('Close calls', tips.closeCalls),

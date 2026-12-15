@@ -76,6 +76,7 @@
                 <span>Tips earned <strong id="tip-total"></strong></span>
                 <span>Balance <strong id="tip-balance"></strong></span>
               </div>
+              <button id="tip-boost" type="button" hidden>Watch ad: double tips</button>
               <button id="home-button">Main menu</button>
               <a class="feedback" target="_blank" rel="noopener noreferrer">Feedback ↗ <small>Public · GitHub sign-in required</small></a>
               <p id="daily-result" hidden></p>
@@ -119,6 +120,11 @@
           <button class="touch-button" type="button" data-drive="right" aria-label="Steer right"><span class="steer-arrow" aria-hidden="true"></span></button>
         </div>
       </section>
+      <div id="ad-break" class="ad-break" role="dialog" aria-modal="true" aria-label="Advertisement" hidden>
+        <p>Simulated ad (test only)</p>
+        <button id="ad-complete" type="button">Finish ad</button>
+        <button id="ad-cancel" type="button">Close ad</button>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
