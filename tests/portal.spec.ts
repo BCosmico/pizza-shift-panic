@@ -61,7 +61,8 @@ for (const size of sizes) {
       // Clicking the game gives its frame focus, so keyboard input reaches the window handlers.
       await frame.locator('#play').click();
       await expect(cabinet).toHaveAttribute('data-phase', 'run', { timeout: 20_000 });
-      await expect.poll(() => progress(frame), { timeout: 10_000 }).toBeGreaterThan(0);
+      // Pause only after real movement, so the restart check below compares against a clearly advanced run.
+      await expect.poll(() => progress(frame), { timeout: 20_000 }).toBeGreaterThan(10);
       expect(await frame.locator('body').evaluate(() => document.hasFocus())).toBe(true);
 
       // Focus moving to the host page blurs the iframe window and pauses the run. Headless focus emulation does

@@ -56,7 +56,8 @@ test('a zero-tip shift hides the tip boost, and Play Again starts with no ad pan
   await expect(page.locator('#ad-break')).toBeHidden();
 
   await page.getByRole('button', { name: 'Play Again' }).click();
-  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
+  // The 2.5 second countdown can finish before a slow runner checks it, so accept either phase.
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', /^(countdown|run)$/);
   await expect(page.locator('#ad-break')).toBeHidden();
 });
 

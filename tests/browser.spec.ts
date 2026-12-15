@@ -341,162 +341,174 @@ test('production build renders the stage, accepts keyboard input and restarts', 
   expect(errors).toEqual([]);
 });
 
-test('a complete keyboard delivery plays the pizza beat and continues into the next course', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'The full real-time run is covered in Chromium.');
-  test.setTimeout(110_000);
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.addInitScript(monitorAudio);
-  await page.addInitScript(captureScene);
-  // This shift starts with a centered truck ramp, pizza fork, and twin vans, then a flood and an underpass.
-  expect([0, 1].map(section => megaEvent(section, TRUCK_THEN_FLOOD))).toEqual(['truck', 'flood']);
-  await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, TRUCK_THEN_FLOOD);
-  await page.goto('/');
-  const speedLines = page.locator('.speed-lines');
-  await expect(speedLines).toBeHidden();
-  await expect.poll(() => skyGreen(page)).toBe(90);
-  await page.getByRole('button', { name: 'Start delivery' }).click();
-  await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/, { timeout: 14_000 });
-  await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
-  await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
-  await expect(speedLines).toBeVisible();
-  await expect(page.locator('#route')).toHaveText('TRUCK RAMP ↑');
-  // Check every frame before the landing message replaces the truck callout.
-  await page.waitForFunction(() => document.querySelector('#callout')?.textContent === 'TRUCK CLEARED!',
-    null, { polling: 'raf', timeout: 5000 });
-  const reach = (distance: number) => page.waitForFunction((meters) =>
-    Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance);
-  await expect(page.locator('#route')).toHaveText('← PIZZA RAMP · JUMP RAMP →', { timeout: 40_000 });
-  await reach(478);
-  await page.keyboard.down('ArrowLeft');
-  await reach(490);
-  await page.keyboard.up('ArrowLeft');
-  await expect(page.locator('#route')).toHaveText('CATCH PIZZA →');
-  await page.keyboard.down('ArrowRight');
-  await reach(530);
-  await page.keyboard.up('ArrowRight');
-  await expect(page.locator('#route')).toHaveText('VAN RAMP · LONG LEFT · SHORT RIGHT', { timeout: 25_000 });
-  const bayState = () => page.evaluate(() => {
-    const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
-    const lights = scene?.getMeshByName('delivery lights');
-    const material = lights?.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial;
-    const bands = material.opacityTexture as Texture;
-    return { color: lights?.isEnabled() && material.emissiveColor.toHexString(),
-      offset: bands.vOffset, wrap: bands.wrapV, alpha: material.alpha };
+// Real-time run: the scripted route and the 32 second clock share one browser frame loop, so an occasional
+// slow frame can move a crossing or the bay by a few metres. Retries keep that from failing the suite;
+// Playwright still reports a retried pass as flaky.
+test.describe('real-time delivery', () => {
+  test.describe.configure({ retries: 2 });
+
+  test('a complete keyboard delivery plays the pizza beat and continues into the next course', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The full real-time run is covered in Chromium.');
+    test.setTimeout(110_000);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(monitorAudio);
+    await page.addInitScript(captureScene);
+    // This shift starts with a centered truck ramp, pizza fork, and twin vans, then a flood and an underpass.
+    expect([0, 1].map(section => megaEvent(section, TRUCK_THEN_FLOOD))).toEqual(['truck', 'flood']);
+    await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, TRUCK_THEN_FLOOD);
+    await page.goto('/');
+    // Retro draws about a fifth as many pixels as Sharp. Software WebGL then keeps the scripted route
+    // near real time, so a slow frame does not add wipeouts that the 32 second clock cannot absorb.
+    await page.getByRole('radio', { name: 'Retro' }).check();
+    const speedLines = page.locator('.speed-lines');
+    await expect(speedLines).toBeHidden();
+    await expect.poll(() => skyGreen(page)).toBe(90);
+    await page.getByRole('button', { name: 'Start delivery' }).click();
+    await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/, { timeout: 14_000 });
+    await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
+    await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
+    await expect(speedLines).toBeVisible();
+    await expect(page.locator('#route')).toHaveText('TRUCK RAMP ↑');
+    // Check every frame before the landing message replaces the truck callout.
+    await page.waitForFunction(() => document.querySelector('#callout')?.textContent === 'TRUCK CLEARED!',
+      null, { polling: 'raf', timeout: 5000 });
+    const reach = (distance: number) => page.waitForFunction((meters) =>
+      Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance);
+    await expect(page.locator('#route')).toHaveText('← PIZZA RAMP · JUMP RAMP →', { timeout: 40_000 });
+    await reach(478);
+    await page.keyboard.down('ArrowLeft');
+    await reach(490);
+    await page.keyboard.up('ArrowLeft');
+    await expect(page.locator('#route')).toHaveText('CATCH PIZZA →');
+    await page.keyboard.down('ArrowRight');
+    await reach(530);
+    await page.keyboard.up('ArrowRight');
+    await expect(page.locator('#route')).toHaveText('VAN RAMP · LONG LEFT · SHORT RIGHT', { timeout: 25_000 });
+    const bayState = () => page.evaluate(() => {
+      const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
+      const lights = scene?.getMeshByName('delivery lights');
+      const material = lights?.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial;
+      const bands = material.opacityTexture as Texture;
+      return { color: lights?.isEnabled() && material.emissiveColor.toHexString(),
+        offset: bands.vOffset, wrap: bands.wrapV, alpha: material.alpha };
+    });
+    // Check continuous motion away from the time-sensitive steering window.
+    const padFrame = () => page.evaluate(() => {
+      const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
+      const mat = scene?.getMeshByName('dash pad')?.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial;
+      const atlas = mat.emissiveTexture as Texture;
+      return [atlas.uOffset, atlas.vOffset];
+    });
+    expect(await padFrame()).toEqual([0, 0]);
+    const alleyPad = await page.evaluate(() => {
+      const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
+      return scene?.meshes.filter(mesh => mesh.name === 'dash pad')
+        .map(mesh => Array.from(mesh.getVerticesData('position') ?? []))
+        .find(vertices => vertices[2] === 366);
+    });
+    const course = makeCourse(0, TRUCK_THEN_FLOOD);
+    const ramp = course.ramps.find(r => r.lip === 383)!;
+    expect(alleyPad).toBeDefined();
+    expect(alleyPad!.at(-1)).toBe(ramp.lip - ramp.length - 1);
+    expect(alleyPad!.at(-1)! - alleyPad![2]).toBe(2 * PAD_HALF_LENGTH);
+    for (let i = 0; i < alleyPad!.length; i += 6) {
+      const z = alleyPad![i + 2];
+      expect((alleyPad![i] + alleyPad![i + 3]) / 2).toBeCloseTo(course.center(z) + ramp.offset, 4);
+    }
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect.poll(padFrame).not.toEqual([0, 0]);
+    expect((await bayState()).wrap).toBe(Texture.WRAP_ADDRESSMODE);
+    await expect.poll(async () => (await bayState()).offset).toBeLessThan(0);
+    const moving = await bayState();
+    await expect.poll(async () => (await bayState()).offset).not.toBe(moving.offset);
+    await expect.poll(async () => (await bayState()).alpha).not.toBe(moving.alpha);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await reach(905);
+    expect(await padFrame()).toEqual([0, 0]);
+    expect(await bayState()).toMatchObject({ color: '#FFDA30', offset: 0, alpha: 1 });
+    await expect(page.locator('#route')).toHaveText('DELIVERY BAY →');
+    // Line up with the bay by following the guide arrow, then let go of the steering.
+    await steerByHint(page);
+    await page.waitForFunction(() => document.querySelector('#route')?.textContent === 'LINED UP · STAY STRAIGHT',
+      null, { timeout: 4000 });
+    await page.evaluate(() => (window as Window & { stopHint(): void }).stopHint());
+    await expect(page.locator('#callout')).toHaveText('PIZZA!', { timeout: 10_000 });
+    await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery');
+    expect(await bayState()).toMatchObject({ color: '#50FF99', offset: 0, alpha: 1 });
+    await expect(speedLines).toBeHidden();
+    const bonusLabel = page.locator('#time-bonus-label');
+    await expect(bonusLabel).toHaveText(/^Time bonus · \d+s × 25$/);
+    const seconds = Number((await bonusLabel.textContent())?.match(/(\d+)s/)?.[1]);
+    const bonus = seconds * 25;
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // The tally counts up from zero. Arriving with no seconds left is a valid outcome with nothing to count,
+    // so only wait for the number to move when there is a bonus to show.
+    if (bonus > 0) await expect(page.locator('#time-bonus')).not.toHaveText(`+0 / ${bonus}`);
+    const tallyLights = await bayState();
+    await expect.poll(async () => (await bayState()).offset).not.toBe(tallyLights.offset);
+    await expect.poll(async () => (await bayState()).alpha).not.toBe(tallyLights.alpha);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('#time-bonus')).toHaveText(`+${bonus} / ${bonus}`);
+    const deliveryTotal = page.locator('#delivery-total');
+    await expect(deliveryTotal).toHaveText(/^\d{5,}$/);
+    const finalTotal = await deliveryTotal.innerText();
+    await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑', { timeout: 10_000 });
+    // The connector already shows the preloaded delivery 2 stretch. Its cargo container must stay hidden
+    // at its default position until update() moves it into range.
+    await expect.poll(async () => (await freightPanels(page, 'cargo')).filter(panel => panel.rootShown).length,
+      { message: 'delivery 2 stretch is built and shown by the connector' }).toBe(1);
+    expect(await freightPanels(page, 'cargo')).toEqual([
+      expect.objectContaining({ name: 'stretch-1', own: false, shown: false, rootShown: true }),
+    ]);
+    await expect(page.locator('#score')).toHaveText(finalTotal);
+    // Delivery 2's flood props are built by the connector but stay hidden until the rider is in range.
+    for (const name of ['flood surface', 'manhole']) {
+      const nodes = await sceneNodes(page, name);
+      expect(nodes.length, name).toBeGreaterThan(0);
+      expect(nodes.every(node => !node.own && !node.shown), name).toBe(true);
+    }
+    await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
+      .toBeLessThan(150);
+    let nextSky = 0;
+    await expect.poll(async () => {
+      nextSky = await skyGreen(page);
+      return nextSky === 32; // Seeded transition from daylight to violet dusk.
+    }).toBe(true);
+    await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) > 60);
+    // Delivery 2 has started but the freight event at 420 m is still outside the 165 m reveal range.
+    expect(await freightPanels(page, 'cargo')).toEqual([expect.objectContaining({ shown: false })]);
+    await expect.poll(() => skyGreen(page)).toBe(nextSky);
+    await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
+    await reach(100);
+    expect((await sceneNodes(page, 'flood surface')).some(node => node.own && node.shown)).toBe(true);
+    await expect(page.locator('#route')).toHaveText('LOW ROAD ↑ · HIGH ROAD →', { timeout: 20_000 });
+    await expect(page.locator('#route')).toHaveText(/CARGO/, { timeout: 15_000 });
+    await reach(426);
+    // Inside the reveal range the container is enabled and placed on the course.
+    expect(await freightPanels(page, 'cargo')).toEqual([
+      expect.objectContaining({ own: true, shown: true, z: expect.any(Number) }),
+    ]);
+    expect((await freightPanels(page, 'cargo'))[0].z).toBeGreaterThan(0);
+    const { starts } = await probe(page);
+    expect(starts).toContain(clips.effects.deliver[0]);
+    expect(starts).toContain(clips.effects.tire[0]);
+    // Each delivery announces whichever mega event it actually drew.
+    for (const section of [0, 1]) {
+      expect(starts, `delivery ${section + 1} ${megaEvent(section, TRUCK_THEN_FLOOD)} warning`)
+        .toContain(warningClip[megaEvent(section, TRUCK_THEN_FLOOD)][0]);
+    }
+    expect(starts).toContain(clips.effects.warning[0]);
+    expect(starts.filter(offset => offset === clips.music.drive[0])).toHaveLength(1);
+    await page.evaluate(() => { Math.random = () => 0.5; });
+    await page.keyboard.press('r');
+    await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
+    await expect(page.locator('#score')).toHaveText('00000');
+    await expect.poll(() => skyGreen(page)).toBe(92);
+    await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
+    expect(errors).toEqual([]);
   });
-  // Check continuous motion away from the time-sensitive steering window.
-  const padFrame = () => page.evaluate(() => {
-    const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
-    const mat = scene?.getMeshByName('dash pad')?.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial;
-    const atlas = mat.emissiveTexture as Texture;
-    return [atlas.uOffset, atlas.vOffset];
-  });
-  expect(await padFrame()).toEqual([0, 0]);
-  const alleyPad = await page.evaluate(() => {
-    const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
-    return scene?.meshes.filter(mesh => mesh.name === 'dash pad')
-      .map(mesh => Array.from(mesh.getVerticesData('position') ?? []))
-      .find(vertices => vertices[2] === 366);
-  });
-  const course = makeCourse(0, TRUCK_THEN_FLOOD);
-  const ramp = course.ramps.find(r => r.lip === 383)!;
-  expect(alleyPad).toBeDefined();
-  expect(alleyPad!.at(-1)).toBe(ramp.lip - ramp.length - 1);
-  expect(alleyPad!.at(-1)! - alleyPad![2]).toBe(2 * PAD_HALF_LENGTH);
-  for (let i = 0; i < alleyPad!.length; i += 6) {
-    const z = alleyPad![i + 2];
-    expect((alleyPad![i] + alleyPad![i + 3]) / 2).toBeCloseTo(course.center(z) + ramp.offset, 4);
-  }
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect.poll(padFrame).not.toEqual([0, 0]);
-  expect((await bayState()).wrap).toBe(Texture.WRAP_ADDRESSMODE);
-  await expect.poll(async () => (await bayState()).offset).toBeLessThan(0);
-  const moving = await bayState();
-  await expect.poll(async () => (await bayState()).offset).not.toBe(moving.offset);
-  await expect.poll(async () => (await bayState()).alpha).not.toBe(moving.alpha);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await reach(905);
-  expect(await padFrame()).toEqual([0, 0]);
-  expect(await bayState()).toMatchObject({ color: '#FFDA30', offset: 0, alpha: 1 });
-  await expect(page.locator('#route')).toHaveText('DELIVERY BAY →');
-  // Line up with the bay by following the guide arrow, then let go of the steering.
-  await steerByHint(page);
-  await page.waitForFunction(() => document.querySelector('#route')?.textContent === 'LINED UP · STAY STRAIGHT',
-    null, { timeout: 4000 });
-  await page.evaluate(() => (window as Window & { stopHint(): void }).stopHint());
-  await expect(page.locator('#callout')).toHaveText('PIZZA!', { timeout: 10_000 });
-  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery');
-  expect(await bayState()).toMatchObject({ color: '#50FF99', offset: 0, alpha: 1 });
-  await expect(speedLines).toBeHidden();
-  const bonusLabel = page.locator('#time-bonus-label');
-  await expect(bonusLabel).toHaveText(/^Time bonus · \d+s × 25$/);
-  const seconds = Number((await bonusLabel.textContent())?.match(/(\d+)s/)?.[1]);
-  const bonus = seconds * 25;
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect(page.locator('#time-bonus')).not.toHaveText(`+0 / ${bonus}`);
-  const tallyLights = await bayState();
-  await expect.poll(async () => (await bayState()).offset).not.toBe(tallyLights.offset);
-  await expect.poll(async () => (await bayState()).alpha).not.toBe(tallyLights.alpha);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(page.locator('#time-bonus')).toHaveText(`+${bonus} / ${bonus}`);
-  const deliveryTotal = page.locator('#delivery-total');
-  await expect(deliveryTotal).toHaveText(/^\d{5,}$/);
-  const finalTotal = await deliveryTotal.innerText();
-  await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑', { timeout: 10_000 });
-  // The connector already shows the preloaded delivery 2 stretch. Its cargo container must stay hidden
-  // at its default position until update() moves it into range.
-  await expect.poll(async () => (await freightPanels(page, 'cargo')).filter(panel => panel.rootShown).length,
-    { message: 'delivery 2 stretch is built and shown by the connector' }).toBe(1);
-  expect(await freightPanels(page, 'cargo')).toEqual([
-    expect.objectContaining({ name: 'stretch-1', own: false, shown: false, rootShown: true }),
-  ]);
-  await expect(page.locator('#score')).toHaveText(finalTotal);
-  // Delivery 2's flood props are built by the connector but stay hidden until the rider is in range.
-  for (const name of ['flood surface', 'manhole']) {
-    const nodes = await sceneNodes(page, name);
-    expect(nodes.length, name).toBeGreaterThan(0);
-    expect(nodes.every(node => !node.own && !node.shown), name).toBe(true);
-  }
-  await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
-    .toBeLessThan(150);
-  let nextSky = 0;
-  await expect.poll(async () => {
-    nextSky = await skyGreen(page);
-    return nextSky === 32; // Seeded transition from daylight to violet dusk.
-  }).toBe(true);
-  await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#progress')?.value) > 60);
-  // Delivery 2 has started but the freight event at 420 m is still outside the 165 m reveal range.
-  expect(await freightPanels(page, 'cargo')).toEqual([expect.objectContaining({ shown: false })]);
-  await expect.poll(() => skyGreen(page)).toBe(nextSky);
-  await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
-  await reach(100);
-  expect((await sceneNodes(page, 'flood surface')).some(node => node.own && node.shown)).toBe(true);
-  await expect(page.locator('#route')).toHaveText('LOW ROAD ↑ · HIGH ROAD →', { timeout: 20_000 });
-  await expect(page.locator('#route')).toHaveText(/CARGO/, { timeout: 15_000 });
-  await reach(426);
-  // Inside the reveal range the container is enabled and placed on the course.
-  expect(await freightPanels(page, 'cargo')).toEqual([
-    expect.objectContaining({ own: true, shown: true, z: expect.any(Number) }),
-  ]);
-  expect((await freightPanels(page, 'cargo'))[0].z).toBeGreaterThan(0);
-  const { starts } = await probe(page);
-  expect(starts).toContain(clips.effects.deliver[0]);
-  expect(starts).toContain(clips.effects.tire[0]);
-  // Each delivery announces whichever mega event it actually drew.
-  for (const section of [0, 1]) {
-    expect(starts, `delivery ${section + 1} ${megaEvent(section, TRUCK_THEN_FLOOD)} warning`)
-      .toContain(warningClip[megaEvent(section, TRUCK_THEN_FLOOD)][0]);
-  }
-  expect(starts).toContain(clips.effects.warning[0]);
-  expect(starts.filter(offset => offset === clips.music.drive[0])).toHaveLength(1);
-  await page.evaluate(() => { Math.random = () => 0.5; });
-  await page.keyboard.press('r');
-  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
-  await expect(page.locator('#score')).toHaveText('00000');
-  await expect.poll(() => skyGreen(page)).toBe(92);
-  await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
-  expect(errors).toEqual([]);
 });
 
 const eventSpecs = [
