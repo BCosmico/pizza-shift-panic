@@ -1,4 +1,6 @@
 import { buildCollapse } from './collapse.ts';
+import { buildFlood } from './flood.ts';
+import { buildHelicopter } from './helicopter.ts';
 import { loadProps, surface, tiles } from './city.ts';
 import type { Tile } from './city.ts';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
@@ -23,7 +25,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
 import { createLightPatch, createScooterBeam, findLightHit, lightMaterial, scooterLampPitch, scooterLampReach } from './night-lights.ts';
-import { freightPose, ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
+import { floodDeck, freightPose, ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
   rampSurface, rooftopHeight, tremorStrength, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
@@ -48,6 +50,8 @@ interface Stretch {
   course: Course;
   root: TransformNode;
   update(run: Run, distance: number, night: number, reducedMotion: boolean): void;
+  /** Camera shake strength from the mega event at this distance. */
+  quake(distance: number): number;
   updateScooterLight(origin: Vector3, aim: Vector3, onRooftop: boolean, enabled: boolean): number | undefined;
 }
 
@@ -149,6 +153,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   }
   pavement(cursor, TRACK_END);
   const collapse = course.collapse && buildCollapse(scene, root, course, course.collapse, vehicles, sprites, strip, box);
+  const flood = course.flood && buildFlood(scene, root, course, course.flood, vehicles, sprites, strip, box, material);
+  const helicopter = course.helicopter && buildHelicopter(scene, root, course, course.helicopter, vehicles, sprites, material);
   for (const sign of [-1, 1]) {
     strip('curb', from, TRACK_END, (s) => sign * roadWidth(s) - 0.22, (s) => sign * roadWidth(s) + 0.22, '#e48776', 0.06);
     strip('sidewalk', from, TRACK_END,
@@ -631,8 +637,11 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         onRooftop ? 0.55 : 1);
       return hit;
     },
+    quake: (distance) => Math.max(flood?.quake(distance) ?? 0, helicopter?.quake(distance) ?? 0),
     update(run, distance, night, reducedMotion) {
       collapse?.(distance, reducedMotion);
+      flood?.update(distance, run.totalTime, reducedMotion);
+      helicopter?.update(distance, run.totalTime, reducedMotion);
       if (event && panels) {
         const visible = Math.abs(event.distance - distance) < 165;
         for (const panel of panels) panel.setEnabled(visible);
@@ -1037,14 +1046,15 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     rider.scaling.setAll(showingCrash ? Math.min(1, 0.15 + Math.max(0, crashAge - 0.48) * 7) : 1);
     if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation);
     else wipeout.hide();
-    shadow.position.set(x, y + underpassDeck(active.course, distance, offset) + 0.04, z);
+    shadow.position.set(x, y + underpassDeck(active.course, distance, offset) + floodDeck(active.course, distance, offset) + 0.04, z);
     const overGap = active.course.collapse?.breaks.some(g => distance >= g.start && distance < g.end);
     shadow.setEnabled(run.airHeight > 0.7 && !overGap);
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
     rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72);
     rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22;
     const deckSlope = run.onRooftop && roof ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof)
-      : underpassDeck(active.course, distance + 1, offset) - underpassDeck(active.course, distance - 1, offset);
+      : underpassDeck(active.course, distance + 1, offset) - underpassDeck(active.course, distance - 1, offset)
+        + floodDeck(active.course, distance + 1, offset) - floodDeck(active.course, distance - 1, offset);
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
     const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022);
     rider.rotation.x = (run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
@@ -1144,8 +1154,8 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     const desiredY = y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * 2.3;
     camera.position.y += (Math.max(desiredY, cameraGround + 1.75) - camera.position.y) * blend;
     camera.position.z = z - Math.cos(orbit) * reach;
-    const quake = reducedMotion.matches ? 0 : active.course.collapse?.breaks.reduce(
-      (strength, gap) => Math.max(strength, tremorStrength(gap.start - distance)), 0) ?? 0;
+    const quake = reducedMotion.matches ? 0 : Math.max(active.course.collapse?.breaks.reduce(
+      (strength, gap) => Math.max(strength, tremorStrength(gap.start - distance)), 0) ?? 0, active.quake(distance));
     const shake = reducedMotion.matches ? 0 : run.impact > 0.43
       ? Math.sin(run.impact * 107) * (run.impact - 0.43) : quake * (.24 * Math.sin(distance * 1.12) + .11 * Math.sin(distance * 2.3));
     const lookElevation = (elevation(distance + 13) - elevation(distance)) * 0.72 * (1 - sweep);

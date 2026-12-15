@@ -43,6 +43,14 @@ test('one escape per course, distinct close calls and only newly earned achievem
   tips = updateTips(tips, run, 'perfect', 0);
   assert.equal(tips.escapes, 55);
   assert.equal(updateTips(tips, run, 'perfect', 0), tips);
+  run.section = 4;
+  assert.equal(updateTips(tips, run, 'floodHit', 0), tips);
+  tips = updateTips(tips, run, 'floodClear', 0);
+  assert.equal(tips.escapes, 70);
+  assert.equal(updateTips(tips, run, 'heliClear', 0), tips);
+  run.section = 5;
+  tips = updateTips(tips, run, 'heliClear', 0);
+  assert.equal(tips.escapes, 85);
   run.closeCalls++;
   tips = updateTips(tips, run, 'near', 0);
   assert.equal(updateTips(tips, run, 'near', 0), tips);
@@ -51,7 +59,7 @@ test('one escape per course, distinct close calls and only newly earned achievem
   assert.equal(tips.closeCalls, 10);
   tips = updateTips(tips, run, 'timeout', 2);
   assert.equal(tips.achievements, 50);
-  assert.equal(totalTips(tips), 115);
+  assert.equal(totalTips(tips), 145);
   assert.equal(updateTips(tips, run, 'timeout', 0), tips);
   assert.equal(updateTips(tips, run, 'restart', 0), tips);
   assert.equal(totalTips(emptyTips()), 0);

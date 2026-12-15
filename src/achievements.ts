@@ -23,6 +23,14 @@ export const achievements: Achievement[] = [
     earned: event => event === 'truckClear',
   },
   {
+    id: 'high-and-dry', name: 'High and Dry', description: 'Ride the scaffold above the Flash Flood.',
+    earned: event => event === 'floodClear',
+  },
+  {
+    id: 'wrecking-ball-dodger', name: 'Wrecking Ball Dodger', description: 'Weave past the swinging container.',
+    earned: event => event === 'heliClear',
+  },
+  {
     id: 'safe-hands', name: 'Safe Hands', description: 'Catch a pizza in midair.',
     earned: event => event === 'catch',
   },

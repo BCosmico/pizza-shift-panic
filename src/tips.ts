@@ -32,8 +32,8 @@ export function updateTips(previous: Tips, run: Run, event: Cue | 'restart', new
     tips.rooftopSection = run.section;
     tips.shortcuts += 15;
   }
-  // The truck and collapse alternate, so only one escape can pay per course.
-  if ((event === 'truckClear' || event === 'escape' || event === 'perfect') && previous.escapeSection !== run.section) {
+  // Each course has one mega event, so only one escape can pay per course.
+  if ((event === 'truckClear' || event === 'floodClear' || event === 'heliClear' || event === 'escape' || event === 'perfect') && previous.escapeSection !== run.section) {
     tips.escapeSection = run.section;
     tips.escapes += event === 'perfect' ? 25 : 15;
   }

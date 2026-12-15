@@ -3,7 +3,7 @@ import { DELIVERY_END } from './stage.ts';
 
 export type Device = 'keyboard' | 'touch' | 'gamepad' | 'pointer' | 'unknown';
 const signals = new Set<Cue>(['truckClear', 'truckHit', 'escape', 'perfect', 'fall', 'freightHit',
-  'freightClear', 'rooftop', 'recovery', 'deliver', 'timeout', 'hit', 'traffic']);
+  'floodHit', 'floodClear', 'heliHit', 'heliClear', 'freightClear', 'rooftop', 'recovery', 'deliver', 'timeout', 'hit', 'traffic']);
 
 // One in-memory report per page. No identifiers, storage writes or network transport.
 export function createSession(build: string, test: boolean, now = performance.now.bind(performance)) {
@@ -48,7 +48,7 @@ export function createSession(build: string, test: boolean, now = performance.no
       if (run.phase !== 'run') return;
       if (ms > 0) {
         const segment = run.deliveries > run.section ? 'connector' : run.distance < 220
-          ? run.course.truck ? 'truck' : 'collapse'
+          ? run.course.event
           : run.course.freight && run.distance >= run.course.freight.warning && run.distance <= run.course.freight.distance + 20 ? run.course.freight.kind : run.course.district;
         const bucket = segments[segment] ??= { frames: 0, slow: 0, ms: 0 };
         bucket.frames++;

@@ -46,6 +46,60 @@ export function trafficImpact(honk) {
   return mix([0, wreck(127, .33)], [.08, honk, .3]);
 }
 
+
+// Seeded noise keeps the rendered bank identical between runs.
+function noiseSource(length, seed = 7) {
+  const out = new Float32Array(Math.round(length * rate));
+  for (let i = 0; i < out.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    out[i] = seed / 2 ** 31 - 1;
+  }
+  return out;
+}
+
+function lowpass(data, amount) {
+  let y = 0;
+  return data.map(x => (y += amount * (x - y)));
+}
+
+// Blend the tail into the head so a looped clip has no seam.
+function seamless(data, fade = Math.round(.08 * rate)) {
+  const n = data.length - fade;
+  const out = data.slice(0, n);
+  for (let i = 0; i < fade; i++) {
+    const t = i / fade;
+    out[i] = data[i] * t + data[n + i] * (1 - t);
+  }
+  return out;
+}
+
+// Rushing water: wide noise with slow swells and a gurgling mid band.
+function water(length, brightness, swell) {
+  const hiss = lowpass(noiseSource(length + .08, 3), brightness);
+  const rumble = lowpass(noiseSource(length + .08, 11), .018);
+  const out = hiss.map((x, i) => {
+    const t = i / rate;
+    return x * (.6 + .4 * Math.sin(t * Math.PI * 2 * swell)) + rumble[i] * 3.2;
+  });
+  return seamless(out);
+}
+
+// Rotor chop: low noise bursts with a blade-pass thump, repeating at 13 Hz.
+function rotor(chops) {
+  const period = Math.round(rate / 13);
+  const body = lowpass(noiseSource(chops / 13 + .08, 5), .09);
+  const out = new Float32Array(period * chops + Math.round(.08 * rate));
+  for (let i = 0; i < out.length; i++) {
+    const phase = (i % period) / period;
+    const env = Math.exp(-phase * 7) * (1 - Math.exp(-phase * 90));
+    out[i] = body[i] * 5 * env + Math.sin(2 * Math.PI * 58 * i / rate) * env * .7;
+  }
+  return seamless(out);
+}
+
+const rotorLoop = rotor(13);
+const rushLoop = water(1.2, .22, 2.5);
+
 // Keep the D minor palette for the arcade jingles.
 export const sounds = {
   count: mix([0, bell(74, .11)], [0, thump(195, .085), .7]),
@@ -77,4 +131,17 @@ export const sounds = {
   truckSmash: wreck(106, .38),
   truckHit: mix([0, wreck(95, .53)], [.16, wreck(169, .29), .57], [.32, sweep(380, -1.7, .36), .64]),
   truckClear: mix([0, air, .52], [.04, jingle(.09, 65, 69, 72, 77)]),
+  floodWarning: mix([0, crunch(96, .62), .8], [0, sweep(210, -.9, .6), .4],
+    [.1, water(.58, .3, 4), .75], [.34, thump(88, .26), .5]),
+  floodSurge: mix([0, water(1.05, .35, 1.7), 1], [0, thump(62, .8), .8], [.35, crunch(130, .6), .4]),
+  floodHit: mix([0, wreck(112, .3)], [.02, water(.6, .4, 5), .8], [.1, sweep(520, -2.2, .4), .45]),
+  floodClear: mix([0, air, .5], [.04, jingle(.085, 62, 67, 71, 74)], [.4, bell(79, .5), .5]),
+  heliWarning: mix([0, rotor(7), .75], [.05, sweep(240, 1.3, .55), .35], [.52, sweep(300, 1.1, .3), .35]),
+  heliSwing: mix([0, air, 1], [.02, sweep(150, 3.4, .36), .55], [.18, thump(95, .24), .45]),
+  heliHit: mix([0, wreck(88, .5)], [0, synth(210, .5, { mod: 14, noise: .8 }), .5],
+    [.06, crunch(2400, .26), .5], [.2, sweep(420, -1.5, .42), .45]),
+  heliClear: mix([0, air, .5], [.03, jingle(.085, 65, 69, 74, 77)], [.36, bell(81, .5), .5]),
+  heliCrash: mix([0, wreck(70, .7)], [.04, thump(48, .6), .9], [.15, crunch(1500, .4), .5],
+    [.3, crunch(500, .5), .6], [.55, crunch(2100, .2), .3]),
+  rotorLoop, rushLoop,
 };

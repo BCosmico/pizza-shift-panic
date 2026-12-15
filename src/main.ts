@@ -9,7 +9,7 @@ import { renderResults } from './results.ts';
 import { createProgression } from './progression.ts';
 import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, retryRun, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
-import { collapseTarget, ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
+import { eventTarget, ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 
 function element<T extends HTMLElement>(id: string) {
@@ -58,6 +58,10 @@ const messages: Record<Cue, string> = {
   escape: 'COLLAPSE ESCAPED! +250', perfect: 'PERFECT ESCAPE! +500',
   truckWarning: 'ONCOMING TRUCK!', truckSmash: '', truckHit: `TRUCK WIPEOUT! −${WIPEOUT_PENALTY} SEC`,
   truckClear: 'TRUCK CLEARED!',
+  floodWarning: 'FLASH FLOOD!', floodSurge: 'GET TO HIGH GROUND!', floodHit: `SWEPT AWAY! −${WIPEOUT_PENALTY} SEC`,
+  floodClear: 'HIGH AND DRY! +300',
+  heliWarning: 'CONTAINER SWING!', heliSwing: '', heliHit: `CONTAINER HIT! −${WIPEOUT_PENALTY} SEC`,
+  heliClear: 'DODGED THE DROP! +300', heliCrash: '',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
 
@@ -317,7 +321,8 @@ async function boot() {
     session.cue(run, cue);
     const previous = progression.snapshot();
     progression.record(run, cue);
-    if (cue === 'traffic' || cue === 'truckHit' || cue === 'hit' || cue === 'fall' || cue === 'freightHit') {
+    if (cue === 'traffic' || cue === 'truckHit' || cue === 'hit' || cue === 'fall' || cue === 'freightHit'
+      || cue === 'floodHit' || cue === 'heliHit') {
       if (announcedHits === run.hits || run.deliveries > run.section) return;
       announcedHits = run.hits;
     }
@@ -330,9 +335,9 @@ async function boot() {
       celebrationUntil = performance.now() + 1800;
       audio.celebrate();
     }
-    if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture') return;
+    if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture' || cue === 'heliSwing' || cue === 'heliCrash') return;
     cueText = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!` : messages[cue];
-    cueUntil = run.elapsed + (cue === 'truckWarning' ? 2 : cue === 'warning' || cue === 'crosswalk' ? 1.65 : 1.05);
+    cueUntil = run.elapsed + (cue === 'truckWarning' || cue === 'floodWarning' || cue === 'heliWarning' ? 2 : cue === 'floodSurge' ? 1.5 : cue === 'warning' || cue === 'crosswalk' ? 1.65 : 1.05);
   }
 
   function readInput(): Input {
@@ -392,9 +397,9 @@ async function boot() {
     const leftRoof = roof && roof.offset < 0;
     const rooftopHint = roof && run.distance > roof.launch - 36
       && (run.distance < roof.launch || (run.airHeight > 0.5 && run.distance < roof.ramp.lip));
-    const target = collapseTarget(run.course, run.distance);
+    const target = eventTarget(run.course, run.distance);
     const gap = target ? target.offset - run.offset : 0;
-    const label = target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
+    const label = run.course.event === 'flood' ? 'SCAFFOLD' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
     const truckRamp = run.course.truck?.ramp;
     const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;
@@ -432,11 +437,13 @@ async function boot() {
       : continuing ? 'Next stop · Fresh clock, same score'
       : run.phase === 'countdown' || run.elapsed < 2 ? 'Auto gas · Steer left or right'
       : truckHint ? 'Take cyan to jump the truck'
+      : target && run.course.event === 'flood' ? 'Ride the scaffold above the water'
+      : target && run.course.event === 'helicopter' ? 'Steer away from the swinging container'
       : run.distance > 850 ? 'Gold bay · Line up to auto-brake' : '';
     const dailyStatus = !daily || continuing ? ''
       : progression.snapshot().profile.daily[daily.key]?.won ? 'Daily complete'
       : run.hits ? 'Daily · Crash · Retry for bonus' : 'Daily · ' + run.deliveries + '/' + dailyGoal + ' pizzas';
-    const contact = run.impact > 0 && run.contact && !['truckHit', 'fall'].includes(run.contact)
+    const contact = run.impact > 0 && run.contact && !['truckHit', 'fall', 'floodHit', 'heliHit', 'flood', 'container'].includes(run.contact)
       ? run.contact.toUpperCase() + ' · Keep steering' : '';
     const district = run.phase === 'countdown' || (run.section && run.distance < 30) ? run.course.district : '';
     setText(coach, contact || lesson || district || (!hint && run.elapsed >= cueUntil ? dailyStatus : ''));

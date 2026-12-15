@@ -33,11 +33,11 @@ The scooter accelerates on its own. On every device, hold either arrow to steer 
 
 The first countdown lasts 2.5 seconds. In ordinary shifts, Play Again, Restart, R and gamepad Start give you a fresh route after a 0.8-second countdown. Open Personal bests, Tip breakdown or Achievements on the results screen for details.
 
-Each delivery earns 50 tips, plus 15 if you used the alley. The first rooftop landing per course pays 15. A truck clearance or collapse escape pays 15, with 25 instead for a perfect escape. Close calls pay 5. Each of the 15 achievements awards 25 once. Tips are banked as you earn them, including before a manual restart. Spend them in the Garage on eight scooter paints priced from 250 to 10,000 tips. Preview with the arrows and choose Buy to equip. Switching between owned paints is free. Paint has no effect on handling, visibility distance or scoring.
+Each delivery earns 50 tips, plus 15 if you used the alley. The first rooftop landing per course pays 15. A truck, flood or helicopter clearance or a collapse escape pays 15, with 25 instead for a perfect escape. Close calls pay 5. Each of the 17 achievements awards 25 once. Tips are banked as you earn them, including before a manual restart. Spend them in the Garage on eight scooter paints priced from 250 to 10,000 tips. Preview with the arrows and choose Buy to equip. Switching between owned paints is free. Paint has no effect on handling, visibility distance or scoring.
 
 Choose **Daily run** for five deliveries without a crash. The first successful attempt per UTC day earns 500 tips. Crashing ends eligibility for that attempt, but you can keep playing for a daily high score. Daily retries keep the original route and date across midnight. Return to the main menu for a new challenge. The seed is unsigned 32-bit FNV-1a over the ASCII string `v1-YYYY-MM-DD` using the UTC calendar date. The prefix identifies the challenge rules.
 
-Use Tab and Enter or the D-pad and A to navigate. In the garage use left and right to preview and up and down to focus buttons. Escape or gamepad B returns to the menu. The first delivery includes steering, truck and bay hints. New records trigger a short chime and a banner, with the final bests listed after timeout.
+Use Tab and Enter or the D-pad and A to navigate. In the garage use left and right to preview and up and down to focus buttons. Escape or gamepad B returns to the menu. The first delivery includes steering, mega event and bay hints. New records trigger a short chime and a banner, with the final bests listed after timeout.
 
 Records track peak score before crash deductions, consecutive deliveries, highest landed jump, longest ride and fastest delivery, plus lifetime pizzas and perfect escapes. Ride time includes connectors and excludes countdowns, pauses, tallies and penalty seconds. Delivery time includes penalties. Times compare at hundredths of a second and ties keep the existing record.
 
@@ -47,11 +47,22 @@ See [LICENSE](LICENSE) for permissions and [audio credits](art/audio/README.md#s
 
 ## Districts and freight
 
-Start Downtown. Even deliveries take you through Port Electric, with container stacks, low warehouses and orange cranes. The truck and Street Collapse still alternate at the opening. From delivery two, look for a second warning at 350 m. Follow the mint lane through the obstacle at 420 m.
+Start Downtown. Even deliveries take you through Port Electric, with container stacks, low warehouses and orange cranes. Every delivery opens with one randomly chosen mega event (see below), never the same one twice in a row. From delivery two, look for a second warning at 350 m. Follow the mint lane through the obstacle at 420 m.
 
 - **Cargo drop** on even deliveries. Steer away from the descending container to the marked side.
 - **Closing gates** on odd deliveries from three onward. Line up down the middle before the gates close.
 - The market alley, when present, stays open as a bypass. Clearing either event earns 300 points. A hit costs the usual two seconds and you keep steering.
+
+## Mega events
+
+Each delivery begins with one mega event, drawn from the shift seed and never repeated back to back. A retry replays the same event.
+
+- **Oncoming truck.** Follow the cyan markings to the small jump ramp.
+- **Street Collapse.** Cross two failing lanes, then take the cyan ramp past the falling bus. Escaping earns 250 points, or 500 for a perfect escape.
+- **Flash Flood.** Manhole geysers burst and a wall of water carries cars, dumpsters and market stalls down the street. Steer onto the construction scaffold and ride it above the flood. Staying dry earns 300 points. Touching the water is a wipeout and slows you to a crawl.
+- **Helicopter Disaster.** A cargo helicopter loses control of a shipping container and it swings across the street like a wrecking ball. Weave to the safe side before each of the three swings. Dodging all three earns 300 points. A hit costs a wipeout, and the container finally crashes behind you.
+
+Wipeouts cost the usual two seconds. The route hint and cue text name the safe side or the scaffold.
 
 ## Local playtest report
 
@@ -69,7 +80,7 @@ npm run build
 npm run preview
 ```
 
-The simulation tests exercise both routes, traffic timing, crate collisions, jump clearance, landing boost scaling, delivery recovery, and timeout. Playwright serves the production build and checks rendering, the keyboard, audio controls, and restart in Chromium and Firefox. It also tests the first jump and landing boost as part of a full delivery in Chromium. The full-delivery test also checks that preloaded freight stays hidden in the connector until its encounter is in range.
+The simulation tests exercise both routes, traffic timing, crate collisions, jump clearance, landing boost scaling, delivery recovery, and timeout. Playwright serves the production build and checks rendering, the keyboard, audio controls, and restart in Chromium and Firefox. Event tests cover the seeded no-repeat rotation, the flood scaffold and water, and the helicopter swings. It also tests the first jump and landing boost as part of a full delivery in Chromium. The full-delivery test also checks that preloaded freight stays hidden in the connector until its encounter is in range.
 
 If Firefox tests time out when the suite runs in parallel, rerun with `npx playwright test --workers=1`. Parallel workers slow software WebGL enough to miss the short waits, and the same tests pass when run one at a time.
 
@@ -80,6 +91,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## Releases
+
+**v0.21.0** adds two mega events and random event selection. **Flash Flood** sends a wall of water down the street. Ride the scaffold above it. **Helicopter Disaster** swings a shipping container across the road like a wrecking ball. Dodge all three swings. Every delivery now draws one of four events at random from the shift seed and never repeats the previous one. New rotor chop, rushing water and clang sounds, new HUD callouts, two achievements (*High and Dry* and *Wrecking Ball Dodger*) and tip payouts for both clears. [Audio notes](art/audio/README.md)
 
 **v0.18.2** lowers the crossing car warning by 6 dB and softens the short honk during a collision. The truck warning keeps its previous volume.
 
@@ -163,8 +176,10 @@ The [game syntax guide](GAME_SYNTAX.md) lists all variant IDs and explains how t
 | --- | --- |
 | A route assembled per delivery | `makeCourse(section, seed)` draws `Course.sections.opening`, `approach`, `market`, `junction`, `crossing`, `late`, and `finish` from `sectionVariants`. The zero-based `section` is the delivery number minus one. |
 | Bridge piers, roadworks, the channel, and the plaza | `Course.features` holds the `RoadFeature` data for the selected approach and finish. |
-| Street Collapse | On even deliveries, follow the safe side twice, then take the cyan ramp past the falling bus. A successful jump earns 250 points, doubled for a clean escape, plus the usual landing boost. A fall costs a wipeout and returns you to solid pavement beyond that break. |
-| Oncoming truck | `Course.truck` holds the truck event on odd-numbered deliveries. |
+| Street Collapse | When `Course.event` is `collapse`, follow the safe side twice, then take the cyan ramp past the falling bus. A successful jump earns 250 points, doubled for a clean escape, plus the usual landing boost. A fall costs a wipeout and returns you to solid pavement beyond that break. |
+| Oncoming truck | `Course.truck` holds the truck event when `Course.event` is `truck`. |
+| Flash Flood | `Course.flood` holds the geysers, surge point, scaffold, water span and debris when `Course.event` is `flood`. |
+| Helicopter Disaster | `Course.helicopter` holds the swings, container size, wreck targets and crash point when `Course.event` is `helicopter`. |
 | Traffic, pedestrians, ramps, boost strips, and alternate lines | `Course.hazards`, `ramps`, `pads`, `rampForks`, `rooftop`, and `jumps` describe the course contents. `deliveryOffset` sets the bay side. |
 | Sky, lighting, rain, and snow | `conditions` in [src/atmosphere.ts](src/atmosphere.ts) controls the weather and time of day. |
 

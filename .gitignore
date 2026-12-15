@@ -3,3 +3,5 @@ dist/
 playwright-report/
 test-results/
 art/audio/work/
+
+__pycache__/

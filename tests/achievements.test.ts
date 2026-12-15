@@ -15,7 +15,7 @@ test('results count down to the next lifetime unlock and retire completed goals'
 
 const records = emptyRecords();
 
-test('all 15 achievements unlock once, preserving earlier saves and simultaneous awards', () => {
+test('all 17 achievements unlock once, preserving earlier saves and simultaneous awards', () => {
   const run = createRun('run');
   Object.assign(run, { deliveries: 1, elapsed: 22, bestJump: 12, closeCalls: 5 });
   const totals = { ...records, pizzas: 100, perfectEscapes: 10 };
@@ -28,6 +28,8 @@ test('all 15 achievements unlock once, preserving earlier saves and simultaneous
     saved = updated;
   }
   award('truckClear', 'overdrive');
+  award('floodClear', 'high-and-dry');
+  award('heliClear', 'wrecking-ball-dodger');
   award('land', 'air-delivery');
   award('near', 'close-shave');
   award('catch', 'safe-hands');
@@ -39,7 +41,7 @@ test('all 15 achievements unlock once, preserving earlier saves and simultaneous
   award('deliver', 'rush-hour');
   run.deliveries = 15;
   award('deliver', 'unpaid-overtime');
-  assert.equal(saved.length, 15);
+  assert.equal(saved.length, 17);
   assert.deepEqual(saved.sort(), achievements.map(a => a.id).sort());
 });
 
@@ -47,7 +49,7 @@ test('only successful cues count, with no awards for collisions, restarts or tim
   const run = createRun('run');
   Object.assign(run, { deliveries: 15, bestJump: 12, closeCalls: 5 });
   const saved: string[] = [];
-  for (const event of ['go', 'launch', 'hit', 'fall', 'truckHit', 'traffic', 'restart', 'timeout'] as const) {
+  for (const event of ['go', 'launch', 'hit', 'fall', 'truckHit', 'floodHit', 'heliHit', 'traffic', 'restart', 'timeout'] as const) {
     assert.equal(updateAchievements(saved, run, event, { ...records, pizzas: 100, perfectEscapes: 10 }), saved);
   }
 });

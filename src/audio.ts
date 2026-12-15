@@ -6,9 +6,11 @@ import musicUrl from './assets/audio/music.mp3?url';
 
 type Sound = Exclude<Cue, 'freightWarning' | 'freightHit' | 'freightClear'> | 'count';
 type Track = 'menu' | 'drive';
-const priority = new Set<Sound>(['warning', 'crosswalk', 'truckWarning', 'collapseWarning', 'deliver', 'timeout']);
+const priority = new Set<Sound>(['warning', 'crosswalk', 'truckWarning', 'collapseWarning', 'floodWarning',
+  'floodSurge', 'heliWarning', 'deliver', 'timeout']);
 const levels: Partial<Record<Sound, number>> = {
   warning: .17, truckWarning: .38, near: .22, tremor: .22,
+  floodWarning: .4, floodSurge: .42, heliWarning: .4, heliSwing: .3, heliCrash: .4,
 };
 
 async function load(context: AudioContext, url: string) {
@@ -62,6 +64,11 @@ function mixer(context: AudioContext, muted: boolean) {
   noise.loop = true;
   noise.connect(scrub).connect(tires);
   noise.start();
+  // Looping layers for the helicopter rotor and the flood water. Both stay silent until needed.
+  const rotorBus = bus(master);
+  const waterBus = bus(master);
+  let rotorSource: AudioBufferSourceNode | undefined;
+  let waterSource: AudioBufferSourceNode | undefined;
   let skid: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
 
   function corner(slip: number, speed: number, now: number) {
@@ -136,6 +143,33 @@ function mixer(context: AudioContext, muted: boolean) {
     return source;
   }
 
+  const ramp = (value: number) => Math.max(0, Math.min(1, value));
+
+  // The rotor swells as the container nears and fades as the helicopter leaves, 15 to 60 m after the last swing.
+  // The water roars from the surge until the scaffold ends.
+  function ambience(run: Run, driving: boolean, now: number) {
+    const heli = run.course.helicopter;
+    const flood = run.course.flood;
+    let rotor = 0;
+    let flow = 0;
+    if (driving && heli && effects && run.distance >= heli.warning) {
+      const first = heli.swings[0]?.distance ?? heli.warning + 1;
+      const last = heli.swings[heli.swings.length - 1]?.distance ?? first;
+      rotor = (.1 + .26 * ramp((run.distance - heli.warning) / Math.max(1, first - heli.warning)))
+        * ramp((last + 60 - run.distance) / 45);
+    }
+    if (driving && flood && effects && run.distance >= flood.surge) {
+      flow = .3 * ramp(Math.min((run.distance - flood.surge) / Math.max(1, flood.water.start - flood.surge),
+        (flood.water.end + 20 - run.distance) / 20));
+    }
+    if (rotor > 0 && !rotorSource) rotorSource = loop(effects!, clips.effects.rotorLoop, rotorBus, now);
+    if (flow > 0 && !waterSource) waterSource = loop(effects!, clips.effects.rushLoop, waterBus, now);
+    rotorBus.gain.setTargetAtTime(rotor, now, .12);
+    waterBus.gain.setTargetAtTime(flow, now, .15);
+    if (!rotor && rotorSource && rotorBus.gain.value < .004) { rotorSource.stop(now); rotorSource = undefined; }
+    if (!flow && waterSource && waterBus.gain.value < .004) { waterSource.stop(now); waterSource = undefined; }
+  }
+
   function update(run: Run) {
     const now = context.currentTime;
     if (currentRun !== run) {
@@ -170,6 +204,7 @@ function mixer(context: AudioContext, muted: boolean) {
     const level = seconds ? 0 : now < duckUntil ? .12 : delivery ? .2 : driving ? .34 : .26;
     score.gain.setTargetAtTime(level, now, seconds ? .004 : now < duckUntil ? .012 : .1);
 
+    ambience(run, driving, now);
     const air = run.airHeight > 0;
     const steering = Math.min(1, Math.abs(run.lateral) / 11.5);
     const moving = driving && run.falling === undefined;

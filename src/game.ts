@@ -1,7 +1,7 @@
 import {
   freightPose, clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
-  truckDistance, truckPitch, underpassDeck,
+  truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -42,7 +42,9 @@ export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | '
   | 'rooftop' | 'chain' | 'catch' | 'smash' | 'deliver' | 'timeout' | 'recovery'
   | 'collapseWarning' | 'tremor' | 'fracture' | 'fall' | 'escape' | 'perfect'
   | 'freightWarning' | 'freightClear' | 'freightHit'
-  | 'truckWarning' | 'truckSmash' | 'truckHit' | 'truckClear';
+  | 'truckWarning' | 'truckSmash' | 'truckHit' | 'truckClear'
+  | 'floodWarning' | 'floodSurge' | 'floodHit' | 'floodClear'
+  | 'heliWarning' | 'heliSwing' | 'heliHit' | 'heliClear' | 'heliCrash';
 
 export interface Input {
   steer: number;
@@ -124,6 +126,9 @@ export interface Run {
   collapseOutcome?: 'miss' | 'clear';
   falling?: number;
   truckOutcome?: 'hit' | 'clear';
+  floodOutcome?: 'hit' | 'clear';
+  heliOutcome?: 'hit' | 'clear';
+  heliHits: Set<number>;
 }
 
 export function createRun(phase: Phase = 'menu', seed = 0): Run {
@@ -136,7 +141,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
     bestJump: 0, jumps: 0, score: 0, hits: 0, closeCalls: 0, alley: false,
     impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
     hazardGaps: course.hazards.map(() => Infinity), passedHazards: new Set(), smashedCrates: new Map(),
-    struckTraffic: new Map(), usedPads: new Set(),
+    struckTraffic: new Map(), usedPads: new Set(), heliHits: new Set(),
   };
 }
 
@@ -150,10 +155,14 @@ export function retryRun(previous: Run, seed: number, daily = false): Run {
 export function riderHeight(run: Run) {
   const roof = run.course.rooftop;
   return run.onRooftop && roof ? rooftopHeight(run.distance, roof)
-    : Math.max(run.airHeight, underpassDeck(run.course, run.distance, run.offset));
+    : Math.max(run.airHeight, supportDeck(run.course, run.distance, run.offset));
 }
 
-function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' = 'hit', contact: string = cue) {
+function supportDeck(course: Course, distance: number, offset: number) {
+  return Math.max(underpassDeck(course, distance, offset), floodDeck(course, distance, offset));
+}
+
+function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' | 'floodHit' | 'heliHit' = 'hit', contact: string = cue) {
   if (run.impact > 0) {
     if (cue !== 'hit' && cue !== 'fall') emit(cue);
     return;
@@ -238,7 +247,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     const dt = run.truckJump || crossingGap ? (run.distance - previousDistance) / TOP_SPEED : STEP;
     run.airVelocity -= (run.truckJump ? TRUCK_JUMP_GRAVITY : GRAVITY) * dt;
     run.airHeight = Math.max(0, run.airHeight + run.airVelocity * dt);
-    if (run.airHeight <= underpassDeck(run.course, run.distance, run.offset)) run.airHeight = 0;
+    if (run.airHeight <= supportDeck(run.course, run.distance, run.offset)) run.airHeight = 0;
     if (run.peakHeight === 0) return; // A drop from the side is not a scored jump.
     run.peakHeight = Math.max(run.peakHeight, run.airHeight);
     run.onRooftop = deck > 0 && run.airVelocity < 0 && previousHeight >= deck && run.airHeight <= deck;
@@ -274,8 +283,8 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     launch(run, ramp, 0, emit);
     return;
   }
-  const previousDeck = underpassDeck(run.course, previousDistance, previousOffset);
-  if (previousDeck > 0 && underpassDeck(run.course, run.distance, run.offset) === 0) {
+  const previousDeck = supportDeck(run.course, previousDistance, previousOffset);
+  if (previousDeck > 0 && supportDeck(run.course, run.distance, run.offset) === 0) {
     run.airHeight = previousDeck;
     run.airVelocity = 0;
     run.peakHeight = 0;
@@ -329,6 +338,50 @@ function updateTruck(run: Run, previousDistance: number, height: number, emit: (
     run.truckOutcome = 'clear';
     emit('truckClear');
   }
+}
+
+function crossed(run: Run, previousDistance: number, distance: number) {
+  return previousDistance < distance && run.distance >= distance;
+}
+
+function updateFlood(run: Run, previousDistance: number, height: number, emit: (cue: Cue) => void) {
+  const flood = run.course.flood;
+  if (!flood) return;
+  const { water, scaffold } = flood;
+  if (crossed(run, previousDistance, flood.warning)) emit('floodWarning');
+  if (crossed(run, previousDistance, flood.surge)) emit('floodSurge');
+  if (run.floodOutcome) return;
+  if (run.distance >= water.start && run.distance < water.end && height < FLOOD_DEPTH_CLEARANCE) {
+    run.floodOutcome = 'hit';
+    hit(run, run.offset - scaffold.offset, emit, 'floodHit', 'flood');
+  } else if (crossed(run, previousDistance, scaffold.end)) {
+    run.floodOutcome = 'clear';
+    run.score += 300;
+    emit('floodClear');
+  }
+}
+
+function updateHelicopter(run: Run, previousDistance: number, height: number, emit: (cue: Cue) => void) {
+  const heli = run.course.helicopter;
+  if (!heli) return;
+  if (crossed(run, previousDistance, heli.warning)) emit('heliWarning');
+  const depth = heli.halfDepth + 0.75;
+  heli.swings.forEach((swing, index) => {
+    if (crossed(run, previousDistance, swing.distance - 12)) emit('heliSwing');
+    if (Math.abs(swing.distance - run.distance) > depth || run.heliHits.has(index)) return;
+    const pose = helicopterPose(heli, index, run.distance);
+    if (Math.abs(run.offset - pose.offset) >= heli.halfWidth + 0.52 || height >= heli.top) return;
+    run.heliHits.add(index);
+    run.heliOutcome = 'hit';
+    hit(run, run.offset - pose.offset, emit, 'heliHit', 'container');
+  });
+  const last = heli.swings[heli.swings.length - 1];
+  if (!run.heliOutcome && crossed(run, previousDistance, last.distance + depth)) {
+    run.heliOutcome = 'clear';
+    run.score += 300;
+    emit('heliClear');
+  }
+  if (crossed(run, previousDistance, heli.crash.distance + 6)) emit('heliCrash');
 }
 
 export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
@@ -388,6 +441,10 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   const acceleration = run.boost > 0 ? 25 : 15;
   const speedCap = Math.max(speedLimit, run.speed - (airborne ? 2 : 19) * STEP);
   run.speed = clamp(run.speed + acceleration * STEP, 0, speedCap);
+  const water = run.course.flood?.water;
+  if (water && run.distance >= water.start && run.distance < water.end && riderHeight(run) < FLOOD_DEPTH_CLEARANCE) {
+    run.speed = Math.min(run.speed, FLOOD_SPEED); // Dragging through the flood is visible and costly.
+  }
   const steeringSpeed = Math.min(11.5, 2.5 + run.speed * 0.35);
   const targetLateral = input.steer * steeringSpeed * (airborne ? 0.55 : 1);
   run.lateral += (targetLateral - run.lateral) * 10 * STEP;
@@ -422,6 +479,8 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     }
   }
   updateTruck(run, previousDistance, height, emit);
+  updateFlood(run, previousDistance, height, emit);
+  updateHelicopter(run, previousDistance, height, emit);
   const freight = run.course.freight;
   if (freight && !run.freightOutcome && run.distance >= freight.warning) {
     if (previousDistance < freight.warning) emit('freightWarning');
@@ -521,6 +580,9 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.struckTraffic.clear();
     run.usedPads.clear();
     run.truckOutcome = undefined;
+    run.floodOutcome = undefined;
+    run.heliOutcome = undefined;
+    run.heliHits.clear();
     run.collapseOutcome = undefined;
     run.freightOutcome = undefined;
   } else if (!continuing && deliverySecondsLeft(run) === 0) {

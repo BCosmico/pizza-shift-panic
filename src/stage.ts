@@ -184,12 +184,130 @@ function makeCollapse(section: number, seed: number) {
   return { ramp, breaks };
 }
 
-export function collapseTarget(course: Course, distance: number) {
-  const event = course.collapse;
-  if (!event || distance >= event.ramp.lip) return;
-  const next = event.breaks.find(gap => distance < gap.end)!;
-  return { offset: next.safe * 3.5 || event.ramp.offset, jump: !next.safe };
+export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter'] as const;
+export type MegaEvent = (typeof MEGA_EVENTS)[number];
+
+function mixSeed(seed: number, salt: number) {
+  let h = (seed ^ Math.imul(salt, 0x9e3779b1)) | 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) | 0;
 }
+
+// Deterministic chain from delivery one. Every pick is uniform over the pool
+// minus the previous pick, so no two consecutive deliveries share an event.
+export function megaEvent(section: number, seed: number): MegaEvent {
+  let previous: MegaEvent | undefined;
+  for (let index = 0; index <= section; index++) {
+    const random = makeRandom(mixSeed(seed, index + 0x7f4a7c15));
+    random();
+    const pool = MEGA_EVENTS.filter(kind => kind !== previous);
+    previous = pool[Math.floor(random() * pool.length)];
+  }
+  return previous!;
+}
+
+export const FLOOD_SCAFFOLD_HEIGHT = 4.4;
+export const FLOOD_SPEED = 24;
+export const FLOOD_DEPTH_CLEARANCE = 0.8;
+
+function makeFlood(section: number, seed: number) {
+  const random = makeRandom(mixSeed(seed, section + 0x3c6ef372));
+  random();
+  const side: -1 | 1 = random() < 0.5 ? -1 : 1;
+  const jetCount = 4 + Math.floor(random() * 3);
+  const jets = Array.from({ length: jetCount }, (_, index) => ({
+    distance: 42 + (index + random() * 0.8) * (52 / jetCount),
+    offset: (random() * 2 - 1) * 5.8,
+  }));
+  const scaffold = {
+    start: 96, top: 112, descent: 192, end: 206, offset: side * 4.3, halfWidth: 2.3, height: FLOOD_SCAFFOLD_HEIGHT,
+  };
+  const water = { start: 104, end: 200, depth: 1.1 };
+  const kinds = ['car', 'dumpster', 'stall'] as const;
+  const paints = ['#52d3b9', '#ef72a1', '#ffbc57', '#8fb8ff', '#f97756'];
+  const debris = Array.from({ length: 9 }, (_, index) => {
+    const kind = kinds[Math.floor(random() * kinds.length)];
+    return {
+      kind, distance: water.start + 6 + (index + random() * 0.7) * ((water.end - water.start - 12) / 9),
+      offset: (random() * 2 - 1) * 6.4, paint: kind === 'car' ? paints[Math.floor(random() * paints.length)] : undefined,
+      spin: (random() * 2 - 1) * 1.6,
+    };
+  });
+  return { side, warning: 20, jets, surge: 70, scaffold, water, debris };
+}
+
+export function floodDeck(course: Course, distance: number, offset: number) {
+  const scaffold = course.flood?.scaffold;
+  if (!scaffold || distance < scaffold.start || distance >= scaffold.end
+    || Math.abs(offset - scaffold.offset) > scaffold.halfWidth) return 0;
+  return scaffold.height * Math.min(
+    clamp((distance - scaffold.start) / (scaffold.top - scaffold.start), 0, 1),
+    clamp((scaffold.end - distance) / (scaffold.end - scaffold.descent), 0, 1),
+  );
+}
+
+export const HELI_SWING_BEFORE = 24;
+export const HELI_SWING_AFTER = 12;
+export const HELI_REACH = 11;
+export const HELI_CONTACT = 3.2;
+export const HELI_LANE = 3.6;
+export const HELI_HALF_DEPTH = 1.3;
+export const HELI_HALF_WIDTH = 3;
+
+function makeHelicopter(section: number, seed: number) {
+  const random = makeRandom(mixSeed(seed, section + 0x1b873593));
+  random();
+  const first: -1 | 1 = random() < 0.5 ? -1 : 1;
+  const sides: (-1 | 1)[] = [first];
+  for (let index = 1; index < 3; index++) sides.push(random() < 0.7 ? -sides[index - 1] as -1 | 1 : sides[index - 1]);
+  if (sides.every(side => side === first)) sides[1] = -first as -1 | 1;
+  const swings = sides.map((side, index) => ({ distance: 85 + index * 45 + (random() * 2 - 1) * 2, side }));
+  const kinds = ['storefront', 'streetlight', 'parked'] as const;
+  const wreck = swings.map(swing => ({
+    distance: swing.distance, side: swing.side, kind: kinds[Math.floor(random() * kinds.length)],
+  }));
+  const last = swings[swings.length - 1];
+  return {
+    warning: 20, swings, halfWidth: HELI_HALF_WIDTH, halfDepth: HELI_HALF_DEPTH, bottom: 0.3, top: 3.2, wreck,
+    crash: { distance: last.distance + 20, side: -last.side as -1 | 1 },
+  };
+}
+
+// The container is a pendulum anchored at swing.distance. Its pose follows the rider's distance
+// so boosts cannot move the safe lane. Offsets are measured from the local road center.
+export function helicopterPose(event: NonNullable<Course['helicopter']>, swing: number, riderDistance: number) {
+  const { distance, side } = event.swings[swing];
+  const gap = riderDistance - distance;
+  const contact = Math.asin(HELI_CONTACT / HELI_REACH);
+  const angle = gap < 0
+    ? contact + Math.max(gap, -HELI_SWING_BEFORE) * ((contact + Math.PI / 2) / HELI_SWING_BEFORE)
+    : contact + Math.min(gap, HELI_SWING_AFTER) * ((Math.PI / 2 - contact) / HELI_SWING_AFTER);
+  const last = event.swings[event.swings.length - 1];
+  return {
+    offset: side * HELI_REACH * Math.sin(angle),
+    height: 0.04 + 6 * (1 - Math.cos(angle)),
+    roll: side * angle,
+    heliDistance: Math.min(riderDistance + 36, last.distance + 60),
+  };
+}
+
+export function eventTarget(course: Course, distance: number): { offset: number; jump: boolean } | undefined {
+  const collapse = course.collapse;
+  if (collapse) {
+    if (distance >= collapse.ramp.lip) return;
+    const next = collapse.breaks.find(gap => distance < gap.end)!;
+    return { offset: next.safe * 3.5 || collapse.ramp.offset, jump: !next.safe };
+  }
+  const flood = course.flood;
+  if (flood) return distance < flood.scaffold.end ? { offset: flood.scaffold.offset, jump: false } : undefined;
+  const heli = course.helicopter;
+  if (heli) {
+    const next = heli.swings.find(swing => distance < swing.distance + heli.halfDepth + 0.75);
+    return next ? { offset: -next.side * HELI_LANE, jump: false } : undefined;
+  }
+}
+export const collapseTarget = eventTarget;
 
 function makeTruckEvent(section: number, seed: number) {
   const random = makeRandom(seed ^ Math.imul(section + 1, 0x9e3779b1));
@@ -360,8 +478,12 @@ export function makeCourse(section: number, seed = 0) {
       return width + extra * (smooth(feature.start, feature.start + 17, distance) - smooth(feature.end - 18, feature.end, distance));
     }, 0);
 
-  const truck = section % 2 === 0 ? makeTruckEvent(section, seed) : undefined;
-  const collapse = truck ? undefined : makeCollapse(section, seed);
+  const event = megaEvent(section, seed);
+  const truck = event === 'truck' ? makeTruckEvent(section, seed) : undefined;
+  const collapse = event === 'collapse' ? makeCollapse(section, seed) : undefined;
+  const flood = event === 'flood' ? makeFlood(section, seed) : undefined;
+  const helicopter = event === 'helicopter' ? makeHelicopter(section, seed) : undefined;
+  const openingClear = Boolean(collapse || flood || helicopter);
   const streetPizzaRoll = random();
   const streetPizzaSide = streetPizzaRoll < 0.25 ? -1 : streetPizzaRoll < 0.5 ? 1 : 0;
   const earlyFork = streetFork({ ...ramps[1], lip: sections.opening === 'uphill-switchback' ? 158 : 184 }, streetPizzaSide);
@@ -373,9 +495,9 @@ export function makeCourse(section: number, seed = 0) {
   const roof = sections.late === 'rooftop-chain' ? { ...rooftop, offset: rooftop.offset * side,
     ramp: { ...rooftop.ramp, offset: rooftop.ramp.offset * side } } : undefined;
   const delivery = sections.finish === 'bay-jump' ? { ...deliveryRamp, offset: deliveryRamp.offset * side } : undefined;
-  const rampForks = [...(collapse ? [] : [earlyFork]), ...(marketFork ? [marketFork] : [])];
+  const rampForks = [...(openingClear ? [] : [earlyFork]), ...(marketFork ? [marketFork] : [])];
   const courseRamps = [
-    collapse ? collapse.ramp : sections.opening === 'uphill-switchback' ? ramps[0] : { ...ramps[0], lip: 65 },
+    ...(collapse ? [collapse.ramp] : flood || helicopter ? [] : [sections.opening === 'uphill-switchback' ? ramps[0] : { ...ramps[0], lip: 65 }]),
     ...(truck ? [truck.ramp] : []),
     ...rampForks.flat(),
     ...(sections.approach === 'traffic-street' ? [ramps[2]] : []),
@@ -425,11 +547,11 @@ export function makeCourse(section: number, seed = 0) {
     }));
   return {
     district: section % 2 ? 'Port Electric' : 'Downtown', freight,
-    section, seed, sections, truck, collapse, deliveryOffset, features, approach, finish, alley,
+    section, seed, sections, event, truck, collapse, flood, helicopter, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     center: (distance: number) => bendScale * sampleProfile(turns, distance),
     elevation: (distance: number) => gradeScale * sampleProfile(grades, distance),
-    hazards: collapse ? traffic.filter(h => h.distance > 222) : truckHazards(traffic, truck),
+    hazards: openingClear ? traffic.filter(h => h.distance > 222) : truckHazards(traffic, truck),
     ramps: courseRamps,
     rampForks,
     pads: coursePads,

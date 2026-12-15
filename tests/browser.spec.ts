@@ -2,6 +2,16 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { LIMIT, WIPEOUT_PENALTY } from '../src/game.ts';
 import clips from '../src/assets/audio/clips.json' with { type: 'json' };
+import { eventTarget, makeCourse, megaEvent } from '../src/stage.ts';
+import type { MegaEvent } from '../src/stage.ts';
+import { seedWithEvent } from './seeds.ts';
+
+// Delivery 1 is a truck, delivery 2 a Flash Flood. Delivery 1 matches the old seed 1250 road sections with a centered truck ramp.
+const TRUCK_THEN_FLOOD = 448778;
+const warningClip = {
+  truck: clips.effects.truckWarning, collapse: clips.effects.collapseWarning,
+  flood: clips.effects.floodWarning, helicopter: clips.effects.heliWarning,
+} satisfies Record<MegaEvent, number[]>;
 
 // Inspect the actual decoded buffers and the signal reaching the speakers.
 function monitorAudio() {
@@ -53,6 +63,45 @@ function freightPanels(page: Page, kind: 'cargo' | 'gates') {
       rootShown: node.parent!.isEnabled(true), z: node.position.z,
     }));
   }, kind);
+}
+
+type SceneNode = { name: string; isEnabled(checkAncestors?: boolean): boolean };
+
+// Event props are TransformNodes or meshes in the shared scene. `own` is the node's own flag and
+// `shown` includes its ancestors, which is what separates the connector preload from a visible prop.
+function sceneNodes(page: Page, name: string) {
+  return page.evaluate((name) => {
+    const { babylonScene } = window as Window & { babylonScene?: { transformNodes: SceneNode[]; meshes: SceneNode[] } };
+    return [...(babylonScene?.transformNodes ?? []), ...(babylonScene?.meshes ?? [])]
+      .filter(node => node.name === name).map(node => ({ own: node.isEnabled(false), shown: node.isEnabled(true) }));
+  }, name);
+}
+
+// Follows the on-screen guide the way a player does: hold the arrow it shows, release on the up arrow.
+function steerByHint(page: Page) {
+  return page.evaluate(() => {
+    let held = '';
+    const press = (code: string) => {
+      if (held === code) return;
+      if (held) window.dispatchEvent(new KeyboardEvent('keyup', { code: held }));
+      held = code;
+      if (held) window.dispatchEvent(new KeyboardEvent('keydown', { code: held }));
+    };
+    const hints: string[] = [];
+    let stopped = false;
+    Object.assign(window, { stopHint: () => { stopped = true; press(''); } });
+    const tick = () => {
+      if (stopped) return;
+      const text = document.querySelector('#route')?.textContent ?? '';
+      if (/→/.test(text) && !/↑/.test(text)) press('ArrowRight');
+      else if (/←/.test(text) && !/↑/.test(text)) press('ArrowLeft');
+      else press('');
+      if (text && hints.at(-1) !== text) hints.push(text);
+      Object.assign(window, { hints });
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
 }
 
 function probe(page: Page) {
@@ -299,8 +348,9 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(monitorAudio);
   await page.addInitScript(captureScene);
-  // This shift starts with a centered truck ramp, pizza fork, and twin vans, then an underpass.
-  await page.addInitScript(() => { Math.random = () => 1250 / 2 ** 32; });
+  // This shift starts with a centered truck ramp, pizza fork, and twin vans, then a flood and an underpass.
+  expect([0, 1].map(section => megaEvent(section, TRUCK_THEN_FLOOD))).toEqual(['truck', 'flood']);
+  await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, TRUCK_THEN_FLOOD);
   await page.goto('/');
   const speedLines = page.locator('.speed-lines');
   await expect(speedLines).toBeHidden();
@@ -328,10 +378,11 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#route')).toHaveText('VAN RAMP · LONG LEFT · SHORT RIGHT', { timeout: 25_000 });
   await reach(905);
   await expect(page.locator('#route')).toHaveText('DELIVERY BAY →');
-  await page.keyboard.down('ArrowRight');
+  // Line up with the bay by following the guide arrow, then let go of the steering.
+  await steerByHint(page);
   await page.waitForFunction(() => document.querySelector('#route')?.textContent === 'LINED UP · STAY STRAIGHT',
-    null, { timeout: 2000 });
-  await page.keyboard.up('ArrowRight');
+    null, { timeout: 4000 });
+  await page.evaluate(() => (window as Window & { stopHint(): void }).stopHint());
   await expect(page.locator('#callout')).toHaveText('PIZZA!', { timeout: 10_000 });
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery');
   await expect(speedLines).toBeHidden();
@@ -352,6 +403,12 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
     expect.objectContaining({ name: 'stretch-1', own: false, shown: false, rootShown: true }),
   ]);
   await expect(page.locator('#score')).toHaveText(finalTotal);
+  // Delivery 2's flood props are built by the connector but stay hidden until the rider is in range.
+  for (const name of ['flood surface', 'manhole']) {
+    const nodes = await sceneNodes(page, name);
+    expect(nodes.length, name).toBeGreaterThan(0);
+    expect(nodes.every(node => !node.own && !node.shown), name).toBe(true);
+  }
   await expect.poll(() => page.locator('#progress').evaluate((node: HTMLProgressElement) => node.value))
     .toBeLessThan(150);
   let nextSky = 0;
@@ -364,6 +421,8 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   expect(await freightPanels(page, 'cargo')).toEqual([expect.objectContaining({ shown: false })]);
   await expect.poll(() => skyGreen(page)).toBe(nextSky);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
+  await reach(100);
+  expect((await sceneNodes(page, 'flood surface')).some(node => node.own && node.shown)).toBe(true);
   await expect(page.locator('#route')).toHaveText('LOW ROAD ↑ · HIGH ROAD →', { timeout: 20_000 });
   await expect(page.locator('#route')).toHaveText(/CARGO/, { timeout: 15_000 });
   await reach(426);
@@ -375,9 +434,12 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   const { starts } = await probe(page);
   expect(starts).toContain(clips.effects.deliver[0]);
   expect(starts).toContain(clips.effects.tire[0]);
-  expect(starts).toContain(clips.effects.truckWarning[0]);
+  // Each delivery announces whichever mega event it actually drew.
+  for (const section of [0, 1]) {
+    expect(starts, `delivery ${section + 1} ${megaEvent(section, TRUCK_THEN_FLOOD)} warning`)
+      .toContain(warningClip[megaEvent(section, TRUCK_THEN_FLOOD)][0]);
+  }
   expect(starts).toContain(clips.effects.warning[0]);
-  expect(starts).toContain(clips.effects.collapseWarning[0]);
   expect(starts.filter(offset => offset === clips.music.drive[0])).toHaveLength(1);
   await page.evaluate(() => { Math.random = () => 0.5; });
   await page.keyboard.press('r');
@@ -386,6 +448,73 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect.poll(() => skyGreen(page)).toBe(92);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   expect(errors).toEqual([]);
+});
+
+const eventSpecs = [
+  { kind: 'flood', nodes: ['flood surface'], warning: 'FLASH FLOOD!', clear: 'HIGH AND DRY! +300', clearAt: 207 },
+  { kind: 'helicopter', nodes: ['helicopter disaster'], warning: 'CONTAINER SWING!', clear: 'DODGED THE DROP! +300', clearAt: 180 },
+] as const;
+
+for (const { kind, nodes, warning, clear, clearAt } of eventSpecs) {
+  test(`a ${kind} on delivery 1 stays hidden until in range and is cleared by following the guide`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The real-time event run is covered in Chromium.');
+    test.setTimeout(60_000);
+    const seed = seedWithEvent(kind);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(captureScene);
+    await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, seed);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Start delivery' }).click();
+    await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 10_000 });
+    await expect(page.locator('#cabinet')).toHaveAttribute('data-seed', String(seed));
+    const reach = (distance: number) => page.waitForFunction((meters) =>
+      Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance);
+    // Before the warning range the event props exist but their own flag is off.
+    for (const name of nodes) {
+      const found = await sceneNodes(page, name);
+      expect(found.length, name).toBeGreaterThan(0);
+      expect(found.every(node => !node.shown), name).toBe(true);
+    }
+    await steerByHint(page);
+    await page.waitForFunction((text) => document.querySelector('#callout')?.textContent === text, warning,
+      { polling: 'raf', timeout: 15_000 });
+    await reach(kind === 'flood' ? 75 : 40);
+    expect((await sceneNodes(page, nodes[0])).some(node => node.own && node.shown), nodes[0]).toBe(true);
+    await page.waitForFunction((text) => document.querySelector('#callout')?.textContent === text, clear,
+      { polling: 'raf', timeout: 25_000 });
+    await reach(clearAt);
+    await expect(page.locator('#cabinet')).not.toHaveClass(/wipeout/);
+    const hints = await page.evaluate(() => (window as Window & { hints: string[] }).hints);
+    const label = kind === 'flood' ? 'SCAFFOLD' : 'SAFE SIDE';
+    expect(hints.some(hint => hint.includes(label))).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('the helicopter guide arrow points at the lane the container is not in at contact', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The real-time event run is covered in Chromium.');
+  test.setTimeout(60_000);
+  const seed = seedWithEvent('helicopter');
+  const course = makeCourse(0, seed);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, seed);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 10_000 });
+  await steerByHint(page);
+  const arrow = (text: string) => text.includes('→') ? 1 : text.includes('←') ? -1 : 0;
+  // The first arrow shown for each swing must point from the center toward eventTarget's lane.
+  const first = course.helicopter!.swings[0];
+  await page.waitForFunction(() => (window as Window & { hints?: string[] }).hints?.some(hint => hint.includes('SAFE SIDE')),
+    null, { timeout: 15_000 });
+  const hints = await page.evaluate(() => (window as Window & { hints: string[] }).hints);
+  const shown = hints.find(hint => hint.includes('SAFE SIDE'))!;
+  expect(arrow(shown)).toBe(Math.sign(eventTarget(course, 0)!.offset));
+  expect(arrow(shown)).toBe(-first.side);
+  await page.waitForFunction(() => document.querySelector('#callout')?.textContent === 'DODGED THE DROP! +300',
+    null, { polling: 'raf', timeout: 25_000 });
 });
 
 test.describe('phone controls', () => {

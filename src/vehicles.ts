@@ -11,6 +11,10 @@ import tealHatchUrl from './assets/event-hatch-teal.glb?url';
 import pinkHatchUrl from './assets/event-hatch-pink.glb?url';
 import goldHatchUrl from './assets/event-hatch-gold.glb?url';
 import truckUrl from './assets/oncoming-truck.glb?url';
+import helicopterUrl from './assets/cargo-helicopter.glb?url';
+import containerUrl from './assets/shipping-container.glb?url';
+import dumpsterUrl from './assets/dumpster.glb?url';
+import stallUrl from './assets/market-stall.glb?url';
 import type { Hazard } from './stage.ts';
 
 // Exported half-extents and lamp positions in model units.
@@ -25,7 +29,7 @@ const paintVariants = new Map([
   ['#52d3b9', { ...shapes.hatch, url: tealHatchUrl }], ['#ef72a1', { ...shapes.hatch, url: pinkHatchUrl }],
   ['#ffbc57', { ...shapes.hatch, url: goldHatchUrl }],
 ]);
-const urls = [busUrl, taxiUrl, vanUrl, cartUrl, truckUrl, ...Array.from(paintVariants.values(), ({ url }) => url)];
+const urls = [busUrl, taxiUrl, vanUrl, cartUrl, truckUrl, helicopterUrl, containerUrl, dumpsterUrl, stallUrl, ...Array.from(paintVariants.values(), ({ url }) => url)];
 
 export async function loadVehicles(scene: Scene) {
   const templates = new Map(await Promise.all(urls.map(async (url) => {
@@ -42,7 +46,30 @@ export async function loadVehicles(scene: Scene) {
     return model;
   }
 
+  /** Event props keep their named parts (rotors, beacon) as clone children; find them by suffix. */
+  function part(model: TransformNode, name: string) {
+    const node = model.getDescendants(false, (child) => child.name.endsWith(name))[0] as TransformNode | undefined;
+    if (!node) throw new Error(`Missing model part ${name}`);
+    return node;
+  }
+
   return {
+    /** Origin at the cargo hook; nose toward +Z. */
+    mountHelicopter(parent: TransformNode) {
+      const model = mount(helicopterUrl, parent);
+      return { model, rotor: part(model, 'Main rotor'), tail: part(model, 'Tail rotor') };
+    },
+    /** Origin at the base centre, 6 long along X, 2.9 high; sling apex 5.6 up. */
+    mountContainer(parent: TransformNode) {
+      const model = mount(containerUrl, parent);
+      return { model, light: part(model, 'Warning light') };
+    },
+    mountDumpster(parent: TransformNode) {
+      mount(dumpsterUrl, parent);
+    },
+    mountStall(parent: TransformNode) {
+      mount(stallUrl, parent);
+    },
     mountBus(parent: TransformNode) {
       mount(busUrl, parent);
     },

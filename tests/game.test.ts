@@ -1,20 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
+import { createRun as startRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
-import { ALLEY_END, ALLEY_START, clamp, collapseTarget, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse, ramps, roadWidth, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
+import { ALLEY_END, ALLEY_START, clamp, collapseTarget, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse as buildCourse, ramps, roadWidth, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
 import type { Course } from '../src/stage.ts';
+import { CLASSIC_SEED, seedForPlan, seedWithEvent } from './seeds.ts';
 
-function fixture(section: number, choices: Partial<Course['sections']>) {
+// Unseeded fixtures keep the classic truck/collapse alternation these scenarios were written for.
+const createRun = (phase: Parameters<typeof startRun>[0] = 'menu', seed = CLASSIC_SEED) => startRun(phase, seed);
+const makeCourse = (section: number, seed = CLASSIC_SEED) => buildCourse(section, seed);
+
+function fixture(section: number, choices: Partial<Course['sections']>, where: (course: Course) => boolean = () => true) {
   for (let seed = 0; seed < 2048; seed++) {
     const course = makeCourse(section, seed);
-    if (Object.entries(choices).every(([slot, variant]) => course.sections[slot] === variant)) return course;
+    if (Object.entries(choices).every(([slot, variant]) => course.sections[slot] === variant) && where(course)) return course;
   }
   throw new Error(`No fixture for ${JSON.stringify(choices)} on delivery ${section + 1}`);
 }
 
-function fixtureRun(choices: Partial<Course['sections']>, section = 0) {
-  const course = fixture(section, choices);
+function fixtureRun(choices: Partial<Course['sections']>, section = 0, where?: (course: Course) => boolean) {
+  const course = fixture(section, choices, where);
   const run = createRun('run', course.seed);
   if (section) Object.assign(run, {
     course, section, deliveries: section, hazardAges: course.hazards.map(() => -1),
@@ -75,7 +80,9 @@ test('countdown holds bike and timer, then starts the shift', () => {
 });
 
 test('successive courses shorten the clock and the alley can deliver at the minimum limit', () => {
-  const run = createRun('run', 2);
+  // Seed 18 deals collapse, truck, collapse, flood, truck, helicopter on deliveries 1 to 6.
+  const run = createRun('run', 18);
+  assert.deepEqual(new Set([0, 1, 2, 3, 4, 5].map((section) => makeCourse(section, 18).event)), new Set(['flood', 'collapse', 'truck', 'helicopter']));
   for (const limit of [32, 31, 30, 29, 29, 29]) {
     assert.equal(deliveryLimit(run.section), limit);
     drive(true, run);
@@ -326,7 +333,7 @@ test('hills vary across courses and leave a flat, matching connector', () => {
   }
 });
 
-test('road sections are stitched independently from the first delivery and truck parity stays fixed', () => {
+test('road sections are stitched independently from the first delivery and each delivery gets exactly one mega event', () => {
   const seeds = Array.from({ length: 64 }, (_, seed) => seed);
   for (const section of [0, 1, 4, 5]) {
     const courses = seeds.map((seed) => makeCourse(section, seed));
@@ -336,7 +343,8 @@ test('road sections are stitched independently from the first delivery and truck
     assert.ok(courses.some(({ sections }) => sections.approach === 'roadworks' && sections.finish === 'bay-jump'));
     assert.ok(courses.some(({ sections }) => sections.market === 'market-street' && sections.late === 'rolling-street'));
     for (const course of courses) {
-      assert.equal(Boolean(course.truck), section % 2 === 0);
+      assert.equal([course.truck, course.collapse, course.flood, course.helicopter].filter(Boolean).length, 1);
+      assert.ok(course[course.event]);
       assert.equal(Boolean(course.alley), course.sections.market === 'market-alley');
       assert.equal(Boolean(course.rooftop), course.sections.late === 'rooftop-chain');
       assert.equal(course.roadWidth(0), course.roadWidth(TRACK_END));
@@ -462,12 +470,14 @@ test('generated courses repeat by seed and delivery number and vary ramp count, 
 test('each fork launches only the chosen lane and pizza assignments vary by delivery', () => {
   const marketPizzaSides = new Set<number>();
   const streetPizzaCounts = new Set<number>();
-  for (let section = 0; section < 12; section++) {
-    const course = makeCourse(section);
-    assert.deepEqual(course.rampForks, makeCourse(section).rampForks);
-    assert.equal(course.rampForks.length, Number(!course.collapse) + Number(course.sections.junction === 'pizza-fork'));
+  for (let index = 0; index < 36; index++) {
+    const section = index % 12;
+    const seed = CLASSIC_SEED + Math.floor(index / 12);
+    const course = makeCourse(section, seed);
+    assert.deepEqual(course.rampForks, makeCourse(section, seed).rampForks);
+    assert.equal(course.rampForks.length, Number(course.event === 'truck') + Number(course.sections.junction === 'pizza-fork'));
     const marketFork = course.sections.junction === 'pizza-fork' ? course.rampForks.at(-1) : undefined;
-    if (!course.collapse) streetPizzaCounts.add(course.rampForks[0].filter((ramp) => ramp.tossesPizza).length);
+    if (course.event === 'truck') streetPizzaCounts.add(course.rampForks[0].filter((ramp) => ramp.tossesPizza).length);
     const marketPizza = marketFork?.filter((ramp) => ramp.tossesPizza) ?? [];
     assert.equal(marketPizza.length, marketFork ? 1 : 0);
     if (marketPizza[0]) marketPizzaSides.add(Math.sign(marketPizza[0].offset));
@@ -570,11 +580,11 @@ test('a taxi launches away once on contact and stays put when cleared by a jump'
 
 test('crossing cues precede motion and reset between attempts', () => {
   const run = createRun('run');
-  const crossing = hazards.findIndex((hazard) => hazard.kind === 'pedestrian');
-  run.distance = hazards[crossing].distance - 60;
+  const crossing = run.course.hazards.findIndex((hazard) => hazard.kind === 'pedestrian' && hazard.crossing);
+  run.distance = run.course.hazards[crossing].distance - 60;
   const events: Cue[] = [];
   for (let frame = 0; frame < 60; frame++) step(run, idle, (event) => events.push(event));
-  assert.deepEqual(events.filter((event) => event !== 'truckSmash'), ['crosswalk']);
+  assert.deepEqual(events.filter((event) => event === 'crosswalk'), ['crosswalk']);
   assert.ok(run.hazardAges[crossing] > 0.9);
   assert.equal(createRun('countdown').hazardAges[crossing], -1);
 });
@@ -624,26 +634,27 @@ test('riding straight down the middle misses the bay and costs time', () => {
 });
 
 test('a hands-off shift runs out of time at the first missed bay', () => {
-  const run = createRun('run', 6);
+  const run = createRun('run', 5);
   advance(run, LIMIT, straight);
   assert.equal(run.phase, 'timeout');
   assert.equal(run.deliveries, 0);
   assert.ok(run.distance > DELIVERY_END);
 });
 
-test('only odd deliveries get the truck, and both ramp coordinates vary by attempt', () => {
-  for (let section = 0; section < 8; section++) {
-    const course = makeCourse(section, 0);
-    if (section % 2 !== 0) {
+test('only truck deliveries get the truck, and both ramp coordinates vary by attempt', () => {
+  const seed = seedForPlan(['truck', undefined, 'truck', undefined, 'truck']);
+  const other = seedForPlan(['truck', undefined, 'truck', undefined, 'truck'], seed + 1);
+  for (let section = 0; section < 5; section++) {
+    const course = makeCourse(section, seed);
+    if (course.event !== 'truck') {
       assert.equal(course.truck, undefined);
-      assert.equal(makeCourse(section, 0xffffffff).truck, undefined);
       continue;
     }
     const { ramp, cars } = course.truck!;
-    const otherRamp = makeCourse(section, 0xffffffff).truck!.ramp;
+    const otherRamp = makeCourse(section, other).truck!.ramp;
     assert.notEqual(ramp.lip, otherRamp.lip);
     assert.notEqual(ramp.offset, otherRamp.offset);
-    assert.deepEqual(course.truck, makeCourse(section, 0).truck);
+    assert.deepEqual(course.truck, makeCourse(section, seed).truck);
     assert.ok(course.ramps.includes(ramp));
     assert.ok(Math.abs(ramp.offset) + ramp.halfWidth < roadWidth(ramp.lip));
     assert.equal(cars.length, 3);
@@ -651,9 +662,10 @@ test('only odd deliveries get the truck, and both ramp coordinates vary by attem
 });
 
 test('the truck flings three parked cars and can be jumped at street and boost speeds', () => {
+  const seed = seedForPlan(['truck', undefined, 'truck']);
   for (const section of [0, 2]) {
     for (const speed of [23, TOP_SPEED, 56]) {
-      const run = createRun('run', 0xffffffff);
+      const run = createRun('run', seed);
       run.section = run.deliveries = section;
       run.course = makeCourse(section, run.course.seed);
       const { ramp, cars } = run.course.truck!;
@@ -681,7 +693,7 @@ test('the truck flings three parked cars and can be jumped at street and boost s
 
 test('the Tower jump clears the roof and lands at the same distance as speed changes', () => {
   for (const [speed, boost] of [[10, 0], [TOP_SPEED, 0], [56, 4], [56, 0.4]]) {
-    const run = createRun('run', 1250);
+    const run = createRun('run', seedWithEvent('truck'));
     const { ramp } = run.course.truck!;
     run.distance = ramp.lip - 12;
     run.offset = ramp.offset;
@@ -726,7 +738,7 @@ test('a jump above the cab still hits the taller cargo roof', () => {
 
 test('ramps launch once and higher jumps give faster and longer automatic landing boosts', () => {
   function land(ramp: typeof ramps[number]) {
-    const run = fixtureRun({ opening: 'uphill-switchback', late: 'rooftop-chain' });
+    const run = fixtureRun({ opening: 'uphill-switchback', late: 'rooftop-chain' }, 0, (course) => course.event === 'truck');
     run.distance = ramp.lip - 0.3;
     run.offset = ramp.offset;
     run.speed = TOP_SPEED;
@@ -814,7 +826,7 @@ test('timeout stops the run and retry gets a fresh timer and pads', () => {
 
 test('Street Collapse alternates lanes and clears the gap at street and boost speeds', () => {
   const sides = new Set<number>();
-  for (const seed of [0, 1008]) {
+  for (const seed of [seedWithEvent('collapse', 1), seedWithEvent('collapse', 1, 5000)]) {
     for (const speed of [32, 48]) {
       const run = createRun('run', seed);
       Object.assign(run, { distance: TRACK_END - .1, deliveries: 1, speed, boostSpeed: speed, boost: 10 });
@@ -850,7 +862,7 @@ test('Street Collapse alternates lanes and clears the gap at street and boost sp
 
 test('each missed break costs one wipeout and respawns on solid road', () => {
   for (const index of [0, 1, 2]) {
-    const run = fixtureRun({}, 1);
+    const run = fixtureRun({}, 1, (course) => course.event === 'collapse');
     const gap = run.course.collapse!.breaks[index];
     Object.assign(run, { distance: gap.start - .1, speed: TOP_SPEED });
     step(run, idle, silence);

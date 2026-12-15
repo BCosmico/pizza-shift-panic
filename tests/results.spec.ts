@@ -36,7 +36,7 @@ test('timeout, records, tip details and Play Again work on small screens', async
     await page.locator('#' + id + ' summary').click();
   }
   await expect(page.locator('[data-record="longestShift"].new-best')).toBeVisible();
-  await expect(page.locator('#achievements li')).toHaveCount(15);
+  await expect(page.locator('#achievements li')).toHaveCount(achievements.length);
   expect(await saved()).toBe(initial);
   await expect(page.locator('#next-paint')).toContainText('Fresh Mint');
   await play.click();

@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, retryRun, step, TOP_SPEED, WIPEOUT_PENALTY, type Cue } from '../src/game.ts';
+import { createRun as startRun, retryRun, step, TOP_SPEED, WIPEOUT_PENALTY, type Cue } from '../src/game.ts';
 import { freightPose, makeCourse, TRACK_END } from '../src/stage.ts';
 import { createSession, frameBudget } from '../src/session.ts';
+import { CLASSIC_SEED } from './seeds.ts';
+
+// Unseeded runs use the classic truck opening so the scenarios below see the same course.
+const createRun = (phase: Parameters<typeof startRun>[0] = 'menu', seed = CLASSIC_SEED) => startRun(phase, seed);
 
 test('seeded freight alternates without changing the opening schedule or connector', () => {
   assert.equal(makeCourse(0).freight, undefined);
@@ -10,8 +14,8 @@ test('seeded freight alternates without changing the opening schedule or connect
     for (const seed of [0, 1, 1250, 0xffffffff]) {
       const course = makeCourse(section, seed);
       assert.equal(course.district, section % 2 ? 'Port Electric' : 'Downtown');
-      assert.equal(!!course.truck, section % 2 === 0);
-      assert.equal(!!course.collapse, section % 2 === 1);
+      assert.equal([course.truck, course.collapse, course.flood, course.helicopter].filter(Boolean).length, 1);
+      assert.ok(course[course.event]);
       const event = course.freight!;
       assert.equal(event.kind, section % 2 ? 'cargo' : 'gates');
       assert.deepEqual(event, makeCourse(section, seed).freight);
