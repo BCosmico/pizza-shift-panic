@@ -64,6 +64,10 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 
 Wipeouts cost the usual two seconds. The route hint and cue text name the safe side or the scaffold.
 
+## Feedback
+
+The menu and results screen have a **Feedback** link that opens a prefilled GitHub issue on this repository in a new tab, with the game version (and, from results, the shift seed and delivery). Issues are public and need a GitHub account. The game itself sends nothing.
+
 ## Local playtest report
 
 After a shift, choose **Main menu → Records → Save session report** to download JSON for the current page visit. The game keeps this report in memory only. Reloading clears it. No report is sent to a server. Downloaded copies remain on the device until deleted. The persistent gameplay profile is separate.

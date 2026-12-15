@@ -49,7 +49,7 @@ main, main * {
 .version { color: var(--muted); font: 400 calc(var(--ps) * 18.667)/1 var(--mono); text-transform: none; white-space: nowrap; }
 .game-actions { display: flex; flex: none; gap: 6px; }
 button { cursor: pointer; font-family: inherit; text-transform: uppercase; }
-button:focus-visible { outline: 3px solid var(--mint); outline-offset: 4px; }
+:is(button, .feedback):focus-visible { outline: 3px solid var(--mint); outline-offset: 4px; }
 .quiet { background: #241e2a; color: var(--cream); border: 1px solid #6c545f; padding: 7px 10px; }
 #toggle-graphics { min-width: 5.5em; color: var(--mint); }
 @media (max-width: 560px) {
@@ -382,15 +382,19 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
 [data-phase="menu"] #graphics { order: 3; margin: .85em 0 0; }
 [data-phase="menu"] .play { justify-content: space-between; min-height: 48px; }
 #menu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .45em; margin-top: .8em; }
-:is(#menu-actions, #history, #shop) button, #home-button {
+:is(#menu-actions, #history, #shop) button, #home-button, .feedback {
   min-height: 44px; padding: .38em .7em; color: var(--cream); border: 1px solid #87627b;
   background: #302036f2; font-size: 1em;
 }
 #menu-actions button { text-align: left; border-left: 4px solid var(--heat); }
-#menu-actions small { display: block; color: var(--muted); font-size: .9em; text-transform: none; }
+#menu-actions small, .feedback small { display: block; color: var(--muted); font-size: .9em; text-transform: none; }
+.feedback {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
+  gap: .15em .5em; flex-wrap: wrap; text-transform: uppercase; text-decoration: none;
+}
 #menu-actions #daily { grid-column: span 2; border-left-color: var(--mint); }
 #daily small, #shop .eyebrow { color: var(--mint); }
-:is(#menu-actions, #history, #shop) button:enabled:hover, #home-button:hover { background: #59374a; }
+:is(#menu-actions, #history, #shop) button:enabled:hover, #home-button:hover, .feedback:hover { background: #59374a; }
 #history, #shop { margin: auto 0; background: #1c1323f5; padding: .9em; width: min(22em, 100%); border-top: 4px solid var(--gold); }
 #history dl { display: grid; grid-template-columns: 1fr auto; gap: .4em; }
 #history dd { margin: 0; text-align: right; color: var(--mint); }

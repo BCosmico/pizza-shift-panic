@@ -129,7 +129,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
       preview(action === 'left' ? -1 : 1);
       return;
     }
-    const items = Array.from(node('overlay').querySelectorAll<HTMLElement>('button:enabled, summary'))
+    const items = Array.from(node('overlay').querySelectorAll<HTMLElement>('button:enabled, a[href], summary'))
       .filter(el => el.getClientRects().length);
     const current = items.findIndex(el => el === document.activeElement);
     if (action === 'select') (items[current] ?? items[0])?.click();

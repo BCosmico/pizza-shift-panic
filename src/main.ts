@@ -20,6 +20,13 @@ function element<T extends HTMLElement>(id: string) {
 
 element('version').textContent = `v${version}`;
 
+function feedbackUrl(route = '') {
+  const url = new URL('https://github.com/BCosmico/pizza-shift-panic/issues/new');
+  url.searchParams.set('body', `What happened, or what would you change?\n\n\nGame version: v${version}${route}`);
+  return url.href;
+}
+document.querySelector<HTMLAnchorElement>('#menu-actions .feedback')!.href = feedbackUrl();
+
 const cabinet = element('cabinet');
 const gameSurface = cabinet.closest('main');
 gameSurface?.addEventListener('selectstart', (event) => event.preventDefault());
@@ -315,6 +322,8 @@ async function boot() {
     if (!live) cabinet.classList.remove('boosting', 'impact');
     if (live) return;
     renderResults(run, progression.snapshot());
+    document.querySelector<HTMLAnchorElement>('#results .feedback')!.href =
+      feedbackUrl(`\nShift seed: ${run.course.seed}\nDelivery at timeout: ${run.section + 1}`);
   }
 
   function emit(cue: Cue) {

@@ -13,12 +13,25 @@ test('timeout, records, tip details and Play Again work on small screens', async
     }
   }, { key: profileKey, earned: completed ? achievements.map(a => a.id) : [] });
   await page.goto('/');
+  const feedback = page.getByRole('link', { name: /Feedback.*Public.*GitHub sign-in required/i });
+  const draft = async () => {
+    await expect(feedback).toHaveAttribute('target', '_blank');
+    const url = new URL((await feedback.getAttribute('href'))!);
+    expect(url.origin + url.pathname).toBe('https://github.com/BCosmico/pizza-shift-panic/issues/new');
+    const body = url.searchParams.get('body')!;
+    expect(body).toContain('Game version: ' + await page.locator('#version').textContent());
+    return body;
+  };
+  await expect(feedback).toBeVisible({ timeout: 10_000 });
+  expect(await draft()).not.toContain('Shift seed');
   await page.locator('#play').click();
+  await expect(feedback).toBeHidden();
   await page.keyboard.down('ArrowLeft');
   await expect(page.locator('#results')).toBeVisible({ timeout: 65_000 });
   await page.keyboard.up('ArrowLeft');
   const play = page.getByRole('button', { name: 'Play Again' });
   await expect(play).toBeFocused();
+  expect(await draft()).toContain('Shift seed: 2147483648\nDelivery at timeout: 1');
   await expect(play).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#shift-stats dd').first()).toHaveText('0');
   await expect(page.locator('#next-achievement')).toContainText(completed ? 'All achievements earned' : 'First Slice');
