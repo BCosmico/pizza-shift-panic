@@ -1,4 +1,6 @@
 import { buildCollapse } from './collapse.ts';
+import { buildDeliveryZone } from './delivery-zone.ts';
+import { createDashPads } from './dash-pads.ts';
 import { buildFlood } from './flood.ts';
 import { buildHelicopter } from './helicopter.ts';
 import { loadProps, surface, tiles } from './city.ts';
@@ -70,8 +72,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   streetlight: StandardMaterial, headlight: StandardMaterial, neon: StandardMaterial[],
   vehicles: Awaited<ReturnType<typeof loadVehicles>>,
   mountPedestrian: Awaited<ReturnType<typeof loadPedestrians>>,
-  prop: Awaited<ReturnType<typeof loadProps>>, sprites: Sprites): Generator<void, Stretch> {
-  const { center, elevation, approach: feature, finish, hazards, pads, ramps, roadWidth } = course;
+  prop: Awaited<ReturnType<typeof loadProps>>, sprites: Sprites, mountPads: ReturnType<typeof createDashPads>): Generator<void, Stretch> {
+  const { center, elevation, approach: feature, finish, hazards, ramps, roadWidth } = course;
   const scenery = new Map<string, Mesh[]>();
 
   function batchMesh(mesh: Mesh, mat: StandardMaterial, distance: number) {
@@ -205,7 +207,13 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       }
     }
   }
-  strip('delivery box', DELIVERY_START, DELIVERY_END, bay - DELIVERY_HALF_WIDTH, bay + DELIVERY_HALF_WIDTH, '#946029', 0.017);
+  const updateDeliveryZone = buildDeliveryZone(root, course, sprites);
+  strip('delivery box', DELIVERY_START, DELIVERY_END, bay - DELIVERY_HALF_WIDTH, bay + DELIVERY_HALF_WIDTH, '#bd7122', 0.035);
+  for (let z = DELIVERY_START + 1; z < DELIVERY_END - 1; z += 3) {
+    const reach = (s: number) => 0.04 + (z + 1.2 - s);
+    strip('bay chevron', z, z + 1.2, s => bay - reach(s), s => bay + reach(s), '#fff4a8', 0.05);
+    strip('bay notch', z, z + 0.65, s => bay - reach(s) + 0.55, s => bay + reach(s) - 0.55, '#bd7122', 0.06);
+  }
   for (const side of [-1, 1]) {
     const edge = bay + side * DELIVERY_HALF_WIDTH;
     strip('delivery rail', DELIVERY_START, DELIVERY_END, edge - 0.12, edge + 0.12, '#ffd04a', 0.045);
@@ -235,12 +243,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       strip('grade marker', s, s + 0.55, shoulder - 0.32, shoulder + 0.32, '#febe62', 0.04);
     }
   }
-  for (const pad of pads) {
-    for (let i = 0; i < 4; i++) {
-      strip('boost strip', pad.distance - 2 + i * 0.9, pad.distance - 1.55 + i * 0.9,
-        pad.offset - pad.width, pad.offset + pad.width, i % 2 ? '#f0f9c2' : '#53e6ac', 0.05);
-    }
-  }
+  const updatePads = mountPads(root, course, roadHeight);
   const roof = course.rooftop;
   const rooftopRamps = roof ? [roof.ramp] : [];
   let scooterOnRoof = false;
@@ -639,6 +642,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     },
     quake: (distance) => Math.max(flood?.quake(distance) ?? 0, helicopter?.quake(distance) ?? 0),
     update(run, distance, night, reducedMotion) {
+      updateDeliveryZone(distance, run.totalTime, run.deliveries > run.section, reducedMotion);
+      updatePads(run, reducedMotion);
       collapse?.(distance, reducedMotion);
       flood?.update(distance, run.totalTime, reducedMotion);
       helicopter?.update(distance, run.totalTime, reducedMotion);
@@ -746,6 +751,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const camera = new UniversalCamera('chase', Vector3.Zero(), scene);
   const updateAtmosphere = createAtmosphere(scene, camera);
   const sprites = createSprites(scene, camera, 600);
+  const mountPads = createDashPads(scene);
   const streetlight = lightMaterial(scene, 'streetlight pool', '#ffbc62');
   const headlight = lightMaterial(scene, 'headlight beam', '#fdf1bd');
   const neon = [lightMaterial(scene, 'pink spill', '#ff4582'), lightMaterial(scene, 'cyan spill', '#36eaff')];
@@ -911,7 +917,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
-    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites) };
+    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites, mountPads) };
   }
 
   function finish(work: Generator<void, Stretch>) {

@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { Page } from '@playwright/test';
 import { LIMIT, WIPEOUT_PENALTY } from '../src/game.ts';
 import clips from '../src/assets/audio/clips.json' with { type: 'json' };
-import { eventTarget, makeCourse, megaEvent } from '../src/stage.ts';
+import { eventTarget, makeCourse, megaEvent, rampSurface } from '../src/stage.ts';
 import type { MegaEvent } from '../src/stage.ts';
 import { seedWithEvent } from './seeds.ts';
 
@@ -376,7 +377,48 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await reach(530);
   await page.keyboard.up('ArrowRight');
   await expect(page.locator('#route')).toHaveText('VAN RAMP · LONG LEFT · SHORT RIGHT', { timeout: 25_000 });
+  const bayState = () => page.evaluate(() => {
+    const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
+    const lights = scene?.getMeshByName('delivery lights');
+    const material = lights?.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial;
+    const bands = material.opacityTexture as Texture;
+    return { color: lights?.isEnabled() && material.emissiveColor.toHexString(),
+      offset: bands.vOffset, wrap: bands.wrapV, alpha: material.alpha };
+  });
+  // Check continuous motion away from the time-sensitive steering window.
+  const padFrame = () => page.evaluate(() => {
+    const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
+    const mat = scene?.getMeshByName('dash pad')?.material as import('@babylonjs/core/Materials/standardMaterial.js').StandardMaterial;
+    const atlas = mat.emissiveTexture as Texture;
+    return [atlas.uOffset, atlas.vOffset];
+  });
+  expect(await padFrame()).toEqual([0, 0]);
+  const alleyPad = await page.evaluate(() => {
+    const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
+    return scene?.meshes.filter(mesh => mesh.name === 'dash pad')
+      .map(mesh => Array.from(mesh.getVerticesData('position') ?? []))
+      .find(vertices => vertices[2] === 372);
+  });
+  const course = makeCourse(0, TRUCK_THEN_FLOOD);
+  const pad = course.pads.find(p => p.distance === 374)!;
+  expect(alleyPad).toBeDefined();
+  for (let i = 0; i < alleyPad!.length; i += 3) {
+    const z = alleyPad![i + 2];
+    const deck = course.elevation(z) + rampSurface(z, pad.offset, course.ramps);
+    expect(alleyPad![i + 1] - deck).toBeGreaterThan(0.076);
+    expect(alleyPad![i + 1] - deck).toBeLessThan(0.12);
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(padFrame).not.toEqual([0, 0]);
+  expect((await bayState()).wrap).toBe(Texture.WRAP_ADDRESSMODE);
+  await expect.poll(async () => (await bayState()).offset).toBeLessThan(0);
+  const moving = await bayState();
+  await expect.poll(async () => (await bayState()).offset).not.toBe(moving.offset);
+  await expect.poll(async () => (await bayState()).alpha).not.toBe(moving.alpha);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await reach(905);
+  expect(await padFrame()).toEqual([0, 0]);
+  expect(await bayState()).toMatchObject({ color: '#FFDA30', offset: 0, alpha: 1 });
   await expect(page.locator('#route')).toHaveText('DELIVERY BAY →');
   // Line up with the bay by following the guide arrow, then let go of the steering.
   await steerByHint(page);
@@ -385,6 +427,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await page.evaluate(() => (window as Window & { stopHint(): void }).stopHint());
   await expect(page.locator('#callout')).toHaveText('PIZZA!', { timeout: 10_000 });
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery');
+  expect(await bayState()).toMatchObject({ color: '#50FF99', offset: 0, alpha: 1 });
   await expect(speedLines).toBeHidden();
   const bonusLabel = page.locator('#time-bonus-label');
   await expect(bonusLabel).toHaveText(/^Time bonus · \d+s × 25$/);
@@ -467,7 +510,9 @@ for (const { kind, nodes, warning, clear, clearAt } of eventSpecs) {
     await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, seed);
     await page.goto('/');
     await page.getByRole('button', { name: 'Start delivery' }).click();
-    await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 10_000 });
+    // Sample at the start line. By the time Playwright observes "run" the
+    // scooter can already be past the helicopter's 4 m visibility threshold.
+    await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown', { timeout: 10_000 });
     await expect(page.locator('#cabinet')).toHaveAttribute('data-seed', String(seed));
     const reach = (distance: number) => page.waitForFunction((meters) =>
       Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance);
@@ -477,6 +522,7 @@ for (const { kind, nodes, warning, clear, clearAt } of eventSpecs) {
       expect(found.length, name).toBeGreaterThan(0);
       expect(found.every(node => !node.shown), name).toBe(true);
     }
+    await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 10_000 });
     await steerByHint(page);
     await page.waitForFunction((text) => document.querySelector('#callout')?.textContent === text, warning,
       { polling: 'raf', timeout: 15_000 });

@@ -1,6 +1,7 @@
 export const DELIVERY_START = 940;
 export const DELIVERY_END = 954;
 export const DELIVERY_HALF_WIDTH = 1.35;
+export const PAD_HALF_LENGTH = 2;
 export const TRACK_END = 1000;
 export const STEP = 1 / 60;
 export const ALLEY_START = 357;

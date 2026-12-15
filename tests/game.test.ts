@@ -810,6 +810,27 @@ test('each crate in a pair only flies away after its own collision', () => {
   }
 });
 
+test('Oven Rush fires once on the painted edge and ignores misses and airborne passes', () => {
+  for (const attempt of ['edge', 'outside', 'airborne']) {
+    const run = createRun('run', 4);
+    const index = run.course.pads.findIndex(pad => pad.distance === 700);
+    const pad = run.course.pads[index];
+    run.distance = pad.distance - 2.6;
+    run.offset = pad.offset - pad.width - (attempt === 'outside' ? 0.01 : 0);
+    run.speed = TOP_SPEED;
+    if (attempt === 'airborne') run.airHeight = 3;
+    const cues: Cue[] = [];
+    const record = (cue: Cue) => cues.push(cue);
+    step(run, idle, record);
+    assert.equal(run.usedPads.size, 0);
+    step(run, idle, record);
+    assert.equal(run.usedPads.has(index), attempt === 'edge');
+    advance(run, 0.2, idle, record);
+    assert.equal(cues.filter(cue => cue === 'pad').length, attempt === 'edge' ? 1 : 0);
+    assert.equal(run.boost > 0, attempt === 'edge');
+  }
+});
+
 test('timeout stops the run and retry gets a fresh timer and pads', () => {
   const run = createRun('run');
   run.elapsed = LIMIT - STEP;

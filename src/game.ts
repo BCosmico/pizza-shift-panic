@@ -1,5 +1,5 @@
 import {
-  freightPose, clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, rooftopHeight, STEP,
+  freightPose, clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
 } from './stage.ts';
@@ -553,7 +553,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   });
 
   run.course.pads.forEach((pad, index) => {
-    if (height > 0 || run.usedPads.has(index) || run.distance < pad.distance - 2 || previousDistance > pad.distance + 2
+    if (height > 0 || run.usedPads.has(index) || run.distance < pad.distance - PAD_HALF_LENGTH || previousDistance > pad.distance + PAD_HALF_LENGTH
       || Math.abs(run.offset - pad.offset) > pad.width) return;
     run.usedPads.add(index);
     startBoost(run, PAD_SPEED, 1.45);

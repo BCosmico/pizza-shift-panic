@@ -23,6 +23,17 @@ Simulation uses distance along the course and lateral offset from the road cente
 
 Start art changes with the [game art quick start](art/README.md#quick-start-for-a-3d-asset). It links to the [Windows ComfyUI setup](art/comfyui.md) and the courier, scooter and traffic vehicle examples.
 
+## Adapting a mechanic from gameplay footage
+
+A game name and a mechanic are enough to start. For example, “Study how drifting works in [game] and adapt it for our scooter.” A clip, GIF, timestamp or description of the desired feel is optional.
+
+1. **Watch the reference in motion before designing.** This includes requests about visual style, markers and effects. Start with supplied footage or find gameplay yourself. Review the continuous sequence at normal speed from approach through action and recovery. Stills and contact sheets alone cannot establish motion. Use video analysis with consecutive, timestamped frames if playback is unavailable. Link the source and time range. If you cannot inspect motion, try another source, then ask for an accessible clip and say what remains unknown.
+2. **Describe what changes over time.** Separate camera and player movement from animation in the world, HUD and sound. Follow a fixed landmark through several cycles where possible. Check direction, speed, pulse, opacity, loop timing and state transitions. Use slow motion or frame stepping for fast details and verify the source frame rate. Distinguish observations from inferred inputs, physics or timing. Include the trigger, player control, success, failure and recovery.
+3. **Propose an adaptation.** Explain what the rider should feel and how it fits automatic acceleration, steering, the delivery clock and existing cues. Give a testable target, such as how quickly the scooter straightens after steering is released. Use original art and audio. For research-only requests, stop here.
+4. **Implement when requested.** Follow the entry points above. Keep gameplay deterministic in the 60 Hz simulation and drive Babylon.js presentation from state and cues. Add tests for the trigger, outcome and recovery, including interrupted attempts where relevant.
+5. **Record, watch and compare.** Run the applicable [verification steps](#fast-verification). Capture the running game from the player's viewpoint at normal gameplay speed, including the approach, action and aftermath. Review the recording in motion against the reference. Check a fixed view or slow replay if camera movement masks the effect. Tune and re-record after changes.
+6. **Show the result in motion.** Include a playable video or looping GIF in the handoff even if the user did not explicitly ask for one. Keep a normal-speed version and label any slow motion or staged setup. Report the seed, delivery, inputs, checks, intentional differences and anything left unverified. If recording or playback fails, disclose the gap.
+
 ## Versioning
 
 When preparing a release, review the changes since the last version tag. While the game is at `0.x`, use a minor bump for new player-facing features and a patch bump for fixes and polish.

@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) and select **Start delivery**. Line up with the amber-edged ramps and steer through the traffic. High landings give stronger and longer boosts. Close calls and smashed crates charge a boost that fires automatically. Green road strips give the scooter another burst of speed.
+Open [http://localhost:5173](http://localhost:5173) and select **Start delivery**. Line up with the amber-edged ramps and steer through the traffic. High landings give stronger and longer boosts. Close calls and smashed crates charge a boost that fires automatically. Ride over the white chevrons on a checkered Oven Rush pad for another burst of speed.
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
@@ -91,6 +91,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## Releases
+
+**v0.22.0** adds [Oven Rush dash pads](art/dash-pads/ovenride.mp4) with a moving orange and pink wave and a flash on contact. Look for the floating pizza slice over the [delivery bay](art/delivery-zone/delivery.mp4). Gold bands rise around the target, then turn green and lower when you score. Reduced motion keeps the markers still. Boost timing, scoring and automatic braking are unchanged.
 
 **v0.21.2** reworks the Helicopter Disaster into drops: the container hangs above a lane and falls straight down onto it, then is dragged into the roadside. Ride the lane without the container overhead. The warning now reads *CONTAINER DROP!* and the achievement is renamed *Heads Up*.
 
