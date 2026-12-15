@@ -452,7 +452,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
 
 const eventSpecs = [
   { kind: 'flood', nodes: ['flood surface'], warning: 'FLASH FLOOD!', clear: 'HIGH AND DRY! +300', clearAt: 207 },
-  { kind: 'helicopter', nodes: ['helicopter disaster'], warning: 'CONTAINER SWING!', clear: 'DODGED THE DROP! +300', clearAt: 180 },
+  { kind: 'helicopter', nodes: ['helicopter disaster'], warning: 'CONTAINER DROP!', clear: 'DODGED THE DROP! +300', clearAt: 180 },
 ] as const;
 
 for (const { kind, nodes, warning, clear, clearAt } of eventSpecs) {

@@ -249,7 +249,6 @@ export function floodDeck(course: Course, distance: number, offset: number) {
 
 export const HELI_SWING_BEFORE = 24;
 export const HELI_SWING_AFTER = 12;
-export const HELI_REACH = 11;
 export const HELI_CONTACT = 3.2;
 export const HELI_LANE = 3.6;
 export const HELI_HALF_DEPTH = 1.3;
@@ -274,28 +273,38 @@ function makeHelicopter(section: number, seed: number) {
   };
 }
 
-// The container is a pendulum anchored at swing.distance. Before contact it hangs over the lane it
-// will strike, swaying outward only (never toward the safe lane) and growing restless as the rider
-// closes in. After contact it swings out into the roadside. The pose follows the rider's distance
-// so boosts cannot move the safe lane. Offsets are measured from the local road center.
+/** Base height while the container hangs above its lane. */
+export const HELI_HANG = 5.2;
+/** The container lets go this far before its drop distance and is on the road by HELI_LAND. */
+export const HELI_DROP = -9;
+export const HELI_LAND = -3;
+/** Uniform ease used for the drag after the drop. */
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+// Each drop: the container hangs high above the lane it will fall on (side * HELI_CONTACT), jittering
+// outward only and more restlessly as the rider closes in, then falls straight down onto that lane.
+// It stays on the road through the collision window, is then dragged off the road into the roadside
+// target and lifted clear. The pose follows the rider's distance so boosts cannot move the safe lane.
+// Offsets are measured from the local road center.
 export function helicopterPose(event: NonNullable<Course['helicopter']>, swing: number, riderDistance: number) {
   const { distance, side } = event.swings[swing];
-  const gap = riderDistance - distance;
-  const contact = Math.asin(HELI_CONTACT / HELI_REACH);
-  let angle: number;
-  if (gap < 0) {
-    const g = Math.max(gap, -HELI_SWING_BEFORE);
-    const restless = clamp((g + 14) / 10, 0, 1);
-    const sway = (0.05 + 0.05 * restless) * clamp(-g / 3, 0, 1) * (0.5 - 0.5 * Math.cos(g * 0.45));
-    angle = contact + sway;
-  } else {
-    angle = contact + Math.min(gap, HELI_SWING_AFTER) * ((Math.PI / 2 - contact) / HELI_SWING_AFTER);
+  const gap = Math.max(riderDistance - distance, -HELI_SWING_BEFORE);
+  let offset = HELI_CONTACT, height = 0.04, roll = 0;
+  if (gap < HELI_LAND) {
+    const fall = clamp((gap - HELI_DROP) / (HELI_LAND - HELI_DROP), 0, 1);
+    const restless = clamp((gap + 18) / 9, 0, 1) * (1 - fall);
+    offset += (0.1 + 0.2 * restless) * (0.5 - 0.5 * Math.cos(gap * 0.5)) * (1 - fall);
+    height += HELI_HANG * (1 - fall * fall);
+    roll = side * (0.03 + 0.07 * restless) * Math.sin(gap * 0.9) * (1 - fall);
+  } else if (gap > 2.5) {
+    offset += (9.6 - HELI_CONTACT) * ease(clamp((gap - 2.5) / 5, 0, 1));
+    height += 5 * ease(clamp((gap - 7.5) / 4.5, 0, 1));
   }
   const last = event.swings[event.swings.length - 1];
   return {
-    offset: side * HELI_REACH * Math.sin(angle),
-    height: 0.04 + 6 * (1 - Math.cos(angle)),
-    roll: side * angle,
+    offset: side * offset,
+    height,
+    roll,
     heliDistance: Math.min(riderDistance + 36, last.distance + 60),
   };
 }

@@ -60,7 +60,7 @@ const messages: Record<Cue, string> = {
   truckClear: 'TRUCK CLEARED!',
   floodWarning: 'FLASH FLOOD!', floodSurge: 'GET TO HIGH GROUND!', floodHit: `SWEPT AWAY! −${WIPEOUT_PENALTY} SEC`,
   floodClear: 'HIGH AND DRY! +300',
-  heliWarning: 'CONTAINER SWING!', heliSwing: '', heliHit: `CONTAINER HIT! −${WIPEOUT_PENALTY} SEC`,
+  heliWarning: 'CONTAINER DROP!', heliSwing: '', heliHit: `CONTAINER HIT! −${WIPEOUT_PENALTY} SEC`,
   heliClear: 'DODGED THE DROP! +300', heliCrash: '',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
@@ -438,7 +438,7 @@ async function boot() {
       : run.phase === 'countdown' || run.elapsed < 2 ? 'Auto gas · Steer left or right'
       : truckHint ? 'Take cyan to jump the truck'
       : target && run.course.event === 'flood' ? 'Ride the scaffold above the water'
-      : target && run.course.event === 'helicopter' ? 'Steer away from the swinging container'
+      : target && run.course.event === 'helicopter' ? 'Ride the lane without the container'
       : run.distance > 850 ? 'Gold bay · Line up to auto-brake' : '';
     const dailyStatus = !daily || continuing ? ''
       : progression.snapshot().profile.daily[daily.key]?.won ? 'Daily complete'

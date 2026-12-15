@@ -60,7 +60,7 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Oncoming truck.** Follow the cyan markings to the small jump ramp.
 - **Street Collapse.** Cross two failing lanes, then take the cyan ramp past the falling bus. Escaping earns 250 points, or 500 for a perfect escape.
 - **Flash Flood.** Manhole geysers burst and a wall of water carries cars, dumpsters and market stalls down the street. Steer onto the construction scaffold and ride it above the flood. Staying dry earns 300 points. Touching the water is a wipeout and slows you to a crawl.
-- **Helicopter Disaster.** A cargo helicopter loses control of a shipping container and it swings it into the roadside like a wrecking ball. The container hangs over the lane it is about to strike, so ride the other side before each of the three swings. Dodging all three earns 300 points. A hit costs a wipeout, and the container finally crashes behind you.
+- **Helicopter Disaster.** A cargo helicopter loses control of a shipping container and it hangs it over the street. Three times it hangs above one lane and then drops onto it, so ride the other lane. Dodging all three earns 300 points. A hit costs a wipeout, and the container finally crashes behind you.
 
 Wipeouts cost the usual two seconds. The route hint and cue text name the safe side or the scaffold.
 
@@ -91,6 +91,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## Releases
+
+**v0.21.2** reworks the Helicopter Disaster into drops: the container hangs above a lane and falls straight down onto it, then is dragged into the roadside. Ride the lane without the container overhead. The warning now reads *CONTAINER DROP!* and the achievement is renamed *Heads Up*.
 
 **v0.21.1** makes the Helicopter Disaster readable without the text: the container now hangs over the lane it is about to strike, so the open lane is the safe one. It no longer waits over the safe lane until just before the swing.
 

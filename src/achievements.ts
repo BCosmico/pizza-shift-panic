@@ -27,7 +27,7 @@ export const achievements: Achievement[] = [
     earned: event => event === 'floodClear',
   },
   {
-    id: 'wrecking-ball-dodger', name: 'Wrecking Ball Dodger', description: 'Weave past the swinging container.',
+    id: 'wrecking-ball-dodger', name: 'Heads Up', description: 'Dodge all three falling containers.',
     earned: event => event === 'heliClear',
   },
   {

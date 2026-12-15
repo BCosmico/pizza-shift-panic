@@ -7,7 +7,7 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import { clamp, helicopterPose, HELI_SWING_AFTER, HELI_SWING_BEFORE } from './stage.ts';
+import { clamp, helicopterPose, HELI_CONTACT, HELI_LAND, HELI_SWING_AFTER, HELI_SWING_BEFORE } from './stage.ts';
 import type { Course } from './stage.ts';
 import { FX } from './effects.ts';
 import type { Sprites } from './effects.ts';
@@ -21,12 +21,12 @@ const smooth = (from: number, to: number, value: number) => {
 };
 /** Slings meet 5.6 above the container base (see art/mega-events/build_events.py). */
 const APEX = 5.6;
-/** The container hits the building line about this far past its swing distance. */
+/** The dragged container reaches the building line about this far past its drop distance. */
 const IMPACT = 6.5;
 const HELI_HEIGHT = 12;
 const DEBRIS_FRAMES = [FX.plank, FX.glint, FX.scrap];
 
-/** Helicopter Disaster: a swinging container on a cable and the damage it leaves behind. */
+/** Helicopter Disaster: a container that hangs over a lane, drops onto it and is dragged into the roadside. */
 export function buildHelicopter(scene: Scene, root: TransformNode, course: Course,
   event: NonNullable<Course['helicopter']>, vehicles: Awaited<ReturnType<typeof loadVehicles>>,
   sprites: Sprites, material: Material) {
@@ -59,7 +59,7 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
   }
   const shade = shadowMaterial();
 
-  // --- The helicopter, its cable and the swinging container. ---
+  // --- The helicopter, its cable and the hanging container. ---
   const group = node('helicopter disaster');
   group.setEnabled(false);
   const heli = node('cargo helicopter', group);
@@ -234,7 +234,7 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
     }
     if (!visible) return;
 
-    // Where the container is: swinging on its pendulum, or heading for the next swing.
+    // Where the container is: hanging, dropping or dragged at this drop, or carried high to the next one.
     let index = 0;
     while (index < swings.length - 1 && distance >= swings[index].distance + HELI_SWING_AFTER) index++;
     const current = helicopterPose(event, index, distance);
@@ -263,7 +263,7 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
     const baseX = center(z) + x;
     const baseY = elevation(z) + height;
     hook.set(heli.position.x, heli.position.y, heli.position.z);
-    const lean = clamp(-Math.atan2(hook.x - baseX, hook.y - baseY - APEX) * 0.3, -0.3, 0.3) - (reduced ? 0 : roll * 0.01);
+    const lean = clamp(-Math.atan2(hook.x - baseX, hook.y - baseY - APEX) * 0.3, -0.3, 0.3) + (reduced ? 0 : roll);
     swinging.position.set(baseX, baseY, z);
     swinging.rotation.z = lean;
     apex.set(baseX - APEX * Math.sin(lean), baseY + APEX * Math.cos(lean), z);
@@ -274,7 +274,23 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
     cable.lookAt(hook);
     light.setEnabled(reduced || time % 0.5 < 0.28);
 
-    // Shadows on the road: the helicopter's drifts ahead; the container's tightens as it comes low.
+    // Dust bursts out of the lane where the container lands.
+    if (!reduced) {
+      for (const { distance: s, side } of swings) {
+        const since = (distance - s - HELI_LAND) / 9;
+        if (since <= 0 || since >= 1) continue;
+        const lx = center(s) + side * HELI_CONTACT;
+        for (let k = 0; k < 7; k++) {
+          const a = clamp(since - k * 0.03, 0, 1);
+          if (a <= 0) continue;
+          sprites.add(FX.dust + Math.min(2, Math.floor(a * 3)), root.position.x + lx + Math.cos(k * 1.7) * (1.5 + a * 5),
+            root.position.y + elevation(s) + 0.5 + a * (1.5 + k % 3), root.position.z + s + Math.sin(k * 1.7) * a * 4,
+            2.5 + a * 5, 0.85 * (1 - a));
+        }
+      }
+    }
+
+    // Shadows on the road: the helicopter's drifts ahead; the container's marks its lane and tightens as it drops.
     const lowness = 1 - clamp(height / 7, 0, 1) * 0.35;
     heliShadow.position.set(center(heliZ) + heliX, elevation(heliZ) + 0.055, heliZ - 2);
     heliShadow.setEnabled(true);
@@ -285,7 +301,7 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
   update(-1000, 0, true);
   const quake = (distance: number) => {
     const bump = swings.reduce((strength, { distance: s }) =>
-      Math.max(strength, 0.75 * smooth(s - 8, s + 4, distance) * (1 - smooth(s + 6, s + 16, distance))), 0);
+      Math.max(strength, 0.8 * smooth(s + HELI_LAND - 1.5, s + HELI_LAND, distance) * (1 - smooth(s, s + 9, distance))), 0);
     const crashHit = 0.9 * smooth(LAND - 8, LAND - 2, distance) * (1 - smooth(LAND + 4, LAND + 16, distance));
     const rumble = 0.18 * smooth(warning, warning + 15, distance) * (1 - smooth(last.distance + 20, last.distance + 50, distance));
     return Math.max(bump, crashHit, rumble);

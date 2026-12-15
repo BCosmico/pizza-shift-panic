@@ -1,7 +1,7 @@
 import {
   freightPose, clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
-  truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
+  truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -367,7 +367,7 @@ function updateHelicopter(run: Run, previousDistance: number, height: number, em
   if (crossed(run, previousDistance, heli.warning)) emit('heliWarning');
   const depth = heli.halfDepth + 0.75;
   heli.swings.forEach((swing, index) => {
-    if (crossed(run, previousDistance, swing.distance - 12)) emit('heliSwing');
+    if (crossed(run, previousDistance, swing.distance + HELI_DROP)) emit('heliSwing');
     if (Math.abs(swing.distance - run.distance) > depth || run.heliHits.has(index)) return;
     const pose = helicopterPose(heli, index, run.distance);
     if (Math.abs(run.offset - pose.offset) >= heli.halfWidth + 0.52 || height >= heli.top) return;
