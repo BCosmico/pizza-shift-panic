@@ -114,6 +114,8 @@ button { cursor: pointer; font-family: inherit; text-transform: uppercase; }
 }
 #cabinet.impact::after { box-shadow: inset 0 0 7vw #f05b5470; }
 .overlay { position: absolute; inset: 0; display: flex; overflow: auto; padding: clamp(12px, 4vw, 64px) max(var(--edge-right), 5%) max(16px, var(--edge-bottom)) max(var(--edge-left), 5%); background: linear-gradient(90deg, #160f1ef9, #211325eb 37%, #2113254a 76%, #2113250a); }
+/* Allow scrolling and pinch zoom without zooming on rapid menu taps. */
+.overlay { touch-action: manipulation; }
 .panel { width: min(540px, 100%); margin-block: auto; }
 .eyebrow { color: var(--mint); font-weight: 700; text-transform: uppercase; margin: 0 0 .45rem; }
 h1 { font: 400 calc(var(--p) * 41)/.85 'Pizza Pixel 25'; text-transform: uppercase; margin: 0; color: var(--cream); }
