@@ -60,7 +60,7 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Oncoming truck.** Follow the cyan markings to the small jump ramp.
 - **Street Collapse.** Cross two failing lanes, then take the cyan ramp past the falling bus. Escaping earns 250 points, or 500 for a perfect escape.
 - **Flash Flood.** Manhole geysers burst and a wall of water carries cars, dumpsters and market stalls down the street. Steer onto the construction scaffold and ride it above the flood. Staying dry earns 300 points. Touching the water is a wipeout and slows you to a crawl.
-- **Helicopter Disaster.** A cargo helicopter loses control of a shipping container and it swings across the street like a wrecking ball. Weave to the safe side before each of the three swings. Dodging all three earns 300 points. A hit costs a wipeout, and the container finally crashes behind you.
+- **Helicopter Disaster.** A cargo helicopter loses control of a shipping container and it swings it into the roadside like a wrecking ball. The container hangs over the lane it is about to strike, so ride the other side before each of the three swings. Dodging all three earns 300 points. A hit costs a wipeout, and the container finally crashes behind you.
 
 Wipeouts cost the usual two seconds. The route hint and cue text name the safe side or the scaffold.
 
@@ -91,6 +91,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## Releases
+
+**v0.21.1** makes the Helicopter Disaster readable without the text: the container now hangs over the lane it is about to strike, so the open lane is the safe one. It no longer waits over the safe lane until just before the swing.
 
 **v0.21.0** adds two mega events and random event selection. **Flash Flood** sends a wall of water down the street. Ride the scaffold above it. **Helicopter Disaster** swings a shipping container across the road like a wrecking ball. Dodge all three swings. Every delivery now draws one of four events at random from the shift seed and never repeats the previous one. New rotor chop, rushing water and clang sounds, new HUD callouts, two achievements (*High and Dry* and *Wrecking Ball Dodger*) and tip payouts for both clears. [Audio notes](art/audio/README.md)
 

@@ -274,15 +274,23 @@ function makeHelicopter(section: number, seed: number) {
   };
 }
 
-// The container is a pendulum anchored at swing.distance. Its pose follows the rider's distance
+// The container is a pendulum anchored at swing.distance. Before contact it hangs over the lane it
+// will strike, swaying outward only (never toward the safe lane) and growing restless as the rider
+// closes in. After contact it swings out into the roadside. The pose follows the rider's distance
 // so boosts cannot move the safe lane. Offsets are measured from the local road center.
 export function helicopterPose(event: NonNullable<Course['helicopter']>, swing: number, riderDistance: number) {
   const { distance, side } = event.swings[swing];
   const gap = riderDistance - distance;
   const contact = Math.asin(HELI_CONTACT / HELI_REACH);
-  const angle = gap < 0
-    ? contact + Math.max(gap, -HELI_SWING_BEFORE) * ((contact + Math.PI / 2) / HELI_SWING_BEFORE)
-    : contact + Math.min(gap, HELI_SWING_AFTER) * ((Math.PI / 2 - contact) / HELI_SWING_AFTER);
+  let angle: number;
+  if (gap < 0) {
+    const g = Math.max(gap, -HELI_SWING_BEFORE);
+    const restless = clamp((g + 14) / 10, 0, 1);
+    const sway = (0.05 + 0.05 * restless) * clamp(-g / 3, 0, 1) * (0.5 - 0.5 * Math.cos(g * 0.45));
+    angle = contact + sway;
+  } else {
+    angle = contact + Math.min(gap, HELI_SWING_AFTER) * ((Math.PI / 2 - contact) / HELI_SWING_AFTER);
+  }
   const last = event.swings[event.swings.length - 1];
   return {
     offset: side * HELI_REACH * Math.sin(angle),

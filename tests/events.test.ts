@@ -181,17 +181,21 @@ test('leaving the scaffold sideways drops the rider into the water once without 
   }
 });
 
-test('helicopterPose swings across the street as a function of rider distance', () => {
+test('helicopterPose hangs over the strike lane, then swings out as a function of rider distance', () => {
   const course = makeCourse(0, seedWithEvent('helicopter'));
   const heli = course.helicopter!;
   heli.swings.forEach((swing, index) => {
-    const before = helicopterPose(heli, index, swing.distance - 24);
     const contact = helicopterPose(heli, index, swing.distance);
     const after = helicopterPose(heli, index, swing.distance + 12);
-    assert.ok(Math.abs(before.offset + swing.side * 11) < 1e-9);
     assert.ok(Math.abs(contact.offset - swing.side * 3.2) < 1e-9);
     assert.ok(Math.abs(after.offset - swing.side * 11) < 1e-9);
-    assert.ok(contact.height < 0.5 && before.height > contact.height && after.height > contact.height);
+    assert.ok(contact.height < 0.5 && after.height > contact.height);
+    // Before contact the container never leaves the lane it will strike, so it marks the danger side.
+    for (let gap = -90; gap <= 0; gap += 0.25) {
+      const pose = helicopterPose(heli, index, swing.distance + gap);
+      assert.ok(pose.offset * swing.side >= 3.2 - 1e-9 && pose.offset * swing.side < 4.4, `gap ${gap}: ${pose.offset}`);
+      assert.ok(pose.height >= contact.height - 1e-9 && pose.height < 0.8);
+    }
     assert.ok(helicopterPose(heli, index, swing.distance + 1).offset * swing.side > contact.offset * swing.side);
     const { heliDistance, ...far } = helicopterPose(heli, index, swing.distance - 90);
     const { heliDistance: _unused, ...near } = helicopterPose(heli, index, swing.distance - 40);
