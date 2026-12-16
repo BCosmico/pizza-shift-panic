@@ -94,6 +94,14 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
+## Documentation
+
+- **[Plans](plans/README.md)** · [v1.0 roadmap](plans/001-v1-roadmap.md) · [First playable and pending playtests](plans/002-first-playable.md) · [Advertising plan](plans/003-advertising.md)
+- **Development** · [Game syntax](docs/development/game-syntax.md) · [Proposed tech stack](docs/development/tech-stack.md) · [Contributor guide](AGENTS.md)
+- **Publishing** · [Portal build notes](docs/publishing/portal.md)
+- **Rights** · [Inventory](docs/rights/inventory.md) · [Models and sounds](docs/rights/verification-models.md) · [Portal and title](docs/rights/verification-portal.md)
+- **Art and audio** · [Art workflow](art/README.md) · [Audio workflow and credits](art/audio/README.md)
+
 ## Releases
 
 **v0.22.1** keeps the green delivery lights moving throughout the [score tally](art/delivery-zone/delivery.mp4). Checkered ramps now have a single long arrow, while dash pads have two chevrons. Follow the teal markings through [Market Alley](art/dash-pads/alley.mp4) to hit the first pad just before the ramp and the second on landing. Start merging left as you come down.
@@ -182,7 +190,7 @@ The first delivery can start in daylight, dusk, night, dawn, rain, or snow. Each
 
 ### Course data
 
-The [game syntax guide](GAME_SYNTAX.md) lists all variant IDs and explains how to work with course data.
+The [game syntax guide](docs/development/game-syntax.md) lists all variant IDs and explains how to work with course data.
 
 | What the player sees | Repo terminology |
 | --- | --- |
@@ -204,6 +212,3 @@ Steering is the only control. Lean into the bends, thread the gaps, and let the 
 Build the stage with chunky geometry, flat lighting, high-contrast road markings, low-resolution textures, and a few bright shop signs. Keep the timer and route cues crisp. Lower the music during warnings and delivery jingles so players can hear them over the scooter.
 
 The first slice is a single-player browser game with keyboard, gamepad, and touch controls. The generated stretches alternate between two districts. Vehicles, campaign progression, multiplayer, and advanced retro shaders are deferred.
-
-- [Proposed tech stack](TECH_STACK.md)
-- [Pending tasks and playtest targets](TASKS.md)

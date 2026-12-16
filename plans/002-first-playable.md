@@ -1,6 +1,20 @@
+<!-- project-plans:handoff -->
+## Resume here
+
+**002 · P1 · in-progress · unassigned**
+
+Blockers — -
+
+Next step or outcome — Recruit five first-time players for three uncoached attempts each.
+
+Successor — -
+
+The playable build checklist is complete. Record confusion and delivery outcomes for 001 C1 and G1. Get consent before retaining reports and keep them outside Git. Desktop pacing, two physical controller families and Pages verification remain open. No deployment during adoption.
+<!-- /project-plans:handoff -->
+
 # First playable checklist
 
-The [v1.0 roadmap](V1_ROADMAP.md) tracks the commercial release. Use the pending playtests below as the first round of validation.
+The [v1.0 roadmap](001-v1-roadmap.md) tracks the commercial release. Use the pending playtests below as the first round of validation.
 
 - [x] Build the browser game with Babylon.js, TypeScript, Vite, WebGL 2, and locally bundled fonts.
 - [x] Implement the fixed-step scooter controller, boost, collision response, steering-only keyboard, gamepad, and touch input, and chase camera.
@@ -13,7 +27,7 @@ The [v1.0 roadmap](V1_ROADMAP.md) tracks the commercial release. Use the pending
 
 ## Pending playtesting
 
-Use **Records → Save session report** after returning to the main menu and before reloading. Ask permission before keeping a tester's file. Keep reports outside Git. Label the test device and graphics mode separately. Compare the truck, collapse, cargo, gates and connector frame buckets. Record any resolution drop, confusing prompt or unexpected contact with the delivery number and seed. [Report details](README.md#local-playtest-report).
+Use **Records → Save session report** after returning to the main menu and before reloading. Ask permission before keeping a tester's file. Keep reports outside Git. Label the test device and graphics mode separately. Compare the truck, collapse, cargo, gates and connector frame buckets. Record any resolution drop, confusing prompt or unexpected contact with the delivery number and seed. [Report details](../README.md#local-playtest-report).
 
 - [ ] Ask five first-time players to do three attempts each. Record finish times, route choices, contacts, missed deliveries, restarts, and where players first got confused.
 - [ ] Tune the largest handling or readability issue first and repeat the same test. Aim for four of five players to finish by their third attempt without coaching.

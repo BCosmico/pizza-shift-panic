@@ -13,12 +13,12 @@ Most developer-portal pages (`developer.crazygames.com/requirements/*`, `/sdk/*`
 - Developer terms (2025 version, via search snippet): the grant is "non-exclusive, but the Developer may choose to make the Game(s) exclusively available to the Publisher, in which case Developer will be entitled to a higher compensation." Source: https://files.crazygames.com/documents/developer_terms_20250818.pdf (snippet only). In-game purchases: "only upon approval of Publisher." IP warranty and revenue-share figure: **UNVERIFIED**.
 - Earlier terms (2024 snippet) say no ownership transfer and that the publisher may use the game for promotion. Source: https://files.crazygames.com/documents/developer_terms_20240802.pdf (snippet only).
 
-## 2. Conflicts with LICENSE, ADS.md and PORTAL.md
+## 2. Conflicts with LICENSE, [the advertising plan](../../plans/003-advertising.md) and portal.md
 
-- **Committed LICENSE has no portal grant.** `git show HEAD:LICENSE` contains no "portal" or "CrazyGames" text. The working-tree LICENSE (uncommitted, `M`) adds "Portal distribution: BCosmico grants permission to host and distribute the unmodified, officially published build ... on web game portals, including CrazyGames." RIGHTS.md flag 1 says the notice grants no portal right. That is true of HEAD only. Commit the LICENSE change deliberately, or the flag stays open.
-- **Scope of the grant.** It covers the "unmodified, officially published build." An SDK-integrated build (C7 adapter, gameplay start/stop hooks, portal fullscreen changes per PORTAL.md) is a modified build. It needs a fresh decision or a LICENSE amendment.
-- **Ads.** LICENSE allows ads "as the platform requires." ADS.md plans its own rewarded tip boost and a `results-interstitial` (later decided: rewarded only, flag off). If CrazyGames requires its SDK for ads, the custom ad hooks must route through it, and third-party scripts are **UNVERIFIED** as to whether they are allowed.
-- **Third-party materials.** Freesound CC0 (repo claim, not checked), ACE-Step music and Comfy-generated art with unverified output terms (RIGHTS.md flags 3 and 4). The developer IP warranty may require these to be cleared first.
+- **Committed LICENSE has no portal grant.** `git show HEAD:LICENSE` contains no "portal" or "CrazyGames" text. The working-tree LICENSE (uncommitted, `M`) adds "Portal distribution: BCosmico grants permission to host and distribute the unmodified, officially published build ... on web game portals, including CrazyGames." inventory.md flag 1 says the notice grants no portal right. That is true of HEAD only. Commit the LICENSE change deliberately, or the flag stays open.
+- **Scope of the grant.** It covers the "unmodified, officially published build." An SDK-integrated build (C7 adapter, gameplay start/stop hooks, portal fullscreen changes per portal.md) is a modified build. It needs a fresh decision or a LICENSE amendment.
+- **Ads.** LICENSE allows ads "as the platform requires." [the advertising plan](../../plans/003-advertising.md) plans its own rewarded tip boost and a `results-interstitial` (later decided: rewarded only, flag off). If CrazyGames requires its SDK for ads, the custom ad hooks must route through it, and third-party scripts are **UNVERIFIED** as to whether they are allowed.
+- **Third-party materials.** Freesound CC0 (repo claim, not checked), ACE-Step music and Comfy-generated art with unverified output terms (inventory.md flags 3 and 4). The developer IP warranty may require these to be cleared first.
 
 ## 3. Title availability (search only, not clearance)
 

@@ -1,6 +1,20 @@
+<!-- project-plans:handoff -->
+## Resume here
+
+**003 · P2 · completed · unassigned**
+
+Blockers — -
+
+Next step or outcome — C6 complete. All 16 local ad tests passed on 2026-12-16. ADS_ENABLED remains false.
+
+Successor — -
+
+The December 15 decision supersedes earlier proposals below. Rewarded tips only, once per shift. Ads remain disabled. Live SDK integration and portal QA belong to 001 C7. No live ads tested or enabled.
+<!-- /project-plans:handoff -->
+
 # Advertising integration plan
 
-This plan covers task C6 in [V1_ROADMAP.md](V1_ROADMAP.md). The browser-independent policy lives in [src/ads.ts](src/ads.ts) and is tested by [tests/ads.test.ts](tests/ads.test.ts). No ad SDK is loaded, no ad runs, and [src/main.ts](src/main.ts) and [src/progression.ts](src/progression.ts) are not wired yet. The ad-free build is the default and must remain fully playable.
+This plan covers task C6 in [001-v1-roadmap.md](001-v1-roadmap.md). The browser-independent policy lives in [src/ads.ts](../src/ads.ts) and is tested by [tests/ads.test.ts](../tests/ads.test.ts). No ad SDK is loaded, no ad runs, and [src/main.ts](../src/main.ts) and [src/progression.ts](../src/progression.ts) are not wired yet. The ad-free build is the default and must remain fully playable.
 
 The CrazyGames adapter is deferred to C7. It will implement the `AdProvider` interface and nothing else.
 
@@ -27,7 +41,7 @@ Rejected placements:
 
 ## Frequency caps and cooldowns
 
-Values are in [src/ads.ts](src/ads.ts) as `adPolicy`. They are starting values for playtesting, not measured results.
+Values are in [src/ads.ts](../src/ads.ts) as `adPolicy`. They are starting values for playtesting, not measured results.
 
 | Placement | Per shift | Cooldown | Minimum play |
 | --- | --- | --- | --- |
@@ -69,7 +83,7 @@ After any failure the player can retry, or continue to Play Again. A failed rewa
 
 ## Testing
 
-`npm test` runs [tests/ads.test.ts](tests/ads.test.ts), which covers:
+`npm test` runs [tests/ads.test.ts](../tests/ads.test.ts), which covers:
 
 - The null provider declines everything and never pauses.
 - Completed, duplicate, cancelled, error, throwing, never-started and never-settled ads.

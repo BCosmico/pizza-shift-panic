@@ -5,7 +5,7 @@
 | Engine and language | Babylon.js (`@babylonjs/core`) with TypeScript | Use the engine for the scene, camera, materials, and low-poly geometry. Keep movement and stage rules in TypeScript. |
 | Renderer and HUD | WebGL 2 and HTML/CSS | Render the 3D world in a canvas and keep the timer, results, and start controls at native browser resolution. |
 | Art | Procedural Babylon.js meshes | Build the scooter, traffic, buildings, awnings, and signs from original geometry. Blender and glTF remain options for future stages. |
-| Audio | Web Audio API, ZzFX and FFmpeg | [Render the score and cues offline](art/audio/README.md). Mix synchronized loops, engine pitch and tire scrub in the browser. |
+| Audio | Web Audio API, ZzFX and FFmpeg | [Render the score and cues offline](../../art/audio/README.md). Mix synchronized loops, engine pitch and tire scrub in the browser. |
 | Build and hosting | Vite, npm, Git, and static HTTPS hosting | Commit the lockfile and serve the production `dist/` build from a link. The local single-player game needs only static files. |
 
 ## Gameplay implementation

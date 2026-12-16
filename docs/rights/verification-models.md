@@ -17,4 +17,4 @@ Checked 2026-12-15 with web fetch. Quotes come from a summarising fetch of each 
 
 - Freesound: the page's licence label is "Creative Commons 0"; the linked deed is CC0 1.0. The repo's README calls these "CC0 1.0" pages, which matches the link target.
 - Model outputs: none of the model pages checked states whether generated outputs are commercially usable. Hugging Face pages require login for some (Z-Image-Turbo access gating was reported by the fetch).
-- Reference files: `art/audio/README.md`, `art/comfyui.md`, `RIGHTS.md` flags 3 and 4.
+- Reference files: `art/audio/README.md`, `art/comfyui.md`, `inventory.md` flags 3 and 4.
