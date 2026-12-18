@@ -135,3 +135,21 @@ test('reduced motion silently settles both presentations', () => {
   assert.equal(burst.label(), undefined);
   assert.equal(ticks, 1);
 });
+
+test('alley, achievement and daily bonuses at delivery never join the 50-coin shower', () => {
+  let ticks = 0;
+  const burst = createTipsBurst(() => false, 7, () => { ticks++; });
+  const earned = { ...emptyTips(), deliveries: 50, shortcuts: 15, achievements: 25, daily: 100 };
+  burst.earn(emptyTips(), earned, 'delivery');
+  assert.equal(burst.shown, 140);
+  assert.equal(burst.queued, 50);
+  assert.equal(burst.drivingLabel()?.text, '+15');
+  assert.equal(ticks, 1);
+  burst.updateDriving(0.6);
+  assert.equal(burst.drivingLabel(), undefined);
+  burst.updateDelivery(0.1, true, 2);
+  assert.equal(burst.label()?.text, '+50 TIP');
+  burst.updateDelivery(2, true, 1.9);
+  assert.equal(burst.shown, 190);
+  assert.equal(burst.live + burst.queued, 0);
+});

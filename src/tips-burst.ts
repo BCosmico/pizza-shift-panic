@@ -109,7 +109,8 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () =>
       shown += change - delivery;
       const roadTips = (after.shortcuts - before.shortcuts) + (after.escapes - before.escapes)
         + (after.closeCalls - before.closeCalls);
-      if (phase === 'run' && roadTips > 0) {
+      // Market Alley pays only once the delivery is confirmed.
+      if ((phase === 'run' || phase === 'delivery') && roadTips > 0) {
         if (!driving) onTick?.();
         driving = { amount: (driving?.amount ?? 0) + roadTips, age: 0 };
       }

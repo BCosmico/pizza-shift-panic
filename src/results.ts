@@ -22,6 +22,12 @@ function stat(label: string, value: string | number) {
 export function renderTips({ profile, tips, boosted }: ShiftProgress, tipBoost: boolean) {
   byId('tip-total').textContent = `+${totalTips(tips) * (boosted ? 2 : 1)}`;
   byId('tip-balance').textContent = String(profile.balance);
+  const bonus = byId('bonus-tips');
+  const rewards = [];
+  if (tips.achievements) rewards.push(`+${tips.achievements} achievement tips`);
+  if (tips.daily) rewards.push(`+${tips.daily} daily bonus`);
+  bonus.textContent = rewards.join(' \u00b7 ');
+  bonus.hidden = rewards.length === 0;
   // CrazyGames rejects rewarded buttons that have no effect, so hide it when there are no tips to double.
   byId('tip-boost').hidden = !tipBoost || boosted || totalTips(tips) === 0;
 }
@@ -85,12 +91,6 @@ export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boole
   byId('record-count').textContent = newBests ? `${newBests} new` : '';
 
   renderTips(progress, tipBoost);
-  const bonus = byId('bonus-tips');
-  const rewards = [];
-  if (tips.achievements) rewards.push(`+${tips.achievements} achievement tips`);
-  if (tips.daily) rewards.push(`+${tips.daily} daily bonus`);
-  bonus.textContent = rewards.join(' \u00b7 ');
-  bonus.hidden = rewards.length === 0;
   byId('tip-breakdown').querySelector('dl')!.replaceChildren(
     stat('Deliveries', tips.deliveries), stat('Shortcuts', tips.shortcuts),
     stat('Clean escapes', tips.escapes), stat('Close calls', tips.closeCalls),

@@ -96,6 +96,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.26.1** keeps the road clear when you earn tips. Close calls, rooftop shortcuts and clean escapes share a small gold number beside Tips. Quick gains add together and fade 0.6 seconds after the last one. The coin shower waits until the scooter stops at the delivery pad. Achievement and daily bonuses count immediately and get their own highlight on the results screen.
+
 **v0.26.0** extends the gold delivery pad to 46 metres. Steer into it or land on it and the scooter brakes automatically. If you overshoot, the warning gives you a moment before the six-second penalty. The [customer catches the pizza](art/delivery/after/pose-arms-up-seed6-d1-landscape.mp4) as the rider celebrates. The tips plate below the score shows this shift's earnings. To finish counting the bonus early, release the steering control and press again after the catch. Steering resumes after the 2.8-second celebration.
 
 **v0.22.1** keeps the green delivery lights moving throughout the [score tally](art/delivery-zone/delivery.mp4). Checkered ramps now have a single long arrow, while dash pads have two chevrons. Follow the teal markings through [Market Alley](art/dash-pads/alley.mp4) to hit the first pad just before the ramp and the second on landing. Start merging left as you come down.
