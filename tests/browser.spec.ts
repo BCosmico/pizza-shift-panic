@@ -517,7 +517,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await simulate(page, 130);
   await expect(page.locator('#time-bonus')).toHaveText(`+${bonus} / ${bonus}`);
   const deliveryTotal = page.locator('#delivery-total');
-  await expect(deliveryTotal).toHaveText(/^\d{5,}$/);
+  await expect(deliveryTotal).toHaveText(/^\d+$/);
   const finalTotal = await deliveryTotal.innerText();
   await simulate(page, 90);
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
@@ -576,7 +576,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await page.evaluate(() => { Math.random = () => 0.5; });
   await page.keyboard.press('r');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown');
-  await expect(page.locator('#score')).toHaveText('00000');
+  await expect(page.locator('#score')).toHaveText('0');
   await expect.poll(() => skyGreen(page)).toBe(92);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   expect(errors).toEqual([]);

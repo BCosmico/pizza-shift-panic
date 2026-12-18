@@ -1,0 +1,110 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "z_image_turbo_bf16.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_3_4b.safetensors",
+      "type": "lumina2",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "ae.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "text": "Video game screenshot, 1990s-style low-poly 3D racing arcade game, rear three-quarter view from behind a small pizza delivery scooter with a rider in a helmet and a cream pizza box on the rear rack, scooter driving down a city street toward a distant horizon, landscape 16:9 frame, flat-shaded polygons, hard pixel edges. In-game HUD overlay on top of the frame, UI layout reference, must read clearly at 480 pixels wide. Slots: TIME LEFT plate top left with large numerals, SCORE plate top right, SPEED readout in KM/H bottom left, DELIVERY progress bar and BOOST bar bottom right. Palette ink dark purple-black, cream, gold yellow, heat orange-red, mint green. Playful bubbly numerals with thick white outlines and drop shadows, a lap-style progress strip along the bottom right with small pizza slice markers, bright primary red yellow and blue colors, a stamped pop-in callout banner in the upper center, time as a bubbly badge top left, score top right, speed as a round bubbly dial bottom left with KM/H. Direction: bubbly pop numerals and a lap-style strip."
+    }
+  },
+  "5": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+      "conditioning": [
+        "4",
+        0
+      ]
+    }
+  },
+  "6": {
+    "class_type": "EmptySD3LatentImage",
+    "inputs": {
+      "width": 896,
+      "height": 512,
+      "batch_size": 1
+    }
+  },
+  "7": {
+    "class_type": "ModelSamplingAuraFlow",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "shift": 3.0
+    }
+  },
+  "8": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "7",
+        0
+      ],
+      "positive": [
+        "4",
+        0
+      ],
+      "negative": [
+        "5",
+        0
+      ],
+      "latent_image": [
+        "6",
+        0
+      ],
+      "seed": 303,
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "res_multistep",
+      "scheduler": "simple",
+      "denoise": 1.0
+    }
+  },
+  "9": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "8",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "9",
+        0
+      ],
+      "filename_prefix": "pizza-hud/hud-b-303"
+    }
+  }
+}

@@ -10,6 +10,9 @@
   --mint: #83f0bd;
   --heat: #ff755d;
   --gold: #ffd05c;
+  /* HUD cabinet trim (cool blue) and plate header band (deep blue). */
+  --trim: #5fa8ff;
+  --head: #1f3f73;
   /* Text keeps the Retro scale in all graphics modes.
      --ps is half of --p for small text and --pb is 1.5x for the biggest lettering.
      Jersey N has capitals N pixel rows tall, so bigger text gets finer detail, not bigger pixels. */
@@ -186,20 +189,95 @@ kbd + kbd { margin-left: 2px; }
 [data-drive='left'] .steer-arrow { transform: scaleX(-1); }
 #hud { pointer-events: none; position: absolute; inset: 0; }
 .hud-top, .hud-bottom { position: absolute; left: var(--edge-left); right: var(--edge-right); display: flex; justify-content: space-between; }
-.hud-top { top: 4%; display: grid; grid-template-columns: 1fr minmax(0, 3fr) 1fr; gap: 6px; align-items: start; }
+/* Time and Score are content-sized and pinned to the top corners; the message column takes the middle. */
+.hud-top { top: 4%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: calc(var(--p) * 4); align-items: start; }
 .hud-bottom { bottom: calc(var(--edge-bottom) + var(--steer-height) + 10px); align-items: end; }
-.readout { display: grid; line-height: .9; }
+/* Cabinet plates: a 1 px trim (::before) around a dark body (::after), both cut by --cap.
+   --head-h sets the height of an optional header band that is painted inside the body. */
+.plate { --cut: calc(var(--p) * 8); --trim-w: var(--p); --head-h: 0px; --cap: none; position: relative; isolation: isolate; }
+.plate::before, .plate::after { content: ''; position: absolute; inset: 0; z-index: -2; pointer-events: none; clip-path: var(--cap); }
+.plate::before { background: var(--trim); }
+.plate::after { inset: var(--trim-w); z-index: -1; background: linear-gradient(var(--head) 0 var(--head-h), var(--ink) 0); }
+.readout { display: grid; line-height: .9; padding: 0 calc(var(--p) * 8) calc(var(--p) * 3); }
 .readout span, .gauges label { text-transform: uppercase; color: var(--cream); }
-.readout strong { font: 400 calc(var(--p) * 34)/.9 'Pizza Pixel 20'; color: var(--gold); }
-.readout.align-right { text-align: right; }
-.gauges { width: min(38%, max(220px, calc(var(--p) * 110))); display: grid; gap: 3px; }
+.readout strong { font: 400 calc(var(--p) * 34)/.9 'Pizza Pixel 20'; color: var(--gold); font-variant-numeric: tabular-nums; }
+.plate > .header {
+  display: block;
+  height: calc(var(--ps) * 19);
+  margin: var(--trim-w) calc(var(--p) * -8) 0;
+  padding: 0 calc(var(--p) * 8);
+  font: 400 calc(var(--ps) * 18.667)/calc(var(--ps) * 19) 'Pizza Pixel 10';
+  white-space: nowrap;
+  text-align: center;
+}
+/* Time and Score: label band across the top, number centered below. Widths are pixel-scale minimums so 5 digits fit. */
+.time-plate, .score-plate { --head-h: calc(var(--ps) * 19); text-align: center; justify-items: center; min-width: calc(var(--p) * 60); }
+/* Numbers scale with the pixel grid but never past about 6.2% of the view height, so the plates stay compact on short and tall screens. */
+.time-plate > strong, .score-plate > strong { font: 400 min(calc(var(--p) * 26), 6.2dvh)/.9 'Pizza Pixel 20'; }
+.time-plate { --cap: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut)); justify-self: start; }
+.score-plate { --trim: var(--heat); --head: #6a2236; --cap: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); justify-self: end; min-width: calc(var(--p) * 76); }
+.time-plate > strong, .score-plate > strong { padding-top: calc(var(--p) * 2); }
+/* Low time (under 10 s): a larger cut corner, heat-red trim, label and digits. The digits and label alternate heat and cream at 2 Hz only when motion is allowed. */
+/* Flat heat-red text with the dark outline (::before). The band darkens to #3a0f1a so the label is 6.3:1 against it. */
+.time-plate[data-low] { --cut: calc(var(--p) * 14); --head: #3a0f1a; }
+.time-plate[data-low]::before { background: var(--heat); }
+.time-plate[data-low] :is(.header, #clock) { --edge: #5a1420; }
+.time-plate[data-low] :is(.header, #clock)::after { background-image: none; background-color: #ff755d; }
+/* Motion only swaps background-image (never the shorthand, which would reset background-clip and paint boxes). */
+@media (prefers-reduced-motion: no-preference) {
+  .time-plate[data-low] :is(.header, #clock)::after { background-color: transparent; animation: low-text 500ms steps(1, end) infinite; }
+  @keyframes low-text {
+    0%, 49.9% { background-image: linear-gradient(#ff755d, #ff755d); }
+    50%, 100% { background-image: linear-gradient(#fff1d2, #fff1d2); }
+  }
+}
+/* Speed dial: a rounded-top plate with a 180 degree segmented arc drawn by two conic layers. */
+.dial { --cap: none; width: calc(var(--p) * 84); padding: calc(var(--p) * 42) calc(var(--p) * 6) calc(var(--p) * 5); justify-items: center; text-align: center; }
+.dial::before, .dial::after { border-radius: calc(var(--p) * 42) calc(var(--p) * 42) calc(var(--p) * 8) calc(var(--p) * 8); }
+.dial-arc {
+  position: absolute;
+  top: calc(var(--p) * 6);
+  left: 50%;
+  width: calc(var(--p) * 72);
+  height: calc(var(--p) * 72);
+  margin-left: calc(var(--p) * -36);
+  border-radius: 50%;
+  --speed-fill: 0;
+  background: repeating-conic-gradient(from 270deg, #3a2f4a 0 6deg, transparent 6deg 8deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 60%, #000 62%), linear-gradient(#000 50%, transparent 50%);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(closest-side, transparent 60%, #000 62%), linear-gradient(#000 50%, transparent 50%);
+  mask-composite: intersect;
+}
+.dial-arc::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 270deg, var(--gold) 0 6deg, transparent 6deg 8deg);
+  -webkit-mask: conic-gradient(from 270deg, #000 calc(var(--speed-fill) * 180deg), transparent 0);
+  mask: conic-gradient(from 270deg, #000 calc(var(--speed-fill) * 180deg), transparent 0);
+}
+/* Gauges: one bottom-right plate. The native progress bars stay in the DOM for value writes and assistive tech, visually hidden. */
+.gauges {
+  --cut: calc(var(--p) * 9);
+  --cap: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+  width: min(38%, max(220px, calc(var(--p) * 110)));
+  display: grid;
+  gap: 3px;
+  padding: calc(var(--p) * 5) calc(var(--p) * 6) calc(var(--p) * 4);
+}
 .gauges label { display: flex; justify-content: space-between; gap: 8px; }
-progress { display: block; appearance: none; width: 100%; height: clamp(5px, 1.2vw, 10px); border: 1px solid #f0c7a6; background: #201527; border-radius: 0; }
-progress::-webkit-progress-bar { background: #201527; }
-progress::-webkit-progress-value { background: var(--gold); }
-progress::-moz-progress-bar { background: var(--gold); }
-#boost::-webkit-progress-value { background: var(--mint); }
-#boost::-moz-progress-bar { background: var(--mint); }
+.gauges progress { position: absolute; width: var(--p); height: var(--p); margin: 0; padding: 0; border: 0; overflow: hidden; opacity: 0; clip-path: inset(50%); }
+/* 20 stepped segments drawn from --fill (0 to 1) with a repeating gradient, masked to the filled part. */
+.segs { --fill: 0; --lit: var(--gold); position: relative; display: block; height: calc(var(--p) * 7); margin: calc(var(--p) * 1) 0 calc(var(--p) * 2); }
+.segs::before, .segs::after { content: ''; position: absolute; inset: 0; }
+.segs::before { background: repeating-linear-gradient(90deg, #3a2f4a 0 4%, transparent 4% 5%); }
+.segs::after {
+  background: repeating-linear-gradient(90deg, var(--lit) 0 4%, transparent 4% 5%);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--fill) * 100%), transparent 0);
+  mask-image: linear-gradient(90deg, #000 calc(var(--fill) * 100%), transparent 0);
+}
 .hud-messages { display: grid; gap: 3px; text-align: center; }
 .hud-messages > :empty { display: none; }
 .route { color: var(--mint); font: 400 calc(var(--ps) * 27)/1 'Pizza Pixel 15'; text-transform: uppercase; }
@@ -215,9 +293,9 @@ progress::-moz-progress-bar { background: var(--gold); }
   /* Sized in pixel-scale units like its text, so the labels never wrap as the window grows. */
   width: min(91%, max(340px, calc(var(--p) * 170)));
   margin: 0 auto;
-  padding: calc(var(--p) * 6);
-  border: 1px solid #866071;
-  background: #1c1323ed;
+  padding: calc(var(--p) * 6) calc(var(--p) * 8);
+  --cut: calc(var(--p) * 9);
+  --cap: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
   font-variant-numeric: tabular-nums;
 }
 .delivery-tally > div { display: flex; justify-content: space-between; align-items: baseline; gap: calc(var(--p) * 4); }

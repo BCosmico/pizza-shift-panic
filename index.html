@@ -23,25 +23,24 @@
         </div>
         <div id="hud" hidden>
           <div class="hud-top">
-            <div class="readout"><span class="shade cream">Time left</span><strong id="clock" class="shade"></strong></div>
+            <div id="time-plate" class="readout plate time-plate"><span class="shade cream header">Time</span><strong id="clock" class="shade"></strong></div>
             <div class="hud-messages">
               <div id="callout" class="callout shade"></div>
               <div id="route" class="route shade mint"></div>
               <div id="coach"></div>
               <div id="milestone" role="status"></div>
             </div>
-            <div class="readout align-right"><span class="shade cream">Score</span><strong id="score" class="shade">00000</strong></div>
+            <div class="readout plate score-plate"><span class="shade cream header">Score</span><strong id="score" class="shade">0</strong></div>
           </div>
           <div class="hud-bottom">
-            <div class="readout"><strong id="speed" class="shade">0</strong><span class="shade cream">KM/H</span></div>
-            <div class="gauges">
+            <div class="readout plate dial"><span id="speed-dial" class="dial-arc" aria-hidden="true"></span><strong id="speed" class="shade">0</strong><span class="shade cream">KM/H</span></div>
+            <div class="gauges plate">
               <label for="progress"><span class="shade cream">Delivery</span> <span id="remaining" class="shade cream"></span></label>
               <progress id="progress" max="940" value="0"></progress>
-              <label for="boost"><span class="shade cream">Boost</span> <span id="boost-state" class="shade cream"></span></label>
-              <progress id="boost" max="100" value="35"></progress>
+              <span id="delivery-segs" class="segs" aria-hidden="true"></span>
             </div>
           </div>
-          <dl id="delivery-tally" class="delivery-tally" hidden>
+          <dl id="delivery-tally" class="delivery-tally plate" hidden>
             <div><dt>Delivery</dt><dd id="delivery-points"></dd></div>
             <div><dt id="time-bonus-label">Time bonus</dt><dd id="time-bonus"></dd></div>
             <div class="delivery-total"><dt>Total score</dt><dd id="delivery-total"></dd></div>

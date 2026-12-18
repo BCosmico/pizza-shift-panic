@@ -9,7 +9,7 @@ import { renderResults, renderTips } from './results.ts';
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
-import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, retryRun, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
+import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
 import { eventTarget, ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
@@ -42,10 +42,11 @@ const restart = element<HTMLButtonElement>('restart');
 const clock = element('clock');
 const score = element('score');
 const speed = element('speed');
+const timePlate = element('time-plate');
+const speedDial = element('speed-dial');
+const deliverySegs = element('delivery-segs');
 const progress = element<HTMLProgressElement>('progress');
 const remaining = element('remaining');
-const boost = element<HTMLProgressElement>('boost');
-const boostState = element('boost-state');
 const route = element('route');
 const callout = element('callout');
 const tally = element('delivery-tally');
@@ -417,22 +418,24 @@ async function boot() {
 
   function renderHud() {
     if (hud.hidden) return;
-    setText(clock, deliverySecondsLeft(run).toFixed(1));
+    const secondsLeft = deliverySecondsLeft(run);
+    setText(clock, secondsLeft.toFixed(1));
+    timePlate.toggleAttribute('data-low', secondsLeft < 10);
     if (run.phase === 'delivery') {
       const points = deliveryTally(run);
       setText(deliveryPoints, `+${points.deliveryPoints}`);
       setText(timeBonusLabel, `Time bonus · ${points.seconds}s × ${points.pointsPerSecond}`);
       setText(timeBonus, `+${points.counted} / ${points.timePoints}`);
-      setText(deliveryTotal, String(points.total).padStart(5, '0'));
+      setText(deliveryTotal, String(points.total));
     } else {
-      setText(score, String(Math.floor(run.score)).padStart(5, '0'));
+      setText(score, String(Math.floor(run.score)));
     }
     setText(speed, String(Math.round(run.speed * 3.6)));
+    speedDial.style.setProperty('--speed-fill', String(Math.min(1, Math.max(0, run.speed / PAD_SPEED))));
     const continuing = run.deliveries > run.section;
     setText(remaining, continuing ? 'DELIVERED' : `${Math.max(0, Math.ceil(DELIVERY_START - run.distance))} m`);
-    setText(boostState, run.boost > 0 ? 'FIRING' : run.charge >= 50 ? 'CHARGED' : 'AUTO');
     progress.value = Math.min(DELIVERY_START, run.distance);
-    boost.value = run.charge;
+    deliverySegs.style.setProperty('--fill', String(progress.value / DELIVERY_START));
     const steepDrop = run.course.elevation(run.distance + 18) < run.course.elevation(run.distance) - 6;
     const bayDifference = run.course.deliveryOffset - run.offset;
     const bayHint = Math.abs(bayDifference) <= DELIVERY_HALF_WIDTH
