@@ -31,7 +31,7 @@ import { floodDeck, freightPose, ALLEY_EDGE, ALLEY_END, ALLEY_START, crossingPro
   rampSurface, rooftopHeight, tremorStrength, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
-import { DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
+import { BEAT_SWEEP_IN, BEAT_SWEEP_OUT, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
 import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 import { createTruckEffects } from './truck-effects.ts';
 import type { ScrapeWall } from './truck-effects.ts';
@@ -1027,7 +1027,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
       return time * time * (3 - 2 * time);
     };
     const sweep = cutting && !reducedMotion.matches
-      ? ease(run.deliveryTime / 1.6) * ease((DELIVERY_CUT - run.deliveryTime) / 1.1) : 0;
+      ? ease(run.deliveryTime / BEAT_SWEEP_IN) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT) : 0;
     const wheelieTarget = run.boost > 0 && run.airHeight <= 0 && !cutting && !reducedMotion.matches ? 1 : 0;
     wheelie += (wheelieTarget - wheelie) * (1 - Math.exp(-delta * (wheelieTarget ? 15 : 5)));
     bike.position.set(x, y + height - 31 * (run.falling ?? 0) ** 2 + 0.02 + wheelie * 0.21, z);

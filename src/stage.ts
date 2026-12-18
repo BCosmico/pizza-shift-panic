@@ -1,6 +1,11 @@
 export const DELIVERY_START = 940;
 export const DELIVERY_END = 954;
 export const DELIVERY_HALF_WIDTH = 1.35;
+// Scoring range of the bay and the point where an overshoot becomes a miss. DELIVERY_START/END stay the
+// progress-gauge and drawn-bay anchors until the bay overhaul moves them.
+export const BAY_SCORE_START = 940;
+export const BAY_SCORE_END = 954;
+export const BAY_MISS_DISTANCE = BAY_SCORE_END + 12;
 export const PAD_HALF_LENGTH = 2;
 export const TRACK_END = 1000;
 export const STEP = 1 / 60;
