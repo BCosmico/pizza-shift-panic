@@ -217,6 +217,31 @@ kbd + kbd { margin-left: 2px; }
 .time-plate { --cap: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut)); justify-self: start; }
 .score-plate { --trim: var(--heat); --head: #6a2236; --cap: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); justify-self: end; min-width: calc(var(--p) * 76); }
 .time-plate > strong, .score-plate > strong { padding-top: calc(var(--p) * 2); }
+/* Right column: Score with the Tips plate under it. */
+.hud-right { display: grid; gap: calc(var(--p) * 3); justify-items: end; align-content: start; }
+/* Tips plate: mint trim, coin icon, label and the shift total. The number is the shift's tips, never the wallet. */
+.tips-plate {
+  --trim: var(--mint); --cap: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  --bump: 0;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: calc(var(--p) * 5);
+  min-width: calc(var(--p) * 76); box-sizing: border-box; line-height: 1;
+  padding: calc(var(--p) * 5) calc(var(--p) * 7) calc(var(--p) * 5) calc(var(--p) * 9);
+  transform: scale(calc(1 + .07 * var(--bump))); transform-origin: right top; filter: brightness(calc(1 + .7 * var(--bump)));
+}
+.tips-plate .tips-label { font: 400 calc(var(--ps) * 18.667)/1 'Pizza Pixel 10'; text-transform: uppercase; color: var(--mint); }
+.tips-plate strong { font: 400 calc(var(--p) * 15)/1 'Pizza Pixel 20'; color: var(--gold); justify-self: end; min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+/* The coin icon is the coin sprite from the effects atlas (cell 29: column 5, row 3 of 8 x 4). */
+.tips-coin {
+  --size: calc(var(--p) * 11); --k: calc(var(--size) / 24); display: block; width: var(--size); height: var(--size);
+  background: url('./assets/effects.png') calc(var(--k) * -164) calc(var(--k) * -100) / calc(var(--k) * 256) calc(var(--k) * 128) no-repeat;
+  image-rendering: pixelated;
+}
+/* One canvas draws every coin; the label is one node. Neither takes input. */
+.tips-coins { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tip-label { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; font: 400 calc(var(--p) * 19)/1 'Pizza Pixel 15'; text-transform: uppercase; --px: var(--p); }
+.tip-label[hidden] { display: none; }
+.tip-label[data-big='true'] { font: 400 calc(var(--p) * 30)/1 'Pizza Pixel 20'; }
+#cabinet[data-phase='delivery'] .hud-right { position: absolute; top: 0; right: 0; }
 /* Low time (under 10 s): a larger cut corner, heat-red trim, label and digits. The digits and label alternate heat and cream at 2 Hz only when motion is allowed. */
 /* Flat heat-red text with the dark outline (::before). The band darkens to #3a0f1a so the label is 6.3:1 against it. */
 .time-plate[data-low] { --cut: calc(var(--p) * 14); --head: #3a0f1a; }

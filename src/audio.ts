@@ -1,11 +1,14 @@
 import type { Cue, Run } from './game.ts';
-import { deliverySecondsLeft } from './game.ts';
+import { BEAT_CATCH, deliverySecondsLeft } from './game.ts';
+import { createBeatTrigger, createTickLimiter } from './audio-beat.ts';
 import clips from './assets/audio/clips.json';
 import effectsUrl from './assets/audio/effects.flac?url';
 import musicUrl from './assets/audio/music.mp3?url';
 
 type Sound = Exclude<Cue, 'freightWarning' | 'freightHit' | 'freightClear'> | 'count';
 type Track = 'menu' | 'drive';
+// The customer cheers just after the catch lands.
+const CHEER_AFTER = .14;
 const priority = new Set<Sound>(['warning', 'crosswalk', 'truckWarning', 'collapseWarning', 'floodWarning',
   'floodSurge', 'heliWarning', 'deliver', 'timeout']);
 const levels: Partial<Record<Sound, number>> = {
@@ -98,6 +101,89 @@ function mixer(context: AudioContext, muted: boolean) {
   let backing: AudioBufferSourceNode | undefined;
   let rush: AudioBufferSourceNode | undefined;
   const pulse = bus(score);
+  const beat = createBeatTrigger({ catch: BEAT_CATCH, cheer: BEAT_CATCH + CHEER_AFTER });
+  const ticks = createTickLimiter();
+
+  // Synthesized one-shots (no sample needed). They join `active` so a retry cuts them off.
+  function shortNoise(seconds: number) {
+    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * seconds), context.sampleRate);
+    const data = buffer.getChannelData(0);
+    let n = 7;
+    for (let i = 0; i < data.length; i++) {
+      n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
+      data[i] = n / 2 ** 31 - 1;
+    }
+    return buffer;
+  }
+  const burstNoise = shortNoise(.8);
+  function voice(source: AudioScheduledSourceNode, stopAt: number) {
+    source.start(context.currentTime);
+    source.stop(stopAt);
+    active.add(source);
+    source.onended = () => active.delete(source);
+  }
+  function envelopeOn(level: number, now: number, attack: number, decay: number) {
+    const envelope = bus(master);
+    envelope.gain.setValueAtTime(0, now);
+    envelope.gain.linearRampToValueAtTime(level, now + attack);
+    envelope.gain.exponentialRampToValueAtTime(.001, now + attack + decay);
+    return envelope;
+  }
+
+  // Soft thump with a short airy whoosh as the box lands in the customer's hands.
+  function catchBox() {
+    if (muted) return;
+    const now = context.currentTime;
+    const thump = context.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(150, now);
+    thump.frequency.exponentialRampToValueAtTime(58, now + .14);
+    thump.connect(envelopeOn(.5, now, .004, .17));
+    voice(thump, now + .3);
+    const air = context.createBufferSource();
+    air.buffer = burstNoise;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(500, now);
+    filter.frequency.exponentialRampToValueAtTime(2200, now + .14);
+    air.connect(filter).connect(envelopeOn(.22, now, .06, .2));
+    voice(air, now + .35);
+  }
+
+  // A short crowd-like cheer: two formant-filtered noise swells and a rising "yay" glide.
+  function cheer() {
+    if (muted) return;
+    const now = context.currentTime;
+    for (const [frequency, level] of [[850, .3], [1700, .18]] as const) {
+      const crowd = context.createBufferSource();
+      crowd.buffer = burstNoise;
+      const filter = context.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = frequency;
+      filter.Q.value = 2.2;
+      crowd.connect(filter).connect(envelopeOn(level, now, .05, .5));
+      voice(crowd, now + .65);
+    }
+    const yay = context.createOscillator();
+    yay.type = 'triangle';
+    yay.frequency.setValueAtTime(380, now);
+    yay.frequency.exponentialRampToValueAtTime(620, now + .22);
+    yay.connect(envelopeOn(.13, now, .03, .34));
+    voice(yay, now + .45);
+  }
+
+  // One light tick per coin landing on the plate, rate-limited and climbing a short pitch ladder.
+  function coinTick() {
+    if (muted) return;
+    const now = context.currentTime;
+    const step = ticks.take(now);
+    if (step === undefined) return;
+    const tick = context.createOscillator();
+    tick.type = 'square';
+    tick.frequency.value = 1500 * 2 ** (step / 12 * 2);
+    tick.connect(envelopeOn(.045, now, .002, .035));
+    voice(tick, now + .06);
+  }
 
   function play(cue: Sound) {
     if (muted) return;
@@ -176,10 +262,14 @@ function mixer(context: AudioContext, muted: boolean) {
       currentRun = run;
       for (const source of active) source.stop();
       last.clear();
+      ticks.reset();
       count = duckUntil = 0;
     }
     const driving = run.phase === 'run';
     const delivery = run.phase === 'delivery';
+    // The catch and the cheer fire once each as the delivery beat passes them. Pausing stops update()
+    // altogether, and a missed delivery never enters the delivery phase.
+    for (const event of beat.update(run, run.phase, run.deliveryTime)) (event === 'catch' ? catchBox : cheer)();
     const seconds = run.phase === 'countdown' ? Math.ceil(run.countdown) : 0;
     if (effects && seconds !== count) {
       count = seconds;
@@ -239,7 +329,7 @@ function mixer(context: AudioContext, muted: boolean) {
     active.add(tone);
     tone.onended = () => active.delete(tone);
   }
-  return { update, play, setMuted, celebrate };
+  return { update, play, setMuted, celebrate, coinTick };
 }
 
 export function createAudio() {
@@ -282,6 +372,6 @@ export function createAudio() {
     return muted;
   }
 
-  return { unlock, celebrate: () => mix?.celebrate(), play: (cue: Cue) => mix?.play(cue === 'freightWarning' ? 'warning'
+  return { unlock, celebrate: () => mix?.celebrate(), coinTick: () => { if (!hidden) mix?.coinTick(); }, play: (cue: Cue) => mix?.play(cue === 'freightWarning' ? 'warning'
     : cue === 'freightHit' ? 'hit' : cue === 'freightClear' ? 'truckClear' : cue), update, toggle };
 }

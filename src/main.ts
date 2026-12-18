@@ -13,6 +13,9 @@ import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_D
 import type { Cue, Input, Phase } from './game.ts';
 import { eventTarget, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
+import { createTipsBurst, tipGains } from './tips-burst.ts';
+import { createTipsView } from './tips-view.ts';
+import { totalTips } from './tips.ts';
 
 function element<T extends HTMLElement>(id: string) {
   const found = document.getElementById(id);
@@ -102,6 +105,11 @@ async function boot() {
   const newSeed = () => Math.floor(Math.random() * 2 ** 32);
   let run = createRun('menu', newSeed());
   const progression = createProgression();
+  // HUD tips plate. The burst model only displays gains read from the progression snapshot.
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const tipsBurst = createTipsBurst(() => reducedMotion.matches, 7, () => audio.coinTick());
+  const tipsView = createTipsView(tipsBurst, cabinet, element('tips-plate'), element('tips'), element('tip-label'), element<HTMLCanvasElement>('tips-coins'));
+  const shiftTips = () => totalTips(progression.snapshot().tips);
   let world: Awaited<ReturnType<typeof createWorld>>;
   play.disabled = true;
   try {
@@ -329,6 +337,7 @@ async function boot() {
     if (ads.isBusy()) return;
     const previous = run.phase;
     progression.start(run, daily);
+    tipsBurst.reset(shiftTips());
     ads.beginShift();
     firstDelivery = !progression.snapshot().profile.records.pizzas;
     celebrationUntil = announcedHits = 0;
@@ -365,6 +374,7 @@ async function boot() {
     overlay.hidden = live;
     if (!live) cabinet.classList.remove('boosting', 'impact');
     if (live) return;
+    tipsBurst.reset(shiftTips());
     renderResults(run, progression.snapshot(), adSource.ready());
     document.querySelector<HTMLAnchorElement>('#results .feedback')!.href =
       feedbackUrl(`\nShift seed: ${run.course.seed}\nDelivery at timeout: ${run.section + 1}`);
@@ -374,6 +384,8 @@ async function boot() {
     session.cue(run, cue);
     const previous = progression.snapshot();
     progression.record(run, cue);
+    const gains = tipGains(previous.tips, progression.snapshot().tips);
+    if (gains.length) tipsBurst.earn(gains, shiftTips());
     if (cue === 'traffic' || cue === 'truckHit' || cue === 'hit' || cue === 'fall' || cue === 'freightHit'
       || cue === 'floodHit' || cue === 'heliHit') {
       if (announcedHits === run.hits || run.deliveries > run.section) return;
@@ -541,6 +553,9 @@ async function boot() {
         return {
           phase: run.phase, section: run.section, distance: run.distance, elapsed: run.elapsed, countdown: run.countdown,
           offset: run.offset, bayOffset: run.course.deliveryOffset, deliveryTime: run.deliveryTime,
+          tipsShift: shiftTips(), tipsShown: tipsBurst.shown, coinsLive: tipsBurst.live, coinsQueued: tipsBurst.queued,
+          lastBurstCoins: tipsBurst.lastBurstCoins,
+
         };
       },
     });
@@ -575,6 +590,8 @@ async function boot() {
     }
     showPhase();
     renderHud();
+    if (!paused) tipsBurst.update(delta);
+    tipsView.render();
     audio.update(run, paused);
     const fraction = accumulator / STEP;
     world.draw(run, delta, previousDistance + (run.distance - previousDistance) * fraction,
