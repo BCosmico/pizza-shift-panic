@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, step } from '../src/game.ts';
+import { BEAT_TALLY_END, createRun, step } from '../src/game.ts';
 import { emptyRecords, updateRecords } from '../src/records.ts';
 import { DELIVERY_START, STEP } from '../src/stage.ts';
 
@@ -11,7 +11,7 @@ test('delivery banks the final score and charged time once through tally and res
   run.totalTime = 20;
   run.elapsed = 22;
   let records = emptyRecords();
-  for (let frame = 0; frame < 180; frame++) {
+  for (let frame = 0; frame < Math.ceil((BEAT_TALLY_END + 0.1) / STEP); frame++) {
     step(run, { steer: 0 }, cue => { records = updateRecords(records, run, cue); });
   }
   assert.equal(run.phase, 'delivery');

@@ -1,5 +1,5 @@
 import {
-  freightPose, clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
+  freightPose, clamp, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
 } from './stage.ts';
@@ -9,7 +9,23 @@ export const LIMIT = 32;
 const MIN_LIMIT = 29;
 export const TOP_SPEED = 32;
 export const PAD_SPEED = 44;
-export const DELIVERY_CUT = 5;
+// Delivery beat, in seconds since the delivery phase started (run.deliveryTime). The camera sweep, the tally, the
+// HUD, the atmosphere and the browser tests all read these. Timeline: brake to a stop by about 0.7 s, throw at
+// 0.4 s, catch at 0.9 s (the tally starts with it), tally done at 2.1 s, control back at 2.8 s.
+export const BEAT_THROW = 0.4;
+export const BEAT_CATCH = 0.9;
+export const BEAT_TALLY_START = 0.9;
+export const BEAT_TALLY_END = 2.1;
+/** Steering at or after this time snaps the tally to its final value; the score is unchanged. */
+export const BEAT_SKIP_MIN = 0.8;
+export const BEAT_SWEEP_IN = 0.9;
+export const BEAT_SWEEP_OUT = 0.8;
+/** Steering magnitude that counts as a deliberate skip, so a resting stick or drift does not skip. */
+export const BEAT_SKIP_STEER = 0.3;
+export const BEAT_END = 2.8;
+/** Length of the delivery phase: control returns when deliveryTime reaches this, after the tally has finished
+ * (owner decision 2026-12-18). */
+export const DELIVERY_CUT = BEAT_END;
 export const MISSED_DELIVERY_PENALTY = 6;
 export const WIPEOUT_PENALTY = 2;
 export const ROOFTOP_POINTS = 250;
@@ -30,7 +46,7 @@ export function deliverySecondsLeft(run: Run) {
 export function deliveryTally(run: Run) {
   const seconds = Math.floor(deliverySecondsLeft(run));
   const timePoints = seconds * POINTS_PER_SECOND;
-  const progress = clamp((run.deliveryTime - 1.25) / 2.25, 0, 1);
+  const progress = run.tallySkipped ? 1 : clamp((run.deliveryTime - BEAT_TALLY_START) / (BEAT_TALLY_END - BEAT_TALLY_START), 0, 1);
   const counted = Math.floor(timePoints * progress);
   return {
     seconds, timePoints, counted, pointsPerSecond: POINTS_PER_SECOND,
@@ -88,6 +104,8 @@ export interface Run {
   course: Course;
   deliveries: number;
   deliveryTime: number;
+  /** The rider steered after BEAT_SKIP_MIN: the tally shows its final value. */
+  tallySkipped: boolean;
   totalTime: number;
   skid: number;
   distance: number;
@@ -134,7 +152,7 @@ export interface Run {
 export function createRun(phase: Phase = 'menu', seed = 0): Run {
   const course = makeCourse(0, seed);
   return {
-    phase, section: 0, course, deliveries: 0, deliveryTime: 0, totalTime: 0, skid: 0,
+    phase, section: 0, course, deliveries: 0, deliveryTime: 0, tallySkipped: false, totalTime: 0, skid: 0,
     distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: 2.5,
     charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, truckJump: false,
     peakHeight: 0, onRooftop: false,
@@ -395,8 +413,10 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   }
   if (run.phase === 'delivery') {
     run.deliveryTime += STEP;
+    if (run.deliveryTime >= BEAT_SKIP_MIN && Math.abs(input.steer) >= BEAT_SKIP_STEER) run.tallySkipped = true;
     run.speed = Math.max(0, run.speed - 58 * STEP);
-    run.distance = Math.min(DELIVERY_END + 3, run.distance + run.speed * STEP);
+    // Braking from top speed stops about 17 m on, so even the last scoring metre stays short of the connector.
+    run.distance = Math.min(TRACK_END - 6, run.distance + run.speed * STEP);
     if (run.deliveryTime >= DELIVERY_CUT) {
       run.phase = 'run';
       run.speed = 13;
@@ -432,7 +452,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   run.alley ||= alley;
   const skidDirection = Math.sign(input.steer || run.skid || (run.offset > 0 ? 1 : -1));
   run.skid += (0 - run.skid) * Math.min(1, STEP * 10);
-  if (run.charge >= 50 && run.boost === 0 && !airborne && !continuing && run.distance < DELIVERY_START - 55) {
+  if (run.charge >= 50 && run.boost === 0 && !airborne && !continuing && run.distance < BAY_SCORE_START - 55) {
     run.charge -= 50;
     startBoost(run, PAD_SPEED + 4, 2.05);
     emit('boost');
@@ -564,7 +584,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   });
 
   if (run.distance >= 800) run.checkpoint = 900;
-  const atCustomer = run.distance >= DELIVERY_START && run.distance <= DELIVERY_END
+  const atCustomer = run.distance >= BAY_SCORE_START && run.distance <= BAY_SCORE_END
     && Math.abs(run.offset - run.course.deliveryOffset) <= DELIVERY_HALF_WIDTH;
   if (continuing && run.distance >= TRACK_END) {
     run.distance -= TRACK_END;
@@ -591,12 +611,13 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   } else if (!continuing && atCustomer && run.airHeight === 0) {
     run.phase = 'delivery';
     run.deliveryTime = 0;
+    run.tallySkipped = false;
     run.deliveries++;
     run.skid = skidDirection;
     run.boost = 0;
     run.score += DELIVERY_POINTS + Math.floor(deliverySecondsLeft(run)) * POINTS_PER_SECOND;
     emit('deliver');
-  } else if (!continuing && run.distance > DELIVERY_END + 12) {
+  } else if (!continuing && run.distance > BAY_MISS_DISTANCE) {
     run.elapsed = Math.min(deliveryLimit(run.section), run.elapsed + MISSED_DELIVERY_PENALTY);
     if (deliverySecondsLeft(run) === 0) {
       run.phase = 'timeout';

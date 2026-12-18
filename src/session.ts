@@ -1,5 +1,5 @@
 import type { Cue, Run } from './game.ts';
-import { DELIVERY_END } from './stage.ts';
+import { BAY_MISS_DISTANCE } from './stage.ts';
 
 export type Device = 'keyboard' | 'touch' | 'gamepad' | 'pointer' | 'unknown';
 const signals = new Set<Cue>(['truckClear', 'truckHit', 'escape', 'perfect', 'fall', 'freightHit',
@@ -67,7 +67,7 @@ export function createSession(build: string, test: boolean, now = performance.no
     cue(run: Run, cue: Cue) {
       if (cue === 'go') { riding(true); log('go', run); }
       if (hits < run.hits) { hits = run.hits; log('wipeout', run, run.contact); }
-      if (cue === 'recovery' || (cue === 'timeout' && run.distance > DELIVERY_END + 12)) log('missedBay', run);
+      if (cue === 'recovery' || (cue === 'timeout' && run.distance > BAY_MISS_DISTANCE)) log('missedBay', run);
       if (signals.has(cue)) log(cue, run);
       if (cue === 'timeout' || cue === 'deliver') riding(false);
     },
