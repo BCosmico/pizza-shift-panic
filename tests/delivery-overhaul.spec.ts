@@ -282,6 +282,7 @@ test.describe('bay overshoot', () => {
       const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       const log: { distance: number; elapsed: number; route: string; phase: string; offset: number }[] = [];
       let state = stepSimulation(0, 0);
+      let recording = false;
       // Steer away from the bay until clear of its width, then hold straight.
       for (let n = 0; n < 4000 && state.phase === 'run'; n++) {
         const gap = state.bayOffset - state.offset;
@@ -289,7 +290,9 @@ test.describe('bay overshoot', () => {
         state = stepSimulation(1, steer);
         if (n % every === 0) await frame();
         // Record each step once the rider is within the overshoot window, with a frame so the DOM has caught up.
-        if (state.distance > scoreEnd - 4) {
+        // Keep recording once started: the reset puts the rider back before the window and must be logged.
+        if (recording || state.distance > scoreEnd - 4) {
+          recording = true;
           await frame();
           log.push({ distance: state.distance, elapsed: state.elapsed, phase: state.phase, offset: state.offset,
             route: document.querySelector('#route')?.textContent ?? '' });
@@ -304,31 +307,55 @@ test.describe('bay overshoot', () => {
     const log = await overshoot(page);
     const hint = log.findIndex(entry => entry.route.includes('OVERSHOT · BRAKE EARLIER'));
     expect(hint, 'the overshoot hint appears').toBeGreaterThanOrEqual(0);
-    const reset = log.findIndex((entry, index) => index > 0 && entry.distance < log[index - 1].distance - 20);
-    expect(reset, 'the miss resets the rider to the checkpoint').toBeGreaterThan(hint);
-    // The hint is shown only past the end of the scoring range and while still short of the reset.
-    for (const entry of log.slice(hint, reset)) {
+    // On this seed the rider reaches the bay about 4 s from the end of a 32 s clock, so the 6 s penalty can use
+    // up the clock (timeout) instead of resetting. The reset itself is covered in delivery-overhaul.test.ts.
+    const miss = log.findIndex((entry, index) => index > 0
+      && (entry.distance < log[index - 1].distance - 20 || entry.phase === 'timeout'));
+    expect(miss, 'the miss is penalised (reset to the checkpoint, or timeout when under 6 s remain)').toBeGreaterThan(hint);
+    // The hint is shown only past the end of the scoring range and while still short of the miss.
+    for (const entry of log.slice(hint, miss)) {
       expect(entry.distance).toBeGreaterThan(BAY_SCORE_END - 0.5);
       expect(entry.distance).toBeLessThanOrEqual(BAY_MISS_DISTANCE + 0.5);
     }
     // No hint while the rider is still inside the zone.
     expect(log.filter(entry => entry.distance <= BAY_SCORE_END - 1)
       .every(entry => !entry.route.includes('OVERSHOT'))).toBe(true);
-    // The miss costs MISSED_DELIVERY_PENALTY on top of the step that elapsed anyway.
-    const penalty = log[reset].elapsed - log[reset - 1].elapsed;
-    expect(penalty).toBeGreaterThanOrEqual(MISSED_DELIVERY_PENALTY);
-    expect(penalty).toBeLessThanOrEqual(MISSED_DELIVERY_PENALTY + 2 * STEP);
+    // The miss fires only past the threshold, and costs MISSED_DELIVERY_PENALTY on top of the step that elapsed anyway.
+    const before = log[miss - 1];
+    expect(before.distance).toBeLessThanOrEqual(BAY_MISS_DISTANCE + 0.5);
+    const penalty = log[miss].elapsed - before.elapsed;
+    if (log[miss].phase === 'timeout') {
+      expect(log[miss].distance).toBeGreaterThan(BAY_MISS_DISTANCE);
+      expect(32 - before.elapsed, 'timeout only when less than the penalty remained').toBeLessThan(MISSED_DELIVERY_PENALTY + 2 * STEP);
+    } else {
+      expect(penalty).toBeGreaterThanOrEqual(MISSED_DELIVERY_PENALTY);
+      expect(penalty).toBeLessThanOrEqual(MISSED_DELIVERY_PENALTY + 2 * STEP);
+    }
   });
 });
 
+// Babylon is bundled without a global handle, so capture the scene when the engine registers it (as browser.spec.ts does).
+function captureScene() {
+  const push = Array.prototype.push;
+  Array.prototype.push = function (...items) {
+    for (const item of items) {
+      if (item && typeof item === 'object' && 'getTransformNodeByName' in item && 'transformNodes' in item) {
+        Object.assign(window, { babylonScene: item });
+        Array.prototype.push = push;
+      }
+    }
+    return push.apply(this, items);
+  };
+}
+
 test.describe('painted pad', () => {
   test('the gold pad covers the same distances the simulation scores', async ({ page }) => {
+    await page.addInitScript(captureScene);
     await start(page, 'no-preference');
     await driveToBay(page);
-    // The mesh name is an assumption (the plan says a pad is built in delivery-zone.ts from the same constants).
     const extent = await page.evaluate(() => {
       const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
-      const pads = scene?.meshes.filter(mesh => /delivery.?pad|bay.?pad|gold.?pad/i.test(mesh.name) && mesh.isEnabled()) ?? [];
+      const pads = scene?.meshes.filter(mesh => mesh.name === 'delivery pad' && mesh.isEnabled()) ?? [];
       if (!pads.length) return undefined;
       let min = Infinity; let max = -Infinity;
       for (const mesh of pads) {
