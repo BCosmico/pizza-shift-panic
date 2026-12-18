@@ -27,16 +27,19 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
 import { createLightPatch, createScooterBeam, findLightHit, lightMaterial, scooterLampPitch, scooterLampReach } from './night-lights.ts';
-import { floodDeck, freightPose, ALLEY_EDGE, ALLEY_END, ALLEY_START, crossingProgress, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, makeCourse,
+import { floodDeck, freightPose, ALLEY_EDGE, ALLEY_END, ALLEY_START, crossingProgress, BAY_SCORE_END, BAY_SCORE_START, hazardOffset, makeCourse,
   rampSurface, rooftopHeight, tremorStrength, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
-import { BEAT_SWEEP_IN, BEAT_SWEEP_OUT, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
+import { BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_THROW, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
 import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 import { createTruckEffects } from './truck-effects.ts';
 import type { ScrapeWall } from './truck-effects.ts';
 import { loadVehicles } from './vehicles.ts';
-import { loadPedestrians } from './pedestrians.ts';
+import { CUSTOMER_MODEL, loadPedestrians } from './pedestrians.ts';
+import { deliveryVariants } from './celebration.ts';
+import { customerDistance, customerPlacement, customerPose, riderStopDistance } from './customer.ts';
+import { confettiPiece, deliveryBox, riderPoseState, throwArc } from './rider-poses.ts';
 import { createSprites, FX } from './effects.ts';
 import type { Sprites } from './effects.ts';
 import { mountSign } from './signs.ts';
@@ -52,6 +55,8 @@ interface Stretch {
   course: Course;
   root: TransformNode;
   update(run: Run, distance: number, night: number, reducedMotion: boolean): void;
+  /** The customer's hands in world space, where the thrown box lands. */
+  customerHand(out: Vector3): Vector3;
   /** Camera shake strength from the mega event at this distance. */
   quake(distance: number): number;
   updateScooterLight(origin: Vector3, aim: Vector3, onRooftop: boolean, enabled: boolean): number | undefined;
@@ -213,34 +218,19 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     }
   }
   const updateDeliveryZone = buildDeliveryZone(root, course, sprites);
-  strip('delivery box', DELIVERY_START, DELIVERY_END, bay - DELIVERY_HALF_WIDTH, bay + DELIVERY_HALF_WIDTH, '#bd7122', 0.035);
-  for (let z = DELIVERY_START + 1; z < DELIVERY_END - 1; z += 3) {
-    const reach = (s: number) => 0.04 + (z + 1.2 - s);
-    strip('bay chevron', z, z + 1.2, s => bay - reach(s), s => bay + reach(s), '#fff4a8', 0.05);
-    strip('bay notch', z, z + 0.65, s => bay - reach(s) + 0.55, s => bay + reach(s) - 0.55, '#bd7122', 0.06);
-  }
-  for (const side of [-1, 1]) {
-    const edge = bay + side * DELIVERY_HALF_WIDTH;
-    strip('delivery rail', DELIVERY_START, DELIVERY_END, edge - 0.12, edge + 0.12, '#ffd04a', 0.045);
-    for (let s = DELIVERY_START - (court ? 24 : 30); s < DELIVERY_START; s += 6) {
-      strip('delivery guide', s, s + 2.4, edge - 0.10, edge + 0.10, '#ffd04a', 0.045);
-    }
-  }
-  for (const s of [DELIVERY_START, DELIVERY_END - 0.3]) {
-    strip('delivery line', s, s + 0.3, bay - DELIVERY_HALF_WIDTH, bay + DELIVERY_HALF_WIDTH, '#ffd04a', 0.045);
-  }
+  // The gold pad, chevrons, edge rails and start/end lines are painted by buildDeliveryZone from BAY_SCORE_START/END.
   yield;
   for (let s = course.section === 0 ? -18 : 26; s < TRACK_END - 22; s += 11) {
     if (breaks.some(g => s + 8.5 >= g.start && s < g.end)) continue;
     if (course.features.some((part) => s + 8.5 >= part.start && s < part.end)) continue;
     strip('lane mark', s, s + 3.4, -0.07, 0.07, '#b59684', 0.029);
-    if (s < DELIVERY_START) {
+    if (s < BAY_SCORE_START) {
       strip('road seam', s + 5, s + 8.5, (s) => Math.sin(s * 0.05) * 2.5,
         (s) => Math.sin(s * 0.05) * 2.5 + 0.09, '#3c3a4e', 0.012);
     }
     if (Math.floor(s / 11) % 12 === 0) yield;
   }
-  for (let s = 170; s < DELIVERY_START - 20; s += 15) {
+  for (let s = 170; s < BAY_SCORE_START - 20; s += 15) {
     if (breaks.some(g => s >= g.start && s < g.end)) continue;
     if (elevation(s + 5) > elevation(s) - 1.6) continue;
     for (const side of [-1, 1]) {
@@ -357,7 +347,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       const z = s + random() * 2;
       const y = elevation(z);
       const gap = hazards.some((hazard) => hazard.crossing && Math.abs(hazard.distance - z) < 10);
-      if (gap || (sign === baySide && Math.abs(z - DELIVERY_START) < 14)) continue;
+      if (gap || (sign === baySide && z > BAY_SCORE_START - 14 && z < BAY_SCORE_END + 14)) continue;
       const depth = 6 + random() * 2;
       const width = 5 + random() * 5;
       const height = docks ? 5 + random() * 4 : 4 + random() * 15;
@@ -476,10 +466,10 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   }
   if (course.section === 0) arch(9, '#f76c6f', 7.75, 'pizza');
   if (course.alley) arch(336, '#69e6af', 9.9, 'alley');
-  arch(DELIVERY_START, '#ffcb57', court ? roadWidth(DELIVERY_START) + 0.4 : 7.75, 'delivery');
-  const shop = center(DELIVERY_START) + (roadWidth(DELIVERY_START) + 4) * baySide;
-  const shopY = elevation(DELIVERY_START);
-  const shopZ = DELIVERY_START + 3;
+  arch(BAY_SCORE_START, '#ffcb57', court ? roadWidth(BAY_SCORE_START) + 0.4 : 7.75, 'delivery');
+  const shop = center(BAY_SCORE_START) + (roadWidth(BAY_SCORE_START) + 4) * baySide;
+  const shopY = elevation(BAY_SCORE_START);
+  const shopZ = BAY_SCORE_START + 3;
   box('#d64248', 7, 5.7, 8, shop, shopY + 2.7, shopZ, undefined, 'stucco');
   box('#702c46', 7.4, 0.35, 8.4, shop, shopY + 5.6, shopZ);
   box('#ffffff', 0.16, 2.7, 6, shop - 3.54 * baySide, shopY + 2.05, shopZ, undefined, 'shop');
@@ -492,6 +482,42 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const pizza = prop('Beacon', root);
   pizza.position.set(shop, shopY + 8.4, shopZ);
   pizza.rotationQuaternion = null;
+
+  // The customer waits on the outer kerb side, outside the scoring width, and catches the thrown box.
+  const customerHome = customerPlacement(course);
+  const customerNode = new TransformNode('customer', scene);
+  customerNode.parent = root;
+  const customerRig = mountPedestrian(CUSTOMER_MODEL[deliveryVariants(course.seed, course.section + 1).customer], customerNode);
+  const customerHandNode = new TransformNode('customer hands', scene);
+  customerHandNode.parent = customerNode;
+  customerHandNode.position.set(0, 1.25, 0.4);
+  const heldBox = new TransformNode('held pizza box', scene);
+  heldBox.parent = customerHandNode;
+  box('#ffe6a5', 0.68, 0.12, 0.47, 0, 0, 0, heldBox);
+  boxMesh(scene, material('#ffffff', 'slice'), 0.4, 0.018, 0.36, 0, 0.069, 0, heldBox);
+  heldBox.setEnabled(false);
+  let customerStop = customerHome.distance;
+  const CUSTOMER_ARM = 1;
+  function updateCustomer(run: Run, reducedMotion: boolean) {
+    const delivered = run.deliveries > run.section;
+    if (delivered && run.phase === 'delivery') customerStop = riderStopDistance(run.distance, run.speed);
+    const time = delivered ? run.deliveryTime : 0;
+    const variants = deliveryVariants(course.seed, course.section + 1);
+    const state = customerPose(run.totalTime, time, delivered, variants.riderPose, reducedMotion);
+    const d = delivered ? customerDistance(customerHome.distance, customerStop, reducedMotion ? 99 : time) : customerHome.distance;
+    customerNode.position.set(center(d) + customerHome.offset, elevation(d), d);
+    const idleYaw = Math.atan2(-customerHome.side * 0.7, -0.7);
+    customerNode.rotation.y = idleYaw + (-customerHome.side * Math.PI / 2 - idleYaw) * state.attention + state.spin;
+    customerRig(state.stride);
+    customerRig.leftArm.rotation.x = customerRig.rightArm.rotation.x = 0;
+    customerRig.leftArm.rotation.x = CUSTOMER_ARM * state.armL.raise;
+    customerRig.rightArm.rotation.x = CUSTOMER_ARM * state.armR.raise;
+    customerRig.leftArm.rotation.z = -state.armL.spread;
+    customerRig.rightArm.rotation.z = state.armR.spread;
+    customerRig.model.position.y += state.hop;
+    heldBox.setEnabled(state.holding);
+  }
+  updateCustomer({ deliveries: 0, section: course.section, phase: 'run', deliveryTime: 0, totalTime: 0, distance: 0, speed: 0 } as Run, false);
 
   const pedestrianWalks = new Map<number, ReturnType<typeof mountPedestrian>>();
   let pedestrianVariant = course.section;
@@ -617,6 +643,10 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   root.setEnabled(true);
   return {
     origin, course, root,
+    customerHand(out) {
+      customerHandNode.computeWorldMatrix(true);
+      return out.copyFrom(customerHandNode.getAbsolutePosition());
+    },
     updateScooterLight(origin, aim, onRooftop, enabled) {
       scooterOnRoof = onRooftop;
       const hit = enabled ? findLightHit(origin, aim, scooterSurface) : undefined;
@@ -635,6 +665,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     update(run, distance, night, reducedMotion) {
       // Shift time pauses during the tally. Continue the same animation phase through the connector.
       const delivered = run.deliveries > run.section;
+      updateCustomer(run, reducedMotion);
       updateDeliveryZone(distance, run.totalTime + (delivered ? run.deliveryTime : 0), delivered, reducedMotion);
       updatePads(run, reducedMotion);
       collapse?.(distance, reducedMotion);
@@ -827,6 +858,13 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   box('#ffe6a5', 0.68, 0.12, 0.47, 0, 0, 0, looseBox);
   boxMesh(scene, material('#ffffff', 'slice'), 0.4, 0.018, 0.36, 0, 0.069, 0, looseBox);
   looseBox.setEnabled(false);
+  // Confetti for the both-arms-up pose: a small pool of colored scraps, driven by confettiPiece().
+  const confettiColors = ['#ff5d73', '#ffd04a', '#69e6af', '#5bc0ff', '#ffffff', '#c58bff'];
+  const confetti = Array.from({ length: 30 }, (_, i) => {
+    const piece = boxMesh(scene, material(confettiColors[i % confettiColors.length]), 0.16, 0.025, 0.1, 0, 0, 0);
+    piece.setEnabled(false);
+    return piece;
+  });
   const shadow = CreateCylinder('scooter shadow', { diameter: 1.25, height: 0.012, tessellation: 8 }, scene);
   shadow.material = material('#2f2c42');
   shadow.scaling.z = 1.55;
@@ -839,6 +877,12 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     loadPedestrians(scene),
     loadProps(scene),
   ]);
+  const riderArms = ['Arm.L', 'Arm.R'].map(name => {
+    const arm = courier.getChildMeshes().find(mesh => mesh.name === name);
+    if (!arm) throw new Error(`Missing courier joint ${name}`);
+    arm.rotationQuaternion = null;
+    return arm;
+  });
   for (const model of [courier, scooter]) {
     model.parent = rider;
     for (const mesh of model.getChildMeshes()) mesh.isPickable = false;
@@ -903,11 +947,15 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const fxPoint = Vector3.Zero();
   const flakes = Array.from({ length: 80 }, (_, i) => ({
     x: (i * 41 % 83) / 83, y: (i * 59 % 79) / 79, z: (i * 23 % 89) / 89, speed: 0.6 + (i * 19 % 11) / 22, size: (i * 7 % 5) / 5 }));
-  const WEATHER_DEPTH = 46;
+  // Rider arm calibration: sign of rotation.x that lifts an arm, and the swing at raise = 1 (straight up from the grip).
+const RIDER_ARM_SIGN = -1;
+const RIDER_ARM_RAISE = 2.6;
+const WEATHER_DEPTH = 46;
   let puffClock = 0;
   let wasAirborne = false;
 
   const target = Vector3.Zero();
+  const throwTarget = Vector3.Zero();
   let wheelie = 0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const wipeout = createWipeout(scene, material, courier);
@@ -1022,6 +1070,10 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
       : rampSurface(distance, offset, ramps);
     const height = Math.max(surfaceHeight, rampHeight);
     const cutting = run.phase === 'delivery';
+    // The box and the win pose belong to the delivery this stretch ends with; a miss never gets here.
+    const celebrating = run.deliveries > run.section && active.course.section === run.section;
+    const variants = deliveryVariants(active.course.seed, active.course.section + 1);
+    const poseState = celebrating ? riderPoseState(variants.riderPose, run.deliveryTime, reducedMotion.matches) : undefined;
     const ease = (value: number) => {
       const time = Math.min(1, Math.max(0, value));
       return time * time * (3 - 2 * time);
@@ -1030,7 +1082,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
       ? ease(run.deliveryTime / BEAT_SWEEP_IN) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT) : 0;
     const wheelieTarget = run.boost > 0 && run.airHeight <= 0 && !cutting && !reducedMotion.matches ? 1 : 0;
     wheelie += (wheelieTarget - wheelie) * (1 - Math.exp(-delta * (wheelieTarget ? 15 : 5)));
-    bike.position.set(x, y + height - 31 * (run.falling ?? 0) ** 2 + 0.02 + wheelie * 0.21, z);
+    bike.position.set(x, y + height - 31 * (run.falling ?? 0) ** 2 + 0.02 + (wheelie + (poseState?.wheelie ?? 0) * 0.6) * 0.21, z);
     if (!reducedMotion.matches) wheelRoll = (wheelRoll + run.speed * Math.min(delta, 0.1) / WHEEL_RADIUS) % (Math.PI * 2);
     for (const wheel of wheels) wheel.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), wheelRoll);
     const loose = run.loosePizza;
@@ -1053,17 +1105,49 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     const overGap = active.course.collapse?.breaks.some(g => distance >= g.start && distance < g.end);
     shadow.setEnabled(run.airHeight > 0.7 && !overGap);
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
-    rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72);
+    rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72) + (poseState?.yaw ?? 0) * Math.sign(run.skid || 1);
     rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22;
     const deckSlope = run.onRooftop && roof ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof)
       : underpassDeck(active.course, distance + 1, offset) - underpassDeck(active.course, distance - 1, offset)
         + floodDeck(active.course, distance + 1, offset) - floodDeck(active.course, distance - 1, offset);
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
-    const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022);
+    const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022) + (poseState?.wheelie ?? 0) * 0.17;
     rider.rotation.x = (run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch;
     const step = Math.min(delta, 0.1);
     const pose = rider.computeWorldMatrix(true);
+    // Win pose: arms, then the box (tossed, thrown to the customer, or already in their hands) and confetti.
+    const raiseSign = RIDER_ARM_SIGN;
+    riderArms.forEach((arm, i) => {
+      const state = i === 0 ? poseState?.armL : poseState?.armR;
+      arm.rotation.x = raiseSign * (state?.raise ?? 0) * RIDER_ARM_RAISE;
+      arm.rotation.z = (i === 0 ? -1 : 1) * (state?.spread ?? 0);
+    });
+    const boxState = celebrating ? deliveryBox(variants.riderPose, run.deliveryTime, reducedMotion.matches) : undefined;
+    pizzaPack.setEnabled(!loose && (!boxState || boxState.stage === 'rack'));
+    if (boxState && (boxState.stage === 'toss' || boxState.stage === 'flight')) {
+      pizzaPack.computeWorldMatrix(true);
+      const rack = pizzaPack.getAbsolutePosition();
+      looseBox.setEnabled(true);
+      if (boxState.stage === 'toss') {
+        looseBox.position.set(rack.x, rack.y + 0.05 + boxState.lift, rack.z);
+        looseBox.rotation.set(0, boxState.spinY, 0);
+      } else {
+        const hand = active.customerHand(throwTarget);
+        const span = Math.hypot(hand.x - rack.x, hand.z - rack.z);
+        const u = boxState.u;
+        looseBox.position.set(rack.x + (hand.x - rack.x) * u, rack.y + (hand.y - rack.y) * u + throwArc(u, span), rack.z + (hand.z - rack.z) * u);
+        looseBox.rotation.set(boxState.spinX, boxState.spinY, 0.18);
+      }
+    }
+    confetti.forEach((piece, i) => {
+      const age = (poseState?.confettiAge ?? 0) - i * 0.012;
+      piece.setEnabled(Boolean(poseState?.confetti) && age > 0);
+      if (!piece.isEnabled()) return;
+      const at = confettiPiece(i, age);
+      piece.position.set(x + at.x, y + height + at.y, z + at.z);
+      piece.rotation.set(at.spin, at.spin * 0.7, at.spin * 0.4);
+    });
     const emit = (px: number, py: number, pz: number) => Vector3.TransformCoordinatesToRef(new Vector3(px, py, pz), pose, fxPoint);
     // Boost: stacked flame sprites behind the rack, plus smoke that stays where it was left.
     if (run.boost > 0 && !cutting) {
@@ -1149,29 +1233,42 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
       scooterLight.mesh.scaling.set(0.25 + reach * 0.075, 0.25 + reach * 0.075, reach);
     }
     const blend = 1 - Math.exp(-delta * 9);
-    const behind = x - (center(distance + 4) - center(distance)) * 0.65;
+    // During the hero sweep, frame the rider, the customer and the box together: aim between the two.
+    let focusX = 0, focusZ = 0;
+    // The framing blends in by the throw (before the orbit has moved much), so the throw and catch are always seen.
+    const pairFraming = celebrating ? ease(run.deliveryTime / (BEAT_THROW * 0.6)) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT) : 0;
+    if (pairFraming > 0) {
+      const hand = active.customerHand(throwTarget);
+      // Aim between the two, but never further than the rider can stay in frame from the side-on camera.
+      const dx = hand.x - x, dz = hand.z - z;
+      const pull = Math.min(0.55, 3.0 / Math.max(0.01, Math.hypot(dx, dz))) * pairFraming;
+      focusX = dx * pull;
+      focusZ = dz * pull;
+    }
+    const behind = x + focusX - (center(distance + 4) - center(distance)) * 0.65;
     const orbit = sweep * 1.7 * -Math.sign(offset || run.skid || 1);
-    const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * 3.2;
+    const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * (celebrating ? (portrait ? 0 : 0.4) : 3.2);
     camera.position.x += (behind + Math.sin(orbit) * reach - camera.position.x) * blend;
     const cameraGround = active.origin.y + elevation(distance - Math.cos(orbit) * reach);
-    const desiredY = y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * 2.3;
+    const desiredY = y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * (celebrating ? 1.1 : 2.3);
     camera.position.y += (Math.max(desiredY, cameraGround + 1.75) - camera.position.y) * blend;
-    camera.position.z = z - Math.cos(orbit) * reach;
+    camera.position.z = z + focusZ - Math.cos(orbit) * reach;
     const quake = reducedMotion.matches ? 0 : Math.max(active.course.collapse?.breaks.reduce(
       (strength, gap) => Math.max(strength, tremorStrength(gap.start - distance)), 0) ?? 0, active.quake(distance));
     const shake = reducedMotion.matches ? 0 : run.impact > 0.43
       ? Math.sin(run.impact * 107) * (run.impact - 0.43) : quake * (.24 * Math.sin(distance * 1.12) + .11 * Math.sin(distance * 2.3));
-    const lookElevation = (elevation(distance + 13) - elevation(distance)) * 0.72 * (1 - sweep);
+    const lookAhead = 1 - Math.max(sweep, pairFraming * 0.85);
+    const lookElevation = (elevation(distance + 13) - elevation(distance)) * 0.72 * lookAhead;
     // Ease the aircraft into the landscape frame while keeping the rider and road in view.
     const flight = active.course.helicopter;
     const framing = flight && !portrait
       ? Math.max(0, Math.min(1, distance / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
-    target.set(x + ((center(distance + 16) - center(distance)) * 0.76 + shake) * (1 - sweep),
-      y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * 1.6, z + 17 * (1 - sweep));
+    target.set(x + focusX + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
+      y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? 0.7 : 1.6), z + focusZ + 17 * lookAhead);
     camera.setTarget(target);
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;
-    camera.fov += ((run.boost > 0 ? boostFov : normalFov) + framing * 0.19 - sweep * 0.19 - camera.fov) * blend;
+    camera.fov += ((run.boost > 0 ? boostFov : normalFov) + framing * 0.19 - sweep * (celebrating ? 0 : 0.19) - camera.fov) * blend;
     if (preview) {
       // Frame the scooter beside the landscape controls or above the portrait drawer.
       const shift = landscape.matches ? 1.05 : 0;
