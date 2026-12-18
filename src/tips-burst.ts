@@ -90,7 +90,8 @@ function makeBurst(gain: Gain, seed: number): Active {
   return { gain, label: gainLabel(gain), big: gain.kind === 'deliveries', coins, age: 0, lastDepart: coins[count - 1].depart };
 }
 
-export function createTipsBurst(reduced: () => boolean, seed = 7) {
+/** `onLand` runs once for every coin that reaches the plate (never on reset or in reduced motion). */
+export function createTipsBurst(reduced: () => boolean, seed = 7, onLand?: () => void) {
   let shown = 0;
   let target = 0;
   let bump = 0;
@@ -142,6 +143,7 @@ export function createTipsBurst(reduced: () => boolean, seed = 7) {
             coin.landed = true;
             shown += coin.value;
             bump = Math.min(1, bump + BUMP_PER_COIN);
+            onLand?.();
           }
         }
       }

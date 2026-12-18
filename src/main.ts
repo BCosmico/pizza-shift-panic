@@ -107,7 +107,7 @@ async function boot() {
   const progression = createProgression();
   // HUD tips plate. The burst model only displays gains read from the progression snapshot.
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const tipsBurst = createTipsBurst(() => reducedMotion.matches);
+  const tipsBurst = createTipsBurst(() => reducedMotion.matches, 7, () => audio.coinTick());
   const tipsView = createTipsView(tipsBurst, cabinet, element('tips-plate'), element('tips'), element('tip-label'), element<HTMLCanvasElement>('tips-coins'));
   const shiftTips = () => totalTips(progression.snapshot().tips);
   let world: Awaited<ReturnType<typeof createWorld>>;
