@@ -540,7 +540,7 @@ async function boot() {
         accumulator = 0;
         return {
           phase: run.phase, section: run.section, distance: run.distance, elapsed: run.elapsed, countdown: run.countdown,
-          offset: run.offset, bayOffset: run.course.deliveryOffset,
+          offset: run.offset, bayOffset: run.course.deliveryOffset, deliveryTime: run.deliveryTime,
         };
       },
     });

@@ -1,5 +1,5 @@
 import {
-  freightPose, clamp, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
+  freightPose, clamp, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
 } from './stage.ts';
@@ -10,6 +10,14 @@ const MIN_LIMIT = 29;
 export const TOP_SPEED = 32;
 export const PAD_SPEED = 44;
 export const DELIVERY_CUT = 5;
+// Delivery beat, in seconds since the delivery phase started (run.deliveryTime).
+export const BEAT_THROW = 0.4;
+export const BEAT_CATCH = 0.9;
+export const BEAT_TALLY_START = 1.25;
+export const BEAT_TALLY_END = 3.5;
+export const BEAT_SKIP_MIN = 0.8;
+export const BEAT_SWEEP_IN = 1.6;
+export const BEAT_SWEEP_OUT = 1.1;
 export const MISSED_DELIVERY_PENALTY = 6;
 export const WIPEOUT_PENALTY = 2;
 export const ROOFTOP_POINTS = 250;
@@ -30,7 +38,7 @@ export function deliverySecondsLeft(run: Run) {
 export function deliveryTally(run: Run) {
   const seconds = Math.floor(deliverySecondsLeft(run));
   const timePoints = seconds * POINTS_PER_SECOND;
-  const progress = clamp((run.deliveryTime - 1.25) / 2.25, 0, 1);
+  const progress = clamp((run.deliveryTime - BEAT_TALLY_START) / (BEAT_TALLY_END - BEAT_TALLY_START), 0, 1);
   const counted = Math.floor(timePoints * progress);
   return {
     seconds, timePoints, counted, pointsPerSecond: POINTS_PER_SECOND,
@@ -564,7 +572,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   });
 
   if (run.distance >= 800) run.checkpoint = 900;
-  const atCustomer = run.distance >= DELIVERY_START && run.distance <= DELIVERY_END
+  const atCustomer = run.distance >= BAY_SCORE_START && run.distance <= BAY_SCORE_END
     && Math.abs(run.offset - run.course.deliveryOffset) <= DELIVERY_HALF_WIDTH;
   if (continuing && run.distance >= TRACK_END) {
     run.distance -= TRACK_END;
@@ -596,7 +604,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.boost = 0;
     run.score += DELIVERY_POINTS + Math.floor(deliverySecondsLeft(run)) * POINTS_PER_SECOND;
     emit('deliver');
-  } else if (!continuing && run.distance > DELIVERY_END + 12) {
+  } else if (!continuing && run.distance > BAY_MISS_DISTANCE) {
     run.elapsed = Math.min(deliveryLimit(run.section), run.elapsed + MISSED_DELIVERY_PENALTY);
     if (deliverySecondsLeft(run) === 0) {
       run.phase = 'timeout';
