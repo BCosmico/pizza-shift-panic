@@ -85,6 +85,12 @@ export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boole
   byId('record-count').textContent = newBests ? `${newBests} new` : '';
 
   renderTips(progress, tipBoost);
+  const bonus = byId('bonus-tips');
+  const rewards = [];
+  if (tips.achievements) rewards.push(`+${tips.achievements} achievement tips`);
+  if (tips.daily) rewards.push(`+${tips.daily} daily bonus`);
+  bonus.textContent = rewards.join(' \u00b7 ');
+  bonus.hidden = rewards.length === 0;
   byId('tip-breakdown').querySelector('dl')!.replaceChildren(
     stat('Deliveries', tips.deliveries), stat('Shortcuts', tips.shortcuts),
     stat('Clean escapes', tips.escapes), stat('Close calls', tips.closeCalls),

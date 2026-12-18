@@ -9,11 +9,11 @@ import { renderResults, renderTips } from './results.ts';
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
-import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
+import { createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
 import { eventTarget, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
-import { createTipsBurst, tipGains } from './tips-burst.ts';
+import { createTipsBurst } from './tips-burst.ts';
 import { createTipsView } from './tips-view.ts';
 import { totalTips } from './tips.ts';
 
@@ -113,7 +113,7 @@ async function boot() {
   // HUD tips plate. The burst model only displays gains read from the progression snapshot.
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const tipsBurst = createTipsBurst(() => reducedMotion.matches, 7, () => audio.coinTick());
-  const tipsView = createTipsView(tipsBurst, cabinet, element('tips-plate'), element('tips'), element('tip-label'), element<HTMLCanvasElement>('tips-coins'));
+  const tipsView = createTipsView(tipsBurst, cabinet, element('tips-plate'), element('tips'), element('tip-label'), element('driving-tip'), element<HTMLCanvasElement>('tips-coins'));
   const shiftTips = () => totalTips(progression.snapshot().tips);
   let world: Awaited<ReturnType<typeof createWorld>>;
   play.disabled = true;
@@ -295,6 +295,7 @@ async function boot() {
     const next = document.hidden || unfocused || adPaused;
     if (next === paused) return;
     paused = next;
+    cabinet.toggleAttribute('data-paused', paused);
     resumed = !paused;
     session.riding(!paused && run.phase === 'run');
     countdownFrame = performance.now();
@@ -380,7 +381,9 @@ async function boot() {
     if (!live) cabinet.classList.remove('boosting', 'impact');
     if (live) return;
     tipsBurst.reset(shiftTips());
-    renderResults(run, progression.snapshot(), adSource.ready());
+    const progress = progression.snapshot();
+    renderResults(run, progress, adSource.ready());
+    if (progress.tips.achievements || progress.tips.daily) audio.celebrate();
     document.querySelector<HTMLAnchorElement>('#results .feedback')!.href =
       feedbackUrl(`\nShift seed: ${run.course.seed}\nDelivery at timeout: ${run.section + 1}`);
   }
@@ -389,21 +392,20 @@ async function boot() {
     session.cue(run, cue);
     const previous = progression.snapshot();
     progression.record(run, cue);
-    const gains = tipGains(previous.tips, progression.snapshot().tips);
-    if (gains.length) tipsBurst.earn(gains, shiftTips());
+    const current = progression.snapshot();
+    tipsBurst.earn(previous.tips, current.tips, run.phase);
     if (cue === 'traffic' || cue === 'truckHit' || cue === 'hit' || cue === 'fall' || cue === 'freightHit'
       || cue === 'floodHit' || cue === 'heliHit') {
       if (announcedHits === run.hits || run.deliveries > run.section) return;
       announcedHits = run.hits;
     }
     audio.play(cue);
-    const current = progression.snapshot();
     for (const id of current.profile.earned.slice(previous.profile.earned.length)) session.unlock(id);
     const records = milestones(previous.before.records, previous.profile.records, current.profile.records);
     if (records.length) {
       setText(milestone, 'New best · ' + records.join(' + '));
       celebrationUntil = performance.now() + 1800;
-      audio.celebrate();
+      if (run.phase !== 'timeout' || !(current.tips.achievements || current.tips.daily)) audio.celebrate();
     }
     if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture' || cue === 'heliSwing' || cue === 'heliCrash') return;
     cueText = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!` : messages[cue];
@@ -529,11 +531,16 @@ async function boot() {
 
   // One fixed simulation step, with the interpolation anchors the renderer uses between steps.
   function advanceStep(input: Input) {
-    const section = run.section;
+    const { section, phase } = run;
     previousDistance = run.distance;
     previousOffset = run.offset;
     previousHeight = riderHeight(run);
     step(run, input, emit);
+    if (run.phase === 'delivery') {
+      tipsBurst.updateDelivery(STEP, run.speed === 0, DELIVERY_CUT - run.deliveryTime);
+    } else if (phase === 'delivery') {
+      tipsBurst.reset(shiftTips());
+    }
     if (run.section !== section) {
       previousDistance -= TRACK_END;
       cueUntil = 0;
@@ -557,7 +564,7 @@ async function boot() {
         accumulator = 0;
         return {
           phase: run.phase, section: run.section, distance: run.distance, elapsed: run.elapsed, countdown: run.countdown,
-          offset: run.offset, bayOffset: run.course.deliveryOffset, deliveryTime: run.deliveryTime,
+          offset: run.offset, speed: run.speed, bayOffset: run.course.deliveryOffset, deliveryTime: run.deliveryTime,
           tipsShift: shiftTips(), tipsShown: tipsBurst.shown, coinsLive: tipsBurst.live, coinsQueued: tipsBurst.queued,
           lastBurstCoins: tipsBurst.lastBurstCoins,
 
@@ -569,7 +576,9 @@ async function boot() {
   cabinet.dataset.phase = 'menu';
   world.draw(run, 1);
   world.engine.runRenderLoop(() => {
-    const delta = Math.min(world.engine.getDeltaTime() / 1000, 0.1);
+    const seconds = world.engine.getDeltaTime() / 1000;
+    const delta = Math.min(seconds, 0.1);
+    tipsBurst.updateDriving(paused || resumed ? 0 : seconds);
     if (!paused) {
       const input = readInput();
       const ms = resumed ? 0 : world.engine.getDeltaTime();
@@ -595,7 +604,6 @@ async function boot() {
     }
     showPhase();
     renderHud();
-    if (!paused) tipsBurst.update(delta);
     tipsView.render();
     audio.update(run, paused);
     const fraction = accumulator / STEP;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBeatTrigger, createTickLimiter, LATE_LIMIT } from '../src/audio-beat.ts';
 import { createTipsBurst } from '../src/tips-burst.ts';
+import { emptyTips } from '../src/tips.ts';
 
 const times = { catch: 0.9, cheer: 1.04 };
 const run = (trigger: ReturnType<typeof createBeatTrigger>, owner: object, from: number, to: number, phase = 'delivery') => {
@@ -75,25 +76,25 @@ test('a 50-coin burst lands every coin once, and the limiter keeps ticks well un
   let ticks = 0;
   let now = 0;
   const burst = createTipsBurst(() => false, 7, () => { landed++; if (limiter.take(now) !== undefined) ticks++; });
-  burst.earn([{ kind: 'deliveries', amount: 50 }], 50);
-  for (let i = 0; i < 60 * 6; i++) { now += 1 / 60; burst.update(1 / 60); }
+  burst.earn(emptyTips(), { ...emptyTips(), deliveries: 50 }, 'delivery');
+  for (let i = 0; i < 60 * 6; i++) { now += 1 / 60; burst.updateDelivery(1 / 60, true, 3); }
   assert.equal(landed, 50);
   assert.equal(burst.shown, 50);
   assert.ok(ticks > 5 && ticks <= 50);
-  burst.update(1);
+  burst.updateDelivery(1, true, 3);
   assert.equal(landed, 50, 'no coin lands twice');
 });
 
 test('reset and reduced motion never call the landing hook', () => {
   let landed = 0;
   const burst = createTipsBurst(() => false, 7, () => { landed++; });
-  burst.earn([{ kind: 'deliveries', amount: 10 }], 10);
-  burst.update(0.1);
+  burst.earn(emptyTips(), { ...emptyTips(), deliveries: 10 }, 'delivery');
+  burst.updateDelivery(0.1, true, 3);
   burst.reset(0);
-  for (let i = 0; i < 300; i++) burst.update(1 / 60);
+  for (let i = 0; i < 300; i++) burst.updateDelivery(1 / 60, true, 3);
   assert.equal(landed, 0);
   const reduced = createTipsBurst(() => true, 7, () => { landed++; });
-  reduced.earn([{ kind: 'deliveries', amount: 10 }], 10);
-  for (let i = 0; i < 300; i++) reduced.update(1 / 60);
+  reduced.earn(emptyTips(), { ...emptyTips(), deliveries: 10 }, 'delivery');
+  for (let i = 0; i < 300; i++) reduced.updateDelivery(1 / 60, true, 3);
   assert.equal(landed, 0);
 });

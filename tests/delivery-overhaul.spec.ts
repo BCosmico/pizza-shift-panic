@@ -13,7 +13,7 @@ const SEED = 448778;
 const FRAME_EVERY = 6;
 
 interface SimState {
-  phase: string; section: number; distance: number; offset: number; bayOffset: number; elapsed: number;
+  phase: string; section: number; distance: number; offset: number; speed: number; bayOffset: number; elapsed: number;
   deliveryTime: number; tipsShift: number; tipsShown: number; coinsLive: number; coinsQueued: number;
   lastBurstCoins: number;
 }
@@ -138,20 +138,15 @@ test.describe('tips plate and coin burst', () => {
   test('the plate equals the shift total after every tip cue and the results screen shows the same total', async ({ page }) => {
     test.setTimeout(120_000);
     await toDelivery(page, 'no-preference');
-    let seen = 0;
-    // Run the rest of the shift in chunks. After each chunk wait for the bursts to land, then compare.
     for (let chunk = 0; chunk < 40; chunk++) {
-      const result = await run(page, 90);
-      if (result.tipsShift !== seen) {
-        seen = result.tipsShift;
-        await expect.poll(async () => (await state(page)).coinsLive + (await state(page)).coinsQueued, { timeout: 5000 }).toBe(0);
+      await run(page, 90);
+      const current = await state(page);
+      if (current.phase !== 'delivery') {
+        expect(current.coinsLive + current.coinsQueued).toBe(0);
+        expect(await tipsText(page), `chunk ${chunk}`).toBe(current.tipsShift);
+        expect(current.tipsShown).toBe(current.tipsShift);
       }
-      const settled = await state(page);
-      if (settled.coinsLive === 0 && settled.coinsQueued === 0) {
-        expect(await tipsText(page), `chunk ${chunk}`).toBe(settled.tipsShift);
-        expect(settled.tipsShown).toBe(settled.tipsShift);
-      }
-      if (result.phase === 'timeout') break;
+      if (current.phase === 'timeout') break;
     }
     await expect(page.locator('#results')).toBeVisible();
     const final = await state(page);
@@ -161,28 +156,60 @@ test.describe('tips plate and coin burst', () => {
   });
 
   test('a burst has at most 50 coins and is never larger than the tip it announces', async ({ page }) => {
-    await toDelivery(page, 'no-preference');
-    const log = await trace(page, 0, 900, 'idle');
+    const arrived = await toDelivery(page, 'no-preference');
+    expect(arrived.speed).toBeGreaterThan(0);
+    expect(arrived.coinsLive).toBe(0);
+    await expect(page.locator('#tip-label')).toBeHidden();
+    const log = await trace(page, 0, 180, 'phase-run');
     const maxLive = Math.max(...log.map(entry => entry.coinsLive));
     expect(maxLive).toBeGreaterThan(0);
     for (const entry of log) {
       expect(entry.coinsLive).toBeLessThanOrEqual(50);
       expect(entry.lastBurstCoins).toBeLessThanOrEqual(50);
+      if (entry.speed > 0) expect(entry.coinsLive).toBe(0);
     }
     // The delivery tip is 50, so its burst is exactly the cap.
     expect(Math.max(...log.map(entry => entry.lastBurstCoins))).toBe(50);
   });
 
-  test('cues in the same moment queue their bursts and every coin still lands', async ({ page }) => {
-    await toDelivery(page, 'no-preference');
-    // A fresh profile earns First Slice (25) with the delivery (50), so two bursts start together.
-    const log = await trace(page, 0, 900, 'idle');
-    expect(Math.max(...log.map(entry => entry.coinsQueued)), 'a second burst waits behind the first').toBeGreaterThan(0);
-    const last = log.at(-1)!;
-    expect(last.coinsLive + last.coinsQueued).toBe(0);
-    expect(last.tipsShift).toBeGreaterThanOrEqual(75);
-    expect(last.tipsShown).toBe(last.tipsShift);
-    expect(await tipsText(page)).toBe(last.tipsShift);
+  test('driving gains update the plate immediately and fade beside it', async ({ page }) => {
+    await start(page, 'no-preference');
+    const first = await page.evaluate(() => {
+      const { stepSimulation } = window as unknown as SimWindow;
+      let state = stepSimulation(0, 0);
+      for (let n = 0; n < 800 && state.tipsShift === 0; n++) state = stepSimulation(1, 0);
+      return state;
+    });
+    expect(first.phase).toBe('run');
+    expect(first.tipsShift).toBe(40); // Truck escape (15) and its achievement (25).
+    expect(first.tipsShown).toBe(first.tipsShift);
+    expect(first.coinsLive + first.coinsQueued).toBe(0);
+    const gain = page.locator('#driving-tip');
+    await expect(gain).toBeVisible();
+    await expect(gain).toHaveText('+15');
+    await expect(page.locator('#tip-label')).toBeHidden();
+    await expect(gain).toBeHidden();
+    expect(await tipsText(page)).toBe(first.tipsShift);
+  });
+
+  test('achievement tips appear in the plate at scoring and are celebrated on results', async ({ page }) => {
+    const arrived = await toDelivery(page, 'no-preference');
+    // A fresh profile earns First Slice (25) with the delivery (50).
+    expect(arrived.tipsShift).toBeGreaterThanOrEqual(75);
+    expect(arrived.tipsShown).toBe(arrived.tipsShift - 50);
+    expect(arrived.coinsQueued).toBe(50);
+    await expect(page.locator('#bonus-tips')).toBeHidden();
+    const handoff = await run(page, Math.ceil(DELIVERY_CUT / STEP) + 1, 0, 60);
+    expect(handoff.phase).toBe('run');
+    expect(handoff.coinsLive + handoff.coinsQueued).toBe(0);
+    expect(handoff.tipsShown).toBe(handoff.tipsShift);
+    await expect(page.locator('#tip-label')).toBeHidden();
+    await page.evaluate(() => {
+      const { stepSimulation } = window as unknown as SimWindow;
+      for (let n = 0; n < 5000 && stepSimulation(1, 0).phase !== 'timeout'; n++) { /* wait for timeout */ }
+    });
+    await expect(page.locator('#bonus-tips')).toContainText(/\+\d+ achievement tips/);
+    await expect(page.locator('#tip-label')).toBeHidden();
   });
 
   test('reduced motion shows no coins and updates the counter at once', async ({ page }) => {

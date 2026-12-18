@@ -32,7 +32,7 @@
             </div>
             <div class="hud-right">
               <div class="readout plate score-plate"><span class="shade cream header">Score</span><strong id="score" class="shade">0</strong></div>
-              <div id="tips-plate" class="plate tips-plate" role="status" aria-label="Tips this shift"><span class="tips-coin" aria-hidden="true"></span><span class="tips-label">Tips</span><strong id="tips">0</strong></div>
+              <div id="tips-plate" class="plate tips-plate" role="status" aria-label="Tips this shift"><span class="tips-coin" aria-hidden="true"></span><span class="tips-label">Tips</span><strong id="tips">0</strong><span id="driving-tip" class="driving-tip" aria-hidden="true" hidden></span></div>
             </div>
           </div>
           <canvas id="tips-coins" class="tips-coins" aria-hidden="true"></canvas>
@@ -80,6 +80,7 @@
                 <span>Tips earned <strong id="tip-total"></strong></span>
                 <span>Balance <strong id="tip-balance"></strong></span>
               </div>
+              <p id="bonus-tips" hidden></p>
               <button id="tip-boost" type="button" hidden>Watch ad: double tips</button>
               <button id="home-button">Main menu</button>
               <a class="feedback" target="_blank" rel="noopener noreferrer">Feedback ↗ <small>Public · GitHub sign-in required</small></a>

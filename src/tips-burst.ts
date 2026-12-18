@@ -1,13 +1,8 @@
-import type { Tips } from './tips.ts';
-
-/**
- * Model for the HUD tips plate and its coin burst. It owns no DOM and no tip amounts: callers pass the
- * gains they read from `progression.snapshot()` before and after a cue (see `tipGains`) plus the shift
- * total after the cue. The counter lands exactly on that total once every coin has landed.
- */
+import type { Phase } from './game.ts';
+import { totalTips, type Tips } from './tips.ts';
 
 export const MAX_COINS = 50;
-const MAX_CATCH_UP = 3;
+const DRIVING_TIP_TIME = 0.6;
 const POP_TIME = 0.2;       // each coin pops from the centre to its place in the cluster
 const POP_SPREAD = 0.14;    // coins start popping at random times inside this window
 const HOLD_TIME = 0.34;     // the cluster sits still before coins leave
@@ -22,30 +17,13 @@ const BUMP_DECAY = 6;       // per second
 /** Cluster radius in 480-scale pixels. Callers pass `unit`, the pixels per 480-scale pixel. */
 export const CLUSTER_RADIUS = 34;
 
-export type TipKind = keyof Pick<Tips, 'deliveries' | 'shortcuts' | 'escapes' | 'closeCalls' | 'achievements' | 'daily'>;
-export interface Gain { kind: TipKind; amount: number }
-
-const kinds: TipKind[] = ['deliveries', 'shortcuts', 'escapes', 'closeCalls', 'achievements', 'daily'];
-const names: Record<TipKind, string> = {
-  deliveries: 'TIP', shortcuts: 'SHORTCUT', escapes: 'ESCAPE', closeCalls: 'CLOSE CALL', achievements: 'ACHIEVEMENT', daily: 'DAILY BONUS',
-};
-
-/** Positive per-category differences between two tip snapshots, in a fixed order (delivery first). */
-export function tipGains(before: Tips, after: Tips): Gain[] {
-  return kinds.flatMap((kind) => after[kind] > before[kind] ? [{ kind, amount: after[kind] - before[kind] }] : []);
-}
-
-export function gainLabel(gain: Gain): string {
-  return `+${gain.amount} ${names[gain.kind]}`;
-}
-
 interface Coin {
   bx: number; by: number;      // cluster position in units of the cluster radius
   size: number; pop: number; depart: number; flight: number;
   curve: number; jx: number; jy: number; spin: number; rot: number;
   value: number; landed: boolean;
 }
-interface Active { gain: Gain; label: string; big: boolean; coins: Coin[]; age: number; lastDepart: number }
+interface Active { coins: Coin[]; age: number; rate: number; amount: number }
 
 export interface Geometry {
   /** Screen centre where coins pop, and the plate coin icon they land on, in the same pixel space. */
@@ -54,7 +32,7 @@ export interface Geometry {
   unit: number;
 }
 export interface CoinPose { x: number; y: number; scale: number; alpha: number; frame: number; rot: number }
-export interface LabelPose { text: string; scale: number; alpha: number; big: boolean }
+export interface LabelPose { text: string; scale: number; alpha: number }
 
 const ease = (x: number) => 1 - (1 - x) ** 3;
 
@@ -69,12 +47,12 @@ function random(seed: number) {
   };
 }
 
-function makeBurst(gain: Gain, seed: number): Active {
-  const count = Math.min(MAX_COINS, gain.amount);
+function makeBurst(amount: number, seed: number, secondsLeft: number): Active {
+  const count = Math.min(MAX_COINS, amount);
   const rnd = random(seed);
   const gap = Math.min(MAX_GAP, STREAM_TIME / count);
-  const base = Math.floor(gain.amount / count);
-  const extra = gain.amount - base * count;
+  const base = Math.floor(amount / count);
+  const extra = amount - base * count;
   const coins: Coin[] = [];
   for (let i = 0; i < count; i++) {
     const angle = rnd() * Math.PI * 2;
@@ -88,131 +66,125 @@ function makeBurst(gain: Gain, seed: number): Active {
       value: base + (i < extra ? 1 : 0), landed: false,
     });
   }
-  return { gain, label: gainLabel(gain), big: gain.kind === 'deliveries', coins, age: 0, lastDepart: coins[count - 1].depart };
+  // Fit every landing into the stopped part of the delivery beat, even after braking from boost speed.
+  const duration = Math.max(LABEL_TIME + LABEL_FADE, ...coins.map(coin => coin.depart + coin.flight));
+  return { coins, age: 0, rate: Math.max(1, duration / secondsLeft), amount };
 }
 
-/** `onLand` runs once for every coin that reaches the plate (never on reset or in reduced motion). */
-export function createTipsBurst(reduced: () => boolean, seed = 7, onLand?: () => void) {
+/** Displays gains from progression snapshots. The HUD never awards tips. */
+export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () => void) {
   let shown = 0;
   let target = 0;
   let bump = 0;
   let serial = 0;
-  let lastBurstCoins = 0;
-  const pending: Gain[] = [];
-  let active: Active[] = [];
+  let pendingDelivery = 0;
+  let active: Active | undefined;
+  let driving: { amount: number; age: number } | undefined;
 
-  function settle() {
-    pending.length = 0;
-    active = [];
+  function reset(total: number) {
+    shown = target = total;
+    pendingDelivery = 0;
+    active = undefined;
+    driving = undefined;
     bump = 0;
-    shown = target;
-  }
-
-  function unlanded() {
-    return active.reduce((sum, burst) => sum + burst.coins.filter((coin) => !coin.landed).length, 0);
-  }
-
-  function landedAll() {
-    return pending.length === 0 && active.every((burst) => burst.coins.every((coin) => coin.landed));
   }
 
   return {
-    /** Forget every burst and show `total` at once. Used on a new shift, retry and the results screen. */
-    reset(total: number) {
-      target = total;
-      settle();
-    },
-    /** One or more tip gains from a single cue. `total` is the shift total after the cue. */
-    earn(gains: Gain[], total: number) {
+    reset,
+    earn(before: Tips, after: Tips, phase: Phase) {
+      const total = totalTips(after);
+      const change = total - totalTips(before);
+      if (change <= 0) return;
       target = total;
       if (reduced()) {
-        settle();
+        reset(total);
         return;
       }
-      for (const gain of gains) {
-        if (gain.amount <= 0) continue;
-        pending.push(gain);
+      const delivery = after.deliveries - before.deliveries;
+      if (delivery > 0) {
+        pendingDelivery = delivery;
+        driving = undefined;
+        bump = 0;
       }
-      // A total that moved without a gain (nothing to fly) still has to reach the plate.
-      if (!gains.length && landedAll()) shown = target;
+      shown += change - delivery;
+      const roadTips = (after.shortcuts - before.shortcuts) + (after.escapes - before.escapes)
+        + (after.closeCalls - before.closeCalls);
+      if (phase === 'run' && roadTips > 0) {
+        if (!driving) onTick?.();
+        driving = { amount: (driving?.amount ?? 0) + roadTips, age: 0 };
+      }
     },
-    update(realDt: number) {
-      // Reduced motion switched on mid-burst drops the coins in flight and shows the total at once.
+    updateDriving(dt: number) {
       if (reduced()) {
-        if (active.length || pending.length || shown !== target) settle();
+        reset(target);
         return;
       }
-      // A backlog plays faster (up to 3x) so the plate never trails the banked total for long.
-      const dt = realDt * Math.min(MAX_CATCH_UP, 1 + pending.length);
-      // The next queued burst starts once the previous one has sent its last coin and its coins fit
-      // under MAX_COINS on screen together, which bounds the per-frame draw cost.
-      const busy = active.some((burst) => burst.age < burst.lastDepart);
-      if (pending.length && !busy && unlanded() + Math.min(MAX_COINS, pending[0].amount) <= MAX_COINS) {
-        const started = makeBurst(pending.shift()!, seed + serial++ * 7919);
-        lastBurstCoins = started.coins.length;
-        active.push(started);
+      if (!driving) return;
+      driving.age += dt;
+      if (driving.age >= DRIVING_TIP_TIME) driving = undefined;
+    },
+    updateDelivery(dt: number, stopped: boolean, secondsLeft: number) {
+      if (reduced()) return;
+      if (pendingDelivery && stopped) {
+        active = makeBurst(pendingDelivery, seed + serial++ * 7919, secondsLeft);
+        pendingDelivery = 0;
       }
-      for (const burst of active) {
-        burst.age += dt;
-        for (const coin of burst.coins) {
-          if (!coin.landed && burst.age >= coin.depart + coin.flight) {
-            coin.landed = true;
-            shown += coin.value;
-            bump = Math.min(1, bump + BUMP_PER_COIN);
-            onLand?.();
-          }
+      if (!active) return;
+      active.age += dt * active.rate;
+      for (const coin of active.coins) {
+        if (!coin.landed && active.age >= coin.depart + coin.flight) {
+          coin.landed = true;
+          shown += coin.value;
+          bump = Math.min(1, bump + BUMP_PER_COIN);
+          onTick?.();
         }
       }
       bump = Math.max(0, bump - dt * BUMP_DECAY);
-      active = active.filter((burst) => burst.coins.some((coin) => !coin.landed) || (burst.age < LABEL_TIME + LABEL_FADE));
-      // Every coin has landed: the counter equals the snapshot total, whatever rounding happened on the way.
-      if (landedAll()) shown = target;
-      if (shown > target) shown = target;
+      if (active.age >= LABEL_TIME + LABEL_FADE && active.coins.every(coin => coin.landed)) {
+        active = undefined;
+        shown = target;
+      }
     },
     get shown() { return shown; },
-    get target() { return target; },
-    get bump() { return bump; },
-    get lastBurstCoins() { return lastBurstCoins; },
-    /** Coins of started bursts that have not landed yet (still popping, holding or flying). */
-    get live() { return unlanded(); },
-    /** Coins waiting in queued bursts that have not started. */
-    get queued() {
-      return pending.reduce((sum, gain) => sum + Math.min(MAX_COINS, gain.amount), 0);
+    get bump() { return driving ? 0.25 * Math.max(0, 1 - driving.age / 0.24) : bump; },
+    get live() { return active?.coins.filter(coin => !coin.landed).length ?? 0; },
+    get queued() { return Math.min(MAX_COINS, pendingDelivery); },
+    get lastBurstCoins() { return active?.coins.length ?? 0; },
+    get busy() { return active !== undefined; },
+    drivingLabel() {
+      if (!driving) return undefined;
+      const progress = driving.age / DRIVING_TIP_TIME;
+      return { text: `+${driving.amount}`, rise: 10 * progress, alpha: Math.min(1, 2 * (1 - progress)) };
     },
-    /** True while anything is still animating, so a view can skip drawing when idle. */
-    get busy() { return pending.length > 0 || active.length > 0; },
     label(): LabelPose | undefined {
-      for (let i = active.length - 1; i >= 0; i--) {
-        const burst = active[i];
-        if (burst.age >= LABEL_TIME + LABEL_FADE) continue;
-        const pop = burst.age < 0.15 ? 0.4 + burst.age / 0.15 * 0.85 : burst.age < 0.26 ? 1.25 - (burst.age - 0.15) / 0.11 * 0.25 : 1;
-        const alpha = burst.age < LABEL_TIME ? 1 : 1 - (burst.age - LABEL_TIME) / LABEL_FADE;
-        return { text: burst.label, scale: pop, alpha, big: burst.big };
-      }
-      return undefined;
+      if (!active || active.age >= LABEL_TIME + LABEL_FADE) return undefined;
+      const { age, amount } = active;
+      const scale = age < 0.15 ? 0.4 + age / 0.15 * 0.85 : age < 0.26 ? 1.25 - (age - 0.15) / 0.11 * 0.25 : 1;
+      const alpha = age < LABEL_TIME ? 1 : 1 - (age - LABEL_TIME) / LABEL_FADE;
+      return { text: `+${amount} TIP`, scale, alpha };
     },
     /** Poses for every visible coin, back to front. */
     coins(geometry: Geometry): CoinPose[] {
       const poses: CoinPose[] = [];
       const { cx, cy, tx, ty, unit } = geometry;
-      for (const burst of active) {
-        for (const coin of burst.coins) {
-          if (coin.landed || burst.age < coin.pop) continue;
-          const bx = cx + coin.bx * CLUSTER_RADIUS * unit;
-          const by = cy + coin.by * CLUSTER_RADIUS * unit;
-          const spinFrame = [0, 1, 2, 1][Math.floor(burst.age * 9 + coin.spin) % 4];
-          if (burst.age < coin.depart) {
-            const k = ease(Math.min(1, (burst.age - coin.pop) / POP_TIME));
-            poses.push({ x: cx + (bx - cx) * k, y: cy + (by - cy) * k, scale: coin.size * 1.3 * k, alpha: 1, frame: spinFrame, rot: coin.rot });
-          } else {
-            const k = Math.min(1, (burst.age - coin.depart) / coin.flight);
-            const e = k * k;
-            poses.push({
-              x: bx + (tx + coin.jx * unit - bx) * e,
-              y: by + (ty + coin.jy * unit - by) * e + Math.sin(k * Math.PI) * coin.curve * 0.6 * unit,
-              scale: coin.size * 1.3 * (1 - 0.45 * e), alpha: 1, frame: spinFrame, rot: coin.rot * (1 - e),
-            });
-          }
+      if (!active) return poses;
+      const { age, coins } = active;
+      for (const coin of coins) {
+        if (coin.landed || age < coin.pop) continue;
+        const bx = cx + coin.bx * CLUSTER_RADIUS * unit;
+        const by = cy + coin.by * CLUSTER_RADIUS * unit;
+        const spinFrame = [0, 1, 2, 1][Math.floor(age * 9 + coin.spin) % 4];
+        if (age < coin.depart) {
+          const k = ease(Math.min(1, (age - coin.pop) / POP_TIME));
+          poses.push({ x: cx + (bx - cx) * k, y: cy + (by - cy) * k, scale: coin.size * 1.3 * k, alpha: 1, frame: spinFrame, rot: coin.rot });
+        } else {
+          const k = Math.min(1, (age - coin.depart) / coin.flight);
+          const e = k * k;
+          poses.push({
+            x: bx + (tx + coin.jx * unit - bx) * e,
+            y: by + (ty + coin.jy * unit - by) * e + Math.sin(k * Math.PI) * coin.curve * 0.6 * unit,
+            scale: coin.size * 1.3 * (1 - 0.45 * e), alpha: 1, frame: spinFrame, rot: coin.rot * (1 - e),
+          });
         }
       }
       return poses;

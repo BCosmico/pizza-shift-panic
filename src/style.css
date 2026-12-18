@@ -238,9 +238,15 @@ kbd + kbd { margin-left: 2px; }
 }
 /* One canvas draws every coin; the label is one node. Neither takes input. */
 .tips-coins { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.tip-label { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; font: 400 calc(var(--p) * 19)/1 'Pizza Pixel 15'; text-transform: uppercase; --px: var(--p); }
-.tip-label[hidden] { display: none; }
-.tip-label[data-big='true'] { font: 400 calc(var(--p) * 30)/1 'Pizza Pixel 20'; }
+.tip-label { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; font: 400 calc(var(--p) * 30)/1 'Pizza Pixel 20'; text-transform: uppercase; --px: var(--p); }
+.tip-label[hidden], .driving-tip[hidden] { display: none; }
+.driving-tip {
+  position: absolute; right: calc(100% + var(--p) * 4); top: 50%;
+  transform: translateY(calc(-50% - var(--p) * var(--rise, 0)));
+  white-space: nowrap; color: var(--gold); pointer-events: none;
+  font: 400 calc(var(--p) * 13)/1 'Pizza Pixel 20';
+  text-shadow: 0 var(--p) #231b2a, 0 0 calc(var(--p) * 2) #231b2a;
+}
 #cabinet[data-phase='delivery'] .hud-right { position: absolute; top: 0; right: 0; }
 /* Low time (under 10 s): a larger cut corner, heat-red trim, label and digits. The digits and label alternate heat and cream at 2 Hz only when motion is allowed. */
 /* Flat heat-red text with the dark outline (::before). The band darkens to #3a0f1a so the label is 6.3:1 against it. */
@@ -442,6 +448,18 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
   gap: .1em .4em;
 }
 .tip-strip { padding: .45em .75em; background: #493044; }
+#bonus-tips {
+  margin: .2em 0 .45em; padding: .5em .75em; text-align: center;
+  font: 400 1.15em/1.2 'Pizza Pixel 20'; color: var(--gold); background: #493044;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #bonus-tips:not([hidden]) { animation: bonus-tips-glow .8s ease-out; }
+  [data-paused] #bonus-tips { animation-play-state: paused; }
+}
+@keyframes bonus-tips-glow {
+  from { background: #735329; }
+  to { background: #493044; }
+}
 .tip-strip strong, #results summary span, #results .new-best, #achievements [data-state="earned"] span {
   color: var(--mint);
 }

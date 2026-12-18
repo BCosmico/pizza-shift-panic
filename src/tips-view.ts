@@ -2,8 +2,8 @@ import atlasUrl from './assets/effects.png';
 import { FX } from './effects.ts';
 import type { TipsBurst } from './tips-burst.ts';
 
-/** Draws the tips plate, the centre label and the coins (on one 2D canvas, no DOM nodes) from a burst model. */
-export function createTipsView(burst: TipsBurst, cabinet: HTMLElement, plate: HTMLElement, number: HTMLElement, label: HTMLElement, canvas: HTMLCanvasElement) {
+/** Draws the plate, HUD labels and canvas coins from the tip presentation state. */
+export function createTipsView(burst: TipsBurst, cabinet: HTMLElement, plate: HTMLElement, number: HTMLElement, label: HTMLElement, drivingLabel: HTMLElement, canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d');
   const atlas = new Image();
   atlas.src = atlasUrl;
@@ -22,18 +22,24 @@ export function createTipsView(burst: TipsBurst, cabinet: HTMLElement, plate: HT
     }
     plate.style.setProperty('--bump', burst.bump.toFixed(2));
     const pose = burst.label();
-    const key = pose ? `${pose.text}|${pose.big}|${pose.scale.toFixed(2)}|${pose.alpha.toFixed(2)}` : '';
+    const key = pose ? `${pose.text}|${pose.scale.toFixed(2)}|${pose.alpha.toFixed(2)}` : '';
     if (key !== labelKey) {
       labelKey = key;
       if (pose) {
         if (label.textContent !== pose.text) label.textContent = pose.text;
-        label.dataset.big = String(pose.big);
         label.style.opacity = pose.alpha.toFixed(2);
         label.style.transform = `translate(-50%, -50%) scale(${pose.scale.toFixed(2)})`;
         label.hidden = false;
       } else {
         label.hidden = true;
       }
+    }
+    const driving = burst.drivingLabel();
+    drivingLabel.hidden = !driving;
+    if (driving) {
+      if (drivingLabel.textContent !== driving.text) drivingLabel.textContent = driving.text;
+      drivingLabel.style.opacity = driving.alpha.toFixed(2);
+      drivingLabel.style.setProperty('--rise', String(driving.rise));
     }
     if (!ctx) return;
     if (!burst.busy || !atlas.complete) {
