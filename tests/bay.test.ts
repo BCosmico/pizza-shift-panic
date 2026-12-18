@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   BEAT_CATCH, BEAT_END, BEAT_SKIP_MIN, BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_TALLY_END, BEAT_TALLY_START, BEAT_THROW,
-  CONTROL_DURING_TALLY, createRun, DELIVERY_CUT, deliveryTally, MISSED_DELIVERY_PENALTY, PAD_SPEED, step, TOP_SPEED,
+  createRun, DELIVERY_CUT, deliveryTally, MISSED_DELIVERY_PENALTY, PAD_SPEED, step, TOP_SPEED,
 } from '../src/game.ts';
 import type { Cue, Run } from '../src/game.ts';
 import {
@@ -28,7 +28,7 @@ test('the scoring range is about 46 m, ends before the miss reset, and the gauge
   assert.equal(BAY_SCORE_START, 928);
   assert.equal(BAY_SCORE_END, 974);
   assert.equal(BAY_SCORE_END - BAY_SCORE_START, 46);
-  assert.equal(BAY_MISS_DISTANCE, BAY_SCORE_END + 12);
+  assert.equal(BAY_MISS_DISTANCE, BAY_SCORE_END + 22);
   assert.ok(BAY_MISS_DISTANCE < TRACK_END, 'the reset fires before the next section connector');
   assert.equal(DELIVERY_START, 940, 'the gauge maximum and "m remaining" anchor are unchanged');
   assert.equal(DELIVERY_END, 954);
@@ -187,8 +187,8 @@ test('the beat timeline is ordered, about 3 s, and the tally finishes before con
   assert.ok(BEAT_THROW < BEAT_CATCH && BEAT_CATCH <= BEAT_TALLY_START);
   assert.ok(BEAT_SKIP_MIN <= BEAT_CATCH);
   assert.ok(BEAT_TALLY_START < BEAT_TALLY_END && BEAT_TALLY_END < BEAT_END);
-  assert.equal(DELIVERY_CUT, CONTROL_DURING_TALLY ? DELIVERY_CUT : BEAT_END);
-  if (!CONTROL_DURING_TALLY) assert.ok(DELIVERY_CUT >= BEAT_TALLY_END);
+  assert.equal(DELIVERY_CUT, BEAT_END);
+  assert.ok(DELIVERY_CUT >= BEAT_TALLY_END);
   assert.ok(DELIVERY_CUT >= 2.5 && DELIVERY_CUT <= 3.2, `beat is ${DELIVERY_CUT} s`);
   assert.ok(BEAT_SWEEP_IN + BEAT_SWEEP_OUT < DELIVERY_CUT, 'the camera reaches and leaves its hero frame inside the beat');
 });

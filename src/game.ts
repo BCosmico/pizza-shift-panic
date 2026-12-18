@@ -22,12 +22,10 @@ export const BEAT_SWEEP_IN = 0.9;
 export const BEAT_SWEEP_OUT = 0.8;
 /** Steering magnitude that counts as a deliberate skip, so a resting stick or drift does not skip. */
 export const BEAT_SKIP_STEER = 0.3;
-/** Open decision: false = control returns after the tally finishes (BEAT_END); true = it returns at BEAT_CONTROL_EARLY. */
-export const CONTROL_DURING_TALLY = false as boolean;
 export const BEAT_END = 2.8;
-export const BEAT_CONTROL_EARLY = 1.5;
-/** Length of the delivery phase: control returns when deliveryTime reaches this. */
-export const DELIVERY_CUT = CONTROL_DURING_TALLY ? BEAT_CONTROL_EARLY : BEAT_END;
+/** Length of the delivery phase: control returns when deliveryTime reaches this, after the tally has finished
+ * (owner decision 2026-12-18). */
+export const DELIVERY_CUT = BEAT_END;
 export const MISSED_DELIVERY_PENALTY = 6;
 export const WIPEOUT_PENALTY = 2;
 export const ROOFTOP_POINTS = 250;

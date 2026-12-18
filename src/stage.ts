@@ -5,7 +5,8 @@ export const DELIVERY_HALF_WIDTH = 1.35;
 // miss. DELIVERY_START/END stay the progress-gauge anchors ("m remaining") and do not move the bay.
 export const BAY_SCORE_START = 928;
 export const BAY_SCORE_END = 974;
-export const BAY_MISS_DISTANCE = BAY_SCORE_END + 12;
+// Owner decision 2026-12-18: 22 m past the pad (not 12) so the overshoot hint is readable before the reset.
+export const BAY_MISS_DISTANCE = BAY_SCORE_END + 22;
 export const PAD_HALF_LENGTH = 2;
 /** Where the gold delivery pad is drawn: the scoring range and width the simulation uses, nothing else. */
 export function bayPadExtent(course: { deliveryOffset: number }) {
