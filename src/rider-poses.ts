@@ -1,5 +1,5 @@
 // Pure rider win poses and the pizza box's trip from the rack to the customer's hands (no browser imports).
-import { BEAT_CATCH, BEAT_THROW } from './game.ts';
+import { BEAT_CATCH, BEAT_THROW, DELIVERY_CUT } from './game.ts';
 import type { RiderPose } from './celebration.ts';
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
@@ -22,6 +22,8 @@ export interface RiderPoseState {
 }
 
 export const CONFETTI_DURATION = 1.4;
+/** The pose eases back to both hands on the bars over this long before control returns (DELIVERY_CUT). */
+export const POSE_RELEASE = 0.4;
 const rest: ArmState = { raise: 0, spread: 0 };
 
 /** Pose of the rider's arms and body, a pure function of the pose id and time into the delivery beat. */
@@ -32,6 +34,21 @@ export function riderPoseState(pose: RiderPose, time: number, reduced: boolean):
   const live = reduced ? 0 : 1 - smooth((since - 1.3) / 0.7);
   const cheer = smooth((t - BEAT_THROW) / (BEAT_CATCH - BEAT_THROW + 0.15));
   const state: RiderPoseState = { armL: rest, armR: rest, wheelie: 0, yaw: 0, confetti: false, confettiAge: 0 };
+  posed(pose, state, t, since, live, cheer, reduced);
+  // Back on the bars when control returns: arms, wheelie and yaw ease to rest over the last POSE_RELEASE of the beat.
+  // Reduced motion holds the static pose, then drops it in one step at the same moment.
+  const release = reduced ? (time >= DELIVERY_CUT - POSE_RELEASE ? 1 : 0) : smooth((time - (DELIVERY_CUT - POSE_RELEASE)) / POSE_RELEASE);
+  if (release > 0) {
+    const keep = 1 - release;
+    state.armL = { raise: state.armL.raise * keep, spread: state.armL.spread * keep };
+    state.armR = { raise: state.armR.raise * keep, spread: state.armR.spread * keep };
+    state.wheelie *= keep;
+    state.yaw *= keep;
+  }
+  return state;
+}
+
+function posed(pose: RiderPose, state: RiderPoseState, t: number, since: number, live: number, cheer: number, reduced: boolean) {
   if (pose === 'fist-pump') {
     // Right arm up with two pumps, a small wheelie.
     const pump = Math.abs(Math.sin(Math.min(since, 0.9) / 0.9 * Math.PI * 2)) * (reduced ? 0 : 1);
@@ -50,7 +67,6 @@ export function riderPoseState(pose: RiderPose, time: number, reduced: boolean):
     state.armL = { raise: lerp(0, 0.9, Math.max(toss, cheer)), spread: 0.35 * cheer };
     state.armR = { raise: lerp(0, 0.9, Math.max(toss, cheer)), spread: 0.35 * cheer };
   }
-  return state;
 }
 
 export type BoxStage = 'rack' | 'toss' | 'flight' | 'held';

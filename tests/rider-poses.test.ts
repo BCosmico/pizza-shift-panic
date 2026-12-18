@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BEAT_CATCH, BEAT_THROW, DELIVERY_CUT } from '../src/game.ts';
 import { RIDER_POSES } from '../src/celebration.ts';
-import { confettiPiece, CONFETTI_DURATION, deliveryBox, riderPoseState, throwArc } from '../src/rider-poses.ts';
+import { confettiPiece, CONFETTI_DURATION, deliveryBox, POSE_RELEASE, riderPoseState, throwArc } from '../src/rider-poses.ts';
 
 test('the box rides the rack, is thrown at BEAT_THROW, lands at BEAT_CATCH and stays held', () => {
   for (const pose of ['fist-pump', 'arms-up'] as const) {
@@ -69,4 +69,27 @@ test('reduced motion: static final poses, no confetti, no motion over time', () 
 test('confetti is deterministic and falls', () => {
   assert.deepEqual(confettiPiece(3, 0.5), confettiPiece(3, 0.5));
   assert.ok(confettiPiece(3, 1.3).y < confettiPiece(3, 0.3).y);
+});
+
+test('the rider is back on the bars when control returns: arms, wheelie and yaw are neutral at DELIVERY_CUT and after', () => {
+  for (const pose of RIDER_POSES) {
+    for (const reduced of [false, true]) {
+      for (const time of [DELIVERY_CUT, DELIVERY_CUT + 0.5, DELIVERY_CUT + 10]) {
+        const s = riderPoseState(pose, time, reduced);
+        assert.deepEqual([s.armL, s.armR, s.wheelie, s.yaw], [{ raise: 0, spread: 0 }, { raise: 0, spread: 0 }, 0, 0], `${pose} reduced=${reduced} t=${time}`);
+      }
+      // The pose is still shown before the release begins, and eases monotonically back to rest.
+      const held = riderPoseState(pose, DELIVERY_CUT - POSE_RELEASE - 0.05, reduced);
+      assert.ok(held.armL.raise > 0.5 || held.armR.raise > 0.5, `${pose} reduced=${reduced} held`);
+      if (!reduced) {
+        let last = Infinity;
+        for (let t = DELIVERY_CUT - POSE_RELEASE; t <= DELIVERY_CUT; t += 0.02) {
+          const r = riderPoseState(pose, t, false);
+          const lift = r.armL.raise + r.armR.raise + r.armL.spread + r.armR.spread;
+          assert.ok(lift <= last + 1e-9, 'no pop while easing');
+          last = lift;
+        }
+      }
+    }
+  }
 });
