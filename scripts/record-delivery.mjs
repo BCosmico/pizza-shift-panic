@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+/**
+ * Records one delivery at NORMAL speed from the player's viewpoint, as a small H.264 mp4.
+ *
+ * Usage:
+ *   node scripts/record-delivery.mjs --seed 1 --delivery 1 --viewport landscape --out art/delivery/baseline/seed-1-d1-landscape.mp4
+ *     --seed <n>         shift seed (default 1)
+ *     --delivery <n>     delivery to record, 1 = first course (default 1). Earlier deliveries are driven unrecorded
+ *                        (the same autopilot, from the start), so the clip starts at that course's countdown.
+ *     --viewport <v>     landscape (1280x720, default) | portrait (390x844, touch UI) | WxH
+ *     --out <file.mp4>   output path (default art/delivery/record-<seed>-d<delivery>-<viewport>.mp4)
+ *     --reducedMotion    emulate prefers-reduced-motion: reduce
+ *     --tail <s>         seconds to keep recording after control returns (default 2)
+ *     --url <url>        use a running server (e.g. http://localhost:4173) instead of building and serving dist/
+ *     --no-build         with no --url, serve the existing dist/ without rebuilding
+ *     --keep-webm        keep the raw Playwright .webm next to the mp4
+ *
+ * It plans the route headlessly with the real simulation (an autopilot that follows course targets and the bay, as
+ * the unit tests do), then replays that steering in the real game through the ?manualClock hook, pacing the 60 Hz
+ * steps to wall-clock time so the video plays at game speed. Seeds where the autopilot times out make it fail. Requires Playwright Chromium and ffmpeg on PATH.
+ * The script prints the pacing lag; a lag over ~0.3 s means this machine rendered too slowly and the clip runs
+ * slower than the game (use a smaller viewport or close other load). Seed 1 landscape takes about 30 s to record.
+ * Output is H.264 crf 30, 30 fps, at most 3 MB (the script re-encodes harder if a clip is larger).
+ */
+import { chromium } from '@playwright/test';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, renameSync, rmSync, statSync, existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+
+const args = process.argv.slice(2);
+const flag = (name) => args.includes(`--${name}`);
+const opt = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : fallback;
+};
+const seed = Number(opt('seed', 1));
+const delivery = Number(opt('delivery', 1));
+const viewportName = opt('viewport', 'landscape');
+const reducedMotion = flag('reducedMotion');
+const tail = Number(opt('tail', 2));
+const sizes = { landscape: { width: 1280, height: 720 }, portrait: { width: 390, height: 844 } };
+let viewport = sizes[viewportName];
+if (!viewport) {
+  const m = /^(\d+)x(\d+)$/.exec(viewportName);
+  if (!m) throw new Error(`Unknown viewport ${viewportName}`);
+  viewport = { width: Number(m[1]), height: Number(m[2]) };
+}
+const out = resolve(opt('out', `art/delivery/record-${seed}-d${delivery}-${viewportName}.mp4`));
+mkdirSync(dirname(out), { recursive: true });
+
+const PORT = 4179;
+let server;
+let url = opt('url');
+if (!url) {
+  if (!flag('no-build') || !existsSync('dist')) {
+    const build = spawnSync('npm run build', { shell: true, stdio: 'inherit' });
+    if (build.status !== 0) throw new Error('build failed');
+  }
+  server = spawn(`npx vite preview --port ${PORT} --strictPort`, { shell: true, stdio: 'ignore' });
+  url = `http://localhost:${PORT}`;
+  for (let i = 0; i < 60; i++) {
+    try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ }
+    await new Promise(r => setTimeout(r, 500));
+  }
+}
+
+const tmp = resolve('art/delivery/.record-tmp');
+rmSync(tmp, { recursive: true, force: true });
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+const portrait = viewport.height > viewport.width;
+const context = await browser.newContext({
+  viewport, reducedMotion: reducedMotion ? 'reduce' : 'no-preference',
+  isMobile: portrait, hasTouch: portrait, deviceScaleFactor: 1,
+  recordVideo: { dir: tmp, size: viewport },
+});
+const page = await context.newPage();
+const t0 = Date.now();
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+await page.addInitScript((s) => { Math.random = () => s / 2 ** 32; }, seed);
+await page.goto(`${url}/?manualClock`);
+await page.getByRole('radio', { name: 'Retro' }).check().catch(() => {});
+await page.waitForTimeout(500);
+
+// Plan the route headlessly with the real simulation: the game is deterministic, so the same steering replayed in
+// the browser through ?manualClock reproduces it exactly. The autopilot follows the course targets the way the
+// unit tests do (collapse, truck ramp, then the bay) and the plan stops a few seconds after control returns.
+const { createRun, step } = await import('../src/game.ts');
+const { clamp, collapseTarget } = await import('../src/stage.ts');
+function plan() {
+  const run = createRun('countdown', seed);
+  const steers = [];
+  let controlAt = -1;
+  let sectionStart = 0;
+  for (let n = 0; n < 60 * 60 * (delivery + 1); n++) {
+    const ramp = run.course.truck?.ramp;
+    const rampTarget = ramp && run.distance > ramp.lip - 50 && run.distance < ramp.lip ? ramp.offset : undefined;
+    const target = run.distance > 900 ? run.course.deliveryOffset
+      : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? 0;
+    const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((target - run.offset) * 1.4, -1, 1) : 0;
+    steers.push(steer);
+    const before = run.section;
+    step(run, { steer }, () => {});
+    if (run.phase === 'timeout') throw new Error(`seed ${seed}: timed out in delivery ${run.section + 1} (autopilot failed)`);
+    if (run.section > before && run.section === delivery - 1) sectionStart = steers.length;
+    if (run.section === delivery && controlAt < 0) controlAt = steers.length;
+    if (controlAt >= 0 && steers.length - controlAt >= tail * 60) return { steers, sectionStart };
+  }
+  throw new Error(`seed ${seed}: no delivery ${delivery} within the plan limit`);
+}
+const { steers, sectionStart } = plan();
+
+await page.getByRole('button', { name: 'Start delivery' }).click();
+// Earlier deliveries run unpaced and unrecorded; the clip starts when the target course begins.
+const replay = (from, to, paced) => page.evaluate(async ([steers, from, to, paced]) => {
+  const w = window;
+  const STEP_MS = 1000 / 60;
+  const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+  let done = from;
+  let maxLag = 0;
+  let begin = performance.now();
+  let state = w.stepSimulation(0, 0);
+  while (done < to) {
+    await nextFrame();
+    let n = 6;
+    if (paced) {
+      const due = Math.floor((performance.now() - begin) / STEP_MS) - (done - from);
+      maxLag = Math.max(maxLag, due * STEP_MS);
+      if (due > 12) begin += (due - 12) * STEP_MS; // never sprint to catch up: a slow machine gives a slow clip
+      n = Math.min(due, 6);
+    }
+    for (let i = 0; i < n && done < to; i++) state = w.stepSimulation(1, steers[done++]);
+  }
+  return { state, maxLag };
+}, [steers, from, to, paced]);
+if (sectionStart > 0) await replay(0, sectionStart, false);
+await page.waitForTimeout(300);
+const clipStart = (Date.now() - t0) / 1000;
+const result = await replay(sectionStart, steers.length, true);
+result.steps = steers.length - sectionStart;
+const clipEnd = (Date.now() - t0) / 1000;
+await page.close();
+await context.close();
+await browser.close();
+server?.kill();
+if (server && process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true, stdio: 'ignore' });
+
+const webm = (await import('node:fs')).readdirSync(tmp).find(f => f.endsWith('.webm'));
+const raw = resolve(tmp, webm);
+// Trim to the start of the recorded course.
+const ss = Math.max(0, clipStart - 0.2);
+const encode = (crf) => spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', ss.toFixed(2), '-i', raw, '-r', '30',
+  '-c:v', 'libx264', '-crf', String(crf), '-preset', 'slow', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', out], { stdio: 'inherit' });
+let crf = 30;
+encode(crf);
+while (statSync(out).size > 3 * 1024 * 1024 && crf < 40) encode(crf += 3);
+if (flag('keep-webm')) renameSync(raw, out.replace(/\.mp4$/, '.webm'));
+rmSync(tmp, { recursive: true, force: true });
+
+const sim = result.steps / 60;
+console.log(JSON.stringify({
+  out, sizeKB: Math.round(statSync(out).size / 1024), crf, simSeconds: +sim.toFixed(2), wallSeconds: +(clipEnd - clipStart).toFixed(2),
+  maxLagSeconds: +(result.maxLag / 1000).toFixed(2), finalPhase: result.state.phase, section: result.state.section,
+  pageErrors: errors,
+}));
+if (result.state.section !== delivery) { console.error('Replay did not reach the next course (browser diverged from the plan).'); process.exitCode = 1; }
