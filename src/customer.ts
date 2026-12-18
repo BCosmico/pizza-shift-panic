@@ -1,5 +1,5 @@
 // Pure customer logic (no browser imports): where the customer stands and how they move during the delivery beat.
-import { BAY_SCORE_START, DELIVERY_STOP_LIMIT, TRACK_END } from './stage.ts';
+import { BAY_SCORE_END, BAY_SCORE_START, DELIVERY_STOP_LIMIT, TRACK_END } from './stage.ts';
 import { BEAT_CATCH, BEAT_THROW } from './game.ts';
 import type { RiderPose } from './celebration.ts';
 
@@ -7,14 +7,16 @@ import type { RiderPose } from './celebration.ts';
 export const CUSTOMER_KERB = 1.7;
 /** The scooter may be steered to roadWidth - 0.55 (game.ts); the customer's body is at most this wide (half). */
 export const CUSTOMER_BODY = 0.4;
-/** The customer jogs along the sidewalk at most this fast during the beat. */
-export const CUSTOMER_JOG_SPEED = 9;
-/** The customer ends the jog this far ahead of the rider's stop, so the rider never hides them from the side camera. */
+/** The customer's top speed on the sidewalk, always: a believable sprint (about 40 km/h), on the approach and in the beat. */
+export const CUSTOMER_SPEED = 11;
+/** The customer ends the run this far ahead of the rider's stop, so the rider never hides them from the side camera. */
 export const CUSTOMER_LEAD = 3;
-/** On the approach the customer keeps pace along the sidewalk, up to this fast forwards... */
-export const CUSTOMER_PACE_FORWARD = 70;
-/** ...and walks back this fast after a miss resets the approach. */
-export const CUSTOMER_PACE_BACK = 14;
+/** The longest box throw the design allows (rider's rack to the customer's hands, ground distance, metres). A late entry
+ * leaves a gap the customer cannot close at CUSTOMER_SPEED, and the throw covers the rest as a higher lob. */
+export const THROW_MAX = 22;
+/** The rider's fastest cruise and the slowest pad entry the customer plans for. */
+const PLAN_SPEED_MIN = 30;
+const PLAN_SPEED_MAX = 52;
 /** Braking while the delivery beat runs (game.ts: 58 m/s^2). */
 const BRAKE = 58;
 /** The customer never stands past this (the sidewalk ends at TRACK_END). */
@@ -61,34 +63,27 @@ export function riderStopDistance(distance: number, speed: number, limit = DELIV
 }
 
 /**
- * Where the customer should stand on the approach: at the spot the rider would stop if they were given the delivery
- * right now (the pad's start until then), never behind `home`. The rider can line up anywhere in the 46 m pad, so a late
- * entry moves this target ahead with them, and the customer keeps pace along the sidewalk instead of being left behind.
+ * Where the customer should wait on the approach. The rider can line up anywhere on the pad, so their stop is anywhere
+ * from "line up right now" to "line up at the far end of the pad". The customer cannot follow a scooter along the
+ * sidewalk (CUSTOMER_SPEED is a sprint, not a motorway), so they wait in the middle of that range and let it narrow as the
+ * rider passes: the worst remaining gap is half the range, minus what the run closes, and the throw covers the rest.
  */
-export function customerApproach(home: number, distance: number, speed: number) {
-  const stop = riderStopDistance(Math.max(distance, BAY_SCORE_START), speed);
-  return Math.min(CUSTOMER_FAR, Math.max(home, stop + CUSTOMER_LEAD));
+export function customerApproach(distance: number, speed: number) {
+  const v = Math.min(PLAN_SPEED_MAX, Math.max(PLAN_SPEED_MIN, speed));
+  const soonest = riderStopDistance(Math.max(distance, BAY_SCORE_START), v);
+  const latest = Math.max(soonest, riderStopDistance(BAY_SCORE_END, v));
+  return Math.min(CUSTOMER_FAR, soonest + (latest - soonest) * 0.33 + CUSTOMER_LEAD);
 }
 
-/** Moves the customer's distance towards `target` at the pace limits, so the walk is continuous (no teleport). */
-export function customerFollow(current: number, target: number, dt: number) {
-  const move = target - current;
-  const limit = (move > 0 ? CUSTOMER_PACE_FORWARD : CUSTOMER_PACE_BACK) * dt;
-  return current + Math.max(-limit, Math.min(limit, move));
-}
-
-/** Where the jog ends: just ahead of the rider's stop. */
-/** The customer's distance along the road at `time` into the beat: a short jog from where they stood towards the rider's stop. */
+/** Where the customer runs to once the delivery lands: just ahead of the rider's stop. */
 export function customerGoal(stop: number) {
   return Math.min(CUSTOMER_FAR, Math.max(BAY_SCORE_START, stop + CUSTOMER_LEAD));
 }
 
-export function customerDistance(from: number, stop: number, time: number) {
-  const reach = CUSTOMER_JOG_SPEED * BEAT_CATCH;
-  const goal = customerGoal(stop);
-  const travel = Math.max(-reach, Math.min(reach, goal - from));
-  const t = Math.min(1, Math.max(0, time / BEAT_CATCH));
-  return from + travel * t * t * (3 - 2 * t);
+/** Moves the customer's distance towards `target` at no more than CUSTOMER_SPEED, so the walk is continuous (no teleport). */
+export function customerFollow(current: number, target: number, dt: number) {
+  const limit = CUSTOMER_SPEED * dt;
+  return current + Math.max(-limit, Math.min(limit, target - current));
 }
 
 /** Swing amounts in radians: `raise` swings an arm forward from hanging (pi is overhead), `spread` opens it sideways. */

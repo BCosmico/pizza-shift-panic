@@ -98,7 +98,7 @@ export function deliveryBox(pose: RiderPose, time: number, reduced: boolean): Bo
 
 /** Arc height in metres at progress u of a throw covering `span` metres. */
 export function throwArc(u: number, span: number) {
-  return 4 * u * (1 - u) * (0.9 + Math.min(span, 14) * 0.08);
+  return 4 * u * (1 - u) * (0.9 + Math.min(span, 22) * 0.1);
 }
 
 /** Confetti piece i at `age` seconds: offset from the rider in metres. Deterministic, no randomness. */

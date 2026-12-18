@@ -31,6 +31,8 @@ test('the throw arc starts and ends on the line between the rack and the hands',
   assert.equal(throwArc(0, 5), 0);
   assert.equal(throwArc(1, 5), 0);
   assert.ok(throwArc(0.5, 5) > 0.9);
+  assert.ok(throwArc(0.5, 22) > throwArc(0.5, 14) + 0.5, 'a long lob goes higher');
+  assert.equal(throwArc(0.5, 40), throwArc(0.5, 22), 'capped at the longest allowed throw');
 });
 
 test('each pose reaches its final form and confetti only belongs to arms-up', () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { customerApproach, customerDistance, customerFollow, customerOffset, customerPlacement, customerPose, CUSTOMER_BODY, CUSTOMER_FAR, CUSTOMER_JOG_SPEED, CUSTOMER_KERB, CUSTOMER_LEAD, riderStopDistance } from '../src/customer.ts';
+import { customerApproach, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, CUSTOMER_BODY, CUSTOMER_FAR, CUSTOMER_KERB, CUSTOMER_SPEED, riderStopDistance, THROW_MAX } from '../src/customer.ts';
 import { BEAT_CATCH, BEAT_THROW, createRun, step } from '../src/game.ts';
 import { CUSTOMERS, deliveryVariants, RIDER_POSES } from '../src/celebration.ts';
 import { BAY_SCORE_END, BAY_SCORE_START, DELIVERY_STOP_LIMIT, makeCourse, megaEvent, roadWidth } from '../src/stage.ts';
@@ -67,8 +67,8 @@ test('the customer alternates with the bay: section 0 and a later section', () =
 });
 
 // Plays the real simulation: the rider cruises at `speed`, lines up with the bay at distance `entry` (never before the pad's
-// start), is given the delivery and brakes to a stop. The customer walks the sidewalk meanwhile as world.ts does (60 Hz
-// follow towards the approach target from home). Null when the rider never delivers.
+// start), is given the delivery and brakes to a stop. The customer moves as world.ts does: 60 Hz, towards the approach
+// target, then towards the rider's stop for the 0.9 s to the catch. Null when the rider never delivers.
 function ride(section: number, seed: number, speed: number, entry?: number) {
   const course = makeCourse(section, seed);
   const place = customerPlacement(course);
@@ -79,88 +79,96 @@ function ride(section: number, seed: number, speed: number, entry?: number) {
   run.offset = jump ? jump.offset : 0;
   run.speed = speed;
   run.elapsed = 10;
-  let customer = place.distance;
+  const dt = 1 / 60;
+  let customer = customerApproach(0, 0);
+  let fastest = 0;
+  const walk = (target: number) => {
+    const next = customerFollow(customer, target, dt);
+    fastest = Math.max(fastest, Math.abs(next - customer) / dt);
+    customer = next;
+  };
   const silence = () => {};
   for (let i = 0; i < 1200 && run.phase !== 'delivery'; i++) {
-    // The rider holds speed (up to the lip for a bay jump), then lines up with the bay.
     if (!jump || run.distance < jump.lip) run.speed = speed;
     if (jump && run.distance >= jump.landing && run.airHeight === 0) run.offset = course.deliveryOffset;
     if (!jump && run.distance >= (entry ?? BAY_SCORE_START)) run.offset = course.deliveryOffset;
     step(run, { steer: 0 }, silence);
-    customer = customerFollow(customer, customerApproach(place.distance, run.distance, run.speed), 1 / 60);
+    walk(customerApproach(run.distance, run.speed));
   }
   if (run.phase !== 'delivery') return null;
   const trigger = run.distance;
-  return { place, course, trigger, speed: run.speed, customer, stop: riderStopDistance(trigger, run.speed) };
+  const stop = riderStopDistance(trigger, run.speed);
+  // The beat: the rider brakes (58 m/s^2, as game.ts) while the customer runs for the rider's stop; the throw is measured
+  // on the ground from the rider's rack to the customer's hands, from the throw to the catch.
+  let rider = trigger, v = run.speed, throwMax = 0;
+  const lateral = Math.abs(customerOffset(course, place.side, stop) - course.deliveryOffset);
+  for (let t = 0; t < BEAT_CATCH - 1e-9; t += dt) {
+    rider = Math.min(DELIVERY_STOP_LIMIT, rider + v * dt);
+    v = Math.max(0, v - 58 * dt);
+    walk(customerGoal(stop));
+    if (t >= BEAT_THROW) throwMax = Math.max(throwMax, Math.hypot(customer - rider, lateral));
+  }
+  return { place, course, trigger, speed: run.speed, customer, stop, rider, throwMax, fastest };
 }
 
-test('the jog keeps the customer within the pad and never changes the lateral offset', () => {
-  const home = customerPlacement(makeCourse(0, 3)).distance;
-  for (let stop = BAY_SCORE_START; stop <= BAY_SCORE_END + 3; stop += 2) {
-    let last = customerDistance(home, stop, 0);
-    assert.equal(last, home);
-    assert.ok(CUSTOMER_FAR < DELIVERY_STOP_LIMIT + 6);
-    for (let t = 0.05; t <= 3; t += 0.05) {
-      const d = customerDistance(home, stop, t);
-      assert.ok(d >= BAY_SCORE_START && d <= CUSTOMER_FAR);
-      assert.ok(Math.abs(d - last) <= 9 * 0.05 * 1.6 + 1e-6, 'smooth, bounded speed');
-      last = d;
-    }
+test('the customer moves at a believable sprint at most, on the approach and in the beat', () => {
+  assert.ok(CUSTOMER_SPEED >= 10 && CUSTOMER_SPEED <= 12);
+  let c = 947;
+  for (let i = 0; i < 600; i++) {
+    const next = customerFollow(c, i < 300 ? 1000 : 900, 1 / 60);
+    assert.ok(Math.abs(next - c) <= CUSTOMER_SPEED / 60 + 1e-9);
+    c = next;
   }
   assert.ok(riderStopDistance(BAY_SCORE_START, 44) > BAY_SCORE_START);
   assert.ok(riderStopDistance(BAY_SCORE_END, 44) <= DELIVERY_STOP_LIMIT);
   assert.equal(riderStopDistance(BAY_SCORE_END, 80), DELIVERY_STOP_LIMIT, 'matches the brake clamp in game.ts');
+  // The approach target stays on the pad's run-out, never behind the pad and never past the sidewalk.
+  for (let d = 800; d <= 1000; d += 5) for (const v of [0, 30, 52]) {
+    const target = customerApproach(d, v);
+    assert.ok(target >= BAY_SCORE_START && target <= CUSTOMER_FAR);
+  }
 });
 
-test('the customer meets the rider for street entries across the whole pad (928 to 974 m at 30 to 52 m/s) and bay jumps, seeds 0 to 100', () => {
+test('entries across the whole pad (928 to 973 m at 30 to 52 m/s), street and bay jump: speed, throw and catch stay within limits, seeds 0 to 100', () => {
   const kinds = { street: 0, jump: 0 };
-  let worst = 0, late = 0;
+  let fastest = 0, throwMax = 0, gap = 0, late = 0;
   for (let seed = 0; seed <= 100; seed++) {
     for (const section of [0, 1]) {
       const jumpCourse = Boolean(makeCourse(section, seed).jumps.delivery);
-      const entries = jumpCourse ? [undefined] : [928, 940, 952, 960, 968, 973];
+      const entries = jumpCourse ? [undefined] : [928, 934, 940, 946, 952, 958, 962, 966, 970, 973];
       for (const entry of entries) {
-        for (const speed of [30, 38, 44, 48, 52]) {
+        for (const speed of [30, 34, 38, 44, 48, 52]) {
           const rider = ride(section, seed, speed, entry);
           if (!rider) continue;
           kinds[jumpCourse ? 'jump' : 'street']++;
-          const end = customerDistance(rider.customer, rider.stop, BEAT_CATCH);
-          const label = `${seed}/${section} ${jumpCourse ? 'jump' : 'street'} entry ${entry} v${speed}: customer ${end.toFixed(1)} rider ${rider.stop.toFixed(1)}`;
-          // The customer finishes CUSTOMER_LEAD ahead of the rider's stop: never behind, never far ahead.
-          assert.ok(Math.abs(end - rider.stop - CUSTOMER_LEAD) <= 1, label);
-          assert.ok(Math.abs(customerOffset(rider.course, rider.place.side, end)) > rider.course.roadWidth(end) - 0.55 + CUSTOMER_BODY);
-          worst = Math.max(worst, Math.abs(end - rider.stop - CUSTOMER_LEAD));
+          const label = `${seed}/${section} ${jumpCourse ? 'jump' : 'street'} entry ${entry} v${speed}`;
+          assert.ok(rider.fastest <= CUSTOMER_SPEED + 1e-6, `${label}: customer ran ${rider.fastest.toFixed(1)} m/s`);
+          assert.ok(rider.throwMax <= THROW_MAX, `${label}: throw ${rider.throwMax.toFixed(1)} m`);
+          // The box lands in the customer's hands (world.ts flies it to customerHand), so the customer at the catch is where
+          // it lands: they must end within throwing range of the rider's stop, never past the sidewalk's end.
+          const end = rider.customer;
+          assert.ok(Math.abs(end - rider.stop) <= THROW_MAX - 3 && end <= CUSTOMER_FAR, `${label}: customer ${end.toFixed(1)} rider ${rider.stop.toFixed(1)}`);
+          assert.ok(Math.abs(customerOffset(rider.course, rider.place.side, end)) > rider.course.roadWidth(end) - 0.55 + CUSTOMER_BODY, 'sidewalk');
+          fastest = Math.max(fastest, rider.fastest);
+          throwMax = Math.max(throwMax, rider.throwMax);
+          gap = Math.max(gap, Math.abs(end - rider.stop));
           if (!jumpCourse && rider.trigger >= 960) late++;
         }
       }
     }
   }
+  console.log(`customer worst case: speed ${fastest.toFixed(2)} m/s, throw ${throwMax.toFixed(2)} m, gap to rider stop ${gap.toFixed(2)} m`);
   assert.ok(kinds.street > 100 && kinds.jump > 20, `both bay kinds exercised ${JSON.stringify(kinds)}`);
   assert.ok(late > 20, `late entries exercised (${late})`);
-  assert.ok(worst <= 1);
+  assert.ok(fastest <= 11 + 1e-6 && throwMax <= 22 && gap <= 19.5, 'stated limits: 11 m/s, 22 m throw');
 });
 
-test('the late street case from the review (seed 3, entry 973 at 48 m/s) puts the customer at the rider, not 38 m behind', () => {
+test('the late street case from the review (seed 3, entry 973 at 48 m/s) leaves a throwable gap, not 38 m', () => {
   const section = [0, 1].find((s) => !makeCourse(s, 3).jumps.delivery);
   assert.notEqual(section, undefined);
   const rider = ride(section!, 3, 48, 973)!;
   assert.ok(rider.stop > 990, `rider stops at ${rider.stop.toFixed(1)}`);
-  const end = customerDistance(rider.customer, rider.stop, BEAT_CATCH);
-  assert.ok(Math.abs(end - rider.stop) <= CUSTOMER_LEAD + 1, `customer ${end.toFixed(1)} rider ${rider.stop.toFixed(1)}`);
-  assert.ok(end > rider.stop - 1, 'never behind the rider');
-});
-
-test('the walk keeps pace with a rider at 52 m/s and goes back without a jump after a miss', () => {
-  const dt = 1 / 60;
-  let c = 947;
-  for (let i = 0; i < 60; i++) {
-    const next = customerFollow(c, customerApproach(947, 928 + i * 52 * dt, 52), dt);
-    assert.ok(Math.abs(next - c) <= 70 * dt + 1e-9);
-    c = next;
-  }
-  assert.ok(c > 960);
-  const back = customerFollow(c, customerApproach(947, 900, 7), dt);
-  assert.ok(c - back <= 14 * dt + 1e-9);
+  assert.ok(rider.throwMax <= THROW_MAX, `throw ${rider.throwMax.toFixed(1)}`);
 });
 
 test('the customer only reacts once delivered, catches at the catch beat and matches the rider pose', () => {
