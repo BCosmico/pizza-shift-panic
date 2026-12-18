@@ -1388,5 +1388,10 @@ const WEATHER_DEPTH = 46;
     scene.render();
   }
 
-  return { engine, draw, setGraphicsMode, paint, limitMobileResolution };
+  // Project the pack through the same camera as the rendered frame, in normalized screen coordinates.
+  function riderScreenPosition() {
+    return Vector3.Project(pizzaPack.position, rider.getWorldMatrix(), scene.getTransformMatrix(), camera.viewport);
+  }
+
+  return { engine, draw, riderScreenPosition, setGraphicsMode, paint, limitMobileResolution };
 }

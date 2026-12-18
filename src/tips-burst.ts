@@ -71,6 +71,19 @@ function makeBurst(amount: number, seed: number, secondsLeft: number): Active {
   return { coins, age: 0, rate: Math.max(1, duration / secondsLeft), amount };
 }
 
+function flightPose({ tx, ty, unit }: Geometry, bx: number, by: number, k: number, spinFrame: number,
+  coin: Pick<Coin, 'size' | 'curve' | 'jx' | 'jy' | 'rot'>): CoinPose {
+  const e = k * k;
+  return {
+    x: bx + (tx + coin.jx * unit - bx) * e,
+    y: by + (ty + coin.jy * unit - by) * e + Math.sin(k * Math.PI) * coin.curve * 0.6 * unit,
+    scale: coin.size * 1.3 * (1 - 0.45 * e), alpha: 1, frame: spinFrame, rot: coin.rot * (1 - e),
+  };
+}
+
+type Origin = { x: number; y: number };
+interface RoadCoin { age: number; index: number; origin?: Origin }
+
 /** Displays gains from progression snapshots. The HUD never awards tips. */
 export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () => void) {
   let shown = 0;
@@ -79,11 +92,13 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () =>
   let serial = 0;
   let pendingDelivery = 0;
   let active: Active | undefined;
-  let driving: { amount: number; age: number } | undefined;
+  const stream: RoadCoin[] = [];
+  let driving: { amount: number; age: number; alley: boolean } | undefined;
 
   function reset(total: number) {
     shown = target = total;
     pendingDelivery = 0;
+    stream.length = 0;
     active = undefined;
     driving = undefined;
     bump = 0;
@@ -103,6 +118,7 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () =>
       const delivery = after.deliveries - before.deliveries;
       if (delivery > 0) {
         pendingDelivery = delivery;
+        stream.length = 0;
         driving = undefined;
         bump = 0;
       }
@@ -112,7 +128,13 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () =>
       // Market Alley pays only once the delivery is confirmed.
       if ((phase === 'run' || phase === 'delivery') && roadTips > 0) {
         if (!driving) onTick?.();
-        driving = { amount: (driving?.amount ?? 0) + roadTips, age: 0 };
+        driving = { amount: roadTips, age: 0, alley: phase === 'delivery' };
+        if (phase === 'run') {
+          // A short trail per gain. Rapid gains share the trail without restarting coins in flight.
+          for (let i = 0; i < Math.min(3, roadTips) && stream.length < 6; i++) {
+            stream.push({ age: -i * 0.075, index: i });
+          }
+        }
       }
     },
     updateDriving(dt: number) {
@@ -121,8 +143,15 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () =>
         return;
       }
       if (!driving) return;
+      for (let i = stream.length - 1; i >= 0; i--) {
+        stream[i].age += dt;
+        if (stream[i].age >= FLIGHT_MIN) stream.splice(i, 1);
+      }
       driving.age += dt;
-      if (driving.age >= DRIVING_TIP_TIME) driving = undefined;
+      if (driving.age >= DRIVING_TIP_TIME) {
+        stream.length = 0;
+        driving = undefined;
+      }
     },
     updateDelivery(dt: number, stopped: boolean, secondsLeft: number) {
       if (reduced()) return;
@@ -148,12 +177,12 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () =>
     },
     get shown() { return shown; },
     get bump() { return driving ? 0.25 * Math.max(0, 1 - driving.age / 0.24) : bump; },
-    get live() { return active?.coins.filter(coin => !coin.landed).length ?? 0; },
+    get live() { return stream.length + (active?.coins.filter(coin => !coin.landed).length ?? 0); },
     get queued() { return Math.min(MAX_COINS, pendingDelivery); },
     get lastBurstCoins() { return active?.coins.length ?? 0; },
-    get busy() { return active !== undefined; },
+    get busy() { return active !== undefined || stream.length > 0; },
     drivingLabel() {
-      if (!driving) return undefined;
+      if (!driving?.alley) return undefined;
       const progress = driving.age / DRIVING_TIP_TIME;
       return { text: `+${driving.amount}`, rise: 10 * progress, alpha: Math.min(1, 2 * (1 - progress)) };
     },
@@ -165,9 +194,17 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () =>
       return { text: `+${amount} TIP`, scale, alpha };
     },
     /** Poses for every visible coin, back to front. */
-    coins(geometry: Geometry): CoinPose[] {
+    coins(geometry: Geometry, riderPosition: () => Origin): CoinPose[] {
       const poses: CoinPose[] = [];
-      const { cx, cy, tx, ty, unit } = geometry;
+      const { cx, cy, unit } = geometry;
+      for (const coin of stream) {
+        if (coin.age < 0) continue;
+        // Anchor each launch once so steering cannot drag airborne coins sideways.
+        const origin = coin.origin ??= riderPosition();
+        const frame = [0, 1, 2, 1][Math.floor(coin.age * 9 + coin.index) % 4];
+        poses.push(flightPose(geometry, origin.x * 2 * cx, origin.y * 2 * cy, coin.age / FLIGHT_MIN, frame,
+          { size: 0.86, curve: (coin.index - 1) * 14, jx: 0, jy: 0, rot: 0 }));
+      }
       if (!active) return poses;
       const { age, coins } = active;
       for (const coin of coins) {
@@ -180,12 +217,7 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () =>
           poses.push({ x: cx + (bx - cx) * k, y: cy + (by - cy) * k, scale: coin.size * 1.3 * k, alpha: 1, frame: spinFrame, rot: coin.rot });
         } else {
           const k = Math.min(1, (age - coin.depart) / coin.flight);
-          const e = k * k;
-          poses.push({
-            x: bx + (tx + coin.jx * unit - bx) * e,
-            y: by + (ty + coin.jy * unit - by) * e + Math.sin(k * Math.PI) * coin.curve * 0.6 * unit,
-            scale: coin.size * 1.3 * (1 - 0.45 * e), alpha: 1, frame: spinFrame, rot: coin.rot * (1 - e),
-          });
+          poses.push(flightPose(geometry, bx, by, k, spinFrame, coin));
         }
       }
       return poses;

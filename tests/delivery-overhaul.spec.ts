@@ -142,7 +142,7 @@ test.describe('tips plate and coin burst', () => {
       await run(page, 90);
       const current = await state(page);
       if (current.phase !== 'delivery') {
-        expect(current.coinsLive + current.coinsQueued).toBe(0);
+        expect(current.coinsQueued + current.lastBurstCoins).toBe(0);
         expect(await tipsText(page), `chunk ${chunk}`).toBe(current.tipsShift);
         expect(current.tipsShown).toBe(current.tipsShift);
       }
@@ -172,7 +172,7 @@ test.describe('tips plate and coin burst', () => {
     expect(Math.max(...log.map(entry => entry.lastBurstCoins))).toBe(50);
   });
 
-  test('driving gains update the plate immediately and fade beside it', async ({ page }) => {
+  test('driving gains send coins to the plate without a burst', async ({ page }) => {
     await start(page, 'no-preference');
     const first = await page.evaluate(() => {
       const { stepSimulation } = window as unknown as SimWindow;
@@ -183,12 +183,14 @@ test.describe('tips plate and coin burst', () => {
     expect(first.phase).toBe('run');
     expect(first.tipsShift).toBe(40); // Truck escape (15) and its achievement (25).
     expect(first.tipsShown).toBe(first.tipsShift);
-    expect(first.coinsLive + first.coinsQueued).toBe(0);
-    const gain = page.locator('#driving-tip');
-    await expect(gain).toBeVisible();
-    await expect(gain).toHaveText('+15');
+    expect(first.coinsLive).toBe(3);
+    expect(first.lastBurstCoins + first.coinsQueued).toBe(0);
+    const hasCoins = () => page.locator('#tips-coins').evaluate((canvas: HTMLCanvasElement) =>
+      canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value > 0));
+    await expect.poll(hasCoins, { intervals: [20] }).toBe(true);
+    await expect(page.locator('#driving-tip')).toBeHidden();
     await expect(page.locator('#tip-label')).toBeHidden();
-    await expect(gain).toBeHidden();
+    await expect.poll(hasCoins).toBe(false);
     expect(await tipsText(page)).toBe(first.tipsShift);
   });
 

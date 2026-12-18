@@ -96,6 +96,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.26.2** brings coins back while you ride. Three coins fly straight from the pizza pack to Tips for close calls, rooftop shortcuts and clean escapes. The counter updates immediately. Only a stopped delivery gets the full coin burst.
+
 **v0.26.1** keeps the road clear when you earn tips. Close calls, rooftop shortcuts and clean escapes share a small gold number beside Tips. Quick gains add together and fade 0.6 seconds after the last one. The coin shower waits until the scooter stops at the delivery pad. Achievement and daily bonuses count immediately and get their own highlight on the results screen.
 
 **v0.26.0** extends the gold delivery pad to 46 metres. Steer into it or land on it and the scooter brakes automatically. If you overshoot, the warning gives you a moment before the six-second penalty. The [customer catches the pizza](art/delivery/after/pose-arms-up-seed6-d1-landscape.mp4) as the rider celebrates. The tips plate below the score shows this shift's earnings. To finish counting the bonus early, release the steering control and press again after the catch. Steering resumes after the 2.8-second celebration.

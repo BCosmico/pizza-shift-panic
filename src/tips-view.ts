@@ -14,7 +14,7 @@ export function createTipsView(burst: TipsBurst, cabinet: HTMLElement, plate: HT
   let shownText = '';
   let labelKey = '';
 
-  function render() {
+  function render(riderPosition: () => { x: number; y: number }) {
     const text = String(burst.shown);
     if (text !== shownText) {
       shownText = text;
@@ -59,7 +59,7 @@ export function createTipsView(burst: TipsBurst, cabinet: HTMLElement, plate: HT
     const unit = width / (portrait ? 360 : 480);
     const poses = burst.coins({
       cx: width / 2, cy: height / 2, tx: target.left + target.width / 2 - box.left, ty: target.top + target.height / 2 - box.top, unit,
-    });
+    }, riderPosition);
     ctx.clearRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = false;
     // The coin art fills 24 of the 32 px cell, and a scale of 1 is 9 pixels of the 480 scale across.

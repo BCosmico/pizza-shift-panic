@@ -604,12 +604,12 @@ async function boot() {
     }
     showPhase();
     renderHud();
-    tipsView.render();
     audio.update(run, paused);
     const fraction = accumulator / STEP;
     world.draw(run, delta, previousDistance + (run.distance - previousDistance) * fraction,
       previousOffset + (run.offset - previousOffset) * fraction,
       previousHeight + (riderHeight(run) - previousHeight) * fraction);
+    tipsView.render(world.riderScreenPosition);
   });
 }
 
