@@ -1,0 +1,346 @@
+// Browser acceptance cases for the delivery overhaul (DELIVERY_OVERHAUL_PLAN.md, Acceptance and step 9 to 12).
+// Written from the frozen interface before the implementation merges, so they fail until then. They use the
+// ?manualClock hook, so time is simulated seconds (1 step = 1/60 s) and nothing sleeps.
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import {
+  BEAT_CATCH, BEAT_SKIP_MIN, BEAT_TALLY_END, DELIVERY_CUT, MISSED_DELIVERY_PENALTY,
+} from '../src/game.ts';
+import { BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, STEP } from '../src/stage.ts';
+
+// Same seed and route as the full-delivery test in browser.spec.ts: a truck, then a flood.
+const SEED = 448778;
+const FRAME_EVERY = 6;
+
+interface SimState {
+  phase: string; section: number; distance: number; offset: number; bayOffset: number; elapsed: number;
+  deliveryTime: number; tipsShift: number; tipsShown: number; coinsLive: number; coinsQueued: number;
+  lastBurstCoins: number;
+}
+type SimWindow = Window & { stepSimulation(steps: number, steer: number): SimState };
+
+test.beforeEach(async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Scripted manual-clock runs are covered in Chromium, like the full delivery test.');
+  await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, SEED);
+});
+
+async function start(page: Page, reducedMotion: 'reduce' | 'no-preference') {
+  await page.emulateMedia({ reducedMotion });
+  await page.goto('/?manualClock');
+  await page.getByRole('radio', { name: 'Retro' }).check();
+  await page.getByRole('button', { name: 'Start delivery' }).click();
+}
+
+// Steps and draws a frame every few steps, as browser.spec.ts does. Optionally stops when `until` is true.
+function run(page: Page, steps: number, steer = 0, every = FRAME_EVERY) {
+  return page.evaluate(async ([steps, steer, every]) => {
+    const { stepSimulation } = window as unknown as SimWindow;
+    const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    let state = stepSimulation(0, steer);
+    for (let n = 1; n <= steps; n++) {
+      state = stepSimulation(1, steer);
+      if (n % every === 0) await frame();
+    }
+    await frame();
+    return state;
+  }, [steps, steer, every] as const);
+}
+
+function advanceTo(page: Page, distance: number, steer = 0) {
+  return page.evaluate(async ([target, steer, every]) => {
+    const { stepSimulation } = window as unknown as SimWindow;
+    const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    let state = stepSimulation(0, steer);
+    for (let n = 1; state.section === 0 && state.distance < target && state.phase !== 'timeout'; n++) {
+      state = stepSimulation(1, steer);
+      if (n % every === 0) await frame();
+    }
+    return state;
+  }, [distance, steer, FRAME_EVERY] as const);
+}
+
+// Turns toward the bay and stops stepping on the step the delivery phase begins.
+function lineUp(page: Page) {
+  return page.evaluate(async (every) => {
+    const { stepSimulation } = window as unknown as SimWindow;
+    const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    let state = stepSimulation(0, 0);
+    for (let n = 1; state.phase !== 'delivery' && state.phase !== 'timeout' && state.distance < 1000; n++) {
+      const gap = state.bayOffset - state.offset;
+      state = stepSimulation(1, Math.abs(gap) > 0.6 ? Math.sign(gap) : 0);
+      if (n % every === 0) await frame();
+    }
+    await frame();
+    return state;
+  }, FRAME_EVERY);
+}
+
+// The proven route to the bay on SEED, ending just before the scoring zone.
+async function driveToBay(page: Page) {
+  await run(page, 152); // countdown
+  await advanceTo(page, 478);
+  await advanceTo(page, 490, -1);
+  await advanceTo(page, 510);
+  await advanceTo(page, 530, 1);
+  return advanceTo(page, 905);
+}
+
+async function toDelivery(page: Page, reducedMotion: 'reduce' | 'no-preference') {
+  await start(page, reducedMotion);
+  await driveToBay(page);
+  const arrived = await lineUp(page);
+  expect(arrived.phase).toBe('delivery');
+  return arrived;
+}
+
+const state = (page: Page) => run(page, 0);
+const tipsText = async (page: Page) => Number((await page.locator('#tips').innerText()).replace(/\D/g, ''));
+
+// Steps one at a time with a frame each, until `done` returns true or the cap is reached. Records every step.
+function trace(page: Page, steer: number, cap: number, stopWhen: 'idle' | 'phase-run' | 'miss') {
+  return page.evaluate(async ([steer, cap, stopWhen]) => {
+    const { stepSimulation } = window as unknown as SimWindow;
+    const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    const log: (SimState & { route: string; tips: string; plate: boolean })[] = [];
+    for (let n = 0; n < cap; n++) {
+      const s = stepSimulation(1, steer);
+      await frame();
+      log.push({ ...s, route: document.querySelector('#route')?.textContent ?? '',
+        tips: document.querySelector('#tips')?.textContent ?? '',
+        plate: !!document.querySelector('#tips-plate') });
+      if (stopWhen === 'idle' && s.coinsLive === 0 && s.coinsQueued === 0 && n > 0) break;
+      if (stopWhen === 'phase-run' && s.phase === 'run') break;
+      if (stopWhen === 'miss' && s.distance < 905) break;
+    }
+    return log;
+  }, [steer, cap, stopWhen] as const);
+}
+
+test.describe('tips plate and coin burst', () => {
+  test('the plate sits under the score and equals the shift total once each burst lands', async ({ page }) => {
+    await toDelivery(page, 'no-preference');
+    await expect(page.locator('#tips-plate #tips')).toBeVisible();
+    const score = await page.locator('#score').boundingBox();
+    const plate = await page.locator('#tips-plate').boundingBox();
+    expect(plate!.y).toBeGreaterThanOrEqual(score!.y + score!.height - 1);
+    const log = await trace(page, 0, 600, 'idle');
+    const last = log.at(-1)!;
+    expect(last.tipsShift).toBeGreaterThanOrEqual(50); // the delivery tip
+    expect(last.tipsShown).toBe(last.tipsShift);
+    expect(await tipsText(page)).toBe(last.tipsShift);
+    // The number never runs ahead of the banked total, and only ever counts up.
+    for (const [index, entry] of log.entries()) {
+      expect(entry.tipsShown, `step ${index}`).toBeLessThanOrEqual(entry.tipsShift);
+      if (index > 0) expect(entry.tipsShown).toBeGreaterThanOrEqual(log[index - 1].tipsShown);
+    }
+  });
+
+  test('the plate equals the shift total after every tip cue and the results screen shows the same total', async ({ page }) => {
+    test.setTimeout(120_000);
+    await toDelivery(page, 'no-preference');
+    let seen = 0;
+    // Run the rest of the shift in chunks. After each chunk wait for the bursts to land, then compare.
+    for (let chunk = 0; chunk < 40; chunk++) {
+      const result = await run(page, 90);
+      if (result.tipsShift !== seen) {
+        seen = result.tipsShift;
+        await expect.poll(async () => (await state(page)).coinsLive + (await state(page)).coinsQueued, { timeout: 5000 }).toBe(0);
+      }
+      const settled = await state(page);
+      if (settled.coinsLive === 0 && settled.coinsQueued === 0) {
+        expect(await tipsText(page), `chunk ${chunk}`).toBe(settled.tipsShift);
+        expect(settled.tipsShown).toBe(settled.tipsShift);
+      }
+      if (result.phase === 'timeout') break;
+    }
+    await expect(page.locator('#results')).toBeVisible();
+    const final = await state(page);
+    expect(final.tipsShift).toBeGreaterThanOrEqual(50);
+    // Results show the shift's tips before any ad doubling.
+    await expect(page.locator('#tip-total')).toHaveText('+' + final.tipsShift);
+  });
+
+  test('a burst has at most 50 coins and is never larger than the tip it announces', async ({ page }) => {
+    await toDelivery(page, 'no-preference');
+    const log = await trace(page, 0, 900, 'idle');
+    const maxLive = Math.max(...log.map(entry => entry.coinsLive));
+    expect(maxLive).toBeGreaterThan(0);
+    for (const entry of log) {
+      expect(entry.coinsLive).toBeLessThanOrEqual(50);
+      expect(entry.lastBurstCoins).toBeLessThanOrEqual(50);
+    }
+    // The delivery tip is 50, so its burst is exactly the cap.
+    expect(Math.max(...log.map(entry => entry.lastBurstCoins))).toBe(50);
+  });
+
+  test('cues in the same moment queue their bursts and every coin still lands', async ({ page }) => {
+    await toDelivery(page, 'no-preference');
+    // A fresh profile earns First Slice (25) with the delivery (50), so two bursts start together.
+    const log = await trace(page, 0, 900, 'idle');
+    expect(Math.max(...log.map(entry => entry.coinsQueued)), 'a second burst waits behind the first').toBeGreaterThan(0);
+    const last = log.at(-1)!;
+    expect(last.coinsLive + last.coinsQueued).toBe(0);
+    expect(last.tipsShift).toBeGreaterThanOrEqual(75);
+    expect(last.tipsShown).toBe(last.tipsShift);
+    expect(await tipsText(page)).toBe(last.tipsShift);
+  });
+
+  test('reduced motion shows no coins and updates the counter at once', async ({ page }) => {
+    await toDelivery(page, 'reduce');
+    const log = await trace(page, 0, 120, 'phase-run');
+    for (const entry of log) {
+      expect(entry.coinsLive).toBe(0);
+      expect(entry.coinsQueued).toBe(0);
+    }
+    const last = log.at(-1)!;
+    expect(last.tipsShift).toBeGreaterThanOrEqual(50);
+    expect(last.tipsShown).toBe(last.tipsShift);
+    expect(await tipsText(page)).toBe(last.tipsShift);
+    // The counter is already right on the first frame after the cue, not after a flight.
+    const firstWithTips = log.find(entry => entry.tipsShift > 0)!;
+    expect(firstWithTips.tipsShown).toBe(firstWithTips.tipsShift);
+    expect(Number(firstWithTips.tips.replace(/\D/g, ''))).toBe(firstWithTips.tipsShift);
+  });
+});
+
+test.describe('delivery beat', () => {
+  test('lasts DELIVERY_CUT simulated seconds and control returns only after the tally finished', async ({ page }) => {
+    await toDelivery(page, 'reduce');
+    const label = await page.locator('#time-bonus-label').textContent();
+    const seconds = Number(label?.match(/(\d+)s/)?.[1]);
+    const bonus = seconds * 25;
+    expect(bonus).toBeGreaterThan(0);
+    const log = await trace(page, 0, 400, 'phase-run');
+    const handoff = log.at(-1)!;
+    expect(handoff.phase).toBe('run');
+    const steps = log.length; // steps taken inside the delivery phase, including the handoff step
+    expect(steps * STEP).toBeGreaterThanOrEqual(DELIVERY_CUT - 2 * STEP);
+    expect(steps * STEP).toBeLessThanOrEqual(DELIVERY_CUT + 2 * STEP);
+    // About 3 seconds, down from 5.
+    expect(steps * STEP).toBeGreaterThanOrEqual(2.5);
+    expect(steps * STEP).toBeLessThanOrEqual(3.5);
+    // The tally was complete at BEAT_TALLY_END, before control returned, and the plate reads the final value.
+    expect(BEAT_TALLY_END).toBeLessThanOrEqual(DELIVERY_CUT);
+    const beforeHandoff = log.find(entry => entry.deliveryTime >= BEAT_TALLY_END + 2 * STEP)!;
+    expect(beforeHandoff.phase).toBe('delivery');
+    const finished = await page.evaluate(() => document.querySelector('#time-bonus')?.textContent);
+    expect(finished).toBe(`+${bonus} / ${bonus}`);
+  });
+
+  test('the tally has not finished at the catch and has finished at BEAT_TALLY_END', async ({ page }) => {
+    await toDelivery(page, 'no-preference');
+    const label = await page.locator('#time-bonus-label').textContent();
+    const bonus = Number(label?.match(/(\d+)s/)?.[1]) * 25;
+    expect(bonus).toBeGreaterThan(0);
+    await run(page, Math.floor(BEAT_CATCH / STEP) - 2);
+    await expect(page.locator('#time-bonus')).not.toHaveText(`+${bonus} / ${bonus}`);
+    const at = await run(page, Math.ceil((BEAT_TALLY_END - BEAT_CATCH) / STEP) + 6);
+    expect(at.phase === 'delivery' || at.deliveryTime >= BEAT_TALLY_END - STEP).toBe(true);
+    await expect(page.locator('#time-bonus')).toHaveText(`+${bonus} / ${bonus}`);
+  });
+
+  test('steering before BEAT_SKIP_MIN does not skip; steering after it snaps the tally to its final value', async ({ page }) => {
+    await toDelivery(page, 'no-preference');
+    const label = await page.locator('#time-bonus-label').textContent();
+    const bonus = Number(label?.match(/(\d+)s/)?.[1]) * 25;
+    expect(bonus).toBeGreaterThan(0);
+    // Too early: steering through the catch moment leaves the count running.
+    const early = await run(page, Math.max(1, Math.floor(BEAT_SKIP_MIN / STEP) - 6), 1);
+    expect(early.deliveryTime).toBeLessThan(BEAT_SKIP_MIN);
+    expect(early.phase).toBe('delivery');
+    await expect(page.locator('#time-bonus')).not.toHaveText(`+${bonus} / ${bonus}`);
+    // Now past the minimum and still counting: one steered frame finishes it.
+    const late = await run(page, 12, 1);
+    expect(late.deliveryTime).toBeGreaterThan(BEAT_SKIP_MIN);
+    expect(late.deliveryTime).toBeLessThan(BEAT_TALLY_END - STEP);
+    expect(late.phase).toBe('delivery');
+    await expect(page.locator('#time-bonus')).toHaveText(`+${bonus} / ${bonus}`);
+    const total = await page.locator('#delivery-total').innerText();
+    await run(page, Math.ceil(DELIVERY_CUT / STEP));
+    await expect(page.locator('#score')).toHaveText(total);
+  });
+
+  test('without steering the count keeps running for the whole tally window', async ({ page }) => {
+    await toDelivery(page, 'no-preference');
+    const label = await page.locator('#time-bonus-label').textContent();
+    const bonus = Number(label?.match(/(\d+)s/)?.[1]) * 25;
+    const mid = await run(page, Math.floor(((BEAT_SKIP_MIN + BEAT_TALLY_END) / 2) / STEP), 0);
+    expect(mid.phase).toBe('delivery');
+    if (mid.deliveryTime < BEAT_TALLY_END - 2 * STEP) {
+      await expect(page.locator('#time-bonus')).not.toHaveText(`+${bonus} / ${bonus}`);
+    }
+  });
+});
+
+test.describe('bay overshoot', () => {
+  // Miss the bay on purpose: stay far to the side of it, passing beyond the scoring range.
+  async function overshoot(page: Page) {
+    await start(page, 'no-preference');
+    await driveToBay(page);
+    return page.evaluate(async ([scoreEnd, missAt, every]) => {
+      const { stepSimulation } = window as unknown as SimWindow;
+      const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const log: { distance: number; elapsed: number; route: string; phase: string; offset: number }[] = [];
+      let state = stepSimulation(0, 0);
+      // Steer away from the bay until clear of its width, then hold straight.
+      for (let n = 0; n < 4000 && state.phase === 'run'; n++) {
+        const gap = state.bayOffset - state.offset;
+        const steer = Math.abs(gap) < 4 ? -Math.sign(gap || 1) : 0;
+        state = stepSimulation(1, steer);
+        if (n % every === 0) await frame();
+        // Record each step once the rider is within the overshoot window, with a frame so the DOM has caught up.
+        if (state.distance > scoreEnd - 4) {
+          await frame();
+          log.push({ distance: state.distance, elapsed: state.elapsed, phase: state.phase, offset: state.offset,
+            route: document.querySelector('#route')?.textContent ?? '' });
+        }
+        if (state.distance > missAt + 10 || (log.length > 5 && state.distance < scoreEnd - 20)) break;
+      }
+      return log;
+    }, [BAY_SCORE_END, BAY_MISS_DISTANCE, FRAME_EVERY] as const);
+  }
+
+  test('shows OVERSHOT · BRAKE EARLIER between the scoring end and the miss reset, then costs 6 s', async ({ page }) => {
+    const log = await overshoot(page);
+    const hint = log.findIndex(entry => entry.route.includes('OVERSHOT · BRAKE EARLIER'));
+    expect(hint, 'the overshoot hint appears').toBeGreaterThanOrEqual(0);
+    const reset = log.findIndex((entry, index) => index > 0 && entry.distance < log[index - 1].distance - 20);
+    expect(reset, 'the miss resets the rider to the checkpoint').toBeGreaterThan(hint);
+    // The hint is shown only past the end of the scoring range and while still short of the reset.
+    for (const entry of log.slice(hint, reset)) {
+      expect(entry.distance).toBeGreaterThan(BAY_SCORE_END - 0.5);
+      expect(entry.distance).toBeLessThanOrEqual(BAY_MISS_DISTANCE + 0.5);
+    }
+    // No hint while the rider is still inside the zone.
+    expect(log.filter(entry => entry.distance <= BAY_SCORE_END - 1)
+      .every(entry => !entry.route.includes('OVERSHOT'))).toBe(true);
+    // The miss costs MISSED_DELIVERY_PENALTY on top of the step that elapsed anyway.
+    const penalty = log[reset].elapsed - log[reset - 1].elapsed;
+    expect(penalty).toBeGreaterThanOrEqual(MISSED_DELIVERY_PENALTY);
+    expect(penalty).toBeLessThanOrEqual(MISSED_DELIVERY_PENALTY + 2 * STEP);
+  });
+});
+
+test.describe('painted pad', () => {
+  test('the gold pad covers the same distances the simulation scores', async ({ page }) => {
+    await start(page, 'no-preference');
+    await driveToBay(page);
+    // The mesh name is an assumption (the plan says a pad is built in delivery-zone.ts from the same constants).
+    const extent = await page.evaluate(() => {
+      const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
+      const pads = scene?.meshes.filter(mesh => /delivery.?pad|bay.?pad|gold.?pad/i.test(mesh.name) && mesh.isEnabled()) ?? [];
+      if (!pads.length) return undefined;
+      let min = Infinity; let max = -Infinity;
+      for (const mesh of pads) {
+        mesh.computeWorldMatrix(true);
+        const box = mesh.getBoundingInfo().boundingBox;
+        min = Math.min(min, box.minimumWorld.z);
+        max = Math.max(max, box.maximumWorld.z);
+      }
+      return { min, max };
+    });
+    expect(extent, 'a mesh named like "delivery pad" exists').toBeDefined();
+    expect(extent!.min).toBeCloseTo(BAY_SCORE_START, 0);
+    expect(extent!.max).toBeCloseTo(BAY_SCORE_END, 0);
+  });
+});
