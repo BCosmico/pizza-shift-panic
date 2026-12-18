@@ -15,15 +15,16 @@
  *                        a busy port makes the recorder silently serve the other worktree's build.
  *     --url <url>        use a running server (e.g. http://localhost:4173) instead of building and serving dist/
  *     --no-build         with no --url, serve the existing dist/ without rebuilding
- *     --keep-webm        keep the raw Playwright .webm next to the mp4
  *     --overshoot        deliberately miss the bay (stay in the middle of the road past it) and record through the
  *                        overshoot hint and the miss reset, instead of delivering
  *
- * It plans the route headlessly with the real simulation (an autopilot that follows course targets and the bay, as
- * the unit tests do), then replays that steering in the real game through the ?manualClock hook, pacing the 60 Hz
- * steps to wall-clock time so the video plays at game speed. Seeds where the autopilot times out make it fail. Requires Playwright Chromium and ffmpeg on PATH.
- * The script prints the pacing lag; a lag over ~0.3 s means this machine rendered too slowly and the clip runs
- * slower than the game (use a smaller viewport or close other load). Seed 1 landscape takes about 30 s to record.
+ * It plans the route headlessly with the real simulation (an autopilot that follows course targets, bay-jump ramps
+ * and the bay, as the unit tests do), then replays that steering in the real game through the ?manualClock hook.
+ * Capture is frame-stepped: two 60 Hz steps, then a full-page screenshot, encoded at 30 fps, so the clip plays back at
+ * exactly game speed whatever this machine's frame rate and always shows the whole viewport. (Playwright's recordVideo
+ * cropped 1280x720 runs to the top-left 800x600 here, which spoiled the first baseline clips.) The clip starts about
+ * 5 s before the delivery triggers. There is no audio track. Seeds where the autopilot times out make it fail.
+ * Requires Playwright Chromium and ffmpeg on PATH.
  * Output is H.264 crf 30, 30 fps, at most 3 MB (the script re-encodes harder if a clip is larger).
  */
 import { chromium } from '@playwright/test';
@@ -76,7 +77,6 @@ const portrait = viewport.height > viewport.width;
 const context = await browser.newContext({
   viewport, reducedMotion: reducedMotion ? 'reduce' : 'no-preference',
   isMobile: portrait, hasTouch: portrait, deviceScaleFactor: 1,
-  recordVideo: { dir: tmp, size: viewport },
 });
 const page = await context.newPage();
 const t0 = Date.now();
@@ -97,15 +97,18 @@ function plan() {
   const run = createRun('countdown', seed);
   const steers = [];
   let controlAt = -1;
+  let trig = -1;
   let sectionStart = 0;
   for (let n = 0; n < 60 * 60 * (delivery + 1); n++) {
     const ramp = run.course.truck?.ramp;
     const rampTarget = ramp && run.distance > ramp.lip - 50 && run.distance < ramp.lip ? ramp.offset : undefined;
-    const target = run.distance > 900 ? (overshoot ? 0 : run.course.deliveryOffset)
+    const jump = run.course.jumps.delivery;
+    const target = run.distance > 900 ? (overshoot ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
       : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? 0;
     const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((target - run.offset) * 1.4, -1, 1) : 0;
     steers.push(steer);
     const before = run.section;
+    const d0 = run.deliveries;
     let missed = false;
     step(run, { steer }, (cue) => { if (cue === 'recovery') missed = true; });
     if (overshoot && missed) overshootAt = steers.length;
@@ -115,12 +118,13 @@ function plan() {
     }
     if (run.phase === 'timeout') throw new Error(`seed ${seed}: timed out in delivery ${run.section + 1} (autopilot failed)`);
     if (run.section > before && run.section === delivery - 1) sectionStart = steers.length;
+    if (run.section === delivery - 1 && run.deliveries > d0 && trig < 0) trig = steers.length;
     if (run.section === delivery && controlAt < 0) controlAt = steers.length;
-    if (controlAt >= 0 && steers.length - controlAt >= tail * 60) return { steers, sectionStart };
+    if (controlAt >= 0 && steers.length - controlAt >= tail * 60) return { steers, sectionStart, trig };
   }
   throw new Error(`seed ${seed}: no delivery ${delivery} within the plan limit`);
 }
-const { steers, sectionStart } = plan();
+const { steers, sectionStart, trig } = plan();
 
 await page.getByRole('button', { name: 'Start delivery' }).click();
 // Earlier deliveries run unpaced and unrecorded; the clip starts when the target course begins.
@@ -145,30 +149,33 @@ const replay = (from, to, paced) => page.evaluate(async ([steers, from, to, pace
   }
   return { state, maxLag };
 }, [steers, from, to, paced]);
-if (sectionStart > 0) await replay(0, sectionStart, false);
+const fsx = await import('node:fs');
+fsx.mkdirSync(tmp, { recursive: true });
+const from = Math.max(sectionStart, trig - 5 * 60), to = steers.length;
+await replay(0, from, false);
 await page.waitForTimeout(300);
-const clipStart = (Date.now() - t0) / 1000;
-const result = await replay(sectionStart, steers.length, true);
-result.steps = steers.length - sectionStart;
-const clipEnd = (Date.now() - t0) / 1000;
-await page.close();
-await context.close();
-await browser.close();
+let n = 0, done = from;
+const pad = (v) => String(v).padStart(5, '0');
+while (done < to) {
+  // One 30 fps frame per two 60 Hz steps: plays back at exactly game speed.
+  await page.evaluate(async ([a, b]) => {
+    window.stepSimulation(1, a); window.stepSimulation(1, b);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  }, [steers[done], steers[Math.min(done + 1, to - 1)]]);
+  done += 2;
+  await page.screenshot({ path: resolve(tmp, `f${pad(n++)}.jpg`), type: 'jpeg', quality: 88 });
+}
+const state = await page.evaluate(() => window.stepSimulation(0, 0));
+const result = { state, maxLag: 0, steps: to - from };
+await page.close(); await context.close(); await browser.close();
 server?.kill();
 if (server && process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true, stdio: 'ignore' });
-
-const webm = (await import('node:fs')).readdirSync(tmp).find(f => f.endsWith('.webm'));
-const raw = resolve(tmp, webm);
-// Trim to the start of the recorded course.
-const ss = Math.max(0, clipStart - 0.2);
-const encode = (crf) => spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', ss.toFixed(2), '-i', raw, '-r', '30',
-  '-c:v', 'libx264', '-crf', String(crf), '-preset', 'slow', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', out], { stdio: 'inherit' });
+const encode = (crf) => spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', resolve(tmp, 'f%05d.jpg'), '-c:v', 'libx264', '-crf', String(crf), '-preset', 'slow', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', out], { stdio: 'inherit' });
 let crf = 30;
 encode(crf);
-while (statSync(out).size > 3 * 1024 * 1024 && crf < 40) encode(crf += 3);
-if (flag('keep-webm')) renameSync(raw, out.replace(/\.mp4$/, '.webm'));
+while (statSync(out).size > 3 * 1024 * 1024 && crf < 42) encode(crf += 3);
 rmSync(tmp, { recursive: true, force: true });
-
+const clipStart = 0, clipEnd = 0;
 const sim = result.steps / 60;
 console.log(JSON.stringify({
   out, sizeKB: Math.round(statSync(out).size / 1024), crf, simSeconds: +sim.toFixed(2), wallSeconds: +(clipEnd - clipStart).toFixed(2),
