@@ -38,7 +38,7 @@ import type { ScrapeWall } from './truck-effects.ts';
 import { loadVehicles } from './vehicles.ts';
 import { CUSTOMER_MODEL, loadPedestrians } from './pedestrians.ts';
 import { deliveryVariants } from './celebration.ts';
-import { customerDistance, customerPlacement, customerPose, riderStopDistance } from './customer.ts';
+import { customerApproach, customerDistance, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, riderStopDistance } from './customer.ts';
 import { confettiPiece, deliveryBox, riderPoseState, throwArc } from './rider-poses.ts';
 import { createSprites, FX } from './effects.ts';
 import type { Sprites } from './effects.ts';
@@ -483,7 +483,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   pizza.position.set(shop, shopY + 8.4, shopZ);
   pizza.rotationQuaternion = null;
 
-  // The customer waits on the outer kerb side, outside the scoring width, and catches the thrown box.
+  // The customer waits on the sidewalk beyond the outer kerb, so the rider can never hit them, and catches the thrown box.
+  // On the approach they keep pace along the sidewalk with where the rider would stop, so a late line-up still reaches them.
   const customerHome = customerPlacement(course);
   const customerNode = new TransformNode('customer', scene);
   customerNode.parent = root;
@@ -497,15 +498,24 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   boxMesh(scene, material('#ffffff', 'slice'), 0.4, 0.018, 0.36, 0, 0.069, 0, heldBox);
   heldBox.setEnabled(false);
   let customerStop = customerHome.distance;
+  // Where the customer stands before the jog, and the clock of the last frame (to pace the walk).
+  let customerFrom = customerHome.distance;
+  let customerClock = 0;
   const CUSTOMER_ARM = 1;
   function updateCustomer(run: Run, reducedMotion: boolean) {
     const delivered = run.deliveries > run.section;
+    const dt = Math.min(0.1, Math.max(0, run.totalTime - customerClock));
+    customerClock = run.totalTime;
+    // Reduced motion: the customer stays at home and appears at the final spot once the delivery lands (no walking).
+    if (!delivered && !reducedMotion) {
+      customerFrom = customerFollow(customerFrom, customerApproach(customerHome.distance, run.distance, run.speed), dt);
+    }
     if (delivered && run.phase === 'delivery') customerStop = riderStopDistance(run.distance, run.speed);
     const time = delivered ? run.deliveryTime : 0;
     const variants = deliveryVariants(course.seed, course.section + 1);
     const state = customerPose(run.totalTime, time, delivered, variants.riderPose, reducedMotion);
-    const d = delivered ? customerDistance(customerHome.distance, customerStop, reducedMotion ? 99 : time) : customerHome.distance;
-    customerNode.position.set(center(d) + customerHome.offset, elevation(d), d);
+    const d = !delivered ? customerFrom : reducedMotion ? customerGoal(customerStop) : customerDistance(customerFrom, customerStop, time);
+    customerNode.position.set(center(d) + customerOffset(course, customerHome.side, d), elevation(d) + 0.03, d);
     const idleYaw = Math.atan2(-customerHome.side * 0.7, -0.7);
     customerNode.rotation.y = idleYaw + (-customerHome.side * Math.PI / 2 - idleYaw) * state.attention + state.spin;
     customerRig(state.stride);
@@ -515,6 +525,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     customerRig.leftArm.rotation.z = -state.armL.spread;
     customerRig.rightArm.rotation.z = state.armR.spread;
     customerRig.model.position.y += state.hop;
+    // The held box follows the hop and the pose (overhead for the arms-up cheer).
+    customerHandNode.position.set(0, 1.25 + customerRig.model.position.y + state.box.y, 0.4 + state.box.z);
     heldBox.setEnabled(state.holding);
   }
   updateCustomer({ deliveries: 0, section: course.section, phase: 'run', deliveryTime: 0, totalTime: 0, distance: 0, speed: 0 } as Run, false);
@@ -1236,7 +1248,11 @@ const WEATHER_DEPTH = 46;
     // During the hero sweep, frame the rider, the customer and the box together: aim between the two.
     let focusX = 0, focusZ = 0;
     // The framing blends in by the throw (before the orbit has moved much), so the throw and catch are always seen.
-    const pairFraming = celebrating ? ease(run.deliveryTime / (BEAT_THROW * 0.6)) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT) : 0;
+    // Reduced motion: one fixed framing for the whole beat (a cut in and out, no swing, no zoom), tilted down so the
+    // tally card does not cover the rider and the customer beside the road stays in view.
+    const staticBeat = celebrating && cutting && reducedMotion.matches;
+    const pairFraming = staticBeat ? 0.4
+      : celebrating && !reducedMotion.matches ? ease(run.deliveryTime / (BEAT_THROW * 0.6)) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT) : 0;
     if (pairFraming > 0) {
       const hand = active.customerHand(throwTarget);
       // Aim between the two, but never further than the rider can stay in frame from the side-on camera.
@@ -1264,12 +1280,12 @@ const WEATHER_DEPTH = 46;
     const framing = flight && !portrait
       ? Math.max(0, Math.min(1, distance / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
     target.set(x + focusX + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
-      y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
+      y + lookElevation + framing * 2.8 - (staticBeat ? (portrait ? 1 : 1.8) : 0) + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
     camera.setTarget(target);
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;
     // Landscape opens the lens a little through the beat so the braking rider is not clipped by the frame edge.
-    const beatFov = celebrating && !portrait ? 0.11 * pairFraming : 0;
+    const beatFov = celebrating && !portrait && !reducedMotion.matches ? 0.11 * pairFraming : 0;
     camera.fov += ((run.boost > 0 ? boostFov : normalFov) + framing * 0.19 + beatFov - sweep * (celebrating ? 0 : 0.19) - camera.fov) * blend;
     if (preview) {
       // Frame the scooter beside the landscape controls or above the portrait drawer.

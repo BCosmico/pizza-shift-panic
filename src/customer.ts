@@ -1,43 +1,55 @@
 // Pure customer logic (no browser imports): where the customer stands and how they move during the delivery beat.
-import { BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, DELIVERY_STOP_LIMIT } from './stage.ts';
+import { BAY_SCORE_START, DELIVERY_STOP_LIMIT, TRACK_END } from './stage.ts';
 import { BEAT_CATCH, BEAT_THROW } from './game.ts';
 import type { RiderPose } from './celebration.ts';
 
-/** Gap between the scoring width and the customer's centre line. */
-export const CUSTOMER_MARGIN = 1.15;
-/** The customer jogs along the kerb at most this fast to meet the rider. */
+/** The customer's centre line stands this far beyond the road's kerb line, in the middle of the 3 m sidewalk strip. */
+export const CUSTOMER_KERB = 1.7;
+/** The scooter may be steered to roadWidth - 0.55 (game.ts); the customer's body is at most this wide (half). */
+export const CUSTOMER_BODY = 0.4;
+/** The customer jogs along the sidewalk at most this fast during the beat. */
 export const CUSTOMER_JOG_SPEED = 9;
 /** The customer ends the jog this far ahead of the rider's stop, so the rider never hides them from the side camera. */
 export const CUSTOMER_LEAD = 3;
+/** On the approach the customer keeps pace along the sidewalk, up to this fast forwards... */
+export const CUSTOMER_PACE_FORWARD = 70;
+/** ...and walks back this fast after a miss resets the approach. */
+export const CUSTOMER_PACE_BACK = 14;
 /** Braking while the delivery beat runs (game.ts: 58 m/s^2). */
 const BRAKE = 58;
+/** The customer never stands past this (the sidewalk ends at TRACK_END). */
+export const CUSTOMER_FAR = TRACK_END - 2;
+
+type BayCourse = { deliveryOffset: number; jumps?: { delivery?: unknown }; roadWidth: (distance: number) => number };
 
 export interface CustomerPlacement {
   /** Distance along the course, in the home position. */
   distance: number;
-  /** Lateral offset from the road centre. */
+  /** Lateral offset from the road centre at the home distance. */
   offset: number;
   /** +1 or -1: the side of the road that holds the bay, so the outer kerb side. */
   side: 1 | -1;
 }
 
+/** Lateral offset of the customer at `distance`: on the sidewalk beyond the kerb, never on the drivable road. */
+export function customerOffset(course: { roadWidth: (distance: number) => number }, side: 1 | -1, distance: number) {
+  return side * (course.roadWidth(distance) + CUSTOMER_KERB);
+}
+
 /**
- * The home position, from the same data the simulation and the painted bay use. It sits just outside the
- * scoring width on the outer kerb side, at the middle of where riders stop for this bay kind. Never inside `deliveryOffset ± DELIVERY_HALF_WIDTH`.
+ * The home position, from the same data the simulation and the painted bay use. The customer waits on the sidewalk
+ * beyond the kerb on the bay's side (the outer kerb), so the scooter, which stays within roadWidth - 0.55, can never hit them.
  */
-export function customerPlacement(course: { deliveryOffset: number; jumps?: { delivery?: unknown } }): CustomerPlacement {
+export function customerPlacement(course: BayCourse): CustomerPlacement {
   const side = course.deliveryOffset < 0 ? -1 : 1;
-  return {
-    distance: expectedStop(course),
-    offset: course.deliveryOffset + side * (DELIVERY_HALF_WIDTH + CUSTOMER_MARGIN),
-    side,
-  };
+  const distance = expectedStop(course);
+  return { distance, offset: customerOffset(course, side, distance), side };
 }
 
 /**
  * Where riders usually stop, from the course data. A street bay triggers at the pad's start and the brake (58 m/s^2)
  * stops the scooter ~9 m on at 32 m/s up to ~23 m on at 52 m/s. The bay-jump ramp lands 16 m into the pad, so those
- * riders stop 16 m further on. The customer's home is the middle of that range, so the jog covers the rest.
+ * riders stop 16 m further on.
  */
 export function expectedStop(course: { jumps?: { delivery?: unknown } }) {
   return BAY_SCORE_START + (course.jumps?.delivery ? 35 : 19);
@@ -48,13 +60,35 @@ export function riderStopDistance(distance: number, speed: number, limit = DELIV
   return Math.min(limit, distance + speed * speed / (2 * BRAKE));
 }
 
-/** The customer's distance along the road at `time` into the beat: a short jog from home towards the rider's stop. */
-export function customerDistance(home: number, stop: number, time: number) {
+/**
+ * Where the customer should stand on the approach: at the spot the rider would stop if they were given the delivery
+ * right now (the pad's start until then), never behind `home`. The rider can line up anywhere in the 46 m pad, so a late
+ * entry moves this target ahead with them, and the customer keeps pace along the sidewalk instead of being left behind.
+ */
+export function customerApproach(home: number, distance: number, speed: number) {
+  const stop = riderStopDistance(Math.max(distance, BAY_SCORE_START), speed);
+  return Math.min(CUSTOMER_FAR, Math.max(home, stop + CUSTOMER_LEAD));
+}
+
+/** Moves the customer's distance towards `target` at the pace limits, so the walk is continuous (no teleport). */
+export function customerFollow(current: number, target: number, dt: number) {
+  const move = target - current;
+  const limit = (move > 0 ? CUSTOMER_PACE_FORWARD : CUSTOMER_PACE_BACK) * dt;
+  return current + Math.max(-limit, Math.min(limit, move));
+}
+
+/** Where the jog ends: just ahead of the rider's stop. */
+/** The customer's distance along the road at `time` into the beat: a short jog from where they stood towards the rider's stop. */
+export function customerGoal(stop: number) {
+  return Math.min(CUSTOMER_FAR, Math.max(BAY_SCORE_START, stop + CUSTOMER_LEAD));
+}
+
+export function customerDistance(from: number, stop: number, time: number) {
   const reach = CUSTOMER_JOG_SPEED * BEAT_CATCH;
-  const goal = Math.min(BAY_SCORE_END + 3, Math.max(BAY_SCORE_START, stop + CUSTOMER_LEAD));
-  const travel = Math.max(-reach, Math.min(reach, goal - home));
+  const goal = customerGoal(stop);
+  const travel = Math.max(-reach, Math.min(reach, goal - from));
   const t = Math.min(1, Math.max(0, time / BEAT_CATCH));
-  return home + travel * t * t * (3 - 2 * t);
+  return from + travel * t * t * (3 - 2 * t);
 }
 
 /** Swing amounts in radians: `raise` swings an arm forward from hanging (pi is overhead), `spread` opens it sideways. */
@@ -63,6 +97,8 @@ export interface CustomerPoseState {
   armR: { raise: number; spread: number };
   /** Vertical hop in metres. */
   hop: number;
+  /** Where the held box sits relative to the default hands: up and back, metres (arms-up lifts it overhead). */
+  box: { y: number; z: number };
   /** Leg swing, for the jog and the idle weight shift. */
   stride: number;
   /** Extra turn in radians, for the spin. */
@@ -80,10 +116,12 @@ const smooth = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c 
  * on the way and on a miss, where the customer only sways. `reduced` shows the settled final pose from the start.
  */
 export function customerPose(clock: number, time: number, delivered: boolean, pose: RiderPose, reduced: boolean): CustomerPoseState {
+  // Reduced motion: a static idle pose, no sway.
+  const sway = reduced ? 0 : 1;
   const idle = {
-    armL: { raise: 0.05 + 0.05 * Math.sin(clock * 1.7), spread: 0.08 },
-    armR: { raise: 0.05 + 0.05 * Math.sin(clock * 1.7 + 1.6), spread: 0.08 },
-    hop: 0, stride: 0.12 * Math.sin(clock * 1.3), spin: 0, holding: false, attention: 0,
+    armL: { raise: 0.05 + 0.05 * sway * Math.sin(clock * 1.7), spread: 0.08 },
+    armR: { raise: 0.05 + 0.05 * sway * Math.sin(clock * 1.7 + 1.6), spread: 0.08 },
+    hop: 0, box: { y: 0, z: 0 }, stride: reduced ? 0 : 0.12 * Math.sin(clock * 1.3), spin: 0, holding: false, attention: 0,
   } satisfies CustomerPoseState;
   if (!delivered) return idle;
 
@@ -97,7 +135,7 @@ export function customerPose(clock: number, time: number, delivered: boolean, po
   const pump = Math.abs(Math.sin(since * 7));
   const state: CustomerPoseState = {
     armL: { raise: 1.35 * reach, spread: 0.1 }, armR: { raise: 1.35 * reach, spread: 0.1 },
-    hop: 0, stride: jog, spin: 0, holding: caught, attention: smooth(t / BEAT_THROW),
+    hop: 0, box: { y: 0, z: 0 }, stride: jog, spin: 0, holding: caught, attention: smooth(t / BEAT_THROW),
   };
   if (!caught) return state;
 
@@ -108,9 +146,11 @@ export function customerPose(clock: number, time: number, delivered: boolean, po
     state.armL = { ...hold };
     state.hop = 0.1 * pump * settle;
   } else if (pose === 'arms-up') {
-    const up = { raise: 0.4, spread: 2.5 };
+    // Lifts the box overhead in both hands, so the box stays in the hands and does not float at chest height.
+    const up = { raise: 2.7, spread: 0.3 };
     state.armL = { raise: lerp(hold.raise, up.raise, settle), spread: lerp(hold.spread, up.spread, settle) };
     state.armR = { ...state.armL };
+    state.box = { y: 0.75 * settle, z: -0.3 * settle };
     state.hop = 0.22 * Math.abs(Math.sin(since * 8)) * settle;
   } else {
     // Hugs the box and turns a full circle.
