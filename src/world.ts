@@ -38,7 +38,7 @@ import type { ScrapeWall } from './truck-effects.ts';
 import { loadVehicles } from './vehicles.ts';
 import { CUSTOMER_MODEL, loadPedestrians } from './pedestrians.ts';
 import { deliveryVariants } from './celebration.ts';
-import { customerApproach, customerDistance, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, riderStopDistance } from './customer.ts';
+import { customerApproach, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, riderStopDistance } from './customer.ts';
 import { confettiPiece, deliveryBox, riderPoseState, throwArc } from './rider-poses.ts';
 import { createSprites, FX } from './effects.ts';
 import type { Sprites } from './effects.ts';
@@ -498,23 +498,33 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   boxMesh(scene, material('#ffffff', 'slice'), 0.4, 0.018, 0.36, 0, 0.069, 0, heldBox);
   heldBox.setEnabled(false);
   let customerStop = customerHome.distance;
-  // Where the customer stands before the jog, and the clock of the last frame (to pace the walk).
-  let customerFrom = customerHome.distance;
+  // Where the customer stands now, and the clock of the last frame (to pace the run): never faster than CUSTOMER_SPEED.
+  let customerAt = customerApproach(0, 0);
   let customerClock = 0;
+  let customerSpeed = 0;
   const CUSTOMER_ARM = 1;
   function updateCustomer(run: Run, reducedMotion: boolean) {
     const delivered = run.deliveries > run.section;
     const dt = Math.min(0.1, Math.max(0, run.totalTime - customerClock));
     customerClock = run.totalTime;
-    // Reduced motion: the customer stays at home and appears at the final spot once the delivery lands (no walking).
-    if (!delivered && !reducedMotion) {
-      customerFrom = customerFollow(customerFrom, customerApproach(customerHome.distance, run.distance, run.speed), dt);
-    }
     if (delivered && run.phase === 'delivery') customerStop = riderStopDistance(run.distance, run.speed);
     const time = delivered ? run.deliveryTime : 0;
     const variants = deliveryVariants(course.seed, course.section + 1);
+    // Reduced motion: no walking; the customer waits mid-pad and appears at the final spot once the delivery lands.
+    // Otherwise they always move at a believable sprint: waiting mid-pad, then running to the rider's stop.
+    let d: number;
+    if (reducedMotion) {
+      d = delivered ? customerGoal(customerStop) : customerApproach(0, 0);
+      customerAt = d;
+      customerSpeed = 0;
+    } else {
+      const was = customerAt;
+      customerAt = customerFollow(customerAt, delivered ? customerGoal(customerStop) : customerApproach(run.distance, run.speed), dt);
+      customerSpeed = dt > 0 ? Math.abs(customerAt - was) / dt : 0;
+      d = customerAt;
+    }
     const state = customerPose(run.totalTime, time, delivered, variants.riderPose, reducedMotion);
-    const d = !delivered ? customerFrom : reducedMotion ? customerGoal(customerStop) : customerDistance(customerFrom, customerStop, time);
+    if (customerSpeed > 0.5) state.stride = Math.sin(run.totalTime * 22) * 0.9 * Math.min(1, customerSpeed / 6);
     customerNode.position.set(center(d) + customerOffset(course, customerHome.side, d), elevation(d) + 0.03, d);
     const idleYaw = Math.atan2(-customerHome.side * 0.7, -0.7);
     customerNode.rotation.y = idleYaw + (-customerHome.side * Math.PI / 2 - idleYaw) * state.attention + state.spin;
@@ -1246,7 +1256,7 @@ const WEATHER_DEPTH = 46;
     }
     const blend = 1 - Math.exp(-delta * 9);
     // During the hero sweep, frame the rider, the customer and the box together: aim between the two.
-    let focusX = 0, focusZ = 0;
+    let focusX = 0, focusZ = 0, gapReach = 0, gapOrbit = 0;
     // The framing blends in by the throw (before the orbit has moved much), so the throw and catch are always seen.
     // Reduced motion: one fixed framing for the whole beat (a cut in and out, no swing, no zoom), tilted down so the
     // tally card does not cover the rider and the customer beside the road stays in view.
@@ -1255,15 +1265,20 @@ const WEATHER_DEPTH = 46;
       : celebrating && !reducedMotion.matches ? ease(run.deliveryTime / (BEAT_THROW * 0.6)) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT) : 0;
     if (pairFraming > 0) {
       const hand = active.customerHand(throwTarget);
-      // Aim between the two, but never further than the rider can stay in frame from the side-on camera.
+      // Aim between the two. A late entry leaves the customer up to ~20 m ahead of the rider: pull the camera back (and, in
+      // portrait, round behind the rider so the gap runs into the screen) until both stay in frame.
       const dx = hand.x - x, dz = hand.z - z;
-      const pull = Math.min(0.55, 2.4 / Math.max(0.01, Math.hypot(dx, dz))) * pairFraming;
+      const gap = Math.hypot(dx, dz);
+      const pull = (staticBeat ? Math.min(0.55, 2.4 / Math.max(0.01, gap)) : Math.max(0.5 - 2 / Math.max(gap, 4), Math.min(0.55, 2.4 / Math.max(0.01, gap)))) * pairFraming;
       focusX = dx * pull;
       focusZ = dz * pull;
+      const wide = Math.max(0, gap - 5) * (staticBeat ? pairFraming : ease(run.deliveryTime / 0.12) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT));
+      gapReach = wide * (portrait ? 0.7 : 0.85);
+      gapOrbit = portrait ? Math.min(1, wide / 12) : 0;
     }
     const behind = x + focusX - (center(distance + 4) - center(distance)) * 0.65;
-    const orbit = sweep * 1.7 * -Math.sign(offset || run.skid || 1);
-    const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * (celebrating ? (portrait ? 0 : 0.4) : 3.2);
+    const orbit = sweep * (1.7 - gapOrbit * 1.1) * -Math.sign(offset || run.skid || 1);
+    const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * (celebrating ? (portrait ? 0 : 0.4) : 3.2) + gapReach;
     camera.position.x += (behind + Math.sin(orbit) * reach - camera.position.x) * blend;
     const cameraGround = active.origin.y + elevation(distance - Math.cos(orbit) * reach);
     const desiredY = y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * (celebrating ? 1.1 : 2.3);
