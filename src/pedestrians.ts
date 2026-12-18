@@ -6,6 +6,8 @@ import commuterUrl from './assets/commuter.glb?url';
 import regularUrl from './assets/record-shop-regular.glb?url';
 
 const urls = [shopperUrl, commuterUrl, regularUrl];
+/** Index into the loaded models for each customer id from celebration.ts. */
+export const CUSTOMER_MODEL = { 'market-shopper': 0, commuter: 1, 'record-shop-regular': 2 } as const;
 
 export async function loadPedestrians(scene: Scene) {
   const templates = await Promise.all(urls.map(async (url) => {
@@ -35,7 +37,7 @@ export async function loadPedestrians(scene: Scene) {
     const sole = leftLeg.getBoundingInfo().boundingBox;
     const toeReach = Math.max(Math.abs(sole.minimum.z), Math.abs(sole.maximum.z));
 
-    return (stride: number) => {
+    const walk = (stride: number) => {
       const angle = stride * 0.42;
       leftLeg.rotation.x = angle;
       rightLeg.rotation.x = -angle;
@@ -44,5 +46,7 @@ export async function loadPedestrians(scene: Scene) {
       // Compensate for the swinging leg's shorter vertical reach and lowered toe.
       model.position.y = toeReach * Math.abs(Math.sin(angle)) - hipHeight * (1 - Math.cos(angle));
     };
+    // The customer drives the limbs directly for catch and reaction poses.
+    return Object.assign(walk, { model, leftArm, rightArm, leftLeg, rightLeg, hipHeight, toeReach });
   };
 }
