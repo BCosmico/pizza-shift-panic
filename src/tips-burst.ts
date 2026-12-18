@@ -137,6 +137,11 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onLand?: () =>
       if (!gains.length && landedAll()) shown = target;
     },
     update(realDt: number) {
+      // Reduced motion switched on mid-burst drops the coins in flight and shows the total at once.
+      if (reduced()) {
+        if (active.length || pending.length || shown !== target) settle();
+        return;
+      }
       // A backlog plays faster (up to 3x) so the plate never trails the banked total for long.
       const dt = realDt * Math.min(MAX_CATCH_UP, 1 + pending.length);
       // The next queued burst starts once the previous one has sent its last coin and its coins fit

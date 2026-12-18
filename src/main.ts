@@ -493,7 +493,7 @@ async function boot() {
       : run.airHeight > 0 && run.distance > 885 && run.distance <= BAY_SCORE_END ? bayHint
       : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
       : underpassHint ? 'LOW ROAD ↑ · HIGH ROAD →'
-      : run.distance > BAY_SCORE_END && run.distance < BAY_MISS_DISTANCE ? 'OVERSHOT · BRAKE EARLIER'
+      : run.distance > BAY_SCORE_END && run.distance < BAY_MISS_DISTANCE ? 'OVERSHOT · LINE UP SOONER'
       : run.distance > 885 ? bayHint
         : alley && run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
           : alley && run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'

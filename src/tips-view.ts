@@ -9,6 +9,8 @@ export function createTipsView(burst: TipsBurst, cabinet: HTMLElement, plate: HT
   atlas.src = atlasUrl;
   const icon = plate.querySelector<HTMLElement>('.tips-coin') ?? plate;
   let drawn = false;
+  let layout: { box: DOMRect; target: DOMRect } | undefined;
+  addEventListener('resize', () => { layout = undefined; });
   let shownText = '';
   let labelKey = '';
 
@@ -37,15 +39,16 @@ export function createTipsView(burst: TipsBurst, cabinet: HTMLElement, plate: HT
     if (!burst.busy || !atlas.complete) {
       if (drawn) ctx.clearRect(0, 0, canvas.width, canvas.height);
       drawn = false;
+      layout = undefined;
       return;
     }
-    const box = cabinet.getBoundingClientRect();
+    layout ??= { box: cabinet.getBoundingClientRect(), target: icon.getBoundingClientRect() };
+    const { box, target } = layout;
     const width = Math.round(box.width), height = Math.round(box.height);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
-    const target = icon.getBoundingClientRect();
     const portrait = height > width;
     const unit = width / (portrait ? 360 : 480);
     const poses = burst.coins({

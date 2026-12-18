@@ -156,3 +156,16 @@ test('overlapping bursts never put more than 50 coins on screen and a backlog st
   assert.equal(burst.shown, 180);
   assert.ok(seconds < 8, `drained in ${seconds.toFixed(1)} s`);
 });
+
+test('switching reduced motion on mid-burst settles the coins and shows the total at once', () => {
+  let reduce = false;
+  const burst = createTipsBurst(() => reduce);
+  burst.earn([{ kind: 'deliveries', amount: 50 }], 50);
+  burst.update(0.3);
+  assert.ok(burst.live > 0);
+  reduce = true;
+  burst.update(0.016);
+  assert.equal(burst.live, 0);
+  assert.equal(burst.queued, 0);
+  assert.equal(burst.shown, 50);
+});

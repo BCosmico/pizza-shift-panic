@@ -246,9 +246,19 @@ test('steering after BEAT_SKIP_MIN snaps the tally to its final value without ch
   assert.equal(run.score, score);
 });
 
+test('steering held from the approach never skips: a fresh press is needed', () => {
+  const run = deliver();
+  advance(run, BEAT_SKIP_MIN + 0.5, 1);
+  assert.equal(run.tallySkipped, false);
+  advance(run, 0.05, 0);
+  advance(run, 0.05, -1);
+  assert.equal(run.tallySkipped, true);
+});
+
 test('the next delivery starts with the skip flag cleared', () => {
   const run = deliver();
-  advance(run, BEAT_SKIP_MIN + 0.1, 1);
+  advance(run, 0.1, 0);
+  advance(run, BEAT_SKIP_MIN, 1);
   assert.equal(run.tallySkipped, true);
   advance(run, DELIVERY_CUT);
   Object.assign(run, { section: 1, deliveries: 1 });

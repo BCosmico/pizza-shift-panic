@@ -1,5 +1,5 @@
 import {
-  freightPose, clamp, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
+  freightPose, clamp, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
 } from './stage.ts';
@@ -106,6 +106,8 @@ export interface Run {
   deliveryTime: number;
   /** The rider steered after BEAT_SKIP_MIN: the tally shows its final value. */
   tallySkipped: boolean;
+  /** Set once steering has been released during the beat, so a key or thumb still held from lining up never skips. */
+  skipArmed: boolean;
   totalTime: number;
   skid: number;
   distance: number;
@@ -152,7 +154,7 @@ export interface Run {
 export function createRun(phase: Phase = 'menu', seed = 0): Run {
   const course = makeCourse(0, seed);
   return {
-    phase, section: 0, course, deliveries: 0, deliveryTime: 0, tallySkipped: false, totalTime: 0, skid: 0,
+    phase, section: 0, course, deliveries: 0, deliveryTime: 0, tallySkipped: false, skipArmed: false, totalTime: 0, skid: 0,
     distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: 2.5,
     charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, truckJump: false,
     peakHeight: 0, onRooftop: false,
@@ -413,7 +415,8 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   }
   if (run.phase === 'delivery') {
     run.deliveryTime += STEP;
-    if (run.deliveryTime >= BEAT_SKIP_MIN && Math.abs(input.steer) >= BEAT_SKIP_STEER) run.tallySkipped = true;
+    if (Math.abs(input.steer) < BEAT_SKIP_STEER) run.skipArmed = true;
+    else if (run.skipArmed && run.deliveryTime >= BEAT_SKIP_MIN) run.tallySkipped = true;
     run.speed = Math.max(0, run.speed - 58 * STEP);
     // Braking from top speed stops about 17 m on, so even the last scoring metre stays short of the connector.
     run.distance = Math.min(DELIVERY_STOP_LIMIT, run.distance + run.speed * STEP);
@@ -612,6 +615,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.phase = 'delivery';
     run.deliveryTime = 0;
     run.tallySkipped = false;
+    run.skipArmed = false;
     run.deliveries++;
     run.skid = skidDirection;
     run.boost = 0;

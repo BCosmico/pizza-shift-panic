@@ -303,9 +303,9 @@ test.describe('bay overshoot', () => {
     }, [BAY_SCORE_END, BAY_MISS_DISTANCE, FRAME_EVERY] as const);
   }
 
-  test('shows OVERSHOT · BRAKE EARLIER between the scoring end and the miss reset, then costs 6 s', async ({ page }) => {
+  test('shows OVERSHOT · LINE UP SOONER between the scoring end and the miss reset, then costs 6 s', async ({ page }) => {
     const log = await overshoot(page);
-    const hint = log.findIndex(entry => entry.route.includes('OVERSHOT · BRAKE EARLIER'));
+    const hint = log.findIndex(entry => entry.route.includes('OVERSHOT · LINE UP SOONER'));
     expect(hint, 'the overshoot hint appears').toBeGreaterThanOrEqual(0);
     // On this seed the rider reaches the bay about 4 s from the end of a 32 s clock, so the 6 s penalty can use
     // up the clock (timeout) instead of resetting. The reset itself is covered in delivery-overhaul.test.ts.
