@@ -15,6 +15,7 @@
  *                        a busy port makes the recorder silently serve the other worktree's build.
  *     --url <url>        use a running server (e.g. http://localhost:4173) instead of building and serving dist/
  *     --no-build         with no --url, serve the existing dist/ without rebuilding
+ *     --lineUpAt <m>     hold the road centre until this course distance, then line up (a late bay entry)
  *     --overshoot        deliberately miss the bay (stay in the middle of the road past it) and record through the
  *                        overshoot hint and the miss reset, instead of delivering
  *
@@ -44,6 +45,7 @@ const viewportName = opt('viewport', 'landscape');
 const reducedMotion = flag('reducedMotion');
 const tail = Number(opt('tail', 2));
 const overshoot = flag('overshoot');
+const lineUpAt = Number(opt('lineUpAt', '0'));
 const sizes = { landscape: { width: 1280, height: 720 }, portrait: { width: 390, height: 844 } };
 let viewport = sizes[viewportName];
 if (!viewport) {
@@ -103,7 +105,7 @@ function plan() {
     const ramp = run.course.truck?.ramp;
     const rampTarget = ramp && run.distance > ramp.lip - 50 && run.distance < ramp.lip ? ramp.offset : undefined;
     const jump = run.course.jumps.delivery;
-    const target = run.distance > 900 ? (overshoot ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
+    const target = run.distance > 900 ? (overshoot || (lineUpAt && run.distance < lineUpAt) ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
       : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? 0;
     const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((target - run.offset) * 1.4, -1, 1) : 0;
     steers.push(steer);
