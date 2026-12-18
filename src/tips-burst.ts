@@ -7,6 +7,7 @@ import type { Tips } from './tips.ts';
  */
 
 export const MAX_COINS = 50;
+const MAX_CATCH_UP = 3;
 const POP_TIME = 0.2;       // each coin pops from the centre to its place in the cluster
 const POP_SPREAD = 0.14;    // coins start popping at random times inside this window
 const HOLD_TIME = 0.34;     // the cluster sits still before coins leave
@@ -107,6 +108,10 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onLand?: () =>
     shown = target;
   }
 
+  function unlanded() {
+    return active.reduce((sum, burst) => sum + burst.coins.filter((coin) => !coin.landed).length, 0);
+  }
+
   function landedAll() {
     return pending.length === 0 && active.every((burst) => burst.coins.every((coin) => coin.landed));
   }
@@ -127,15 +132,21 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onLand?: () =>
       for (const gain of gains) {
         if (gain.amount <= 0) continue;
         pending.push(gain);
-        lastBurstCoins = Math.min(MAX_COINS, gain.amount);
       }
       // A total that moved without a gain (nothing to fly) still has to reach the plate.
       if (!gains.length && landedAll()) shown = target;
     },
-    update(dt: number) {
-      // The next queued burst starts once the previous one has sent its last coin.
+    update(realDt: number) {
+      // A backlog plays faster (up to 3x) so the plate never trails the banked total for long.
+      const dt = realDt * Math.min(MAX_CATCH_UP, 1 + pending.length);
+      // The next queued burst starts once the previous one has sent its last coin and its coins fit
+      // under MAX_COINS on screen together, which bounds the per-frame draw cost.
       const busy = active.some((burst) => burst.age < burst.lastDepart);
-      if (pending.length && !busy) active.push(makeBurst(pending.shift()!, seed + serial++ * 7919));
+      if (pending.length && !busy && unlanded() + Math.min(MAX_COINS, pending[0].amount) <= MAX_COINS) {
+        const started = makeBurst(pending.shift()!, seed + serial++ * 7919);
+        lastBurstCoins = started.coins.length;
+        active.push(started);
+      }
       for (const burst of active) {
         burst.age += dt;
         for (const coin of burst.coins) {
@@ -157,10 +168,8 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onLand?: () =>
     get target() { return target; },
     get bump() { return bump; },
     get lastBurstCoins() { return lastBurstCoins; },
-    /** Coins that have popped out and not yet landed. */
-    get live() {
-      return active.reduce((sum, burst) => sum + burst.coins.filter((coin) => !coin.landed && burst.age >= coin.pop).length, 0);
-    },
+    /** Coins of started bursts that have not landed yet (still popping, holding or flying). */
+    get live() { return unlanded(); },
     /** Coins waiting in queued bursts that have not started. */
     get queued() {
       return pending.reduce((sum, gain) => sum + Math.min(MAX_COINS, gain.amount), 0);
