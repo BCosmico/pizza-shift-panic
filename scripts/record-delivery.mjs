@@ -11,9 +11,13 @@
  *     --out <file.mp4>   output path (default art/delivery/record-<seed>-d<delivery>-<viewport>.mp4)
  *     --reducedMotion    emulate prefers-reduced-motion: reduce
  *     --tail <s>         seconds to keep recording after control returns (default 2)
+ *     --port <n>         port for the built-in preview server (default 4179). Parallel worktrees must use different ports:
+ *                        a busy port makes the recorder silently serve the other worktree's build.
  *     --url <url>        use a running server (e.g. http://localhost:4173) instead of building and serving dist/
  *     --no-build         with no --url, serve the existing dist/ without rebuilding
  *     --keep-webm        keep the raw Playwright .webm next to the mp4
+ *     --overshoot        deliberately miss the bay (stay in the middle of the road past it) and record through the
+ *                        overshoot hint and the miss reset, instead of delivering
  *
  * It plans the route headlessly with the real simulation (an autopilot that follows course targets and the bay, as
  * the unit tests do), then replays that steering in the real game through the ?manualClock hook, pacing the 60 Hz
@@ -38,6 +42,7 @@ const delivery = Number(opt('delivery', 1));
 const viewportName = opt('viewport', 'landscape');
 const reducedMotion = flag('reducedMotion');
 const tail = Number(opt('tail', 2));
+const overshoot = flag('overshoot');
 const sizes = { landscape: { width: 1280, height: 720 }, portrait: { width: 390, height: 844 } };
 let viewport = sizes[viewportName];
 if (!viewport) {
@@ -48,7 +53,7 @@ if (!viewport) {
 const out = resolve(opt('out', `art/delivery/record-${seed}-d${delivery}-${viewportName}.mp4`));
 mkdirSync(dirname(out), { recursive: true });
 
-const PORT = 4179;
+const PORT = Number(opt('port', 4179));
 let server;
 let url = opt('url');
 if (!url) {
@@ -88,6 +93,7 @@ await page.waitForTimeout(500);
 const { createRun, step } = await import('../src/game.ts');
 const { clamp, collapseTarget } = await import('../src/stage.ts');
 function plan() {
+  let overshootAt = -1;
   const run = createRun('countdown', seed);
   const steers = [];
   let controlAt = -1;
@@ -95,12 +101,18 @@ function plan() {
   for (let n = 0; n < 60 * 60 * (delivery + 1); n++) {
     const ramp = run.course.truck?.ramp;
     const rampTarget = ramp && run.distance > ramp.lip - 50 && run.distance < ramp.lip ? ramp.offset : undefined;
-    const target = run.distance > 900 ? run.course.deliveryOffset
+    const target = run.distance > 900 ? (overshoot ? 0 : run.course.deliveryOffset)
       : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? 0;
     const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((target - run.offset) * 1.4, -1, 1) : 0;
     steers.push(steer);
     const before = run.section;
-    step(run, { steer }, () => {});
+    let missed = false;
+    step(run, { steer }, (cue) => { if (cue === 'recovery') missed = true; });
+    if (overshoot && missed) overshootAt = steers.length;
+    if (overshoot && overshootAt >= 0) {
+      if (steers.length - overshootAt >= tail * 60) return { steers, sectionStart };
+      continue;
+    }
     if (run.phase === 'timeout') throw new Error(`seed ${seed}: timed out in delivery ${run.section + 1} (autopilot failed)`);
     if (run.section > before && run.section === delivery - 1) sectionStart = steers.length;
     if (run.section === delivery && controlAt < 0) controlAt = steers.length;
@@ -160,7 +172,7 @@ rmSync(tmp, { recursive: true, force: true });
 const sim = result.steps / 60;
 console.log(JSON.stringify({
   out, sizeKB: Math.round(statSync(out).size / 1024), crf, simSeconds: +sim.toFixed(2), wallSeconds: +(clipEnd - clipStart).toFixed(2),
-  maxLagSeconds: +(result.maxLag / 1000).toFixed(2), finalPhase: result.state.phase, section: result.state.section,
+  maxLagSeconds: +(result.maxLag / 1000).toFixed(2), finalPhase: result.state.phase, section: result.state.section, finalState: result.state,
   pageErrors: errors,
 }));
-if (result.state.section !== delivery) { console.error('Replay did not reach the next course (browser diverged from the plan).'); process.exitCode = 1; }
+if (!overshoot && result.state.section !== delivery) { console.error('Replay did not reach the next course (browser diverged from the plan).'); process.exitCode = 1; }
