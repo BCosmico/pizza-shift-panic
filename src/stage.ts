@@ -1,12 +1,19 @@
 export const DELIVERY_START = 940;
 export const DELIVERY_END = 954;
 export const DELIVERY_HALF_WIDTH = 1.35;
-// Scoring range of the bay and the point where an overshoot becomes a miss. DELIVERY_START/END stay the
-// progress-gauge and drawn-bay anchors until the bay overhaul moves them.
-export const BAY_SCORE_START = 940;
-export const BAY_SCORE_END = 954;
+// Scoring range of the bay (about 46 m, drawn as the gold pad) and the point where an overshoot becomes a
+// miss. DELIVERY_START/END stay the progress-gauge anchors ("m remaining") and do not move the bay.
+export const BAY_SCORE_START = 928;
+export const BAY_SCORE_END = 974;
 export const BAY_MISS_DISTANCE = BAY_SCORE_END + 12;
 export const PAD_HALF_LENGTH = 2;
+/** Where the gold delivery pad is drawn: the scoring range and width the simulation uses, nothing else. */
+export function bayPadExtent(course: { deliveryOffset: number }) {
+  return {
+    start: BAY_SCORE_START, end: BAY_SCORE_END, length: BAY_SCORE_END - BAY_SCORE_START,
+    offset: course.deliveryOffset, halfWidth: DELIVERY_HALF_WIDTH,
+  };
+}
 export const TRACK_END = 1000;
 export const STEP = 1 / 60;
 export const ALLEY_START = 357;
@@ -100,7 +107,7 @@ export const ramps: readonly Ramp[] = [
 ];
 
 const deliveryRamp: Ramp = {
-  lip: 922, offset: 5.85, halfWidth: 1.05, length: 8, rise: 0.65, kick: 4.65, landing: DELIVERY_START + 4,
+  lip: 922, offset: 5.85, halfWidth: 1.05, length: 8, rise: 0.65, kick: 4.65, landing: BAY_SCORE_START + 16,
 };
 const rooftopRamp: Ramp = { lip: 831, offset: -5.2, halfWidth: 1.8, length: 12, rise: 2, kick: 15.3 };
 const rooftop = {

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun as startRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
+import { BEAT_TALLY_END, BEAT_TALLY_START, createRun as startRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
-import { ALLEY_END, ALLEY_START, clamp, collapseTarget, DELIVERY_END, DELIVERY_START, hazardOffset, hazards, makeCourse as buildCourse, PAD_HALF_LENGTH, ramps, roadWidth, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
+import { ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, clamp, collapseTarget, hazardOffset, hazards, makeCourse as buildCourse, PAD_HALF_LENGTH, ramps, roadWidth, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
 import type { Course } from '../src/stage.ts';
 import { CLASSIC_SEED, seedForPlan, seedWithEvent } from './seeds.ts';
 
@@ -202,7 +202,7 @@ for (const section of [0, 1, 2, 3, 4, 5]) {
     assert.ok(firstPeak > 0 && chained);
     assert.ok(run.bestJump > firstPeak + 3);
     assert.equal(run.phase, 'delivery');
-    assert.ok(run.distance >= DELIVERY_START && run.distance <= DELIVERY_END);
+    assert.ok(run.distance >= BAY_SCORE_START && run.distance <= BAY_SCORE_END);
   });
 
   test(`a fully boosted rider lands before the rooftop ramp on delivery ${section + 1}`, () => {
@@ -295,7 +295,7 @@ for (const section of [0, 1, 2, 3, 4, 5]) {
         step(run, { steer }, (cue) => cues.push(cue));
       }
       assert.equal(run.phase, 'delivery');
-      assert.ok(run.distance >= DELIVERY_START && run.distance <= DELIVERY_END);
+      assert.ok(run.distance >= BAY_SCORE_START && run.distance <= BAY_SCORE_END);
       assert.ok(Math.abs(run.offset - run.course.deliveryOffset) <= 1.35);
       assert.deepEqual(cues.filter((cue) => cue === 'land' || cue === 'deliver'), ['land', 'deliver']);
     }
@@ -442,7 +442,7 @@ test('the outside line through either delivery court clears the island and reach
     run.distance = feature.start;
     run.offset = 7 * Math.sign(course.deliveryOffset);
     run.speed = TOP_SPEED;
-    while (run.phase === 'run' && run.distance < DELIVERY_END) {
+    while (run.phase === 'run' && run.distance < BAY_SCORE_END) {
       const target = run.distance < 902 ? 10 * Math.sign(course.deliveryOffset) : course.deliveryOffset;
       step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, silence);
     }
@@ -506,7 +506,7 @@ test('entering the gold zone triggers one automatic stop and delivery', () => {
   const run = createRun('run');
   const cues: Cue[] = [];
   const emit = (cue: Cue) => cues.push(cue);
-  run.distance = DELIVERY_START + 1;
+  run.distance = BAY_SCORE_START + 1;
   run.offset = run.course.deliveryOffset;
   run.speed = TOP_SPEED;
   run.elapsed = 27;
@@ -516,16 +516,17 @@ test('entering the gold zone triggers one automatic stop and delivery', () => {
   const first = deliveryTally(run);
   assert.equal(first.counted, 0);
   assert.equal(first.total, 500);
-  advance(run, 2.4, straight, emit);
+  const middleTime = (BEAT_TALLY_START + BEAT_TALLY_END) / 2;
+  advance(run, middleTime, straight, emit);
   const middle = deliveryTally(run);
   assert.ok(middle.counted > 0 && middle.counted < first.timePoints);
   assert.equal(middle.total, first.total + middle.counted);
-  advance(run, 1.2, straight, emit);
+  advance(run, BEAT_TALLY_END + 0.05 - middleTime, straight, emit);
   assert.equal(run.phase, 'delivery');
   const last = deliveryTally(run);
   assert.equal(last.counted, first.seconds * 25);
   assert.equal(last.total, Math.floor(run.score));
-  advance(run, DELIVERY_CUT - 3.6 + 0.04, straight, emit);
+  advance(run, DELIVERY_CUT - BEAT_TALLY_END - 0.05 + 0.04, straight, emit);
   assert.equal(run.phase, 'run');
   assert.equal(run.elapsed, clock);
   const score = run.score;
@@ -621,14 +622,15 @@ test('close calls trigger charged boost automatically', () => {
 
 test('riding straight down the middle misses the bay and costs time', () => {
   const run = createRun('run');
-  run.distance = DELIVERY_START;
+  run.distance = BAY_SCORE_START;
   run.speed = TOP_SPEED;
-  advance(run, 0.35, straight);
+  const ride = (BAY_SCORE_END - BAY_SCORE_START) / TOP_SPEED;
+  advance(run, ride - 0.1, straight);
   assert.equal(run.phase, 'run');
-  assert.ok(run.distance < DELIVERY_END);
-  advance(run, 0.55, straight);
+  assert.ok(run.distance < BAY_SCORE_END);
+  advance(run, 0.1 + (BAY_MISS_DISTANCE - BAY_SCORE_END) / TOP_SPEED + 0.3, straight);
   assert.ok(run.distance >= 900 && run.distance < 905);
-  assert.ok(run.elapsed >= MISSED_DELIVERY_PENALTY + 0.9 - STEP);
+  assert.ok(run.elapsed >= MISSED_DELIVERY_PENALTY + (BAY_MISS_DISTANCE - BAY_SCORE_START) / TOP_SPEED - STEP);
   assert.equal(run.deliveries, 0);
   assert.ok(makeCourse(1).deliveryOffset < 0);
 });
@@ -638,7 +640,7 @@ test('a hands-off shift runs out of time at the first missed bay', () => {
   advance(run, LIMIT, straight);
   assert.equal(run.phase, 'timeout');
   assert.equal(run.deliveries, 0);
-  assert.ok(run.distance > DELIVERY_END);
+  assert.ok(run.distance > BAY_MISS_DISTANCE);
 });
 
 test('only truck deliveries get the truck, and both ramp coordinates vary by attempt', () => {

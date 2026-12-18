@@ -11,7 +11,7 @@ import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
 import { createRun, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Cue, Input, Phase } from './game.ts';
-import { eventTarget, ALLEY_END, ALLEY_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
+import { eventTarget, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 
 function element<T extends HTMLElement>(id: string) {
@@ -477,11 +477,11 @@ async function boot() {
       : jumps.vans !== undefined && run.distance > jumps.vans - 30 && run.distance < jumps.vans
         ? (run.course.deliveryOffset > 0 ? 'VAN RAMP · LONG LEFT · SHORT RIGHT' : 'VAN RAMP · SHORT LEFT · LONG RIGHT')
       : jumps.delivery && run.distance > jumps.delivery.lip - 24 && run.offset * Math.sign(jumps.delivery.offset) > 4.6
-        && run.distance <= DELIVERY_END ? (run.airHeight > 0 ? bayHint : 'BAY JUMP ↑')
-      : run.airHeight > 0 && run.distance > 885 && run.distance <= DELIVERY_END ? bayHint
+        && run.distance <= BAY_SCORE_END ? (run.airHeight > 0 ? bayHint : 'BAY JUMP ↑')
+      : run.airHeight > 0 && run.distance > 885 && run.distance <= BAY_SCORE_END ? bayHint
       : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
       : underpassHint ? 'LOW ROAD ↑ · HIGH ROAD →'
-      : run.distance > DELIVERY_END ? 'OVERSHOT · ROLL ON TO RETRY'
+      : run.distance > BAY_SCORE_END && run.distance < BAY_MISS_DISTANCE ? 'OVERSHOT · BRAKE EARLIER'
       : run.distance > 885 ? bayHint
         : alley && run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
           : alley && run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'

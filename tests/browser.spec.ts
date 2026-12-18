@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { Page } from '@playwright/test';
-import { LIMIT, WIPEOUT_PENALTY } from '../src/game.ts';
+import { BEAT_TALLY_END, BEAT_TALLY_START, DELIVERY_CUT, LIMIT, WIPEOUT_PENALTY } from '../src/game.ts';
 import clips from '../src/assets/audio/clips.json' with { type: 'json' };
 import { eventTarget, makeCourse, megaEvent, PAD_HALF_LENGTH } from '../src/stage.ts';
 import type { MegaEvent } from '../src/stage.ts';
@@ -502,24 +502,30 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(bonusLabel).toHaveText(/^Time bonus · \d+s × 25$/);
   const seconds = Number((await bonusLabel.textContent())?.match(/(\d+)s/)?.[1]);
   const bonus = seconds * 25;
-  // The tally counts up from zero after about 1.25 seconds of delivery time, while the lights keep moving.
+  // The tally counts up from zero once BEAT_TALLY_START has passed, while the lights keep moving.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect.poll(async () => (await bayState()).offset).toBeLessThan(0);
   const tallyLights = await bayState();
   await simulate(page, 30);
   await expect.poll(async () => (await bayState()).offset).not.toBe(tallyLights.offset);
   await expect.poll(async () => (await bayState()).alpha).not.toBe(tallyLights.alpha);
-  await simulate(page, 60);
+  // 90 steps in total: after the catch and the tally start, before the tally ends.
+  const afterTallyStart = 90;
+  expect(afterTallyStart / 60).toBeGreaterThan(BEAT_TALLY_START);
+  expect(afterTallyStart / 60).toBeLessThan(BEAT_TALLY_END);
+  await simulate(page, afterTallyStart - 30);
   if (bonus > 0) await expect(page.locator('#time-bonus')).not.toHaveText(`+0 / ${bonus}`);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // The tally is complete at 3.5 seconds of delivery time. The tally display only redraws in that phase,
-  // so read it there, then run on to the 5 second cut where the shift moves to the connector.
-  await simulate(page, 130);
+  // The tally is complete at BEAT_TALLY_END. The tally display only redraws in the delivery phase, so read it
+  // there (before DELIVERY_CUT), then run on to the cut where the shift moves to the connector.
+  const tallyDoneStep = Math.ceil(BEAT_TALLY_END * 60) + 2;
+  expect(tallyDoneStep / 60).toBeLessThan(DELIVERY_CUT);
+  await simulate(page, tallyDoneStep - afterTallyStart);
   await expect(page.locator('#time-bonus')).toHaveText(`+${bonus} / ${bonus}`);
   const deliveryTotal = page.locator('#delivery-total');
   await expect(deliveryTotal).toHaveText(/^\d+$/);
   const finalTotal = await deliveryTotal.innerText();
-  await simulate(page, 90);
+  await simulate(page, Math.ceil(DELIVERY_CUT * 60) - tallyDoneStep + 6);
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
   // The connector already shows the preloaded delivery 2 stretch. Its cargo container must stay hidden
   // at its default position until update() moves it into range.
