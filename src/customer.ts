@@ -1,5 +1,5 @@
 // Pure customer logic (no browser imports): where the customer stands and how they move during the delivery beat.
-import { BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH } from './stage.ts';
+import { BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, DELIVERY_STOP_LIMIT } from './stage.ts';
 import { BEAT_CATCH, BEAT_THROW } from './game.ts';
 import type { RiderPose } from './celebration.ts';
 
@@ -34,7 +34,7 @@ export function customerPlacement(course: { deliveryOffset: number }): CustomerP
 }
 
 /** Where a rider who has just been given the delivery will stop (braking is constant, so this is exact until the clamp). */
-export function riderStopDistance(distance: number, speed: number, limit = BAY_SCORE_END + 3) {
+export function riderStopDistance(distance: number, speed: number, limit = DELIVERY_STOP_LIMIT) {
   return Math.min(limit, distance + speed * speed / (2 * BRAKE));
 }
 

@@ -16,6 +16,8 @@ export function bayPadExtent(course: { deliveryOffset: number }) {
   };
 }
 export const TRACK_END = 1000;
+/** Furthest distance the scooter may brake to during the delivery beat (shared by game.ts and the customer). */
+export const DELIVERY_STOP_LIMIT = TRACK_END - 6;
 export const STEP = 1 / 60;
 export const ALLEY_START = 357;
 export const ALLEY_END = 476;

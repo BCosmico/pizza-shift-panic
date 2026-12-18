@@ -1,5 +1,5 @@
 import {
-  freightPose, clamp, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
+  freightPose, clamp, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_END, DELIVERY_HALF_WIDTH, DELIVERY_START, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
 } from './stage.ts';
@@ -416,7 +416,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     if (run.deliveryTime >= BEAT_SKIP_MIN && Math.abs(input.steer) >= BEAT_SKIP_STEER) run.tallySkipped = true;
     run.speed = Math.max(0, run.speed - 58 * STEP);
     // Braking from top speed stops about 17 m on, so even the last scoring metre stays short of the connector.
-    run.distance = Math.min(TRACK_END - 6, run.distance + run.speed * STEP);
+    run.distance = Math.min(DELIVERY_STOP_LIMIT, run.distance + run.speed * STEP);
     if (run.deliveryTime >= DELIVERY_CUT) {
       run.phase = 'run';
       run.speed = 13;

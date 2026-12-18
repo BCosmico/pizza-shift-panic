@@ -3,7 +3,7 @@ import test from 'node:test';
 import { customerDistance, customerPlacement, customerPose, CUSTOMER_MARGIN, riderStopDistance } from '../src/customer.ts';
 import { BEAT_CATCH, BEAT_THROW } from '../src/game.ts';
 import { CUSTOMERS, deliveryVariants, RIDER_POSES } from '../src/celebration.ts';
-import { BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, makeCourse, megaEvent, roadWidth } from '../src/stage.ts';
+import { BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, DELIVERY_STOP_LIMIT, makeCourse, megaEvent, roadWidth } from '../src/stage.ts';
 
 function check(section: number, seed: number) {
   const course = makeCourse(section, seed);
@@ -73,7 +73,8 @@ test('the jog keeps the customer within the pad and never changes the lateral of
     assert.ok(Math.abs(customerDistance(home, stop, BEAT_CATCH) - Math.min(BAY_SCORE_END + 3, Math.max(BAY_SCORE_START, stop + 2))) <= 9 * BEAT_CATCH);
   }
   assert.ok(riderStopDistance(BAY_SCORE_START, 44) > BAY_SCORE_START);
-  assert.equal(riderStopDistance(BAY_SCORE_END, 44), BAY_SCORE_END + 3);
+  assert.ok(riderStopDistance(BAY_SCORE_END, 44) <= DELIVERY_STOP_LIMIT);
+  assert.equal(riderStopDistance(BAY_SCORE_END, 80), DELIVERY_STOP_LIMIT, 'matches the brake clamp in game.ts');
 });
 
 test('the customer only reacts once delivered, catches at the catch beat and matches the rider pose', () => {
