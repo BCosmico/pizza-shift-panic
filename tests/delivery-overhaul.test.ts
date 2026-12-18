@@ -33,7 +33,7 @@ test('the scoring range keeps the 6 s miss, the gauge at 940 and a miss threshol
   assert.equal(DELIVERY_START, 940);
   assert.equal(MISSED_DELIVERY_PENALTY, 6);
   assert.ok(BAY_SCORE_START < BAY_SCORE_END);
-  assert.equal(BAY_MISS_DISTANCE, BAY_SCORE_END + 12);
+  assert.equal(BAY_MISS_DISTANCE, BAY_SCORE_END + 22);
   assert.ok(BAY_MISS_DISTANCE < TRACK_END, 'the miss reset happens before the next section connector');
   // Plan: the zone grows to roughly 46 m (the old bay was 14 m).
   const length = BAY_SCORE_END - BAY_SCORE_START;
