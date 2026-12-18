@@ -24,9 +24,9 @@ test('one coin per tip, capped at 50 per burst, and the counter still reaches th
   const burst = createTipsBurst(() => false);
   burst.reset(0);
   burst.earn([{ kind: 'deliveries', amount: 120 }], 120);
-  assert.equal(burst.lastBurstCoins, MAX_COINS);
   assert.equal(burst.queued, MAX_COINS);
   burst.update(1 / 60);
+  assert.equal(burst.lastBurstCoins, MAX_COINS);
   assert.equal(burst.queued, 0);
   assert.ok(burst.live <= MAX_COINS);
   assert.equal(burst.shown, 0);
@@ -39,8 +39,8 @@ test('a 50 tip delivery spawns 50 coins and ticks the counter up one coin at a t
   const burst = createTipsBurst(() => false);
   burst.reset(15);
   burst.earn([{ kind: 'deliveries', amount: 50 }], 65);
-  assert.equal(burst.lastBurstCoins, 50);
   burst.update(1 / 60);
+  assert.equal(burst.lastBurstCoins, 50);
   const seen = new Set<number>();
   for (let t = 0; t < 4; t += 1 / 60) {
     burst.update(1 / 60);
@@ -69,8 +69,8 @@ test('bursts queue instead of hiding each other', () => {
   burst.earn([{ kind: 'shortcuts', amount: 15 }], 65);
   burst.earn([{ kind: 'closeCalls', amount: 5 }], 70);
   assert.equal(burst.queued, 70);
-  assert.equal(burst.lastBurstCoins, 5);
   burst.update(1 / 60);
+  assert.equal(burst.lastBurstCoins, 50, 'the most recently started burst');
   assert.equal(burst.queued, 20, 'only the first burst has started');
   const labels = new Set<string>();
   for (let t = 0; t < 8; t += 1 / 60) {
@@ -139,4 +139,20 @@ test('the plate follows progression: it equals the shift total after every cue, 
   progression.start(run);
   burst.reset(totalTips(progression.snapshot().tips));
   assert.equal(burst.shown, 0);
+});
+
+test('overlapping bursts never put more than 50 coins on screen and a backlog still drains quickly', () => {
+  const burst = createTipsBurst(() => false);
+  burst.reset(0);
+  burst.earn([{ kind: 'deliveries', amount: 50 }, { kind: 'achievements', amount: 25 }, { kind: 'shortcuts', amount: 50 }, { kind: 'daily', amount: 55 }], 180);
+  assert.ok(burst.live + burst.queued > 0);
+  let seconds = 0;
+  while (burst.busy && seconds < 20) {
+    burst.update(1 / 60);
+    seconds += 1 / 60;
+    assert.ok(burst.live <= MAX_COINS, `live ${burst.live}`);
+    assert.ok(burst.shown <= burst.target);
+  }
+  assert.equal(burst.shown, 180);
+  assert.ok(seconds < 8, `drained in ${seconds.toFixed(1)} s`);
 });
