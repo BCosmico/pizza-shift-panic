@@ -86,8 +86,10 @@ test('a shift with tips offers one boost: Close keeps it, Finish doubles it once
   await reach(905);
   await expect(page.locator('#route')).toHaveText('DELIVERY BAY →');
   await steerByHint(page);
-  await page.waitForFunction(() => document.querySelector('#route')?.textContent === 'LINED UP · STAY STRAIGHT',
-    null, { timeout: 10_000 });
+  // The scoring range starts at BAY_SCORE_START (928), so lining up inside it delivers on the same step and the
+  // LINED UP hint can be skipped. Accept either.
+  await page.waitForFunction(() => document.querySelector('#route')?.textContent === 'LINED UP · STAY STRAIGHT'
+    || document.querySelector('#cabinet')?.getAttribute('data-phase') === 'delivery', null, { timeout: 10_000 });
   await page.evaluate(() => (window as Window & { stopHint(): void }).stopHint());
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'delivery', { timeout: 30_000 });
   await driveIntoResults(page);
