@@ -18,6 +18,7 @@ export const FX = {
   rain: 24,
   splash: 25, // 3 frames
   flake: 28,
+  coin: 29, // 3 frames: face, turning, edge-on. The HUD tips burst draws these on a 2D canvas.
 } as const;
 
 const COLUMNS = 8;

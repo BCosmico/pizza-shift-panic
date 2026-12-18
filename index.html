@@ -30,8 +30,13 @@
               <div id="coach"></div>
               <div id="milestone" role="status"></div>
             </div>
-            <div class="readout plate score-plate"><span class="shade cream header">Score</span><strong id="score" class="shade">0</strong></div>
+            <div class="hud-right">
+              <div class="readout plate score-plate"><span class="shade cream header">Score</span><strong id="score" class="shade">0</strong></div>
+              <div id="tips-plate" class="plate tips-plate" role="status" aria-label="Tips this shift"><span class="tips-coin" aria-hidden="true"></span><span class="tips-label">Tips</span><strong id="tips">0</strong></div>
+            </div>
           </div>
+          <canvas id="tips-coins" class="tips-coins" aria-hidden="true"></canvas>
+          <div id="tip-label" class="tip-label shade" aria-hidden="true" hidden></div>
           <div class="hud-bottom">
             <div class="readout plate dial"><span id="speed-dial" class="dial-arc" aria-hidden="true"></span><strong id="speed" class="shade">0</strong><span class="shade cream">KM/H</span></div>
             <div class="gauges plate">

@@ -1,0 +1,72 @@
+import atlasUrl from './assets/effects.png';
+import { FX } from './effects.ts';
+import type { TipsBurst } from './tips-burst.ts';
+
+/** Draws the tips plate, the centre label and the coins (on one 2D canvas, no DOM nodes) from a burst model. */
+export function createTipsView(burst: TipsBurst, cabinet: HTMLElement, plate: HTMLElement, number: HTMLElement, label: HTMLElement, canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext('2d');
+  const atlas = new Image();
+  atlas.src = atlasUrl;
+  const icon = plate.querySelector<HTMLElement>('.tips-coin') ?? plate;
+  let drawn = false;
+  let shownText = '';
+  let labelKey = '';
+
+  function render() {
+    const text = String(burst.shown);
+    if (text !== shownText) {
+      shownText = text;
+      number.textContent = text;
+    }
+    plate.style.setProperty('--bump', burst.bump.toFixed(2));
+    const pose = burst.label();
+    const key = pose ? `${pose.text}|${pose.big}|${pose.scale.toFixed(2)}|${pose.alpha.toFixed(2)}` : '';
+    if (key !== labelKey) {
+      labelKey = key;
+      if (pose) {
+        if (label.textContent !== pose.text) label.textContent = pose.text;
+        label.dataset.big = String(pose.big);
+        label.style.opacity = pose.alpha.toFixed(2);
+        label.style.transform = `translate(-50%, -50%) scale(${pose.scale.toFixed(2)})`;
+        label.hidden = false;
+      } else {
+        label.hidden = true;
+      }
+    }
+    if (!ctx) return;
+    if (!burst.busy || !atlas.complete) {
+      if (drawn) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawn = false;
+      return;
+    }
+    const box = cabinet.getBoundingClientRect();
+    const width = Math.round(box.width), height = Math.round(box.height);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const target = icon.getBoundingClientRect();
+    const portrait = height > width;
+    const unit = width / (portrait ? 360 : 480);
+    const poses = burst.coins({
+      cx: width / 2, cy: height / 2, tx: target.left + target.width / 2 - box.left, ty: target.top + target.height / 2 - box.top, unit,
+    });
+    ctx.clearRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = false;
+    // The coin art fills 24 of the 32 px cell, and a scale of 1 is 9 pixels of the 480 scale across.
+    const cell = 9 * unit * 32 / 24;
+    for (const coin of poses) {
+      ctx.save();
+      ctx.globalAlpha = coin.alpha;
+      ctx.translate(Math.round(coin.x), Math.round(coin.y));
+      ctx.rotate(coin.rot);
+      const size = cell * coin.scale;
+      const column = (FX.coin + coin.frame) % 8, row = Math.floor((FX.coin + coin.frame) / 8);
+      ctx.drawImage(atlas, column * 32, row * 32, 32, 32, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+    drawn = true;
+  }
+
+  return { render };
+}

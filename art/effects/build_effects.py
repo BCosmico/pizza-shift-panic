@@ -79,9 +79,24 @@ def flake():
         x, y = math.cos(math.radians(a)) * 11, math.sin(math.radians(a)) * 11; d.line([(16 - x, 16 - y), (16 + x, 16 + y)], fill=w, width=2)
     d.rectangle([14, 14, 18, 18], fill=w); return im
 
+def coin(f):
+    """Pixel gold coin on a 16 px grid drawn at 2x. Frame 0 face, 1 turning, 2 edge-on (spin cycle 0,1,2,1)."""
+    g = Image.new('RGBA', (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(g)
+    OUT_, RIM, GOLD, HI, SHADE = (122, 74, 26, 255), (201, 138, 27, 255), (255, 208, 92, 255), (255, 243, 176, 255), (230, 160, 40, 255)
+    if f == 0:
+        d.ellipse([2, 2, 13, 13], fill=OUT_); d.ellipse([3, 3, 12, 12], fill=RIM); d.ellipse([4, 4, 11, 11], fill=GOLD)
+        d.rectangle([7, 5, 8, 10], fill=SHADE)  # embossed bar
+        d.rectangle([5, 5, 6, 5], fill=HI); d.point((5, 6), fill=HI)
+    elif f == 1:
+        d.ellipse([4, 2, 11, 13], fill=OUT_); d.ellipse([5, 3, 10, 12], fill=RIM); d.rectangle([6, 4, 9, 11], fill=GOLD)
+        d.rectangle([6, 4, 6, 6], fill=HI)
+    else:
+        d.rectangle([6, 2, 9, 13], fill=OUT_); d.rectangle([7, 3, 8, 12], fill=RIM); d.rectangle([7, 4, 7, 6], fill=HI)
+    im, _ = cell(); im.paste(g.resize((32, 32), Image.NEAREST), (0, 0)); return im
+
 cells = [flame(i) for i in range(6)] + [spark(0), spark(1)]
 cells += [smoke(i) for i in range(6)] + [dust(i) for i in range(3)] + [star(i) for i in range(3)]
-cells += [plank(), slice_(), boxbit(), yellow_star(), rain(), splash(0), splash(1), splash(2), flake()]
+cells += [plank(), slice_(), boxbit(), yellow_star(), rain(), splash(0), splash(1), splash(2), flake(), coin(0), coin(1), coin(2)]
 atlas = Image.new('RGBA', (C * COLS, C * ROWS), (0, 0, 0, 0))
 for i, im in enumerate(cells): atlas.paste(im, ((i % COLS) * C, (i // COLS) * C))
 atlas.save(OUT / 'effects-atlas.png')
