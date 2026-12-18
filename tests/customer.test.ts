@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { customerDistance, customerPlacement, customerPose, CUSTOMER_MARGIN, riderStopDistance } from '../src/customer.ts';
-import { BEAT_CATCH, BEAT_THROW } from '../src/game.ts';
+import { customerDistance, customerPlacement, customerPose, CUSTOMER_JOG_SPEED, CUSTOMER_LEAD, CUSTOMER_MARGIN, riderStopDistance } from '../src/customer.ts';
+import { BEAT_CATCH, BEAT_THROW, createRun, step } from '../src/game.ts';
 import { CUSTOMERS, deliveryVariants, RIDER_POSES } from '../src/celebration.ts';
 import { BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, DELIVERY_STOP_LIMIT, makeCourse, megaEvent, roadWidth } from '../src/stage.ts';
 
@@ -59,6 +59,28 @@ test('the customer alternates with the bay: section 0 and a later section', () =
   assert.equal(roadWidth(a.distance) > 0, true);
 });
 
+// Plays the real simulation to the delivery trigger and on to the rider's stop; null when the rider never delivers.
+function riderStop(section: number, seed: number, speed: number) {
+  const course = makeCourse(section, seed);
+  const run = createRun('run', seed);
+  Object.assign(run, { course, section, hazardAges: course.hazards.map(() => -1), hazardGaps: course.hazards.map(() => Infinity) });
+  const jump = course.jumps.delivery;
+  run.distance = jump ? jump.lip - 6 : BAY_SCORE_START - 2;
+  run.offset = jump ? jump.offset : course.deliveryOffset;
+  run.speed = speed;
+  run.elapsed = 10;
+  const silence = () => {};
+  for (let i = 0; i < 600 && run.phase !== 'delivery'; i++) {
+    // The rider holds speed up to the lip, then drifts across to the bay once down.
+    if (jump && run.distance < jump.lip) run.speed = speed;
+    if (jump && run.distance >= jump.landing && run.airHeight === 0) run.offset = course.deliveryOffset;
+    step(run, { steer: 0 }, silence);
+  }
+  if (run.phase !== 'delivery') return null;
+  const trigger = run.distance;
+  return { trigger, speed: run.speed, stop: riderStopDistance(trigger, run.speed) };
+}
+
 test('the jog keeps the customer within the pad and never changes the lateral offset', () => {
   const home = customerPlacement(makeCourse(0, 3)).distance;
   for (let stop = BAY_SCORE_START; stop <= BAY_SCORE_END + 3; stop += 2) {
@@ -70,11 +92,39 @@ test('the jog keeps the customer within the pad and never changes the lateral of
       assert.ok(Math.abs(d - last) <= 9 * 0.05 * 1.6 + 1e-6, 'smooth, bounded speed');
       last = d;
     }
-    assert.ok(Math.abs(customerDistance(home, stop, BEAT_CATCH) - Math.min(BAY_SCORE_END + 3, Math.max(BAY_SCORE_START, stop + 2))) <= 9 * BEAT_CATCH);
   }
   assert.ok(riderStopDistance(BAY_SCORE_START, 44) > BAY_SCORE_START);
   assert.ok(riderStopDistance(BAY_SCORE_END, 44) <= DELIVERY_STOP_LIMIT);
   assert.equal(riderStopDistance(BAY_SCORE_END, 80), DELIVERY_STOP_LIMIT, 'matches the brake clamp in game.ts');
+});
+
+test('at the catch the customer is beside the rider for realistic stops, street bays and bay jumps, seeds 0 to 100', () => {
+  const kinds = { street: 0, jump: 0 };
+  let worst = 0, fastest = 0;
+  for (let seed = 0; seed <= 100; seed++) {
+    for (const section of [0, 1]) {
+      const course = makeCourse(section, seed);
+      const place = customerPlacement(course);
+      const kind = course.jumps.delivery ? 'jump' : 'street';
+      for (const speed of [30, 38, 46, 52]) {
+        const rider = riderStop(section, seed, speed);
+        if (!rider) continue;
+        kinds[kind]++;
+        const stop = rider.stop;
+        const end = customerDistance(place.distance, stop, BEAT_CATCH);
+        // The jog reach was not exhausted by clamping: the customer ends CUSTOMER_LEAD (3 m) ahead of the rider's stop.
+        assert.ok(Math.abs(end - stop - CUSTOMER_LEAD) <= 1e-9, `${seed}/${section} ${kind} v${speed}: customer ${end.toFixed(1)} rider ${stop.toFixed(1)}`);
+        assert.ok(Math.abs(end - place.distance) <= CUSTOMER_JOG_SPEED * BEAT_CATCH + 1e-9, 'within jog reach');
+        // Still beside the bay on the outer kerb, outside the scoring width.
+        assert.ok(Math.abs(place.offset - course.deliveryOffset) >= DELIVERY_HALF_WIDTH + 0.5);
+        assert.equal(Math.sign(place.offset), Math.sign(course.deliveryOffset));
+        worst = Math.max(worst, Math.abs(end - stop));
+        fastest = Math.max(fastest, rider.trigger);
+      }
+    }
+  }
+  assert.ok(kinds.street > 20 && kinds.jump > 20, `both bay kinds exercised ${JSON.stringify(kinds)}`);
+  assert.ok(worst > 0 && fastest > BAY_SCORE_START);
 });
 
 test('the customer only reacts once delivered, catches at the catch beat and matches the rider pose', () => {
