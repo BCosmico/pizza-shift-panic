@@ -84,7 +84,12 @@ function setText(node: HTMLElement, value: string) {
 
 /** Keeps each shaded text's back layer (a ::before copy) in sync with its text. */
 function mirrorShadedText() {
-  const sync = (node: HTMLElement) => { if (node.dataset.text !== node.innerText) node.dataset.text = node.innerText; };
+  const sync = (node: HTMLElement) => {
+    // Only the multiline title needs rendered line breaks. Reading innerText on
+    // every speed or score change forces layout before the browser can paint.
+    const text = node.childElementCount ? node.innerText : node.textContent;
+    if (node.dataset.text !== text) node.dataset.text = text;
+  };
   const observer = new MutationObserver((records) => {
     for (const { target } of records) sync((target instanceof HTMLElement ? target : target.parentElement)?.closest<HTMLElement>('.shade') ?? document.body);
   });

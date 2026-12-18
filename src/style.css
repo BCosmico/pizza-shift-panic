@@ -518,6 +518,9 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
 .ad-break button { padding: .6em 1em; border: 0; background: var(--gold); color: #271823; text-transform: uppercase; }
 #next-paint, #daily-result { padding: .4em .75em; margin: 0; color: var(--mint); }
 #coach, #milestone { font: 400 clamp(14px, 1.65vw, 26px)/1 var(--mono); background: #170f21d9; padding: .2em; justify-self: center; color: var(--cream); }
+@media (max-width: 430px) and (orientation: portrait) {
+  #cabinet[data-phase='delivery'] :is(#coach, #milestone) { margin-right: 14vw; }
+}
 #milestone { color: var(--gold); text-transform: uppercase; }
 @media (prefers-reduced-motion: no-preference) {
   #milestone:not(:empty) { animation: pizza-stamp 200ms ease-out; }

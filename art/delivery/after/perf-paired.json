@@ -1,0 +1,257 @@
+{
+  "cpuThrottle": 4,
+  "results": [
+    {
+      "baseline": {
+        "approach": {
+          "label": "approach (no burst)",
+          "frames": 120,
+          "p50": 33.3,
+          "p95": 33.4,
+          "max": 133.3,
+          "over34": 3
+        },
+        "beat": {
+          "label": "delivery beat (burst + customer)",
+          "frames": 200,
+          "p50": 16.7,
+          "p95": 50.1,
+          "max": 199.9,
+          "over34": 22
+        },
+        "peakCoinsLive": 0,
+        "lastBurstCoins": 0,
+        "session": {
+          "frames": 350,
+          "slowFrames": 55,
+          "fps": 34
+        },
+        "commonBeat": {
+          "label": "first 168 beat frames",
+          "frames": 168,
+          "p50": 16.7,
+          "p95": 50.1,
+          "max": 199.9,
+          "over34": 22
+        },
+        "burstWindow": {
+          "label": "frames matched to live coins in integration",
+          "frames": 120,
+          "p50": 33.3,
+          "p95": 66.7,
+          "max": 199.9,
+          "over34": 21
+        }
+      },
+      "candidate": {
+        "approach": {
+          "label": "approach (no burst)",
+          "frames": 120,
+          "p50": 33.3,
+          "p95": 33.4,
+          "max": 150,
+          "over34": 4
+        },
+        "beat": {
+          "label": "delivery beat (burst + customer)",
+          "frames": 200,
+          "p50": 16.7,
+          "p95": 33.4,
+          "max": 216.7,
+          "over34": 6
+        },
+        "peakCoinsLive": 50,
+        "lastBurstCoins": 50,
+        "session": {
+          "frames": 380,
+          "slowFrames": 57,
+          "fps": 33
+        },
+        "commonBeat": {
+          "label": "first 168 beat frames",
+          "frames": 168,
+          "p50": 16.7,
+          "p95": 33.4,
+          "max": 216.7,
+          "over34": 6
+        },
+        "burstWindow": {
+          "label": "frames matched to live coins in integration",
+          "frames": 120,
+          "p50": 33.3,
+          "p95": 33.4,
+          "max": 216.7,
+          "over34": 5
+        }
+      }
+    },
+    {
+      "baseline": {
+        "approach": {
+          "label": "approach (no burst)",
+          "frames": 120,
+          "p50": 33.2,
+          "p95": 33.4,
+          "max": 116.6,
+          "over34": 2
+        },
+        "beat": {
+          "label": "delivery beat (burst + customer)",
+          "frames": 200,
+          "p50": 16.7,
+          "p95": 50,
+          "max": 216.7,
+          "over34": 22
+        },
+        "peakCoinsLive": 0,
+        "lastBurstCoins": 0,
+        "session": {
+          "frames": 349,
+          "slowFrames": 56,
+          "fps": 34
+        },
+        "commonBeat": {
+          "label": "first 168 beat frames",
+          "frames": 168,
+          "p50": 16.7,
+          "p95": 50,
+          "max": 216.7,
+          "over34": 22
+        },
+        "burstWindow": {
+          "label": "frames matched to live coins in integration",
+          "frames": 125,
+          "p50": 33.2,
+          "p95": 66.6,
+          "max": 216.7,
+          "over34": 21
+        }
+      },
+      "candidate": {
+        "approach": {
+          "label": "approach (no burst)",
+          "frames": 120,
+          "p50": 33.3,
+          "p95": 33.4,
+          "max": 133.4,
+          "over34": 3
+        },
+        "beat": {
+          "label": "delivery beat (burst + customer)",
+          "frames": 200,
+          "p50": 16.7,
+          "p95": 33.4,
+          "max": 199.9,
+          "over34": 8
+        },
+        "peakCoinsLive": 50,
+        "lastBurstCoins": 50,
+        "session": {
+          "frames": 379,
+          "slowFrames": 49,
+          "fps": 34
+        },
+        "commonBeat": {
+          "label": "first 168 beat frames",
+          "frames": 168,
+          "p50": 16.7,
+          "p95": 33.4,
+          "max": 199.9,
+          "over34": 7
+        },
+        "burstWindow": {
+          "label": "frames matched to live coins in integration",
+          "frames": 125,
+          "p50": 33.3,
+          "p95": 50,
+          "max": 199.9,
+          "over34": 7
+        }
+      }
+    },
+    {
+      "baseline": {
+        "approach": {
+          "label": "approach (no burst)",
+          "frames": 120,
+          "p50": 33.3,
+          "p95": 33.4,
+          "max": 133.4,
+          "over34": 3
+        },
+        "beat": {
+          "label": "delivery beat (burst + customer)",
+          "frames": 200,
+          "p50": 16.7,
+          "p95": 50.1,
+          "max": 200.1,
+          "over34": 23
+        },
+        "peakCoinsLive": 0,
+        "lastBurstCoins": 0,
+        "session": {
+          "frames": 349,
+          "slowFrames": 59,
+          "fps": 33
+        },
+        "commonBeat": {
+          "label": "first 168 beat frames",
+          "frames": 168,
+          "p50": 16.7,
+          "p95": 50.1,
+          "max": 200.1,
+          "over34": 23
+        },
+        "burstWindow": {
+          "label": "frames matched to live coins in integration",
+          "frames": 125,
+          "p50": 33.3,
+          "p95": 50.1,
+          "max": 200.1,
+          "over34": 21
+        }
+      },
+      "candidate": {
+        "approach": {
+          "label": "approach (no burst)",
+          "frames": 120,
+          "p50": 33.3,
+          "p95": 33.5,
+          "max": 133.4,
+          "over34": 5
+        },
+        "beat": {
+          "label": "delivery beat (burst + customer)",
+          "frames": 200,
+          "p50": 16.7,
+          "p95": 33.4,
+          "max": 200,
+          "over34": 5
+        },
+        "peakCoinsLive": 50,
+        "lastBurstCoins": 50,
+        "session": {
+          "frames": 379,
+          "slowFrames": 52,
+          "fps": 34
+        },
+        "commonBeat": {
+          "label": "first 168 beat frames",
+          "frames": 168,
+          "p50": 16.8,
+          "p95": 33.4,
+          "max": 200,
+          "over34": 5
+        },
+        "burstWindow": {
+          "label": "frames matched to live coins in integration",
+          "frames": 125,
+          "p50": 33.3,
+          "p95": 33.4,
+          "max": 200,
+          "over34": 5
+        }
+      }
+    }
+  ]
+}

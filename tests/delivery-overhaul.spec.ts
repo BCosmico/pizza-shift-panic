@@ -249,8 +249,11 @@ test.describe('delivery beat', () => {
     expect(early.deliveryTime).toBeLessThan(BEAT_SKIP_MIN);
     expect(early.phase).toBe('delivery');
     await expect(page.locator('#time-bonus')).not.toHaveText(`+${bonus} / ${bonus}`);
-    // Now past the minimum and still counting: one steered frame finishes it.
-    const late = await run(page, 12, 1);
+    // Holding the approach input past the minimum must not skip the count.
+    await run(page, 10, 1);
+    await expect(page.locator('#time-bonus')).not.toHaveText(`+${bonus} / ${bonus}`);
+    await run(page, 1, 0);
+    const late = await run(page, 1, 1);
     expect(late.deliveryTime).toBeGreaterThan(BEAT_SKIP_MIN);
     expect(late.deliveryTime).toBeLessThan(BEAT_TALLY_END - STEP);
     expect(late.phase).toBe('delivery');

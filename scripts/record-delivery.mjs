@@ -105,8 +105,10 @@ function plan() {
     const ramp = run.course.truck?.ramp;
     const rampTarget = ramp && run.distance > ramp.lip - 50 && run.distance < ramp.lip ? ramp.offset : undefined;
     const jump = run.course.jumps.delivery;
+    // --overshoot also chases the boost pads: a plain run reaches the miss line too late for the 6 s penalty to leave any clock.
+    const padAhead = overshoot ? run.course.pads.find((p, i) => p.distance > run.distance - 5 && p.distance < run.distance + 80 && !run.usedPads.has(i)) : undefined;
     const target = run.distance > 900 ? (overshoot || (lineUpAt && run.distance < lineUpAt) ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
-      : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? 0;
+      : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? padAhead?.offset ?? 0;
     const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((target - run.offset) * 1.4, -1, 1) : 0;
     steers.push(steer);
     const before = run.section;
@@ -115,7 +117,7 @@ function plan() {
     step(run, { steer }, (cue) => { if (cue === 'recovery') missed = true; });
     if (overshoot && missed) overshootAt = steers.length;
     if (overshoot && overshootAt >= 0) {
-      if (steers.length - overshootAt >= tail * 60) return { steers, sectionStart };
+      if (steers.length - overshootAt >= tail * 60) return { steers, sectionStart, trig: overshootAt };
       continue;
     }
     if (run.phase === 'timeout') throw new Error(`seed ${seed}: timed out in delivery ${run.section + 1} (autopilot failed)`);

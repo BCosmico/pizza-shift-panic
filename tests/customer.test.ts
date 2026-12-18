@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { customerApproach, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, CUSTOMER_BODY, CUSTOMER_FAR, CUSTOMER_KERB, CUSTOMER_SPEED, riderStopDistance, THROW_MAX } from '../src/customer.ts';
+import { customerTime, customerApproach, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, CUSTOMER_BODY, CUSTOMER_FAR, CUSTOMER_KERB, CUSTOMER_SPEED, riderStopDistance, THROW_MAX } from '../src/customer.ts';
 import { BEAT_CATCH, BEAT_THROW, createRun, step } from '../src/game.ts';
 import { CUSTOMERS, deliveryVariants, RIDER_POSES } from '../src/celebration.ts';
 import { BAY_SCORE_END, BAY_SCORE_START, DELIVERY_STOP_LIMIT, makeCourse, megaEvent, roadWidth } from '../src/stage.ts';
@@ -105,6 +105,9 @@ function ride(section: number, seed: number, speed: number, entry?: number) {
   for (let t = 0; t < BEAT_CATCH - 1e-9; t += dt) {
     rider = Math.min(DELIVERY_STOP_LIMIT, rider + v * dt);
     v = Math.max(0, v - 58 * dt);
+    const before = customerTime(run);
+    step(run, { steer: 0 }, silence);
+    assert.ok(Math.abs(customerTime(run) - before - dt) < 1e-9);
     walk(customerGoal(stop));
     if (t >= BEAT_THROW) throwMax = Math.max(throwMax, Math.hypot(customer - rider, lateral));
   }

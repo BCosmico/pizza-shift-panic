@@ -114,5 +114,21 @@ Target about 3 s total, from 5 s. Proposed timeline (all values are named consta
 - 2026-12-18: perfect-landing bonus is out of scope.
 - 2026-12-18: one release at the end (v0.26.0), not a split release.
 - 2026-12-18: coin count equals tip amount, capped at 50 per burst, messy and overlapping near the screen centre.
-- Open: whether control returns while the tally is still counting (decide at step 3 from recorded clips).
-- Open: exact scoring-range numbers (decide at step 2 from the seed sweep and human attempts).
+- 2026-12-18: return control after the tally at 2.8 s. A fresh steering input can skip the count.
+- 2026-12-18: score from 928 to 974 m inclusive and reset a miss at 996 m with the existing 6 s penalty.
+
+## Steps 1–14 verification (2026-12-18)
+
+Local integration branch after the Astra review fixes. Node 24.15.0 passed 220 unit tests and the production build. Serial Playwright passed 45 cases with 17 Chromium-only cases skipped in Firefox (8.6 min).
+
+| Acceptance | Evidence |
+| --- | --- |
+| Pad and scoring | Boundary and width cases in tests/delivery-overhaul.test.ts and rendered pad extents in tests/delivery-overhaul.spec.ts |
+| Overshoot | Browser hint between 974 and 996 m, unit reset and 6 s penalty |
+| Beat and skip | 2.8 s configured, 169 steps measured (2.817 s versus 5.017 s), tally complete at handoff. Browser tests cover held steering, release and new press, and no input |
+| Customer placement | tests/customer.test.ts checks both sides, later sections, movement and throw limits. The clock now advances through braking |
+| Poses and reduced motion | Pose and burst tests pass. Seeds 87, 6 and 10 cover all three combinations. Late seed 3 holds the reduced-motion camera with no burst |
+| Tips and results | Browser comparison before doubling plus tests/tips-no-double-pay.test.ts for retry, reload and repeated results |
+| Fairness and frame budget | Unit and browser route checks passed. Six layouts checked. At 4× CPU throttle with 50 coins the beat p95 improved from 50.0–50.1 ms to 33.4 ms across three pairs |
+
+[Clips, inputs, layout checks, performance measurements and limitations](art/delivery/after/README.md). The owner confirmed both decisions and approved step 15 for v0.26.0.

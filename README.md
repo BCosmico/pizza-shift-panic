@@ -96,6 +96,8 @@ Play at [bcosmico.github.io/pizza-shift-panic](https://bcosmico.github.io/pizza-
 
 ## Releases
 
+**v0.26.0** extends the gold delivery pad to 46 metres. Steer into it or land on it and the scooter brakes automatically. If you overshoot, the warning gives you a moment before the six-second penalty. The [customer catches the pizza](art/delivery/after/pose-arms-up-seed6-d1-landscape.mp4) as the rider celebrates. The tips plate below the score shows this shift's earnings. To finish counting the bonus early, release the steering control and press again after the catch. Steering resumes after the 2.8-second celebration.
+
 **v0.22.1** keeps the green delivery lights moving throughout the [score tally](art/delivery-zone/delivery.mp4). Checkered ramps now have a single long arrow, while dash pads have two chevrons. Follow the teal markings through [Market Alley](art/dash-pads/alley.mp4) to hit the first pad just before the ramp and the second on landing. Start merging left as you come down.
 
 **v0.22.0** adds [Oven Rush dash pads](art/dash-pads/ovenride.mp4) with a moving orange and pink wave and a flash on contact. Look for the floating pizza slice over the [delivery bay](art/delivery-zone/delivery.mp4). Gold bands rise around the target, then turn green and lower when you score. Reduced motion keeps the markers still. Boost timing, scoring and automatic braking are unchanged.

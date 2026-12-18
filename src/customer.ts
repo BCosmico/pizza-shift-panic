@@ -22,6 +22,11 @@ const BRAKE = 58;
 /** The customer never stands past this (the sidewalk ends at TRACK_END). */
 export const CUSTOMER_FAR = TRACK_END - 2;
 
+// totalTime pauses while braking. Keep the delivery clock in the sum through the roll-out.
+export function customerTime(run: { totalTime: number; deliveryTime: number }) {
+  return run.totalTime + run.deliveryTime;
+}
+
 type BayCourse = { deliveryOffset: number; jumps?: { delivery?: unknown }; roadWidth: (distance: number) => number };
 
 export interface CustomerPlacement {

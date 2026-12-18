@@ -22,7 +22,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import { CreateBox, CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
@@ -38,7 +38,7 @@ import type { ScrapeWall } from './truck-effects.ts';
 import { loadVehicles } from './vehicles.ts';
 import { CUSTOMER_MODEL, loadPedestrians } from './pedestrians.ts';
 import { deliveryVariants } from './celebration.ts';
-import { customerApproach, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, riderStopDistance } from './customer.ts';
+import { customerTime, customerApproach, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, riderStopDistance } from './customer.ts';
 import { confettiPiece, deliveryBox, riderPoseState, throwArc } from './rider-poses.ts';
 import { createSprites, FX } from './effects.ts';
 import type { Sprites } from './effects.ts';
@@ -79,6 +79,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   mountPedestrian: Awaited<ReturnType<typeof loadPedestrians>>,
   prop: Awaited<ReturnType<typeof loadProps>>, sprites: Sprites, mountPads: ReturnType<typeof createDashPads>): Generator<void, Stretch> {
   const { center, elevation, approach: feature, finish, hazards, ramps, roadWidth } = course;
+  const staticMeshes: Mesh[] = [];
   const scenery = new Map<string, Mesh[]>();
 
   function batchMesh(mesh: Mesh, mat: StandardMaterial, distance: number) {
@@ -330,7 +331,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   function connector(seam: number) {
     const x = center(seam);
     const y = elevation(seam);
-    const width = 17.8;
+    // Continue both 3 m sidewalks through the tunnel so late catches stay inside its walls.
+    const width = 2 * (roadWidth(seam) + 3 + 0.275);
     box('#343247', width + 1, 0.6, 40, x, y + 6.5, seam);
     for (const side of [-1, 1]) {
       box('#4b445a', 0.55, 6.3, 40, x + side * width / 2, y + 3.05, seam, undefined, 'paving');
@@ -341,6 +343,31 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     }
   }
   connector(TRACK_END);
+  // Build static facades directly in their final batches. Creating and then merging
+  // thousands of temporary Babylon meshes stalls the delivery while the next street loads.
+  const cube = CreateBoxVertexData({ size: 1 });
+  const facadesByBlock = new Map<string, {
+    mat: StandardMaterial; positions: number[]; normals: number[]; uvs: number[]; indices: number[];
+  }>();
+  function facade(color: string, w: number, h: number, d: number, x: number, y: number, z: number, tile?: Tile, roll = 0) {
+    const mat = material(color, tile);
+    const key = Math.floor(z / 120) + ':' + mat.uniqueId;
+    let batch = facadesByBlock.get(key);
+    if (!batch) {
+      batch = { mat, positions: [], normals: [], uvs: [], indices: [] };
+      facadesByBlock.set(key, batch);
+    }
+    const start = batch.positions.length / 3;
+    const c = Math.cos(roll), s = Math.sin(roll);
+    const pos = cube.positions!, n = cube.normals!;
+    for (let i = 0; i < pos.length; i += 3) {
+      const dx = pos[i] * w, dy = pos[i + 1] * h;
+      batch.positions.push(x + c * dx - s * dy, y + s * dx + c * dy, z + pos[i + 2] * d);
+      batch.normals.push(c * n[i] - s * n[i + 1], s * n[i] + c * n[i + 1], n[i + 2]);
+    }
+    batch.uvs.push(...cube.uvs!);
+    for (const index of cube.indices!) batch.indices.push(start + index);
+  }
   for (let s = -12; s < TRACK_END + 8; s += 9) {
     if (s >= TRACK_END - 25 || (course.section > 0 && s < 25)) continue;
     for (const sign of [-1, 1]) {
@@ -355,79 +382,78 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       const x = wall + sign * width / 2;
       const color = facades[Math.floor(random() * facades.length)];
       const foundation = y - Math.min(y, elevation(z - depth / 2), elevation(z + depth / 2));
-      box(color, width, height + foundation, depth, x, y + (height - foundation) / 2 - 0.5, z, undefined, 'stucco');
+      facade(color, width, height + foundation, depth, x, y + (height - foundation) / 2 - 0.5, z, 'stucco');
       const front = wall - sign * 0.08;
       if (docks) {
         // Ribbed warehouses, stacked shipping containers and quayside cranes.
         const block = Math.floor(s / 9);
         const paint = block % 2 ? '#f37540' : '#2ab9bc';
-        box('#30283e', .2, 3.8, depth - 1, front, y + 1.9, z, undefined, 'steel');
-        box('#64ffed', .3, .18, depth, front, y + 4, z);
-        box('#bdcbdf', width * .8, 1.15, .12, x, y + 3.5, z - depth / 2, undefined, 'windows');
+        facade('#30283e', .2, 3.8, depth - 1, front, y + 1.9, z, 'steel');
+        facade('#64ffed', .3, .18, depth, front, y + 4, z);
+        facade('#bdcbdf', width * .8, 1.15, .12, x, y + 3.5, z - depth / 2, 'windows');
         if (block % 4 === 0) {
           const pool = createLightPatch(root, streetlight, 'lamp', roadHeight);
           pool.place(wall - sign * 3.8, z);
           batchMesh(pool.mesh, streetlight, z);
         }
-        box(paint, width + .2, .4, depth + .2, x, y + height - .45, z);
+        facade(paint, width + .2, .4, depth + .2, x, y + height - .45, z);
         if (block % 3 === 0) {
           for (let tier = 0; tier < 2; tier++) {
-            box(tier ? '#c75743' : paint, 2.2, 2, 5, wall - sign * 1.15, y + 1 + tier * 2, z, undefined, 'steel');
-            box('#ffe290', 2.2, .13, 5.1, wall - sign * 1.15, y + .25 + tier * 2, z);
+            facade(tier ? '#c75743' : paint, 2.2, 2, 5, wall - sign * 1.15, y + 1 + tier * 2, z, 'steel');
+            facade('#ffe290', 2.2, .13, 5.1, wall - sign * 1.15, y + .25 + tier * 2, z);
           }
         }
         if ((block + sign) % 7 === 0) {
           const mast = wall + sign * 1.8;
-          box('#ff9b39', 1.2, 15, 1.2, mast, y + 7.5, z);
-          box('#ff9b39', 13, .8, .9, mast - sign * 3, y + 13, z);
-          box('#29263e', 2.8, 2.1, 2, mast - sign * 1.5, y + 11.6, z, undefined, 'windows');
-          for (const cable of [-.6, .6]) box('#30283e', .08, 3, .08, mast - sign * 8 + cable, y + 11.5, z);
-          box(paint, 3.3, 1.5, 1.7, mast - sign * 8, y + 9.6, z, undefined, 'steel');
+          facade('#ff9b39', 1.2, 15, 1.2, mast, y + 7.5, z);
+          facade('#ff9b39', 13, .8, .9, mast - sign * 3, y + 13, z);
+          facade('#29263e', 2.8, 2.1, 2, mast - sign * 1.5, y + 11.6, z, 'windows');
+          for (const cable of [-.6, .6]) facade('#30283e', .08, 3, .08, mast - sign * 8 + cable, y + 11.5, z);
+          facade(paint, 3.3, 1.5, 1.7, mast - sign * 8, y + 9.6, z, 'steel');
         }
         if (truckRamp) scrapeWalls.push({ x: wall, from: z - depth / 2, to: z + depth / 2 });
         continue;
       }
-      box('#ffffff', 0.16, 2.15, depth - 1, front, y + 1.15, z, undefined, 'shop');
+      facade('#ffffff', 0.16, 2.15, depth - 1, front, y + 1.15, z, 'shop');
       const block = Math.floor(s / 9);
       if (block % 2 === 0) {
-        box('#433547', 0.22, 2.45, 0.95, front, y + 1.21, z, undefined, 'steel');
-        box('#433547', 0.25, 0.24, depth, front, y + 2.48, z);
+        facade('#433547', 0.22, 2.45, 0.95, front, y + 1.21, z, 'steel');
+        facade('#433547', 0.25, 0.24, depth, front, y + 2.48, z);
       }
       if ((block + sign) % 3 === 0) {
         const panel = wall - sign * 1.05;
-        box('#29263e', 2.12, 2.42, 0.3, panel, y + 4.65, z);
-        box('#ffffff', 1.85, 2.15, 0.32, panel, y + 4.65, z, undefined, block % 2 ? 'bolt' : 'disc');
+        facade('#29263e', 2.12, 2.42, 0.3, panel, y + 4.65, z);
+        facade('#ffffff', 1.85, 2.15, 0.32, panel, y + 4.65, z, block % 2 ? 'bolt' : 'disc');
         const glow = neon[Math.abs(block % 2)];
         const patch = createLightPatch(root, glow, 'lamp', roadHeight);
         patch.place(wall - sign * 3.8, z, 0, 0.6);
         batchMesh(patch.mesh, glow, z);
       }
       // The short end faces the chase camera between neighbouring shops.
-      box('#bdcbdf', width * 0.74, 1.65, 0.1, x, y + 1.7, z - depth / 2, undefined, 'windows');
+      facade('#bdcbdf', width * 0.74, 1.65, 0.1, x, y + 1.7, z - depth / 2, 'windows');
       if (truckRamp && Math.abs(z - truckRamp.lip) < TRUCK_LEAD + 25) {
         scrapeWalls.push({ x: wall, from: z - depth / 2, to: z + depth / 2 });
       }
-      box(height < 9 ? '#a4473b' : '#30283e', width + 0.25, 0.38, depth + 0.3, x, y + height - 0.45, z);
+      facade(height < 9 ? '#a4473b' : '#30283e', width + 0.25, 0.38, depth + 0.3, x, y + height - 0.45, z);
       for (let floor = 4; floor < height - 1.3; floor += 3.2) {
-        box('#bdcbdf', 0.15, 1.6, depth - 1.2, front, y + floor, z, undefined, 'windows');
+        facade('#bdcbdf', 0.15, 1.6, depth - 1.2, front, y + floor, z, 'windows');
         if (random() > 0.42) {
-          box('#ffffff', width * 0.74, 1.6, 0.1, x, y + floor, z - depth / 2, undefined, 'shop');
+          facade('#ffffff', width * 0.74, 1.6, 0.1, x, y + floor, z - depth / 2, 'shop');
         }
       }
       if ((s > 330 && s < 480) || random() > 0.75) {
         const awning = sign < 0 ? '#de5a52' : '#3f9f92';
         for (let i = 0; i < 6; i++) {
-          const cloth = box(i % 2 ? '#ddc295' : awning, 2.4, 0.16, 0.66,
-            wall - sign * 0.95, y + 2.6, z - 1.65 + i * 0.66);
-          cloth.rotation.z = sign * 0.18;
+          facade(i % 2 ? '#ddc295' : awning, 2.4, 0.16, 0.66,
+            wall - sign * 0.95, y + 2.6, z - 1.65 + i * 0.66, undefined, sign * 0.18);
         }
       }
       if (s % 3 === 0 && Math.floor(s / 9) % 4 === 0) {
         const pole = wall - sign * 2;
-        box('#433547', 0.13, 5.2, 0.13, pole, y + 2.6, z);
-        box('#433547', 0.42, 0.65, 0.42, pole, y + 0.32, z);
-        box('#433547', 1.48, 0.18, 0.52, pole - sign * 0.63, y + 5.3, z);
-        box('#ffce72', 1.18, 0.2, 0.44, pole - sign * 0.54, y + 5.12, z);
+        facade('#433547', 0.13, 5.2, 0.13, pole, y + 2.6, z);
+        facade('#433547', 0.42, 0.65, 0.42, pole, y + 0.32, z);
+        facade('#433547', 1.48, 0.18, 0.52, pole - sign * 0.63, y + 5.3, z);
+        facade('#ffce72', 1.18, 0.2, 0.44, pole - sign * 0.54, y + 5.12, z);
         const pool = createLightPatch(root, streetlight, 'lamp', roadHeight);
         pool.place(pole - sign * 3, z);
         batchMesh(pool.mesh, streetlight, z);
@@ -435,6 +461,19 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     }
     if (Math.floor(s / 9) % 5 === 0) yield;
   }
+
+  for (const { mat, positions, normals, uvs, indices } of facadesByBlock.values()) {
+    const mesh = new Mesh('facades', scene);
+    staticMeshes.push(mesh);
+    const data = new VertexData();
+    Object.assign(data, { positions, normals, uvs, indices });
+    data.applyToMesh(mesh);
+    mesh.material = mat;
+    mesh.parent = root;
+    mesh.isPickable = false;
+    yield;
+  }
+  facadesByBlock.clear();
 
   const glyphs: Record<string, readonly string[]> = {
     A: ['01110', '10001', '11111', '10001', '10001'],
@@ -505,8 +544,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const CUSTOMER_ARM = 1;
   function updateCustomer(run: Run, reducedMotion: boolean) {
     const delivered = run.deliveries > run.section;
-    const dt = Math.min(0.1, Math.max(0, run.totalTime - customerClock));
-    customerClock = run.totalTime;
+    const now = customerTime(run);
+    const dt = Math.min(0.1, Math.max(0, now - customerClock));
+    customerClock = now;
     if (delivered && run.phase === 'delivery') customerStop = riderStopDistance(run.distance, run.speed);
     const time = delivered ? run.deliveryTime : 0;
     const variants = deliveryVariants(course.seed, course.section + 1);
@@ -524,7 +564,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       d = customerAt;
     }
     const state = customerPose(run.totalTime, time, delivered, variants.riderPose, reducedMotion);
-    if (customerSpeed > 0.5) state.stride = Math.sin(run.totalTime * 22) * 0.9 * Math.min(1, customerSpeed / 6);
+    if (customerSpeed > 0.5) state.stride = Math.sin(now * 22) * 0.9 * Math.min(1, customerSpeed / 6);
     customerNode.position.set(center(d) + customerOffset(course, customerHome.side, d), elevation(d) + 0.03, d);
     const idleYaw = Math.atan2(-customerHome.side * 0.7, -0.7);
     customerNode.rotation.y = idleYaw + (-customerHome.side * Math.PI / 2 - idleYaw) * state.attention + state.spin;
@@ -649,8 +689,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   }
 
   for (const batch of scenery.values()) {
-    const merged = Mesh.MergeMeshes(batch, true, true);
+    const merged = batch.length === 1 ? batch[0] : Mesh.MergeMeshes(batch, true, true);
     if (merged) {
+      staticMeshes.push(merged);
       merged.parent = root;
       merged.isPickable = false;
       if (merged.material === streetlight || neon.some(mat => merged.material === mat)) {
@@ -662,6 +703,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   }
   scenery.clear();
   root.position.copyFrom(origin);
+  root.computeWorldMatrix(true);
+  for (const mesh of staticMeshes) mesh.freezeWorldMatrix();
   root.setEnabled(true);
   return {
     origin, course, root,
@@ -803,6 +846,20 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const neon = [lightMaterial(scene, 'pink spill', '#ff4582'), lightMaterial(scene, 'cyan spill', '#36eaff')];
   camera.minZ = 0.3;
   camera.maxZ = 165;
+  // Babylon checks material readiness before checking enabled state. Exclude disabled
+  // meshes (including the next street under construction) and distant static batches first.
+  const candidates = { data: [] as typeof scene.meshes, length: 0 };
+  scene.getActiveMeshCandidates = () => {
+    const data = candidates.data;
+    let count = 0;
+    for (const mesh of scene.meshes) {
+      if (!mesh.isEnabled()) continue;
+      if (mesh.isWorldMatrixFrozen && !mesh.alwaysSelectAsActiveMesh && !mesh.isInFrustum(scene.frustumPlanes)) continue;
+      data[count++] = mesh;
+    }
+    data.length = candidates.length = count;
+    return candidates;
+  };
   camera.fov = 0.82;
   let portrait = false;
   type GraphicsMode = 'retro' | 'sharp';
@@ -977,6 +1034,9 @@ const WEATHER_DEPTH = 46;
   let wasAirborne = false;
 
   const target = Vector3.Zero();
+  const fixedEye = Vector3.Zero();
+  const fixedAim = Vector3.Zero();
+  let fixedCourse: typeof active.course | undefined;
   const throwTarget = Vector3.Zero();
   let wheelie = 0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1261,18 +1321,17 @@ const WEATHER_DEPTH = 46;
     // Reduced motion: one fixed framing for the whole beat (a cut in and out, no swing, no zoom), tilted down so the
     // tally card does not cover the rider and the customer beside the road stays in view.
     const staticBeat = celebrating && cutting && reducedMotion.matches;
-    const pairFraming = staticBeat ? 0.4
-      : celebrating && !reducedMotion.matches ? ease(run.deliveryTime / (BEAT_THROW * 0.6)) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT) : 0;
+    const pairFraming = celebrating && !reducedMotion.matches ? ease(run.deliveryTime / (BEAT_THROW * 0.6)) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT) : 0;
     if (pairFraming > 0) {
       const hand = active.customerHand(throwTarget);
       // Aim between the two. A late entry leaves the customer up to ~20 m ahead of the rider: pull the camera back (and, in
       // portrait, round behind the rider so the gap runs into the screen) until both stay in frame.
       const dx = hand.x - x, dz = hand.z - z;
       const gap = Math.hypot(dx, dz);
-      const pull = (staticBeat ? Math.min(0.55, 2.4 / Math.max(0.01, gap)) : Math.max(0.5 - 2 / Math.max(gap, 4), Math.min(0.55, 2.4 / Math.max(0.01, gap)))) * pairFraming;
+      const pull = (Math.max(0.5 - 2 / Math.max(gap, 4), Math.min(0.55, 2.4 / Math.max(0.01, gap)))) * pairFraming;
       focusX = dx * pull;
       focusZ = dz * pull;
-      const wide = Math.max(0, gap - 5) * (staticBeat ? pairFraming : ease(run.deliveryTime / 0.12) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT));
+      const wide = Math.max(0, gap - 5) * (ease(run.deliveryTime / 0.12) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT));
       gapReach = wide * (portrait ? 0.7 : 0.85);
       gapOrbit = portrait ? Math.min(1, wide / 12) : 0;
     }
@@ -1295,13 +1354,28 @@ const WEATHER_DEPTH = 46;
     const framing = flight && !portrait
       ? Math.max(0, Math.min(1, distance / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
     target.set(x + focusX + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
-      y + lookElevation + framing * 2.8 - (staticBeat ? (portrait ? 1 : 1.8) : 0) + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
+      y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
     camera.setTarget(target);
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;
     // Landscape opens the lens a little through the beat so the braking rider is not clipped by the frame edge.
     const beatFov = celebrating && !portrait && !reducedMotion.matches ? 0.11 * pairFraming : 0;
     camera.fov += ((run.boost > 0 ? boostFov : normalFov) + framing * 0.19 + beatFov - sweep * (celebrating ? 0 : 0.19) - camera.fov) * blend;
+    if (staticBeat) {
+      // Lock the shot at entry. The scooter brakes into the frame while the lens stays still.
+      if (fixedCourse !== active.course) {
+        fixedCourse = active.course;
+        const hand = active.customerHand(throwTarget);
+        const midX = (x + hand.x) / 2;
+        fixedEye.set(midX, y + 5.2, z - (portrait ? 12 : 10));
+        fixedAim.set(midX, y + 0.7, z + Math.max(4, (hand.z - z) / 2));
+      }
+      camera.position.copyFrom(fixedEye);
+      camera.setTarget(fixedAim);
+      camera.fov = portrait ? 1.35 : 0.93;
+    } else {
+      fixedCourse = undefined;
+    }
     if (preview) {
       // Frame the scooter beside the landscape controls or above the portrait drawer.
       const shift = landscape.matches ? 1.05 : 0;
