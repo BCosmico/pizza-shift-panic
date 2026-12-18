@@ -54,7 +54,7 @@ interface Stretch {
   origin: Vector3;
   course: Course;
   root: TransformNode;
-  update(run: Run, distance: number, night: number, reducedMotion: boolean): void;
+  update(run: Run, distance: number, night: number, reducedMotion: boolean, gateOpen: number): void;
   /** The customer's hands in world space, where the thrown box lands. */
   customerHand(out: Vector3): Vector3;
   /** Camera shake strength from the mega event at this distance. */
@@ -341,8 +341,19 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     for (const offset of [-16, -8, 0, 8, 16]) {
       box('#eec387', 4.2, 0.1, 0.36, x, y + 6.15, seam + offset);
     }
+
+    // Hang the shutter from the lintel at the last metre of pavement.
+    const gate = new TransformNode('tunnel-shutter', scene);
+    gate.parent = root;
+    gate.position.set(x, y + 6.2, seam - 0.25);
+    box('#343247', width, 6.3, 0.22, 0, -3.15, 0, gate);
+    for (let row = 0; row < 7; row++) {
+      box('#57546a', width - 0.55, 0.72, 0.08, 0, -0.42 - row * 0.82, -0.13, gate);
+    }
+    box('#eec387', width - 0.55, 0.32, 0.1, 0, -5.93, -0.15, gate);
+    return gate;
   }
-  connector(TRACK_END);
+  const gate = connector(TRACK_END);
   // Build static facades directly in their final batches. Creating and then merging
   // thousands of temporary Babylon meshes stalls the delivery while the next street loads.
   const cube = CreateBoxVertexData({ size: 1 });
@@ -727,7 +738,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       return hit;
     },
     quake: (distance) => Math.max(flood?.quake(distance) ?? 0, helicopter?.quake(distance) ?? 0),
-    update(run, distance, night, reducedMotion) {
+    update(run, distance, night, reducedMotion, gateOpen) {
+      gate.setEnabled(gateOpen < 1);
+      gate.scaling.y = 1 - gateOpen;
       // Shift time pauses during the tally. Continue the same animation phase through the connector.
       const delivered = run.deliveries > run.section;
       updateCustomer(run, reducedMotion);
@@ -1160,8 +1173,9 @@ const WEATHER_DEPTH = 46;
       const time = Math.min(1, Math.max(0, value));
       return time * time * (3 - 2 * time);
     };
+    const sweepRemaining = ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT);
     const sweep = cutting && !reducedMotion.matches
-      ? ease(run.deliveryTime / BEAT_SWEEP_IN) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT) : 0;
+      ? ease(run.deliveryTime / BEAT_SWEEP_IN) * sweepRemaining : 0;
     const wheelieTarget = run.boost > 0 && run.airHeight <= 0 && !cutting && !reducedMotion.matches ? 1 : 0;
     wheelie += (wheelieTarget - wheelie) * (1 - Math.exp(-delta * (wheelieTarget ? 15 : 5)));
     bike.position.set(x, y + height - 31 * (run.falling ?? 0) ** 2 + 0.02 + (wheelie + (poseState?.wheelie ?? 0) * 0.6) * 0.21, z);
@@ -1300,7 +1314,9 @@ const WEATHER_DEPTH = 46;
     headlight.alpha = night * 0.54;
     lampFixtures.forEach((fixture, index) =>
       Color3.LerpToRef(fixtureEmissions[index], fixture.diffuseColor, night, fixture.emissiveColor));
-    active.update(run, distance, night, reducedMotion.matches);
+    // Never reveal an unfinished stretch. Keep the passage clear through the handoff.
+    const gateOpen = celebrating && upcoming ? (reducedMotion.matches ? Number(!cutting) : 1 - sweepRemaining) : 0;
+    active.update(run, distance, night, reducedMotion.matches, gateOpen);
     const scooterLit = night > 0 && !showingCrash;
     scooterLight.mesh.setEnabled(scooterLit);
     if (scooterLit) {
@@ -1321,7 +1337,7 @@ const WEATHER_DEPTH = 46;
     // Reduced motion: one fixed framing for the whole beat (a cut in and out, no swing, no zoom), tilted down so the
     // tally card does not cover the rider and the customer beside the road stays in view.
     const staticBeat = celebrating && cutting && reducedMotion.matches;
-    const pairFraming = celebrating && !reducedMotion.matches ? ease(run.deliveryTime / (BEAT_THROW * 0.6)) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT) : 0;
+    const pairFraming = celebrating && !reducedMotion.matches ? ease(run.deliveryTime / (BEAT_THROW * 0.6)) * sweepRemaining : 0;
     if (pairFraming > 0) {
       const hand = active.customerHand(throwTarget);
       // Aim between the two. A late entry leaves the customer up to ~20 m ahead of the rider: pull the camera back (and, in
@@ -1331,7 +1347,7 @@ const WEATHER_DEPTH = 46;
       const pull = (Math.max(0.5 - 2 / Math.max(gap, 4), Math.min(0.55, 2.4 / Math.max(0.01, gap)))) * pairFraming;
       focusX = dx * pull;
       focusZ = dz * pull;
-      const wide = Math.max(0, gap - 5) * (ease(run.deliveryTime / 0.12) * ease((DELIVERY_CUT - run.deliveryTime) / BEAT_SWEEP_OUT));
+      const wide = Math.max(0, gap - 5) * (ease(run.deliveryTime / 0.12) * sweepRemaining);
       gapReach = wide * (portrait ? 0.7 : 0.85);
       gapOrbit = portrait ? Math.min(1, wide / 12) : 0;
     }
