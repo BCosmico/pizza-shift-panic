@@ -43,6 +43,8 @@ The strongest pitch is simple steering through spectacular chaos. The truck and 
 
 - [x] **P6 · Arcade HUD redesign.** Angled Time and Score plates with centered labels, a dial-style speedometer, one segmented Delivery strip and a red low-time state with a reduced-motion fallback. The boost meter and score leading zeros are gone. Presentation only. Plan in [HUD_REDESIGN_PLAN.md](HUD_REDESIGN_PLAN.md), concepts in [art/hud/concepts](art/hud/concepts/README.md).
 
+- [ ] **P7 · Delivery overhaul.** Longer, visible delivery bay with an overshoot hint, a shorter delivery beat, a customer who catches the pizza, three rider win poses chosen from the seed, and a tips plate under the score with one coin per tip flying from the screen centre. Perfect-landing bonus is out of scope. Plan in [DELIVERY_OVERHAUL_PLAN.md](DELIVERY_OVERHAUL_PLAN.md), mock in [art/delivery/tips-burst-mock.html](art/delivery/tips-burst-mock.html). Supports G1 and G5.
+
 ### Commercial readiness
 
 - [ ] **C1 · At least 20 independent playtesters.** Begin with the five-player protocol in [TASKS.md](TASKS.md). Record the first point of confusion, route, contacts, missed bays, finish times and retries. Fix the biggest issue and repeat with fresh players. Include touch and desktop. Separate prompted attempts from voluntary retries.
