@@ -1241,7 +1241,7 @@ const WEATHER_DEPTH = 46;
       const hand = active.customerHand(throwTarget);
       // Aim between the two, but never further than the rider can stay in frame from the side-on camera.
       const dx = hand.x - x, dz = hand.z - z;
-      const pull = Math.min(0.55, 3.0 / Math.max(0.01, Math.hypot(dx, dz))) * pairFraming;
+      const pull = Math.min(0.55, 2.4 / Math.max(0.01, Math.hypot(dx, dz))) * pairFraming;
       focusX = dx * pull;
       focusZ = dz * pull;
     }
@@ -1264,11 +1264,13 @@ const WEATHER_DEPTH = 46;
     const framing = flight && !portrait
       ? Math.max(0, Math.min(1, distance / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
     target.set(x + focusX + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
-      y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? 0.7 : 1.6), z + focusZ + 17 * lookAhead);
+      y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
     camera.setTarget(target);
     const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
     const boostFov = portrait ? 1.43 : 1.03;
-    camera.fov += ((run.boost > 0 ? boostFov : normalFov) + framing * 0.19 - sweep * (celebrating ? 0 : 0.19) - camera.fov) * blend;
+    // Landscape opens the lens a little through the beat so the braking rider is not clipped by the frame edge.
+    const beatFov = celebrating && !portrait ? 0.11 * pairFraming : 0;
+    camera.fov += ((run.boost > 0 ? boostFov : normalFov) + framing * 0.19 + beatFov - sweep * (celebrating ? 0 : 0.19) - camera.fov) * blend;
     if (preview) {
       // Frame the scooter beside the landscape controls or above the portrait drawer.
       const shift = landscape.matches ? 1.05 : 0;

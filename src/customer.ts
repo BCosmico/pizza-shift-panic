@@ -7,6 +7,8 @@ import type { RiderPose } from './celebration.ts';
 export const CUSTOMER_MARGIN = 1.15;
 /** The customer jogs along the kerb at most this fast to meet the rider. */
 export const CUSTOMER_JOG_SPEED = 9;
+/** The customer ends the jog this far ahead of the rider's stop, so the rider never hides them from the side camera. */
+export const CUSTOMER_LEAD = 3;
 /** Braking while the delivery beat runs (game.ts: 58 m/s^2). */
 const BRAKE = 58;
 
@@ -21,16 +23,24 @@ export interface CustomerPlacement {
 
 /**
  * The home position, from the same data the simulation and the painted bay use. It sits just outside the
- * scoring width on the outer kerb side, early enough in the pad that a rider who brakes from full speed
- * stops close by. Never inside `deliveryOffset ± DELIVERY_HALF_WIDTH`.
+ * scoring width on the outer kerb side, at the middle of where riders stop for this bay kind. Never inside `deliveryOffset ± DELIVERY_HALF_WIDTH`.
  */
-export function customerPlacement(course: { deliveryOffset: number }): CustomerPlacement {
+export function customerPlacement(course: { deliveryOffset: number; jumps?: { delivery?: unknown } }): CustomerPlacement {
   const side = course.deliveryOffset < 0 ? -1 : 1;
   return {
-    distance: BAY_SCORE_START + (BAY_SCORE_END - BAY_SCORE_START) * 0.4,
+    distance: expectedStop(course),
     offset: course.deliveryOffset + side * (DELIVERY_HALF_WIDTH + CUSTOMER_MARGIN),
     side,
   };
+}
+
+/**
+ * Where riders usually stop, from the course data. A street bay triggers at the pad's start and the brake (58 m/s^2)
+ * stops the scooter ~9 m on at 32 m/s up to ~23 m on at 52 m/s. The bay-jump ramp lands 16 m into the pad, so those
+ * riders stop 16 m further on. The customer's home is the middle of that range, so the jog covers the rest.
+ */
+export function expectedStop(course: { jumps?: { delivery?: unknown } }) {
+  return BAY_SCORE_START + (course.jumps?.delivery ? 35 : 19);
 }
 
 /** Where a rider who has just been given the delivery will stop (braking is constant, so this is exact until the clamp). */
@@ -41,7 +51,7 @@ export function riderStopDistance(distance: number, speed: number, limit = DELIV
 /** The customer's distance along the road at `time` into the beat: a short jog from home towards the rider's stop. */
 export function customerDistance(home: number, stop: number, time: number) {
   const reach = CUSTOMER_JOG_SPEED * BEAT_CATCH;
-  const goal = Math.min(BAY_SCORE_END + 3, Math.max(BAY_SCORE_START, stop + 2));
+  const goal = Math.min(BAY_SCORE_END + 3, Math.max(BAY_SCORE_START, stop + CUSTOMER_LEAD));
   const travel = Math.max(-reach, Math.min(reach, goal - home));
   const t = Math.min(1, Math.max(0, time / BEAT_CATCH));
   return home + travel * t * t * (3 - 2 * t);
