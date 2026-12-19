@@ -1205,8 +1205,11 @@ const WEATHER_DEPTH = 46;
     const overGap = active.course.collapse?.breaks.some(g => distance >= g.start && distance < g.end);
     shadow.setEnabled(run.airHeight > 0.7 && !overGap);
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
-    rider.rotation.y = run.skid * (cutting ? sweep * 1.0 : 0.72) + (poseState?.yaw ?? 0) * Math.sign(run.skid || 1);
-    rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22;
+    // run.skid is frozen at its braking value for the whole delivery beat, so the lean and turn it causes ease out
+    // quickly here and the rider is level well before the win pose plays.
+    const skidLevel = cutting ? 1 - ease(run.deliveryTime / 0.45) : 1;
+    rider.rotation.y = run.skid * (cutting ? skidLevel * 0.72 : 0.72) + (poseState?.yaw ?? 0) * Math.sign(run.skid || 1);
+    rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22 * skidLevel;
     const deckSlope = run.onRooftop && roof ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof)
       : underpassDeck(active.course, distance + 1, offset) - underpassDeck(active.course, distance - 1, offset)
         + floodDeck(active.course, distance + 1, offset) - floodDeck(active.course, distance - 1, offset);
