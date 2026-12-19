@@ -1052,6 +1052,7 @@ const WEATHER_DEPTH = 46;
   let fixedCourse: typeof active.course | undefined;
   const throwTarget = Vector3.Zero();
   let wheelie = 0;
+  let brakeDip = 0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const wipeout = createWipeout(scene, material, courier);
   function prepare(course: Course, origin: Vector3) {
@@ -1177,6 +1178,9 @@ const WEATHER_DEPTH = 46;
     const sweep = cutting && !reducedMotion.matches
       ? ease(run.deliveryTime / BEAT_SWEEP_IN) * sweepRemaining : 0;
     const wheelieTarget = run.boost > 0 && run.airHeight <= 0 && !cutting && !reducedMotion.matches ? 1 : 0;
+    // Braking nose dip: the front end dives while the scooter sheds speed, then settles level as it comes to a stop.
+    const brakeTarget = cutting && !reducedMotion.matches ? ease(run.speed / 14) : 0;
+    brakeDip += (brakeTarget - brakeDip) * (1 - Math.exp(-delta * (brakeTarget > brakeDip ? 18 : 7)));
     wheelie += (wheelieTarget - wheelie) * (1 - Math.exp(-delta * (wheelieTarget ? 15 : 5)));
     bike.position.set(x, y + height - 31 * (run.falling ?? 0) ** 2 + 0.02 + (wheelie + (poseState?.wheelie ?? 0) * 0.6) * 0.21, z);
     if (!reducedMotion.matches) wheelRoll = (wheelRoll + run.speed * Math.min(delta, 0.1) / WHEEL_RADIUS) % (Math.PI * 2);
@@ -1209,7 +1213,7 @@ const WEATHER_DEPTH = 46;
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
     const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022) + (poseState?.wheelie ?? 0) * 0.17;
     rider.rotation.x = (run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
-      : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch;
+      : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch + brakeDip * 0.1;
     const step = Math.min(delta, 0.1);
     const pose = rider.computeWorldMatrix(true);
     // Win pose: arms, then the box (tossed, thrown to the customer, or already in their hands) and confetti.
