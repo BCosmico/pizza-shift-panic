@@ -123,3 +123,24 @@ export function confettiPiece(i: number, age: number) {
     spin: age * (6 + i % 5),
   };
 }
+
+/** Seconds into the delivery beat over which the frozen braking lean and turn ease out. */
+export const BEAT_SETTLE = 0.45;
+
+/**
+ * 1 while driving; eases to 0 over BEAT_SETTLE once the delivery beat starts. run.lateral and run.skid stay frozen at
+ * their braking values for the whole beat, so anything drawn from them must be scaled by this or it stays tilted.
+ */
+export function beatSettle(cutting: boolean, deliveryTime: number): number {
+  return cutting ? 1 - smooth(deliveryTime / BEAT_SETTLE) : 1;
+}
+
+/** Turn (y) and roll (z) of the rider rig, plus the settled lateral that steers the scooter's yaw. */
+export function riderLean(skid: number, lateral: number, cutting: boolean, deliveryTime: number, poseYaw: number) {
+  const settle = beatSettle(cutting, deliveryTime);
+  return {
+    lateral: lateral * settle,
+    yaw: skid * 0.72 * settle + poseYaw * Math.sign(skid || 1),
+    roll: -lateral * settle * 0.044 - skid * 0.22 * settle,
+  };
+}

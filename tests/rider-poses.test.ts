@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BEAT_CATCH, BEAT_THROW, DELIVERY_CUT } from '../src/game.ts';
 import { RIDER_POSES } from '../src/celebration.ts';
-import { confettiPiece, CONFETTI_DURATION, deliveryBox, POSE_RELEASE, riderPoseState, TILT_SETTLED, throwArc } from '../src/rider-poses.ts';
+import { confettiPiece, CONFETTI_DURATION, deliveryBox, POSE_RELEASE, riderLean, riderPoseState, TILT_SETTLED, BEAT_SETTLE, throwArc } from '../src/rider-poses.ts';
 
 test('the box rides the rack, is thrown at BEAT_THROW, lands at BEAT_CATCH and stays held', () => {
   for (const pose of ['fist-pump', 'arms-up'] as const) {
@@ -95,4 +95,24 @@ test('the rider is back on the bars when control returns: arms, wheelie and yaw 
       }
     }
   }
+});
+
+test('the frozen braking lean and turn are level soon after the delivery beat starts, whatever the entry', () => {
+  for (const pose of RIDER_POSES) {
+    for (const skid of [-1, 1]) {
+      for (const lateral of [-12, -5.5, 0, 5.5, 12]) {
+        const start = riderLean(skid, lateral, true, 0, 0);
+        assert.ok(Math.abs(start.roll) > 0 || lateral === 0, 'still leaning when braking starts');
+        for (let t = Math.max(BEAT_SETTLE, TILT_SETTLED); t <= DELIVERY_CUT; t += 0.05) {
+          const poseYaw = riderPoseState(pose, t, false).yaw;
+          const lean = riderLean(skid, lateral, true, t, poseYaw);
+          const label = `${pose} skid=${skid} lateral=${lateral} t=${t.toFixed(2)}`;
+          assert.ok(Math.abs(lean.roll) < 1e-9 && Math.abs(lean.lateral) < 1e-9, `roll/lateral ${label}`);
+          assert.ok(Math.abs(lean.yaw) < 1e-9, `yaw ${label}`);
+        }
+      }
+    }
+  }
+  // Driving is unchanged: the full lean applies.
+  assert.deepEqual(riderLean(1, 5, false, 0, 0), { lateral: 5, yaw: 0.72, roll: -5 * 0.044 - 0.22 });
 });

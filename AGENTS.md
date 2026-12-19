@@ -34,6 +34,10 @@ A game name and a mechanic are enough to start. For example, “Study how drifti
 5. **Record, watch and compare.** Run the applicable [verification steps](#fast-verification). Capture the running game from the player's viewpoint at normal gameplay speed, including the approach, action and aftermath. Review the recording in motion against the reference. Check a fixed view or slow replay if camera movement masks the effect. Tune and re-record after changes.
 6. **Show the result in motion.** Include a playable video or looping GIF in the handoff even if the user did not explicitly ask for one. Keep a normal-speed version and label any slow motion or staged setup. Report the seed, delivery, inputs, checks, intentional differences and anything left unverified. If recording or playback fails, disclose the gap.
 
+## Visual and animation complaints
+
+Reproduce the problem in the running game before changing code, and do not call it fixed until the game shows it. Use the `?manualClock` hook ([tests/delivery-overhaul.spec.ts](tests/delivery-overhaul.spec.ts) shows `driveToBay`, `lineUp` and `run`), read `window.riderRig` (what is drawn: rider and scooter rotations) and take screenshots at several times. Check more than one entry, such as lined up and still turning. `Run` fields such as `lateral` and `skid` stay frozen during the delivery beat, so anything drawn from them must go through `beatSettle` / `riderLean` in [src/rider-poses.ts](src/rider-poses.ts).
+
 ## Versioning
 
 When preparing a release, review the changes since the last version tag. While the game is at `0.x`, use a minor bump for new player-facing features and a patch bump for fixes and polish.

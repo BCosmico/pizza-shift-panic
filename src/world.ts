@@ -39,7 +39,7 @@ import { loadVehicles } from './vehicles.ts';
 import { CUSTOMER_MODEL, loadPedestrians } from './pedestrians.ts';
 import { deliveryVariants } from './celebration.ts';
 import { customerTime, customerApproach, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, riderStopDistance } from './customer.ts';
-import { confettiPiece, deliveryBox, riderPoseState, throwArc } from './rider-poses.ts';
+import { confettiPiece, deliveryBox, riderLean, riderPoseState, throwArc } from './rider-poses.ts';
 import { createSprites, FX } from './effects.ts';
 import type { Sprites } from './effects.ts';
 import { mountSign } from './signs.ts';
@@ -1053,6 +1053,7 @@ const WEATHER_DEPTH = 46;
   const throwTarget = Vector3.Zero();
   let wheelie = 0;
   let brakeDip = 0;
+  const rigHook = ['manualClock', 'debug'].some(flag => new URLSearchParams(location.search).has(flag));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const wipeout = createWipeout(scene, material, courier);
   function prepare(course: Course, origin: Vector3) {
@@ -1204,12 +1205,10 @@ const WEATHER_DEPTH = 46;
     shadow.position.set(x, y + underpassDeck(active.course, distance, offset) + floodDeck(active.course, distance, offset) + 0.04, z);
     const overGap = active.course.collapse?.breaks.some(g => distance >= g.start && distance < g.end);
     shadow.setEnabled(run.airHeight > 0.7 && !overGap);
-    bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + run.lateral * 0.12, 2);
-    // run.skid is frozen at its braking value for the whole delivery beat, so the lean and turn it causes ease out
-    // quickly here and the rider is level well before the win pose plays.
-    const skidLevel = cutting ? 1 - ease(run.deliveryTime / 0.45) : 1;
-    rider.rotation.y = run.skid * (cutting ? skidLevel * 0.72 : 0.72) + (poseState?.yaw ?? 0) * Math.sign(run.skid || 1);
-    rider.rotation.z = -run.lateral * 0.044 - run.skid * 0.22 * skidLevel;
+    const lean = riderLean(run.skid, run.lateral, cutting, run.deliveryTime, poseState?.yaw ?? 0);
+    bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + lean.lateral * 0.12, 2);
+    rider.rotation.y = lean.yaw;
+    rider.rotation.z = lean.roll;
     const deckSlope = run.onRooftop && roof ? rooftopHeight(distance + 1, roof) - rooftopHeight(distance - 1, roof)
       : underpassDeck(active.course, distance + 1, offset) - underpassDeck(active.course, distance - 1, offset)
         + floodDeck(active.course, distance + 1, offset) - floodDeck(active.course, distance - 1, offset);
@@ -1217,6 +1216,9 @@ const WEATHER_DEPTH = 46;
     const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022) + (poseState?.wheelie ?? 0) * 0.17;
     rider.rotation.x = (run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch + brakeDip * 0.1;
+    // Test hook (?manualClock or ?debug): what is actually drawn, so browser tests can assert the scooter is level.
+    if (rigHook) (window as unknown as { riderRig?: unknown }).riderRig = { time: run.deliveryTime, phase: run.phase,
+      riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y };
     const step = Math.min(delta, 0.1);
     const pose = rider.computeWorldMatrix(true);
     // Win pose: arms, then the box (tossed, thrown to the customer, or already in their hands) and confetti.

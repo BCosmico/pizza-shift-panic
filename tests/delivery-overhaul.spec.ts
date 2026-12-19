@@ -403,3 +403,39 @@ test.describe('painted pad', () => {
     expect(extent!.max).toBeCloseTo(BAY_SCORE_END, 0);
   });
 });
+
+test.describe('rider stays level during the delivery beat', () => {
+  type RigWindow = Window & { riderRig?: { time: number; phase: string; riderX: number; riderY: number; riderZ: number; scooterY: number } };
+  const rig = (page: Page) => page.evaluate(() => (window as unknown as RigWindow).riderRig!);
+
+  // Enters the bay either lined up (steer 0 on the final approach) or still hard over, then samples what is drawn.
+  for (const [name, hold] of [['lined up', undefined], ['turning right', 1]] as const) {
+    test(`${name}: no lean, turn or pitch once the scooter has stopped, through to control returning`, async ({ page }) => {
+      await start(page, 'no-preference');
+      await driveToBay(page);
+      if (hold === undefined) await lineUp(page);
+      else {
+        await page.evaluate(async (steer) => {
+          const { stepSimulation } = window as unknown as SimWindow;
+          for (let n = 0, s = stepSimulation(0, 0); s.phase !== 'delivery' && s.phase !== 'timeout' && n < 2000; n++) s = stepSimulation(1, steer);
+        }, hold);
+      }
+      let at = 0;
+      const early = await run(page, 3, hold ?? 0, 3);
+      expect(early.phase).toBe('delivery');
+      expect(Math.abs((await rig(page)).riderZ), 'still leaning from the braking skid at the start').toBeGreaterThan(0.1);
+      for (const target of [0.7, 1.0, 1.5, 2.0, 2.5, DELIVERY_CUT - 0.1]) {
+        await run(page, Math.round((target - (at || 0.05)) * 60), hold ?? 0, 3);
+        at = target;
+        const r = await rig(page);
+        expect(r.phase).toBe('delivery');
+        expect(Math.abs(r.riderZ), `roll at ${target}s`).toBeLessThan(0.01);
+        expect(Math.abs(r.riderY), `turn at ${target}s`).toBeLessThan(0.01);
+        // The braking nose dip eases out as the scooter stops (about 0.7 to 1 s), so pitch is checked after that.
+        if (target >= 1.3) expect(Math.abs(r.riderX), `pitch at ${target}s`).toBeLessThan(0.02);
+        // The scooter yaw is just the road direction, never the frozen lateral offset (which was 0.66 rad at most).
+        expect(Math.abs(r.scooterY), `scooter yaw at ${target}s`).toBeLessThan(0.15);
+      }
+    });
+  }
+});
