@@ -24,6 +24,9 @@ export interface RiderPoseState {
 export const CONFETTI_DURATION = 1.4;
 /** The pose eases back to both hands on the bars over this long before control returns (DELIVERY_CUT). */
 export const POSE_RELEASE = 0.4;
+/** The wheelie and skid tilt ease back to level between these times, about when braking ends (stopped by ~0.7 s). */
+export const TILT_SETTLE_START = 0.3;
+export const TILT_SETTLED = 0.55;
 const rest: ArmState = { raise: 0, spread: 0 };
 
 /** Pose of the rider's arms and body, a pure function of the pose id and time into the delivery beat. */
@@ -35,6 +38,13 @@ export function riderPoseState(pose: RiderPose, time: number, reduced: boolean):
   const cheer = smooth((t - BEAT_THROW) / (BEAT_CATCH - BEAT_THROW + 0.15));
   const state: RiderPoseState = { armL: rest, armR: rest, wheelie: 0, yaw: 0, confetti: false, confettiAge: 0 };
   posed(pose, state, t, since, live, cheer, reduced);
+  // The body tilt (wheelie, sideways skid) belongs to the braking: it settles level as the scooter comes to a stop,
+  // while the arms keep celebrating. Reduced motion holds its static pose.
+  if (!reduced) {
+    const level = 1 - smooth((time - TILT_SETTLE_START) / (TILT_SETTLED - TILT_SETTLE_START));
+    state.wheelie *= level;
+    state.yaw *= level;
+  }
   // Back on the bars when control returns: arms, wheelie and yaw ease to rest over the last POSE_RELEASE of the beat.
   // Reduced motion holds the static pose, then drops it in one step at the same moment.
   const release = reduced ? (time >= DELIVERY_CUT - POSE_RELEASE ? 1 : 0) : smooth((time - (DELIVERY_CUT - POSE_RELEASE)) / POSE_RELEASE);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BEAT_CATCH, BEAT_THROW, DELIVERY_CUT } from '../src/game.ts';
 import { RIDER_POSES } from '../src/celebration.ts';
-import { confettiPiece, CONFETTI_DURATION, deliveryBox, POSE_RELEASE, riderPoseState, throwArc } from '../src/rider-poses.ts';
+import { confettiPiece, CONFETTI_DURATION, deliveryBox, POSE_RELEASE, riderPoseState, TILT_SETTLED, throwArc } from '../src/rider-poses.ts';
 
 test('the box rides the rack, is thrown at BEAT_THROW, lands at BEAT_CATCH and stays held', () => {
   for (const pose of ['fist-pump', 'arms-up'] as const) {
@@ -37,9 +37,10 @@ test('the throw arc starts and ends on the line between the rack and the hands',
 
 test('each pose reaches its final form and confetti only belongs to arms-up', () => {
   const fist = riderPoseState('fist-pump', BEAT_CATCH + 0.2, false);
-  assert.ok(fist.armR.raise > 0.7 && fist.armL.raise === 0 && fist.wheelie > 0);
+  for (const pose of RIDER_POSES) { const s = riderPoseState(pose, TILT_SETTLED, false); assert.ok(s.wheelie === 0 && s.yaw === 0, `${pose} level once stopped`); }
+  assert.ok(fist.armR.raise > 0.7 && fist.armL.raise === 0 && fist.wheelie === 0);
   const v = riderPoseState('arms-up', BEAT_CATCH + 0.2, false);
-  assert.ok(v.armL.raise > 0.8 && v.armR.raise > 0.8 && v.armL.spread > 0.4 && v.yaw > 0.2 && v.confetti);
+  assert.ok(v.armL.raise > 0.8 && v.armR.raise > 0.8 && v.armL.spread > 0.4 && v.yaw === 0 && v.confetti);
   assert.equal(riderPoseState('fist-pump', BEAT_CATCH + 0.2, false).confetti, false);
   assert.equal(riderPoseState('box-flourish', BEAT_CATCH + 0.2, false).confetti, false);
   assert.equal(riderPoseState('arms-up', BEAT_CATCH + CONFETTI_DURATION + 0.1, false).confetti, false);
