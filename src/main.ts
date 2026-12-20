@@ -67,6 +67,7 @@ const deliveryTotal = element('delivery-total');
 
 const messages: Record<Cue, string> = {
   freightWarning: 'FREIGHT ALERT!', freightClear: 'CLEAR!', freightHit: `IMPACT! −${WIPEOUT_PENALTY} SEC`,
+  awning: '', cartBell: 'RUNAWAY CART!',
   go: 'GO!', hit: `WIPEOUT! −${WIPEOUT_PENALTY} SEC`, traffic: `TRAFFIC FLIP! −${WIPEOUT_PENALTY} SEC`,
   warning: 'CROSS TRAFFIC!', crosswalk: 'CROSSWALK!', pad: 'HOT STRIP!',
   near: 'CLOSE CALL', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
@@ -499,6 +500,7 @@ async function boot() {
     const event = run.course.freight;
     const approaching = event && run.distance >= event.warning && run.distance < event.distance && !run.freightOutcome;
     const freightHint = approaching && event ? (run.offset > 8.6 && alley ? 'ALLEY BYPASS ↑'
+      : event.kind === 'squeeze' ? (event.target < 0 ? 'SQUEEZE · LEFT THEN RIGHT' : 'SQUEEZE · RIGHT THEN LEFT')
       : event.kind === 'gates' ? 'GATES · CENTER ↑' : event.target < 0 ? '← CARGO · KEEP LEFT' : 'CARGO · KEEP RIGHT →') : '';
     const hint = continuing ? (run.phase === 'delivery' ? '' : 'NEXT DELIVERY ↑')
       : freightHint ? freightHint

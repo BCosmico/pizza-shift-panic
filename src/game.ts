@@ -1,6 +1,6 @@
 import { prepareOrder, meetsOrder, type OrderId } from './orders.ts';
 import {
-  freightPose, clamp, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
+  freightPose, FOODCART_TOP, clamp, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
 } from './stage.ts';
@@ -58,7 +58,7 @@ export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
 export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
   | 'rooftop' | 'chain' | 'catch' | 'smash' | 'deliver' | 'timeout' | 'recovery'
   | 'collapseWarning' | 'tremor' | 'fracture' | 'fall' | 'escape' | 'perfect'
-  | 'freightWarning' | 'freightClear' | 'freightHit'
+  | 'freightWarning' | 'freightClear' | 'freightHit' | 'awning' | 'cartBell'
   | 'truckWarning' | 'truckSmash' | 'truckHit' | 'truckClear'
   | 'floodWarning' | 'floodSurge' | 'floodHit' | 'floodClear'
   | 'heliWarning' | 'heliSwing' | 'heliHit' | 'heliClear' | 'heliCrash';
@@ -573,18 +573,22 @@ export function step(run: Run, input: Input, emit: Emit) {
   updateHelicopter(run, previousDistance, height, emit);
   const freight = run.course.freight;
   if (freight && !run.freightOutcome && run.distance >= freight.warning) {
-    if (previousDistance < freight.warning) emit('freightWarning');
-    const gap = freight.distance - run.distance;
-    const depth = freight.panels[0].depth / 2 + .75;
-    if (Math.abs(gap) <= depth) {
-      for (const panel of freightPose(freight, run.distance)) {
-        const dx = run.offset + run.course.center(run.distance) - run.course.center(freight.distance) - panel.offset;
-        if (Math.abs(dx) >= panel.width / 2 + .52 || height > panel.height + panel.lift) continue;
-        run.freightOutcome = 'hit';
-        hit(run, dx, emit, 'freightHit', freight.kind);
-        break;
-      }
-    } else if (gap < -depth && previousDistance <= freight.distance + depth) {
+    if (previousDistance < freight.warning) {
+      emit('freightWarning');
+      if (freight.kind === 'squeeze') emit('awning');
+    }
+    // Each panel has its own distance (the squeeze staggers two awnings). One contact ends the event.
+    for (const panel of freightPose(freight, run.distance)) {
+      const depth = panel.depth / 2 + .75;
+      if (Math.abs(panel.distance - run.distance) > depth) continue;
+      const dx = run.offset + run.course.center(run.distance) - run.course.center(panel.distance) - panel.offset;
+      if (Math.abs(dx) >= panel.width / 2 + .52 || height > panel.height + panel.lift) continue;
+      run.freightOutcome = 'hit';
+      hit(run, dx, emit, 'freightHit', freight.kind);
+      break;
+    }
+    const last = freight.panels.reduce((end, panel) => Math.max(end, panel.distance + panel.depth / 2 + .75), 0);
+    if (!run.freightOutcome && run.distance > last && previousDistance <= last) {
       run.freightOutcome = 'clear';
       award(run, emit, 'freightClear', 300);
     }
@@ -592,7 +596,7 @@ export function step(run: Run, input: Input, emit: Emit) {
   run.course.hazards.forEach((hazard, index) => {
     const gap = hazard.distance - run.distance;
     if (hazard.crossing && gap < (hazard.crossingLead ?? 70)) {
-      if (run.hazardAges[index] < 0) emit(hazard.kind === 'pedestrian' ? 'crosswalk' : 'warning');
+      if (run.hazardAges[index] < 0) emit(hazard.kind === 'pedestrian' ? 'crosswalk' : hazard.kind === 'foodcart' ? 'cartBell' : 'warning');
       run.hazardAges[index] = Math.max(0, run.hazardAges[index]) + STEP;
     }
     if (run.passedHazards.has(index)) return;
@@ -604,7 +608,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     if (Math.abs(gap) <= halfDepth + 0.75) {
       const top = hazard.kind === 'pier' ? 7.2 : hazard.kind === 'van' ? 2.6
         : hazard.kind === 'island' ? 1.47 : hazard.kind === 'crates' ? 1.14
-        : hazard.kind === 'barrels' ? 1.65 : hazard.kind === 'barricade' ? (Math.abs(dx) < 1.52 ? 2.35 : 1.07) : 1.9;
+        : hazard.kind === 'barrels' ? 1.65 : hazard.kind === 'foodcart' ? FOODCART_TOP : hazard.kind === 'barricade' ? (Math.abs(dx) < 1.52 ? 2.35 : 1.07) : 1.9;
       if (height > top) return;
       run.hazardGaps[index] = Math.min(run.hazardGaps[index], clearance);
       if (clearance < 0.52) {

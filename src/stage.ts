@@ -48,7 +48,7 @@ export interface Hazard {
   offset: number;
   width: number;
   length: number;
-  kind: 'van' | 'cart' | 'barrels' | 'taxi' | 'crates' | 'pedestrian' | 'barricade' | 'island' | 'pier';
+  kind: 'van' | 'cart' | 'barrels' | 'taxi' | 'crates' | 'pedestrian' | 'barricade' | 'island' | 'pier' | 'foodcart';
   crossing?: number;
   crossingLead?: number;
   crossingDuration?: number;
@@ -475,29 +475,163 @@ function sampleProfile(profile: Profile, distance: number) {
   return profile.reduce((value, [start, end, change]) => value + change * smooth(start, end, distance), 0);
 }
 
-// Keep the market alley open as a high-risk bypass. Both animated obstacles
-// settle before contact, so braking or boosting cannot change the safe lane.
-export function freightEvent(section: number, seed: number) {
-  if (!section) return;
-  const side = makeRandom(seed ^ Math.imul(section, 0x45d9f3b))() < .5 ? -1 : 1;
-  const cargo = section % 2 === 1;
-  return {
-    kind: cargo ? 'cargo' as const : 'gates' as const,
-    distance: 420, warning: 350, target: cargo ? -side * 4 : 0,
-    panels: cargo ? [{ offset: side * 3.95, width: 8.1, height: 4, depth: 3 }]
-      : [-1, 1].map(sign => ({ offset: sign * 5.65, width: 4.7, height: 3, depth: 1 })),
-  };
+export type FreightKind = 'gates' | 'cargo' | 'squeeze' | 'pullout';
+
+/** Every district, in display order. Beach Boulevard is listed for its own plan and is not drawn yet. */
+export const DISTRICTS = [
+  { id: 'downtown', name: 'Downtown', freight: 'gates' },
+  { id: 'port-electric', name: 'Port Electric', freight: 'cargo' },
+  { id: 'night-market', name: 'Neon Night Market', freight: 'squeeze' },
+  { id: 'beach-boulevard', name: 'Beach Boulevard', freight: 'pullout' },
+] as const satisfies readonly { id: string; name: string; freight: FreightKind }[];
+export type District = (typeof DISTRICTS)[number];
+export type DistrictId = District['id'];
+
+/** Districts with content. A district joins the rotation only once its course, scenery and freight exist. */
+export const DISTRICT_POOL: readonly DistrictId[] = ['downtown', 'port-electric', 'night-market'];
+
+export function districtById(id: DistrictId): District {
+  return DISTRICTS.find(district => district.id === id)!;
 }
 
-export function freightPose(event: NonNullable<ReturnType<typeof freightEvent>>, distance: number) {
-  const open = 1 - smooth(event.warning, event.distance - 15, distance);
+// Same chain as megaEvent with its own salt, so district and event picks are independent.
+// Every pick is uniform over the pool minus the previous pick, from delivery one.
+export function districtFor(section: number, seed: number, pool: readonly DistrictId[] = DISTRICT_POOL): DistrictId {
+  let previous: DistrictId | undefined;
+  for (let index = 0; index <= section; index++) {
+    const random = makeRandom(mixSeed(seed, index + 0x2545f491));
+    random();
+    const choices = pool.filter(id => id !== previous);
+    previous = choices[Math.floor(random() * choices.length)];
+  }
+  return previous!;
+}
+
+export const FREIGHT_WARNING = 350;
+/** Every freight obstacle is in its final pose by here, so braking or boosting cannot change the safe line. */
+export const FREIGHT_SETTLE = 405;
+export const FREIGHT_DISTANCE = 420;
+/** The stall squeeze: two awnings fold down from opposite sides, staggered along the road. */
+export const SQUEEZE_AWNINGS = [410, 428] as const;
+/** Each awning reaches this far past the road centre, so the rider has to switch sides between them. */
+export const SQUEEZE_OVERLAP = 0.6;
+
+export interface FreightPanel {
+  offset: number;
+  width: number;
+  height: number;
+  depth: number;
+  /** Along-road position of this panel. Gates and cargo use the event distance. */
+  distance: number;
+  /** For the squeeze: the curb the awning hangs from (-1 left, 1 right). */
+  side?: -1 | 1;
+}
+
+// Keep the market alley open as a high-risk bypass. Every animated obstacle
+// settles before contact, so braking or boosting cannot change the safe lane.
+export function freightEvent(section: number, seed: number, kind: FreightKind = section % 2 ? 'cargo' : 'gates') {
+  if (!section) return;
+  const side = makeRandom(seed ^ Math.imul(section, 0x45d9f3b))() < .5 ? -1 : 1;
+  const base = { warning: FREIGHT_WARNING, settle: FREIGHT_SETTLE };
+  switch (kind) {
+    case 'cargo':
+      return { ...base, kind, distance: FREIGHT_DISTANCE, target: -side * 4,
+        lanes: [{ distance: FREIGHT_DISTANCE, offset: -side * 4 }],
+        panels: [{ offset: side * 3.95, width: 8.1, height: 4, depth: 3, distance: FREIGHT_DISTANCE }] as FreightPanel[] };
+    case 'gates':
+      return { ...base, kind, distance: FREIGHT_DISTANCE, target: 0, lanes: [{ distance: FREIGHT_DISTANCE, offset: 0 }],
+        panels: [-1, 1].map(sign => ({ offset: sign * 5.65, width: 4.7, height: 3, depth: 1, distance: FREIGHT_DISTANCE })) as FreightPanel[] };
+    case 'squeeze': {
+      // The first awning hangs from `side`, so the open lane runs from the other side across to this one.
+      const halfWidth = 8.6 / 2;
+      const panels: FreightPanel[] = SQUEEZE_AWNINGS.map((distance, index) => {
+        const from = (index ? -side : side) as -1 | 1;
+        return { offset: from * (halfWidth - SQUEEZE_OVERLAP), width: 2 * halfWidth, height: 2.4, depth: 1, distance, side: from };
+      });
+      const lanes = panels.map(panel => ({ distance: panel.distance, offset: -panel.side! * 3 }));
+      return { ...base, kind, distance: SQUEEZE_AWNINGS[1], target: lanes[0].offset, lanes, panels };
+    }
+    case 'pullout':
+      return;
+  }
+}
+
+export type FreightEvent = NonNullable<ReturnType<typeof freightEvent>>;
+
+/** `fold` runs from 0 (awning stowed against the stall) to 1 (down across the road). */
+export function freightPose(event: FreightEvent, distance: number) {
+  const open = 1 - smooth(event.warning, event.settle, distance);
   return event.panels.map(panel => ({
     ...panel, offset: panel.offset + (event.kind === 'gates' ? Math.sign(panel.offset) * 5.5 * open : 0),
     lift: event.kind === 'cargo' ? open * 5 : 0,
+    fold: event.kind === 'squeeze' ? 1 - open : 1,
   }));
 }
 
-export function makeCourse(section: number, seed = 0) {
+/** Stall fronts narrow the market road by this much per side. */
+export const KERB_NARROWING = 1.5;
+/** The plan's 120-300 m window is nearly always taken by the mega event, the approach feature and ramps, so
+ * stall kerbs may stand anywhere up to the bay approach. */
+const KERB_WINDOW = { start: 120, end: 860 };
+export const FOODCART_TOP = 1.5;
+
+type Spans = readonly { start: number; end: number }[];
+const overlaps = (start: number, end: number, spans: Spans) => spans.some(span => start < span.end && end > span.start);
+
+// Market obstacles draw from their own seeded stream so the shared course is unchanged.
+function marketLayout(section: number, seed: number, blocked: Spans, rampSpans: Spans) {
+  const random = makeRandom(mixSeed(seed, section + 0x6a09e667));
+  random();
+  const kerbs: { start: number; end: number }[] = [];
+  for (let attempt = 0; attempt < 40 && kerbs.length < 2; attempt++) {
+    const length = 30 + random() * 30;
+    const start = KERB_WINDOW.start + random() * (KERB_WINDOW.end - KERB_WINDOW.start - length);
+    const end = start + length;
+    if (overlaps(start - 12, end + 12, [...blocked, ...rampSpans, ...kerbs])) continue;
+    kerbs.push({ start: Math.round(start), end: Math.round(end) });
+  }
+  return { random, kerbs: kerbs.sort((a, b) => a.start - b.start) };
+}
+
+export const FOODCART_LEAD = 46;
+export const FOODCART_DURATION = 2.3;
+/** Drop over the 30 m ahead of a cart that counts as a downhill grade for it to roll down. */
+const FOODCART_MIN_DROP = 0.3;
+
+// Two or three carts per course, each at the top of a downhill grade. A cart never shares a 40 m window
+// with a pedestrian crossing: the market's carts take the place of any crossing that close, since the
+// fixed crossings would otherwise leave almost no room. Carts never sit on a ramp, pad, feature, the
+// freight window or the bay approach.
+function foodcarts(random: () => number, widthAt: (distance: number) => number, elevation: (distance: number) => number,
+  blocked: Spans, shared: readonly Hazard[]) {
+  const candidates: number[] = [];
+  for (let distance = 232; distance <= 850; distance += 2) {
+    if (elevation(distance) - elevation(distance + 30) < FOODCART_MIN_DROP) continue;
+    if (overlaps(distance - 6, distance + 6, blocked)) continue;
+    if (shared.some(hazard => hazard.kind !== 'pedestrian' && Math.abs(hazard.distance - distance) < (hazard.crossing ? 24 : 14))) continue;
+    candidates.push(distance);
+  }
+  const wanted = 2 + Math.floor(random() * 2);
+  const carts: Hazard[] = [];
+  for (let attempt = 0; attempt < 40 && carts.length < wanted && candidates.length; attempt++) {
+    const distance = candidates[Math.floor(random() * candidates.length)];
+    if (carts.some(cart => Math.abs(cart.distance - distance) < 34)) continue;
+    const side = random() < 0.5 ? -1 : 1;
+    const curb = widthAt(distance) - 0.4;
+    carts.push({ kind: 'foodcart', distance, offset: side * curb, crossing: -side * (curb + 2.6),
+      crossingLead: FOODCART_LEAD, crossingDuration: FOODCART_DURATION, width: 0.8, length: 1.15 });
+  }
+  return carts.sort((a, b) => a.distance - b.distance);
+}
+
+function kerbNarrowing(kerbs: Spans, distance: number) {
+  return kerbs.reduce((width, kerb) =>
+    width + KERB_NARROWING * (smooth(kerb.start, kerb.start + 8, distance) - smooth(kerb.end - 8, kerb.end, distance)), 0);
+}
+
+export function makeCourse(section: number, seed = 0, districtId: DistrictId = districtFor(section, seed)) {
+  const district = districtById(districtId);
+  const market = districtId === 'night-market';
   const deliveryOffset = section % 2 === 0 ? 4 : -4;
   const side = Math.sign(deliveryOffset);
   const random = makeRandom(seed ^ Math.imul(section + 1, 0x9e3779b1) ^ 0x85ebca6b);
@@ -520,7 +654,8 @@ export function makeCourse(section: number, seed = 0) {
   const finish = roadFeature(sections.finish, side);
   const features = [approach, finish].filter((feature) => feature !== undefined);
   const alley = sections.market === 'market-alley' ? { start: ALLEY_START, end: ALLEY_END } : undefined;
-  const widthAt = (distance: number) => roadWidth(distance, Boolean(alley))
+  let kerbs: Spans = [];
+  const widthAt = (distance: number) => roadWidth(distance, Boolean(alley)) - kerbNarrowing(kerbs, distance)
     + features.reduce((width, feature) => {
       const extra = feature.kind === 'court' ? 5.5 : feature.kind === 'underpass' ? 4.5 : 0;
       return width + extra * (smooth(feature.start, feature.start + 17, distance) - smooth(feature.end - 18, feature.end, distance));
@@ -540,7 +675,7 @@ export function makeCourse(section: number, seed = 0) {
     ? rampFork(marketRamp, { ...marketRamp, offset: -marketRamp.offset }, random() < 0.5 ? -1 : 1)
     : undefined;
   const split = sections.crossing === 'twin-vans' ? { ...vanRamp, offset: vanRamp.offset * side } : undefined;
-  const roof = sections.late === 'rooftop-chain' ? { ...rooftop, offset: rooftop.offset * side,
+  const roofDeck = sections.late === 'rooftop-chain' ? { ...rooftop, offset: rooftop.offset * side,
     ramp: { ...rooftop.ramp, offset: rooftop.ramp.offset * side } } : undefined;
   const delivery = sections.finish === 'bay-jump' ? { ...deliveryRamp, offset: deliveryRamp.offset * side } : undefined;
   const rampForks = [...(openingClear ? [] : [earlyFork]), ...(marketFork ? [marketFork] : [])];
@@ -552,9 +687,29 @@ export function makeCourse(section: number, seed = 0) {
     ...(approach?.kind === 'drainage' || approach?.kind === 'underpass' ? [approach.ramp] : []),
     ...(alley ? [ramps[3]] : []),
     ...(split ? [split] : []),
-    ...(roof ? [ramps[6]] : []),
+    ...(roofDeck ? [ramps[6]] : []),
     ...(delivery ? [delivery] : []),
   ].sort((a, b) => a.lip - b.lip);
+
+  const freight = freightEvent(section, seed, district.freight);
+  const rampSpans = courseRamps.map(ramp => ({ start: ramp.lip - ramp.length - 10, end: (ramp.landing ?? ramp.lip) + 6 }));
+  const roof = sections.late === 'rooftop-chain' ? { start: rooftop.launch - 15, end: rooftop.end + 6 } : undefined;
+  const blocked: Spans = [
+    ...features.map(feature => ({ start: feature.start - 10, end: feature.end + 8 })),
+    ...pads.map(pad => ({ start: pad.distance - PAD_HALF_LENGTH - 4, end: pad.distance + PAD_HALF_LENGTH + 4 })),
+    ...(freight ? [{ start: freight.warning - 8, end: freight.distance + 32 }] : []),
+    ...(alley ? [{ start: ALLEY_START - 20, end: ALLEY_END + 20 }] : []),
+    ...(roof ? [roof] : []),
+    { start: 0, end: 230 }, { start: 860, end: TRACK_END },
+  ];
+  // Keep kerbs out of the mega event's stretch: its lanes and debris use the full road.
+  const megaSpan = flood ? { start: 36, end: flood.scaffold.end + 8 }
+    : collapse ? { start: 40, end: collapse.ramp.lip + 36 }
+    : helicopter ? { start: 50, end: helicopter.crash.distance + 12 }
+    : truck ? { start: truck.ramp.lip - TRUCK_LEAD, end: truck.ramp.lip + 60 } : undefined;
+  const kerbBlocked = [...blocked.filter(span => span.start > 0), ...(megaSpan ? [megaSpan] : [])];
+  const layout = market ? marketLayout(section, seed, kerbBlocked, rampSpans) : undefined;
+  kerbs = layout?.kerbs ?? [];
 
   const lane = (distance: number, offset: number) => {
     const sign = random() < 0.5 ? -1 : 1;
@@ -583,7 +738,12 @@ export function makeCourse(section: number, seed = 0) {
   if (approach?.kind === 'underpass') courseHazards.push(...approach.piers);
   if (finish?.kind === 'court') courseHazards.push(finish.island);
 
-  const freight = freightEvent(section, seed);
+  const elevation = (distance: number) => gradeScale * sampleProfile(grades, distance);
+  if (layout) {
+    const carts = foodcarts(layout.random, widthAt, elevation, [...blocked, ...rampSpans], courseHazards);
+    const crowded = (hazard: Hazard) => hazard.kind === 'pedestrian' && carts.some(cart => Math.abs(cart.distance - hazard.distance) < 40);
+    courseHazards.splice(0, courseHazards.length, ...courseHazards.filter(hazard => !crowded(hazard)), ...carts);
+  }
   const traffic = freight ? courseHazards.filter(h => h.distance < freight.warning - 8 || h.distance > freight.distance + 32) : courseHazards;
   const coursePads = pads.filter((pad) => pad.offset < 8 || alley)
     .filter((pad) => !features.some((feature) => pad.distance >= feature.start && pad.distance <= feature.end))
@@ -593,16 +753,16 @@ export function makeCourse(section: number, seed = 0) {
         : pad.distance === 587 && split ? Math.abs(pad.offset) * side : lane(pad.distance, pad.offset),
     }));
   return {
-    district: section % 2 ? 'Port Electric' : 'Downtown', freight,
+    district: district.name, districtId, freight, kerbs,
     section, seed, sections, event, truck, collapse, flood, helicopter, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     center: (distance: number) => bendScale * sampleProfile(turns, distance),
-    elevation: (distance: number) => gradeScale * sampleProfile(grades, distance),
+    elevation,
     hazards: openingClear ? traffic.filter(h => h.distance > 222) : truckHazards(traffic, truck),
     ramps: courseRamps,
     rampForks,
     pads: coursePads,
-    rooftop: roof,
+    rooftop: roofDeck,
     jumps: { vans: split?.lip, delivery },
   };
 }
