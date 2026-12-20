@@ -341,6 +341,10 @@ export function helicopterFlight(event: NonNullable<Course['helicopter']>, dista
 }
 
 export function eventTarget(course: Course, distance: number): { offset: number; jump: boolean } | undefined {
+  return megaTarget(course, distance) ?? squeezeTarget(course, distance);
+}
+
+function megaTarget(course: Course, distance: number): { offset: number; jump: boolean } | undefined {
   const collapse = course.collapse;
   if (collapse) {
     if (distance >= collapse.ramp.lip) return;
@@ -354,6 +358,14 @@ export function eventTarget(course: Course, distance: number): { offset: number;
     const next = heli.swings.find(swing => distance < swing.distance + heli.halfDepth + 0.75);
     return next ? { offset: -next.side * HELI_LANE, jump: false } : undefined;
   }
+}
+
+function squeezeTarget(course: Course, distance: number) {
+  const squeeze = course.freight?.kind === 'squeeze' ? course.freight : undefined;
+  if (!squeeze || distance < squeeze.warning || distance >= squeeze.distance + 2) return;
+  // Switch to the second lane as soon as the first awning is behind the rider.
+  const first = squeeze.panels[0];
+  return { offset: squeeze.lanes[distance < first.distance + first.depth / 2 + .75 ? 0 : 1].offset, jump: false };
 }
 export const collapseTarget = eventTarget;
 
@@ -512,9 +524,12 @@ export const FREIGHT_WARNING = 350;
 export const FREIGHT_SETTLE = 405;
 export const FREIGHT_DISTANCE = 420;
 /** The stall squeeze: two awnings fold down from opposite sides, staggered along the road. */
-export const SQUEEZE_AWNINGS = [410, 428] as const;
+// The plan started at 410 and 428 m. 24 m apart lets a rider boosted off a pad follow the guides across.
+export const SQUEEZE_AWNINGS = [410, 434] as const;
 /** Each awning reaches this far past the road centre, so the rider has to switch sides between them. */
-export const SQUEEZE_OVERLAP = 0.6;
+export const SQUEEZE_OVERLAP = 0.3;
+/** Open-lane centre for the squeeze guides, measured from the road centre. */
+export const SQUEEZE_LANE = 2.6;
 
 export interface FreightPanel {
   offset: number;
@@ -548,7 +563,7 @@ export function freightEvent(section: number, seed: number, kind: FreightKind = 
         const from = (index ? -side : side) as -1 | 1;
         return { offset: from * (halfWidth - SQUEEZE_OVERLAP), width: 2 * halfWidth, height: 2.4, depth: 1, distance, side: from };
       });
-      const lanes = panels.map(panel => ({ distance: panel.distance, offset: -panel.side! * 3 }));
+      const lanes = panels.map(panel => ({ distance: panel.distance, offset: -panel.side! * SQUEEZE_LANE }));
       return { ...base, kind, distance: SQUEEZE_AWNINGS[1], target: lanes[0].offset, lanes, panels };
     }
     case 'pullout':
@@ -594,7 +609,14 @@ function marketLayout(section: number, seed: number, blocked: Spans, rampSpans: 
 }
 
 export const FOODCART_LEAD = 46;
-export const FOODCART_DURATION = 2.3;
+/** Half the cart's length along the road (its `width` while crossing). */
+const FOODCART_DEPTH = 0.8;
+/** game.ts TOP_SPEED. stage.ts cannot import game.ts, which imports it. */
+const FOODCART_TOP_SPEED = 32;
+/** Where a cart passes the centre line rider at top speed: this far beyond the scooter's side of it. */
+const FOODCART_PASS = 1.2;
+/** Lateral half extent of a crossing cart (its `length`). */
+const FOODCART_HALF_ACROSS = 1.15;
 /** Drop over the 30 m ahead of a cart that counts as a downhill grade for it to roll down. */
 const FOODCART_MIN_DROP = 0.3;
 
@@ -617,9 +639,14 @@ function foodcarts(random: () => number, widthAt: (distance: number) => number, 
     const distance = candidates[Math.floor(random() * candidates.length)];
     if (carts.some(cart => Math.abs(cart.distance - distance) < 34)) continue;
     const side = random() < 0.5 ? -1 : 1;
-    const curb = widthAt(distance) - 0.4;
-    carts.push({ kind: 'foodcart', distance, offset: side * curb, crossing: -side * (curb + 2.6),
-      crossingLead: FOODCART_LEAD, crossingDuration: FOODCART_DURATION, width: 0.8, length: 1.15 });
+    // The cart rolls from one curb to the other. A rider holding the centre line at top speed sees it pass
+    // FOODCART_PASS clear on the far side: a close call. game.ts rolls it with the rider's distance, so speed
+    // never changes that, and only steering toward the side it rolls to runs into it.
+    const curb = widthAt(distance) - 1.2;
+    const reach = (FOODCART_LEAD - FOODCART_DEPTH - 0.75) / FOODCART_TOP_SPEED;
+    const progress = (curb + FOODCART_HALF_ACROSS + FOODCART_PASS) / (2 * curb);
+    carts.push({ kind: 'foodcart', distance, offset: side * curb, crossing: -side * 2 * curb,
+      crossingLead: FOODCART_LEAD, crossingDuration: reach / progress, width: FOODCART_DEPTH, length: FOODCART_HALF_ACROSS });
   }
   return carts.sort((a, b) => a.distance - b.distance);
 }

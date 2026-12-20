@@ -5,14 +5,14 @@ import clips from './assets/audio/clips.json';
 import effectsUrl from './assets/audio/effects.flac?url';
 import musicUrl from './assets/audio/music.mp3?url';
 
-type Sound = Exclude<Cue, 'freightWarning' | 'freightHit' | 'freightClear' | 'awning' | 'cartBell'> | 'count';
+type Sound = Exclude<Cue, 'freightWarning' | 'freightHit' | 'freightClear'> | 'count';
 type Track = 'menu' | 'drive';
 // The customer cheers just after the catch lands.
 const CHEER_AFTER = .14;
-const priority = new Set<Sound>(['warning', 'crosswalk', 'truckWarning', 'collapseWarning', 'floodWarning',
+const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarning', 'collapseWarning', 'floodWarning',
   'floodSurge', 'heliWarning', 'deliver', 'timeout']);
 const levels: Partial<Record<Sound, number>> = {
-  warning: .17, truckWarning: .38, near: .22, tremor: .22,
+  warning: .17, cartBell: .2, awning: .3, truckWarning: .38, near: .22, tremor: .22,
   floodWarning: .4, floodSurge: .42, heliWarning: .4, heliSwing: .3, heliCrash: .4,
 };
 
@@ -386,9 +386,6 @@ export function createAudio() {
   }
 
   return { unlock, combo: (tier: number) => { if (!hidden) mix?.combo(tier); },
-    celebrate: () => mix?.celebrate(), coinTick: () => { if (!hidden) mix?.coinTick(); }, play: (cue: Cue) => {
-    if (cue === 'awning') return;
-    mix?.play(cue === 'freightWarning' ? 'warning' : cue === 'cartBell' ? 'crosswalk'
-      : cue === 'freightHit' ? 'hit' : cue === 'freightClear' ? 'truckClear' : cue);
-  }, update, toggle };
+    celebrate: () => mix?.celebrate(), coinTick: () => { if (!hidden) mix?.coinTick(); }, play: (cue: Cue) => mix?.play(cue === 'freightWarning' ? 'warning'
+    : cue === 'freightHit' ? 'hit' : cue === 'freightClear' ? 'truckClear' : cue), update, toggle };
 }

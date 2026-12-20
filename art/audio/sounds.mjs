@@ -97,6 +97,23 @@ function rotor(chops) {
   return seamless(out);
 }
 
+// A brass handbell: inharmonic partials and a fast clang, so it reads apart from the crosswalk chime.
+function handbell(key, length = .22) {
+  const f = note(key);
+  return mix([0, synth(f, length, { shape: 2, curve: .7 }), .55], [0, synth(f * 2.76, length * .6), .4],
+    [0, synth(f * 5.4, length * .25), .22], [0, crunch(3600, .018), .2]);
+}
+
+// Canvas snapping open, then the stall frame knocking against its stop.
+function awningFold() {
+  const flap = lowpass(noiseSource(.34, 19), .2).map((x, i) => {
+    const t = i / rate;
+    return x * 2.2 * Math.exp(-t * 7) * (.55 + .45 * Math.sin(t * Math.PI * 2 * 23));
+  });
+  return mix([0, flap, .85], [.2, thump(210, .07), .7], [.2, crunch(1450, .05), .45],
+    [.29, thump(180, .06), .5], [.29, crunch(1250, .04), .3]);
+}
+
 const rotorLoop = rotor(13);
 const rushLoop = water(1.2, .22, 2.5);
 
@@ -143,5 +160,9 @@ export const sounds = {
   heliClear: mix([0, air, .5], [.03, jingle(.085, 65, 69, 74, 77)], [.36, bell(81, .5), .5]),
   heliCrash: mix([0, wreck(70, .7)], [.04, thump(48, .6), .9], [.15, crunch(1500, .4), .5],
     [.3, crunch(500, .5), .6], [.55, crunch(2100, .2), .3]),
+  // A runaway food cart: a quick shaken handbell over rattling wheels.
+  cartBell: mix(...[0, .075, .15, .225, .3].map((t, i) => [t, handbell(i % 2 ? 77 : 79), 1 - i * .1]),
+    [0, crunch(520, .42), .18]),
+  awning: awningFold(),
   rotorLoop, rushLoop,
 };

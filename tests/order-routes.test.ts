@@ -36,11 +36,11 @@ test('clean alley deliveries are achievable across mega events, clock tiers and 
   }
 });
 
-// Seed 14 completes six consecutive orders. Seed 4 also demonstrates an Express win.
+// Seed 68 completes six consecutive orders through all three districts. Seed 4 also demonstrates an Express win.
 // Neutral steering throughout the celebration and connector preserves normal carry-in speed.
 test('connector previews survive the boundary and steering alone wins every enabled order', () => {
   const wins = new Set<string>();
-  for (const [seed, deliveries] of [[14, 7], [4, 2], [2, 2]]) {
+  for (const [seed, deliveries] of [[68, 7], [4, 2], [2, 2]]) {
     const run = createRun('run', seed);
     assert.equal(run.order, undefined);
     assert.equal(selectOrder(run.course, 0), undefined);

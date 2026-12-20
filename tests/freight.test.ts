@@ -1,38 +1,42 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRun as startRun, retryRun, step, TOP_SPEED, WIPEOUT_PENALTY, type Cue } from '../src/game.ts';
-import { freightPose, makeCourse, TRACK_END } from '../src/stage.ts';
+import { DISTRICTS, districtFor, freightPose, FREIGHT_SETTLE, makeCourse, TRACK_END } from '../src/stage.ts';
 import { createSession, frameBudget } from '../src/session.ts';
 import { CLASSIC_SEED } from './seeds.ts';
 
 // Unseeded runs use the classic truck opening so the scenarios below see the same course.
 const createRun = (phase: Parameters<typeof startRun>[0] = 'menu', seed = CLASSIC_SEED) => startRun(phase, seed);
 
-test('seeded freight alternates without changing the opening schedule or connector', () => {
+const FREIGHT_OF = { downtown: 'gates', 'port-electric': 'cargo', 'night-market': 'squeeze' } as const;
+
+test('seeded freight follows the district without changing the opening schedule or connector', () => {
   assert.equal(makeCourse(0).freight, undefined);
   for (let section = 1; section <= 6; section++) {
     for (const seed of [0, 1, 1250, 0xffffffff]) {
       const course = makeCourse(section, seed);
-      assert.equal(course.district, section % 2 ? 'Port Electric' : 'Downtown');
+      const id = districtFor(section, seed);
+      assert.equal(course.districtId, id);
+      assert.equal(course.district, DISTRICTS.find(district => district.id === id)!.name);
       assert.equal([course.truck, course.collapse, course.flood, course.helicopter].filter(Boolean).length, 1);
       assert.ok(course[course.event]);
       const event = course.freight!;
-      assert.equal(event.kind, section % 2 ? 'cargo' : 'gates');
+      assert.equal(event.kind, FREIGHT_OF[id as keyof typeof FREIGHT_OF]);
       assert.deepEqual(event, makeCourse(section, seed).freight);
       assert.equal(course.center(TRACK_END), course.center(TRACK_END - 20));
       assert.equal(course.elevation(0), course.elevation(20));
       assert.ok(course.hazards.every(h => h.distance < event.warning || h.distance > event.distance + 30));
       assert.notDeepEqual(freightPose(event, event.warning), freightPose(event, event.distance));
-      assert.deepEqual(freightPose(event, event.distance - 10), freightPose(event, event.distance));
+      assert.deepEqual(freightPose(event, FREIGHT_SETTLE), freightPose(event, event.distance));
     }
   }
 });
 
-for (const section of [1, 2]) {
-  test('delivery ' + (section + 1) + ' warns once, rewards the safe path and recovers after contact', () => {
+for (const [section, district] of [[1, 'port-electric'], [2, 'downtown']] as const) {
+  test('delivery ' + (section + 1) + ' ' + district + ' warns once, rewards the safe path and recovers after contact', () => {
     for (const safe of [true, false]) {
       const run = createRun('run', 1250);
-      const course = makeCourse(section, run.course.seed);
+      const course = makeCourse(section, run.course.seed, district);
       const event = course.freight!;
       Object.assign(run, { section, deliveries: section, course, distance: event.warning - 1, speed: TOP_SPEED,
         offset: safe ? event.target : event.panels[0].offset, hazardAges: course.hazards.map(() => -1),
@@ -103,7 +107,8 @@ test('resolution responds to sustained slow frames and ignores isolated stalls',
 test('market alley safely bypasses both settled panels at high speed', () => {
   for (const section of [1, 2]) {
     const run = createRun('run', 1250);
-    const course = makeCourse(section, 1250);
+    for (const district of ['downtown', 'port-electric', 'night-market'] as const) {
+    const course = makeCourse(section, 1250, district);
     assert.ok(course.alley);
     Object.assign(run, { section, deliveries: section, course, distance: 396, offset: 10.5, speed: 52,
       boost: 1, boostSpeed: 52, hazardAges: course.hazards.map(() => -1),
@@ -111,7 +116,8 @@ test('market alley safely bypasses both settled panels at high speed', () => {
     for (let frame = 0; frame < 42; frame++) step(run, { steer: 0 }, () => {});
     assert.equal(run.freightOutcome, 'clear');
     assert.equal(run.hits, 0);
-    assert.equal(run.score, 300);
+    assert.equal(run.score, 300, district);
+    }
   }
 });
 
@@ -140,9 +146,10 @@ test('a jump can clear the low barricade wing while the center sign still blocks
 });
 
 test('both edges of the mint guide stay clear through bends at every contact depth', () => {
-  for (const section of [1, 2]) {
-    for (let seed = 0; seed < 256; seed++) {
-      const course = makeCourse(section, seed);
+  for (const district of ['downtown', 'port-electric'] as const) {
+    for (let seed = 0; seed < 512; seed++) {
+      const section = 1 + seed % 2;
+      const course = makeCourse(section, seed, district);
       const event = course.freight!;
       for (const panel of event.panels) {
         const extent = panel.depth / 2 + .75;

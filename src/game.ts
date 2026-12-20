@@ -581,7 +581,10 @@ export function step(run: Run, input: Input, emit: Emit) {
     for (const panel of freightPose(freight, run.distance)) {
       const depth = panel.depth / 2 + .75;
       if (Math.abs(panel.distance - run.distance) > depth) continue;
-      const dx = run.offset + run.course.center(run.distance) - run.course.center(panel.distance) - panel.offset;
+      // Awnings hang from the curbs and follow the road, so the squeeze is measured across the road.
+      // Gates and cargo stand square to the street at their own distance.
+      const bend = freight.kind === 'squeeze' ? 0 : run.course.center(run.distance) - run.course.center(panel.distance);
+      const dx = run.offset + bend - panel.offset;
       if (Math.abs(dx) >= panel.width / 2 + .52 || height > panel.height + panel.lift) continue;
       run.freightOutcome = 'hit';
       hit(run, dx, emit, 'freightHit', freight.kind);
@@ -595,9 +598,13 @@ export function step(run: Run, input: Input, emit: Emit) {
   }
   run.course.hazards.forEach((hazard, index) => {
     const gap = hazard.distance - run.distance;
-    if (hazard.crossing && gap < (hazard.crossingLead ?? 70)) {
+    const lead = hazard.crossingLead ?? 70;
+    if (hazard.crossing && gap < lead) {
       if (run.hazardAges[index] < 0) emit(hazard.kind === 'pedestrian' ? 'crosswalk' : hazard.kind === 'foodcart' ? 'cartBell' : 'warning');
-      run.hazardAges[index] = Math.max(0, run.hazardAges[index]) + STEP;
+      // A food cart rolls with the rider's distance, timed as if at top speed, so a charge boost or a pad
+      // cannot move its pass point. Its danger is steering toward the side it rolls to.
+      run.hazardAges[index] = hazard.kind === 'foodcart' ? Math.max(run.hazardAges[index], (lead - gap) / TOP_SPEED)
+        : Math.max(0, run.hazardAges[index]) + STEP;
     }
     if (run.passedHazards.has(index)) return;
     const halfWidth = hazard.crossing ? hazard.length : hazard.width;
