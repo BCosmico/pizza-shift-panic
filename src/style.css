@@ -508,7 +508,7 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
   #shift-stats { font-size: .92em; }
 }
 @media (max-height: 420px) {
-  [data-phase="timeout"] .eyebrow { display: none; }
+  [data-phase="timeout"] .eyebrow { font-size: .85em; }
   [data-phase="timeout"] .play { font-size: 1.3em; padding-block: .4em; }
   [data-phase="timeout"] h1.shade { font-size: 1.9em; }
   #results { margin-top: .25em; }
@@ -570,4 +570,13 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
   #menu-actions { grid-column: 2; grid-row: 1 / 5; margin: 0; align-self: start; }
   [data-phase="menu"] .controls { grid-column: span 2; }
   [data-phase="menu"] #summary, [data-phase="menu"] #graphics { margin: 0; }
+}
+
+.garage-tabs { display: flex; gap: .3em; margin-bottom: .45em; }
+#shop .garage-tabs button { flex: 1; padding: .2em; font-size: .85em; }
+#shop .garage-tabs [aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: #59374a; }
+#shop #purchase { font-size: .85em; padding: .2em; }
+@media (orientation: landscape) and (max-height: 390px) {
+  #shop { width: min(44%, 22em); font-size: 14px; }
+  #shop .eyebrow { margin: 0 0 .3em; }
 }

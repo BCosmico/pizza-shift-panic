@@ -1,11 +1,11 @@
-import { challenge, dailyGoal, dailyReward, paints, type Challenge } from './unlocks.ts';
+import { challenge, dailyGoal, dailyReward, catalog, type Slot, type Challenge } from './unlocks.ts';
 import type { createProgression } from './progression.ts';
 
 const node = (id: string) => document.getElementById(id)!;
 const button = (id: string) => node(id) as HTMLButtonElement;
 
 export function createMenu(progress: ReturnType<typeof createProgression>,
-  paint: (id: string, preview?: boolean) => void, begin: (daily: Challenge) => void,
+  paint: (id: string, preview: boolean, helmet: string, box: string) => void, begin: (daily: Challenge) => void,
   session: ReturnType<typeof import('./session.ts').createSession>) {
   const home = node('home');
   const shop = node('shop');
@@ -13,6 +13,11 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   const headline = node('headline').innerHTML;
   const summary = node('summary').textContent;
   let index = 0;
+  let slot: Slot = 'paint';
+  function inventory() {
+    const { profile } = progress.snapshot();
+    return slot === 'paint' ? profile : profile.gear[slot];
+  }
   let today = challenge();
 
   function refresh() {
@@ -23,7 +28,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
       dailyGoal + ' pizzas without a crash · +' + dailyReward + ' tips') + (best ? ' · Best ' + best.score : '');
     node('wallet').textContent = profile.balance + ' tips';
     node('high-score').textContent = profile.records.score + ' pts';
-    paint(profile.equipped);
+    paint(profile.equipped, false, profile.gear.helmet.equipped, profile.gear.box.equipped);
   }
   refresh();
   for (const id of ['garage', 'daily', 'bests']) button(id).disabled = false;
@@ -39,33 +44,43 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     button(from).focus();
   }
   function preview(step: number) {
+    const paints = catalog[slot];
     index = (index + step + paints.length) % paints.length;
     const item = paints[index];
     const { profile } = progress.snapshot();
-    const owned = profile.owned.includes(item.id);
-    const equipped = profile.equipped === item.id;
+    const owned = inventory().owned.includes(item.id);
+    const equipped = inventory().equipped === item.id;
     const buy = button('purchase');
     node('inventory').textContent = 'Garage · ' + (index + 1) + '/' + paints.length + ' · ' + profile.balance + ' tips';
     node('paint-name').textContent = item.name;
     node('paint-name').style.borderColor = item.color;
     buy.textContent = equipped ? 'Equipped' : owned ? 'Equip' :
-      (item.price > profile.balance ? 'Locked · ' : 'Buy · ') + item.price + ' tips';
+      (item.price > profile.balance ? 'Locked · ' : 'Buy & Equip · ') + item.price + ' tips';
     buy.disabled = equipped || (!owned && item.price > profile.balance);
-    paint(item.id, true);
+    paint(slot === 'paint' ? item.id : profile.equipped, true,
+      slot === 'helmet' ? item.id : profile.gear.helmet.equipped,
+      slot === 'box' ? item.id : profile.gear.box.equipped);
   }
+  function browse(category: Slot) {
+    slot = category;
+    for (const tab of slots) button('slot-' + tab).setAttribute('aria-pressed', String(slot === tab));
+    index = catalog[slot].findIndex(item => item.id === inventory().equipped);
+    preview(0);
+  }
+  const slots = ['paint', 'helmet', 'box'] as const;
+  for (const tab of slots) button('slot-' + tab).onclick = () => browse(tab);
   button('garage').onclick = () => {
     home.hidden = true;
     shop.hidden = false;
-    index = paints.findIndex(p => p.id === progress.snapshot().profile.equipped);
-    preview(0);
+    browse('paint');
     button('next').focus();
   };
   button('next').onclick = () => preview(1);
   button('prev').onclick = () => preview(-1);
   button('purchase').onclick = () => {
-    const id = paints[index].id;
-    const buying = !progress.snapshot().profile.owned.includes(id);
-    if (progress.selectPaint(id)) {
+    const id = catalog[slot][index].id;
+    const buying = !inventory().owned.includes(id);
+    if (progress.selectPaint(id, slot)) {
       if (buying) session.unlock(id);
       preview(0);
     }

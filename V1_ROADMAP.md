@@ -26,6 +26,8 @@ The strongest pitch is simple steering through spectacular chaos. The truck and 
 
 ### Retention and progression
 
+2026-12-20 local verification for G1 and R1–R6. The [progression plan](plans/PROGRESSION_REPLAYABILITY_PLAN.md) adds six optional orders from delivery two, two helmets, two boxes and eight shift titles. Steering replays on seeds 14, 4 and 2 win all six order types. Tests cover daily and order payouts together, a single 75 to 150 tip boost, legacy inventory and award priority. Chromium and Firefox checks cover purchases, canceled previews, reload, matching scores with equipped gear, and results at 360×640 and 640×320. Physical mobile measurements and first-time player observations remain open.
+
 - [x] **R1 · Persistent personal records.** Save high score, most consecutive deliveries, biggest jump, longest shift, fastest completed delivery, lifetime pizzas and perfect escapes. Define timing and tie rules. Test reloads, manual restarts, invalid or unavailable storage and repeated results rendering. Count each completed event once.
 - [x] **R2 · Earnable tips.** Award tips for deliveries, shortcuts, clean escapes, close calls and achievements. Show a breakdown. Define when tips are banked and test that retrying, reloading or reopening results cannot duplicate rewards. Aim for a first unlock within five minutes of typical play.
 - [x] **R3 · Eight unlockable cosmetics.** Provide at least eight earned items in addition to the starter scooter. Preview, buy, equip and persist selections. Extend R6 to show the tip gap to the next cosmetic and handle a complete collection. Verify insufficient funds, duplicate purchases and identical handling, visibility and scoring across cosmetics.

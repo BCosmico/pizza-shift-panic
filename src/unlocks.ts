@@ -10,9 +10,31 @@ export const paints = [
   { id: 'black', name: 'Midnight Special', price: 10000, color: '#434864' },
 ];
 
-export function nextPaint(owned: string[], balance: number) {
-  const next = paints.find(item => !owned.includes(item.id));
-  if (!next) return 'All paints collected!';
+export const catalog = {
+  paint: paints,
+  helmet: [
+    { id: 'plain', name: 'Original helmet', price: 0, color: '#318a90' },
+    { id: 'checker', name: 'Checker Stripe', price: 350, color: '#ffcb44' },
+    { id: 'hotrod', name: 'Hot Rod', price: 900, color: '#ef3935' },
+  ],
+  box: [
+    { id: 'kraft', name: 'Original box', price: 0, color: '#ffe6a5', trim: '#e8bc78' },
+    { id: 'pizzeria', name: 'Pizzeria Special', price: 500, color: '#f54441', trim: '#32b47e' },
+    { id: 'midnight', name: 'Midnight Neon', price: 1200, color: '#542390', trim: '#39ffec' },
+  ],
+};
+
+export type Slot = keyof typeof catalog;
+export type Gear = Record<Exclude<Slot, 'paint'>, { owned: string[]; equipped: string }>;
+
+export function nextPaint(owned: string[], balance: number, gear?: Gear) {
+  const available = paints.filter(item => !owned.includes(item.id));
+  if (gear) for (const slot of ['helmet', 'box'] as const) {
+    available.push(...catalog[slot].filter(item => !gear[slot].owned.includes(item.id)));
+  }
+  // Stable sort gives paints priority over boxes at the same price.
+  const next = available.sort((a, b) => a.price - b.price)[0];
+  if (!next) return gear ? 'Garage collection complete!' : 'All paints collected!';
   return next.price > balance ? next.name + ' · ' + (next.price - balance) + ' more tips'
     : next.name + ' · Ready to buy';
 }

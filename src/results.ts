@@ -32,13 +32,24 @@ export function renderTips({ profile, tips, boosted }: ShiftProgress, tipBoost: 
   byId('tip-boost').hidden = !tipBoost || boosted || totalTips(tips) === 0;
 }
 
+export function shiftAward({ deliveries, hits, completedOrders, alleyDeliveries, jumps, closeCalls }: Run) {
+  if (deliveries >= 3 && !hits) return 'Flawless Courier · ' + deliveries + ' deliveries · 0 wipeouts';
+  if (completedOrders >= 3) return 'Special Delivery · ' + completedOrders + ' orders';
+  if (alleyDeliveries >= 2) return 'Shortcut King · ' + alleyDeliveries + ' alley deliveries';
+  if (jumps >= 6) return 'Airborne Chef · ' + jumps + ' landings';
+  if (deliveries >= 2 && closeCalls >= 10) return `Reckless Professional · ${deliveries} deliveries · ${closeCalls} close calls`;
+  if (closeCalls >= 5) return 'Traffic Menace · ' + closeCalls + ' close calls';
+  if (deliveries) return 'Pizza Runner · ' + deliveries + (deliveries === 1 ? ' delivery' : ' deliveries');
+  return 'First Slice · Steer into the gold bay to brake';
+}
+
 export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boolean) {
   const { before, profile, tips, daily } = progress;
-  byId('eyebrow').textContent = 'Shift complete';
+  byId('eyebrow').textContent = shiftAward(run);
   byId('headline').textContent = 'Time’s up!';
   byId('summary').textContent = `Time ${seconds(run.totalTime)} · Hits ${run.hits}`;
   byId('graphics').hidden = byId('menu-actions').hidden = true;
-  byId('next-paint').textContent = 'Garage · ' + nextPaint(profile.owned, profile.balance);
+  byId('next-paint').textContent = 'Garage · ' + nextPaint(profile.owned, profile.balance, profile.gear);
   byId('daily-result').hidden = !daily;
   if (daily) {
     const best = profile.daily[daily.key];
@@ -94,7 +105,7 @@ export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boole
   byId('tip-breakdown').querySelector('dl')!.replaceChildren(
     stat('Deliveries', tips.deliveries), stat('Shortcuts', tips.shortcuts),
     stat('Clean escapes', tips.escapes), stat('Close calls', tips.closeCalls),
-    stat('Achievements', tips.achievements), ...(daily ? [stat('Daily bonus', tips.daily)] : []),
+    stat('Special orders', tips.orders), stat('Achievements', tips.achievements), ...(daily ? [stat('Daily bonus', tips.daily)] : []),
   );
 
   const next = nextAchievement(earned, records);

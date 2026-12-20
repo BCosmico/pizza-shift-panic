@@ -1,3 +1,4 @@
+import { prepareOrder, meetsOrder, type OrderId } from './orders.ts';
 import {
   freightPose, clamp, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
@@ -127,6 +128,19 @@ export interface Run {
   peakHeight: number;
   bestJump: number;
   jumps: number;
+  completedOrders: number;
+  alleyDeliveries: number;
+  preparation?: ReturnType<typeof prepareOrder>;
+  incoming?: { course: Course; order?: OrderId };
+  order?: OrderId;
+  lastOffer?: OrderId;
+  orderWon: boolean;
+  startHits: number;
+  startNear: number;
+  airTicks: number;
+  crateCount: number;
+  countedLips: Set<number>;
+  countingJump: boolean;
   score: number;
   comboCount: number;
   comboTicks: number;
@@ -162,6 +176,8 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
     charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, truckJump: false,
     peakHeight: 0, onRooftop: false,
     comboCount: 0, comboTicks: 0, comboBonus: 0,
+    completedOrders: 0, alleyDeliveries: 0, orderWon: false, startHits: 0, startNear: 0,
+    airTicks: 0, crateCount: 0, countedLips: new Set(), countingJump: false,
     bestJump: 0, jumps: 0, score: 0, hits: 0, closeCalls: 0, alley: false,
     impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
     hazardGaps: course.hazards.map(() => Infinity), passedHazards: new Set(), smashedCrates: new Map(),
@@ -247,6 +263,8 @@ function startBoost(run: Run, speed: number, duration: number) {
 
 function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
   run.onRooftop = false;
+  run.countingJump = !run.countedLips.has(ramp.lip);
+  run.countedLips.add(ramp.lip);
   run.airHeight = base + ramp.rise;
   run.peakHeight = run.airHeight;
   const onInnerHalf = (run.offset - ramp.offset) * Math.sign(ramp.offset) <= 0;
@@ -444,6 +462,20 @@ export function step(run: Run, input: Input, emit: Emit) {
     return;
   }
   if (run.phase === 'delivery') {
+    // A feasibility replay ends on delivery, before this preparation step.
+    if (!run.incoming) {
+      const course = makeCourse(run.section + 1, run.course.seed);
+      run.incoming = { course };
+      run.preparation = prepareOrder(course, run.section + 1, run.lastOffer);
+    }
+    // Three full 32-second traces take at most 145 slices of the 168-tick beat.
+    if (run.preparation) {
+      const result = run.preparation.next();
+      if (result.done) {
+        run.incoming.order = result.value;
+        run.preparation = undefined;
+      }
+    }
     run.deliveryTime += STEP;
     if (Math.abs(input.steer) < BEAT_SKIP_STEER) run.skipArmed = true;
     else if (run.skipArmed && run.deliveryTime >= BEAT_SKIP_MIN) run.tallySkipped = true;
@@ -470,6 +502,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.falling += STEP;
     if (deliverySecondsLeft(run) === 0) {
       breakCombo(run);
+      run.order = undefined;
       run.phase = 'timeout';
       emit('timeout');
     } else if (run.falling >= 0.5) {
@@ -579,6 +612,7 @@ export function step(run: Run, input: Input, emit: Emit) {
           const crate = dx < 0 ? 0 : 1;
           const impacts = run.smashedCrates.get(index) ?? [];
           if (impacts[crate] !== undefined) return;
+          run.crateCount++;
           impacts[crate] = run.totalTime;
           run.smashedCrates.set(index, impacts);
           run.speed *= 0.72 + 0.22 * Math.min(run.speed / 17, 1);
@@ -617,13 +651,24 @@ export function step(run: Run, input: Input, emit: Emit) {
     emit('pad');
   });
 
+  if (!continuing && run.countingJump && run.airHeight > 0 && run.peakHeight > 0
+    && !run.onRooftop && run.falling === undefined) run.airTicks++;
   if (run.distance >= 800) run.checkpoint = 900;
   const atCustomer = run.distance >= BAY_SCORE_START && run.distance <= BAY_SCORE_END
     && Math.abs(run.offset - run.course.deliveryOffset) <= DELIVERY_HALF_WIDTH;
   if (continuing && run.distance >= TRACK_END) {
     run.distance -= TRACK_END;
     run.section++;
-    run.course = makeCourse(run.section, run.course.seed);
+    run.course = run.incoming?.course ?? makeCourse(run.section, run.course.seed);
+    run.order = run.incoming?.order;
+    if (run.order) run.lastOffer = run.order;
+    run.incoming = undefined;
+    run.orderWon = false;
+    run.startHits = run.hits;
+    run.startNear = run.closeCalls;
+    run.airTicks = run.crateCount = 0;
+    run.countedLips.clear();
+    run.countingJump = false;
     run.alley = false;
     run.elapsed = 0;
     run.checkpoint = 0;
@@ -641,6 +686,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.freightOutcome = undefined;
   } else if (!continuing && deliverySecondsLeft(run) === 0) {
     breakCombo(run);
+    run.order = undefined;
     run.phase = 'timeout';
     emit('timeout');
   } else if (!continuing && atCustomer && run.airHeight === 0) {
@@ -649,6 +695,9 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.tallySkipped = false;
     run.skipArmed = false;
     run.deliveries++;
+    if (run.alley) run.alleyDeliveries++;
+    run.orderWon = !!run.order && meetsOrder(run, run.order);
+    if (run.orderWon) run.completedOrders++;
     run.skid = skidDirection;
     run.boost = 0;
     run.comboBonus = tierFor(run.comboCount).bonus;
@@ -659,6 +708,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     breakCombo(run);
     run.elapsed = Math.min(deliveryLimit(run.section), run.elapsed + MISSED_DELIVERY_PENALTY);
     if (deliverySecondsLeft(run) === 0) {
+      run.order = undefined;
       run.phase = 'timeout';
       emit('timeout');
       return;

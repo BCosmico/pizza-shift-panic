@@ -1,3 +1,4 @@
+import { orderHint, orders } from './orders.ts';
 import { createCallout } from './callout.ts';
 import './style.css';
 import { createSession, frameBudget } from './session.ts';
@@ -535,7 +536,12 @@ async function boot() {
     const contact = run.impact > 0 && run.contact && !['truckHit', 'fall', 'floodHit', 'heliHit', 'flood', 'container'].includes(run.contact)
       ? run.contact.toUpperCase() + ' · Keep steering' : '';
     const district = run.phase === 'countdown' || (run.section && run.distance < 30) ? run.course.district : '';
-    setText(coach, contact || lesson || district || (!hint && run.elapsed >= feedback.until ? dailyStatus : ''));
+    const optional = orderHint(run);
+    const safeHint = dailyStatus && (!optional || run.elapsed % 6 >= 4) ? dailyStatus : optional;
+    const orderMessage = run.phase === 'delivery'
+      ? run.orderWon && run.order ? `Order complete · +${orders[run.order][2]} tips` : ''
+      : continuing ? optional : '';
+    setText(coach, contact || orderMessage || lesson || district || (!hint && run.elapsed >= feedback.until ? safeHint : ''));
     const banner = run.phase === 'delivery' ? 'PIZZA!'
       : run.phase === 'countdown' ? String(Math.ceil(run.countdown))
         : !continuing && run.elapsed < feedback.until ? feedback.text : '';

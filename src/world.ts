@@ -7,7 +7,7 @@ import { loadProps, roadPanels, surface, tiles } from './city.ts';
 import type { RoadPanel, Tile } from './city.ts';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
-import { paints } from './unlocks.ts';
+import { catalog, paints } from './unlocks.ts';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
@@ -78,7 +78,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   streetlight: StandardMaterial, headlight: StandardMaterial, neon: StandardMaterial[],
   vehicles: Awaited<ReturnType<typeof loadVehicles>>,
   mountPedestrian: Awaited<ReturnType<typeof loadPedestrians>>,
-  prop: Awaited<ReturnType<typeof loadProps>>, sprites: Sprites, mountPads: ReturnType<typeof createDashPads>): Generator<void, Stretch> {
+  prop: Awaited<ReturnType<typeof loadProps>>, sprites: Sprites, mountPads: ReturnType<typeof createDashPads>,
+  lid: StandardMaterial): Generator<void, Stretch> {
   const { center, elevation, approach: feature, finish, hazards, ramps, roadWidth } = course;
   const staticMeshes: Mesh[] = [];
   const scenery = new Map<string, Mesh[]>();
@@ -545,7 +546,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   customerHandNode.position.set(0, 1.25, 0.4);
   const heldBox = new TransformNode('held pizza box', scene);
   heldBox.parent = customerHandNode;
-  box('#ffe6a5', 0.68, 0.12, 0.47, 0, 0, 0, heldBox);
+  boxMesh(scene, lid, 0.68, 0.12, 0.47, 0, 0, 0, heldBox);
   boxMesh(scene, material('#ffffff', 'slice'), 0.4, 0.018, 0.36, 0, 0.069, 0, heldBox);
   heldBox.setEnabled(false);
   let customerStop = customerHome.distance;
@@ -947,8 +948,11 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const fixtureEmissions = lampFixtures.map((fixture) => fixture.emissiveColor.clone());
 
   const bike = new TransformNode('scooter', scene);
+  // Only pizza boxes share these materials, including the customer's copy.
+  const lid = material('#ffe6a5').clone('custom lid');
+  const carton = material('#e8bc78').clone('custom carton');
   const looseBox = new TransformNode('airborne pizza box', scene);
-  box('#ffe6a5', 0.68, 0.12, 0.47, 0, 0, 0, looseBox);
+  boxMesh(scene, lid, 0.68, 0.12, 0.47, 0, 0, 0, looseBox);
   boxMesh(scene, material('#ffffff', 'slice'), 0.4, 0.018, 0.36, 0, 0.069, 0, looseBox);
   looseBox.setEnabled(false);
   // Confetti for the both-arms-up pose: a small pool of colored scraps, driven by confettiPiece().
@@ -990,7 +994,37 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const landscape = window.matchMedia('(orientation: landscape)');
   let preview = false;
   let custom: RawTexture | undefined;
-  function paint(id: string, garage = false) {
+  // The crash courier shares this material. Only modify the helmet panel of
+  // the 128px courier atlas (art/courier/build_courier.py).
+  const jacket = courier.getChildMeshes().find(mesh => mesh.name === 'Jacket and helmet')!.material as PBRMaterial;
+  const stock = jacket.albedoTexture!;
+  const atlas = await stock.readPixels() as Uint8Array | null;
+  let shell: RawTexture | undefined;
+  function paint(id: string, garage: boolean, helmet: string, boxId: string) {
+    const design = catalog.box.find(item => item.id === boxId) ?? catalog.box[0];
+    lid.diffuseColor = Color3.FromHexString(design.color);
+    carton.diffuseColor = Color3.FromHexString(design.trim);
+    lid.emissiveColor = lid.diffuseColor.scale(.26);
+    carton.emissiveColor = carton.diffuseColor.scale(.26);
+    jacket.albedoTexture = stock;
+    const style = catalog.helmet.find(item => item.id === helmet);
+    if (style?.price && atlas && stock.getSize().width === 128 && stock.getSize().height === 128) {
+      const copy = atlas.slice();
+      const base = Color3.FromHexString(style.color).asArray().map(c => Math.round(c * 255));
+      for (let y = 0; y < 58; y++) for (let x = 64; x < 128; x++) {
+        const i = (128 * y + x) * 4;
+        if (style.id === 'checker') {
+          const dark = (Math.floor(x / 8) + Math.floor(y / 8)) % 2;
+          copy.set(y >= 24 && y < 40 ? dark ? [25, 21, 33] : [255, 249, 218] : base, i);
+        } else {
+          // Keep the original lightning motif in gold.
+          copy.set(atlas[i] > 170 ? [255, 212, 30] : base, i);
+        }
+      }
+      if (shell) shell.update(copy);
+      else shell = RawTexture.CreateRGBATexture(copy, 128, 128, scene, false, false, Texture.NEAREST_SAMPLINGMODE);
+      jacket.albedoTexture = shell;
+    }
     preview = garage;
     const item = paints.find(p => p.id === id);
     if (!item?.price || !pixels) {
@@ -1020,8 +1054,8 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const lampAim = Vector3.Zero();
   const scooterLight = createScooterBeam(rider, lampEmitter);
   const pizzaPack = new TransformNode('pizza pack', scene);
-  box('#e8bc78', 0.68, 0.11, 0.47, 0, 0.055, 0, pizzaPack);
-  box('#ffe6a5', 0.65, 0.10, 0.45, 0, 0.16, 0.01, pizzaPack);
+  boxMesh(scene, carton, 0.68, 0.11, 0.47, 0, 0.055, 0, pizzaPack);
+  boxMesh(scene, lid, 0.65, 0.10, 0.45, 0, 0.16, 0.01, pizzaPack);
   boxMesh(scene, material('#ffffff', 'slice'), 0.4, 0.018, 0.36, 0, 0.219, 0.01, pizzaPack);
   const strapPieces = [-0.245, 0.245].flatMap(x => [
     box('#563e36', 0.043, 0.015, 0.49, x, 0.2175, 0, pizzaPack),
@@ -1061,7 +1095,7 @@ const WEATHER_DEPTH = 46;
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
-    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites, mountPads) };
+    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites, mountPads, lid) };
   }
 
   function finish(work: Generator<void, Stretch>) {

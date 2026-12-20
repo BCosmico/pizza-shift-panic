@@ -3,7 +3,7 @@ import type { Cue, Run } from './game.ts';
 import { emptyRecords, updateRecords, type Records } from './records.ts';
 import { emptyTips, totalTips, updateTips } from './tips.ts';
 
-import { paints, dailyGoal, dailyReward, type Challenge, type DailyRecord } from './unlocks.ts';
+import { catalog, type Gear, type Slot, paints, dailyGoal, dailyReward, type Challenge, type DailyRecord } from './unlocks.ts';
 
 export interface Profile {
   records: Records;
@@ -11,15 +11,26 @@ export interface Profile {
   balance: number;
   owned: string[];
   equipped: string;
+  gear: Gear;
   daily: Record<string, DailyRecord>;
 }
 
 export const profileKey = 'pizza-panic-shift:profile:v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
+function readGear(data?: Partial<Gear>): Gear {
+  function load(slot: keyof Gear) {
+    const saved = data?.[slot];
+    const owned = catalog[slot].filter(item => !item.price ||
+      (Array.isArray(saved?.owned) && saved.owned.includes(item.id))).map(item => item.id);
+    return { owned, equipped: saved && owned.includes(saved.equipped) ? saved.equipped : owned[0] };
+  }
+  return { helmet: load('helmet'), box: load('box') };
+}
+
 function readProfile(store?: Store): Profile {
   const records = emptyRecords();
-  const empty = { records, earned: [], balance: 0, owned: ['red'], equipped: 'red', daily: {} };
+  const empty = { records, earned: [], balance: 0, owned: ['red'], equipped: 'red', gear: readGear(), daily: {} };
   const raw = store?.getItem(profileKey);
   if (!raw) return empty;
   const data = JSON.parse(raw);
@@ -43,7 +54,7 @@ function readProfile(store?: Store): Profile {
       daily[key] = { score: value.score, pizzas: value.pizzas, won: value.won === true };
     }
   }
-  return { records, earned, balance, owned, equipped, daily };
+  return { records, earned, balance, owned, equipped, gear: readGear(data.gear), daily };
 }
 
 export function createProgression(openStore: () => Store = () => window.localStorage) {
@@ -105,14 +116,17 @@ export function createProgression(openStore: () => Store = () => window.localSto
       save();
       return true;
     },
-    selectPaint(id: string) {
-      const item = paints.find(p => p.id === id);
-      if (!item || profile.equipped === id) return false;
-      const owned = profile.owned.includes(id);
+    selectPaint(id: string, slot: Slot = 'paint') {
+      if (!Object.hasOwn(catalog, slot)) return false;
+      const inventory = slot === 'paint' ? profile : profile.gear[slot];
+      const item = catalog[slot].find(p => p.id === id);
+      if (!item || inventory.equipped === id) return false;
+      const owned = inventory.owned.includes(id);
       const cost = owned ? 0 : item.price;
       if (profile.balance < cost) return false;
-      profile = { ...profile, owned: owned ? profile.owned : [...profile.owned, id],
-        equipped: id, balance: profile.balance - cost };
+      const selection = { owned: owned ? inventory.owned : [...inventory.owned, id], equipped: id };
+      const change = slot === 'paint' ? selection : { gear: { ...profile.gear, [slot]: selection } };
+      profile = { ...profile, ...change, balance: profile.balance - cost };
       save();
       return true;
     },
