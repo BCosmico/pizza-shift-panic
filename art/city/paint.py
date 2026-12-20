@@ -111,3 +111,35 @@ for name in ['asphalt','paving','steel','stucco','slice','windows','shop','bolt'
             for x,y in [(20,24),(41,24),(31,38)]:
                 d.ellipse((x-4,y-4,x+4,y+4),'#d44737')
     im.save(OUT/(name+'.png'))
+
+# Neon Night Market textures. Appended last so the seeded streams above (and every earlier PNG) stay identical.
+# market-awning.png: four 16 px colourways (red/cream, teal/cream, plum/gold, gold/red). Each row is 12 px of
+# vertical stripes (8 px wide) plus a 4 px scalloped valance, so a quad that uses one row reads as a canvas awning.
+# lantern.png: four 16 px paper lanterns (red, gold, teal, plum) with gold caps and a lit centre band.
+MARKET = {'plum': '#3d2146', 'teal': '#2aa6a0', 'red': '#d9473f', 'gold': '#ffc94a', 'cream': '#fff0ca'}
+awning = Image.new('RGB', (64, 64), MARKET['plum'])
+d = ImageDraw.Draw(awning)
+for row, (a, b, edge) in enumerate([('red', 'cream', 'red'), ('teal', 'cream', 'teal'),
+                                    ('plum', 'gold', 'gold'), ('gold', 'red', 'red')]):
+    y0 = row * 16
+    for x in range(0, 64, 8):
+        d.rectangle((x, y0, x + 7, y0 + 11), MARKET[a if (x // 8) % 2 == 0 else b])
+        # Scallop under each stripe, in the stripe's own colour, with a dark seam above it.
+        colour = MARKET[a if (x // 8) % 2 == 0 else b]
+        d.polygon([(x, y0 + 12), (x + 7, y0 + 12), (x + 7, y0 + 13), (x + 5, y0 + 15), (x + 2, y0 + 15), (x, y0 + 13)], colour)
+    d.line((0, y0 + 11, 63, y0 + 11), '#3d2146')
+    for x in range(0, 64, 8):
+        d.point((x, y0), '#ffffff')
+awning.save(OUT/'market-awning.png')
+
+lantern = Image.new('RGB', (64, 16), '#2a1830')
+d = ImageDraw.Draw(lantern)
+for i, (body, lit) in enumerate([('#d9473f', '#ff8a5c'), ('#ffc94a', '#fff0a0'), ('#2aa6a0', '#8ff3df'), ('#7a3a86', '#d79bff')]):
+    x0 = i * 16
+    d.rectangle((x0, 0, x0 + 15, 15), body)
+    d.rectangle((x0, 0, x0 + 15, 1), MARKET['gold'])
+    d.rectangle((x0, 14, x0 + 15, 15), MARKET['gold'])
+    d.rectangle((x0, 5, x0 + 15, 10), lit)
+    for x in range(x0 + 2, x0 + 16, 4):
+        d.line((x, 2, x, 13), tuple(max(0, c - 40) for c in ImageColor.getrgb(body)))
+lantern.save(OUT/'lantern.png')

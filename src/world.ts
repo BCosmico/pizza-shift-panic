@@ -42,6 +42,10 @@ import { deliveryVariants } from './celebration.ts';
 import { customerTime, customerApproach, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, riderStopDistance } from './customer.ts';
 import { confettiPiece, deliveryBox, riderLean, riderPoseState, throwArc } from './rider-poses.ts';
 import { createSprites, FX } from './effects.ts';
+import { loadMarket, AWNING_STOWED } from './market.ts';
+import type { CartRig, MarketAssets } from './market.ts';
+import { SCENERY } from './scenery.ts';
+import type { SceneryKit } from './scenery.ts';
 import type { Sprites } from './effects.ts';
 import { mountSign } from './signs.ts';
 import type { SignKind } from './signs.ts';
@@ -79,7 +83,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   vehicles: Awaited<ReturnType<typeof loadVehicles>>,
   mountPedestrian: Awaited<ReturnType<typeof loadPedestrians>>,
   prop: Awaited<ReturnType<typeof loadProps>>, sprites: Sprites, mountPads: ReturnType<typeof createDashPads>,
-  lid: StandardMaterial): Generator<void, Stretch> {
+  lid: StandardMaterial, market: MarketAssets): Generator<void, Stretch> {
   const { center, elevation, approach: feature, finish, hazards, ramps, roadWidth } = course;
   const staticMeshes: Mesh[] = [];
   const scenery = new Map<string, Mesh[]>();
@@ -326,8 +330,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     return seed / 4294967296;
   }
 
-  const docks = course.district === 'Port Electric';
-  const facades = docks ? ['#23526b', '#396d7a', '#446581', '#27475c'] : ['#d87864', '#90769e', '#e7aa7b', '#c95958', '#459293', '#efbe85'];
+  const district = SCENERY[course.districtId];
+  const facades = district.facades;
   const truckRamp = course.truck?.ramp;
   const scrapeWalls: ScrapeWall[] = [];
   function connector(seam: number) {
@@ -381,100 +385,38 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     batch.uvs.push(...cube.uvs!);
     for (const index of cube.indices!) batch.indices.push(start + index);
   }
+  const kit: SceneryKit = {
+    scene, course, root, origin, sprites, market, random, facade, box, strip, material, staticMeshes, roadHeight,
+    streetlight, neon, baySide, truckRamp,
+    glow(mat, x, z, yaw = 0, widthScale = 1) {
+      const pool = createLightPatch(root, mat, 'lamp', roadHeight);
+      pool.place(x, z, yaw, widthScale);
+      batchMesh(pool.mesh, mat, z);
+    },
+    scrapeWall(x, from, to) { scrapeWalls.push({ x, from, to }); },
+  };
   for (let s = -12; s < TRACK_END + 8; s += 9) {
     if (s >= TRACK_END - 25 || (course.section > 0 && s < 25)) continue;
-    for (const sign of [-1, 1]) {
+    for (const sign of [-1, 1] as const) {
       const z = s + random() * 2;
       const y = elevation(z);
       const gap = hazards.some((hazard) => hazard.crossing && Math.abs(hazard.distance - z) < 10);
       if (gap || (sign === baySide && z > BAY_SCORE_START - 14 && z < BAY_SCORE_END + 14)) continue;
       const depth = 6 + random() * 2;
       const width = 5 + random() * 5;
-      const height = docks ? 5 + random() * 4 : 4 + random() * 15;
+      const height = district.height(random);
       const wall = center(z) + sign * (roadWidth(z) + 3.1);
       const x = wall + sign * width / 2;
       const color = facades[Math.floor(random() * facades.length)];
       const foundation = y - Math.min(y, elevation(z - depth / 2), elevation(z + depth / 2));
       facade(color, width, height + foundation, depth, x, y + (height - foundation) / 2 - 0.5, z, 'stucco');
       const front = wall - sign * 0.08;
-      if (docks) {
-        // Ribbed warehouses, stacked shipping containers and quayside cranes.
-        const block = Math.floor(s / 9);
-        const paint = block % 2 ? '#f37540' : '#2ab9bc';
-        facade('#30283e', .2, 3.8, depth - 1, front, y + 1.9, z, 'steel');
-        facade('#64ffed', .3, .18, depth, front, y + 4, z);
-        facade('#bdcbdf', width * .8, 1.15, .12, x, y + 3.5, z - depth / 2, 'windows');
-        if (block % 4 === 0) {
-          const pool = createLightPatch(root, streetlight, 'lamp', roadHeight);
-          pool.place(wall - sign * 3.8, z);
-          batchMesh(pool.mesh, streetlight, z);
-        }
-        facade(paint, width + .2, .4, depth + .2, x, y + height - .45, z);
-        if (block % 3 === 0) {
-          for (let tier = 0; tier < 2; tier++) {
-            facade(tier ? '#c75743' : paint, 2.2, 2, 5, wall - sign * 1.15, y + 1 + tier * 2, z, 'steel');
-            facade('#ffe290', 2.2, .13, 5.1, wall - sign * 1.15, y + .25 + tier * 2, z);
-          }
-        }
-        if ((block + sign) % 7 === 0) {
-          const mast = wall + sign * 1.8;
-          facade('#ff9b39', 1.2, 15, 1.2, mast, y + 7.5, z);
-          facade('#ff9b39', 13, .8, .9, mast - sign * 3, y + 13, z);
-          facade('#29263e', 2.8, 2.1, 2, mast - sign * 1.5, y + 11.6, z, 'windows');
-          for (const cable of [-.6, .6]) facade('#30283e', .08, 3, .08, mast - sign * 8 + cable, y + 11.5, z);
-          facade(paint, 3.3, 1.5, 1.7, mast - sign * 8, y + 9.6, z, 'steel');
-        }
-        if (truckRamp) scrapeWalls.push({ x: wall, from: z - depth / 2, to: z + depth / 2 });
-        continue;
-      }
-      facade('#ffffff', 0.16, 2.15, depth - 1, front, y + 1.15, z, 'shop');
-      const block = Math.floor(s / 9);
-      if (block % 2 === 0) {
-        facade('#433547', 0.22, 2.45, 0.95, front, y + 1.21, z, 'steel');
-        facade('#433547', 0.25, 0.24, depth, front, y + 2.48, z);
-      }
-      if ((block + sign) % 3 === 0) {
-        const panel = wall - sign * 1.05;
-        facade('#29263e', 2.12, 2.42, 0.3, panel, y + 4.65, z);
-        facade('#ffffff', 1.85, 2.15, 0.32, panel, y + 4.65, z, block % 2 ? 'bolt' : 'disc');
-        const glow = neon[Math.abs(block % 2)];
-        const patch = createLightPatch(root, glow, 'lamp', roadHeight);
-        patch.place(wall - sign * 3.8, z, 0, 0.6);
-        batchMesh(patch.mesh, glow, z);
-      }
-      // The short end faces the chase camera between neighbouring shops.
-      facade('#bdcbdf', width * 0.74, 1.65, 0.1, x, y + 1.7, z - depth / 2, 'windows');
-      if (truckRamp && Math.abs(z - truckRamp.lip) < TRUCK_LEAD + 25) {
-        scrapeWalls.push({ x: wall, from: z - depth / 2, to: z + depth / 2 });
-      }
-      facade(height < 9 ? '#a4473b' : '#30283e', width + 0.25, 0.38, depth + 0.3, x, y + height - 0.45, z);
-      for (let floor = 4; floor < height - 1.3; floor += 3.2) {
-        facade('#bdcbdf', 0.15, 1.6, depth - 1.2, front, y + floor, z, 'windows');
-        if (random() > 0.42) {
-          facade('#ffffff', width * 0.74, 1.6, 0.1, x, y + floor, z - depth / 2, 'shop');
-        }
-      }
-      if ((s > 330 && s < 480) || random() > 0.75) {
-        const awning = sign < 0 ? '#de5a52' : '#3f9f92';
-        for (let i = 0; i < 6; i++) {
-          facade(i % 2 ? '#ddc295' : awning, 2.4, 0.16, 0.66,
-            wall - sign * 0.95, y + 2.6, z - 1.65 + i * 0.66, undefined, sign * 0.18);
-        }
-      }
-      if (s % 3 === 0 && Math.floor(s / 9) % 4 === 0) {
-        const pole = wall - sign * 2;
-        facade('#433547', 0.13, 5.2, 0.13, pole, y + 2.6, z);
-        facade('#433547', 0.42, 0.65, 0.42, pole, y + 0.32, z);
-        facade('#433547', 1.48, 0.18, 0.52, pole - sign * 0.63, y + 5.3, z);
-        facade('#ffce72', 1.18, 0.2, 0.44, pole - sign * 0.54, y + 5.12, z);
-        const pool = createLightPatch(root, streetlight, 'lamp', roadHeight);
-        pool.place(pole - sign * 3, z);
-        batchMesh(pool.mesh, streetlight, z);
-      }
+      district.lot(kit, { s, block: Math.floor(s / 9), sign, z, y, depth, width, height, wall, x, front, color, foundation });
     }
     if (Math.floor(s / 9) % 5 === 0) yield;
   }
 
+  const updateScenery = district.street?.(kit);
   for (const { mat, positions, normals, uvs, indices } of facadesByBlock.values()) {
     const mesh = new Mesh('facades', scene);
     staticMeshes.push(mesh);
@@ -594,9 +536,11 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   }
   updateCustomer({ deliveries: 0, section: course.section, phase: 'run', deliveryTime: 0, totalTime: 0, distance: 0, speed: 0 } as Run, false);
 
+  const ventPoint = new Vector3();
   const pedestrianWalks = new Map<number, ReturnType<typeof mountPedestrian>>();
   let pedestrianVariant = course.section;
   const crateNodes = new Map<number, TransformNode[]>();
+  const cartRigs = new Map<number, CartRig>();
   const beams = new Map<number, { lateral: number; front: number; patches: ReturnType<typeof createLightPatch>[] }>();
   const roadworkLights: Mesh[] = [];
   const hazardNodes = hazards.map((hazard, index) => {
@@ -651,6 +595,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         drum.scaling.z *= hazard.length * 2;
         drum.position.x = side * diameter / 2;
       }
+    } else if (hazard.kind === 'foodcart') {
+      cartRigs.set(index, market.mountCart(node));
     } else {
       const lamps = vehicles.mountHazard(hazard, node);
       if (lamps) {
@@ -661,12 +607,33 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   });
 
   const event = course.freight;
+  const hinges: TransformNode[] = [];
   const panels = event?.panels.map(panel => {
     const node = new TransformNode(event.kind, scene);
     node.parent = root;
     // The connector shows the next stretch before its first update positions freight.
     node.setEnabled(false);
     const { width, height, depth } = panel;
+    if (event.kind === 'squeeze') {
+      // Market stall awning: canvas hinged along its curb-side top edge, on a stall mast with a lantern and a pictogram sign.
+      const side = panel.side ?? 1;
+      hinges.push(market.mountAwning(node, side).hinge);
+      hinges[hinges.length - 1].position.set(side * width / 2, height, 0);
+      const frame = [
+        box('#3d2146', 0.4, 9.6, 0.4, side * (width / 2 + 0.55), 4.8, 0, node),
+        box('#2a1830', 1.5, 0.24, 0.62, side * (width / 2 + 0.2), height + 0.12, 0, node),
+        box('#ffc94a', 0.5, 0.16, 0.5, side * (width / 2 + 0.55), 9.7, 0, node),
+        box('#2a1830', 0.12, 0.12, 1.0, side * (width / 2 + 0.55), 7.2, -0.25, node),
+      ];
+      const merged = Mesh.MergeMeshes(frame, true, true);
+      if (merged) {
+        merged.parent = node;
+        merged.isPickable = false;
+      }
+      market.mountLantern(node, panel.distance === event.panels[0].distance ? 0 : 1, side * (width / 2 + 0.55), 7.0, -0.7, 1.25);
+      market.mountSign(node, (side + 3) % 4, side * (width / 2 + 0.55), 5.4, -0.55, 1.6);
+      return node;
+    }
     box(event.kind === 'cargo' ? '#dc5537' : '#f59934', width, height, depth, 0, height / 2, 0, node, 'steel');
     for (const edge of [-1, 1]) {
       box('#ffedac', .18, height, depth + .08, edge * (width / 2 - .13), height / 2, 0, node);
@@ -680,17 +647,29 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     const z = event.distance;
     const x = center(z);
     const y = elevation(z);
-    const span = roadWidth(z) + .9;
-    for (const sign of [-1, 1]) {
-      box('#433547', .7, 10, .8, x + sign * span, y + 5, z);
-      for (let d = z - 42; d < z; d += 6) {
-        const lane = event.target + sign * 1.65;
-        strip('guide', d, d + 3.5, lane - .15, lane + .15, '#63ffcb', aboveRoad(.05));
+    if (event.kind === 'squeeze') {
+      // Mint guides lead into each open lane. The second lane starts after the first awning, so no guide runs under it.
+      event.lanes.forEach((lane, i) => {
+        for (let d = i ? event.lanes[i - 1].distance + 2 : lane.distance - 42; d < lane.distance; d += 6) {
+          for (const sign of [-1, 1]) {
+            const edge = lane.offset + sign * 1.65;
+            strip('guide', d, d + 3.5, edge - .15, edge + .15, '#63ffcb', aboveRoad(.05));
+          }
+        }
+      });
+    } else {
+      const span = roadWidth(z) + .9;
+      for (const sign of [-1, 1]) {
+        box('#433547', .7, 10, .8, x + sign * span, y + 5, z);
+        for (let d = z - 42; d < z; d += 6) {
+          const lane = event.target + sign * 1.65;
+          strip('guide', d, d + 3.5, lane - .15, lane + .15, '#63ffcb', aboveRoad(.05));
+        }
       }
-    }
-    box('#ff9b39', span * 2 + .7, .8, .8, x, y + 10, z);
-    if (event.kind === 'cargo') {
-      for (const sign of [-1, 1]) box('#30283e', .11, 6, .11, x + event.panels[0].offset + sign * 3, y + 7, z);
+      box('#ff9b39', span * 2 + .7, .8, .8, x, y + 10, z);
+      if (event.kind === 'cargo') {
+        for (const sign of [-1, 1]) box('#30283e', .11, 6, .11, x + event.panels[0].offset + sign * 3, y + 7, z);
+      }
     }
   }
   const truck = truckRamp && new TransformNode('oncoming truck', scene);
@@ -754,10 +733,18 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       if (event && panels) {
         const visible = Math.abs(event.distance - distance) < 165;
         for (const panel of panels) panel.setEnabled(visible);
-        if (visible) freightPose(event, distance).forEach(({ offset, lift }, i) => {
-          panels[i].position.set(center(event.distance) + offset, elevation(event.distance) + lift, event.distance);
+        if (visible) freightPose(event, distance).forEach(({ offset, lift, fold, distance: at, side }, i) => {
+          if (event.kind === 'squeeze') {
+            // Awnings hang from the curbs and follow the road: the collision is measured across the road at the panel's own distance.
+            panels[i].position.set(center(at) + offset, elevation(at) + lift, at);
+            panels[i].rotation.y = Math.atan2(center(at + 1) - center(at - 1), 2);
+            hinges[i].rotation.z = -(side ?? 1) * AWNING_STOWED * (1 - fold);
+          } else {
+            panels[i].position.set(center(event.distance) + offset, elevation(event.distance) + lift, event.distance);
+          }
         });
       }
+      updateScenery?.({ distance, night, time: run.totalTime, reducedMotion });
       for (const light of roadworkLights) light.setEnabled(reducedMotion || run.totalTime % 0.8 < 0.5);
       if (truck && truckRamp) {
         const z = truckDistance(truckRamp, distance);
@@ -819,6 +806,23 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
               node.position.z - Math.sin(yaw) * lateral + Math.cos(yaw) * front, yaw);
           });
         }
+        const rig = cartRigs.get(index);
+        if (rig) {
+          // Wheels turn with the distance rolled across the road; steam rises from the vent, thicker once it moves.
+          const age = run.hazardAges[index];
+          const progress = crossingProgress(hazard, age);
+          rig.roll(Math.abs(hazard.crossing ?? 0) * progress);
+          if (hazard.distance - distance < 80) {
+            const moving = progress > 0 && progress < 1;
+            const vent = rig.vent(ventPoint);
+            const back = -Math.sign(hazard.crossing ?? 1);
+            for (let i = 0; i < 3; i++) {
+              const phase = reducedMotion ? 0.25 + i * 0.25 : (run.totalTime * (moving ? 1.3 : 0.6) + i / 3) % 1;
+              sprites.add(FX.steam + Math.min(5, Math.floor(phase * 6)), vent.x + back * phase * (moving ? 1.7 : 0.15),
+                vent.y + phase * (moving ? 1.6 : 1.2), vent.z, 0.8 + phase * 1.4, (moving ? 0.95 : 0.7) * (1 - phase * 0.7));
+            }
+          }
+        }
         const walk = pedestrianWalks.get(index);
         if (walk) {
           const age = run.hazardAges[index];
@@ -858,7 +862,9 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const mountPads = createDashPads(scene);
   const streetlight = lightMaterial(scene, 'streetlight pool', '#ffbc62');
   const headlight = lightMaterial(scene, 'headlight beam', '#fdf1bd');
-  const neon = [lightMaterial(scene, 'pink spill', '#ff4582'), lightMaterial(scene, 'cyan spill', '#36eaff')];
+  // The first two are Downtown's shop glow; the last two are the Neon Night Market's warm and red lantern pools.
+  const neon = [lightMaterial(scene, 'pink spill', '#ff4582'), lightMaterial(scene, 'cyan spill', '#36eaff'),
+    lightMaterial(scene, 'lantern spill', '#ffb45a'), lightMaterial(scene, 'lantern red spill', '#ff5a3c')];
   camera.minZ = 0.3;
   camera.maxZ = 165;
   // Babylon checks material readiness before checking enabled state. Exclude disabled
@@ -967,12 +973,13 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   shadow.scaling.z = 1.55;
   const rider = new TransformNode('rider rig', scene);
   rider.parent = bike;
-  const [courier, scooter, vehicles, mountPedestrian, prop] = await Promise.all([
+  const [courier, scooter, vehicles, mountPedestrian, prop, market] = await Promise.all([
     ImportMeshAsync(courierUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
     ImportMeshAsync(scooterUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
     loadVehicles(scene),
     loadPedestrians(scene),
     loadProps(scene),
+    loadMarket(scene),
   ]);
   const riderArms = ['Arm.L', 'Arm.R'].map(name => {
     const arm = courier.getChildMeshes().find(mesh => mesh.name === name);
@@ -1091,11 +1098,21 @@ const WEATHER_DEPTH = 46;
   let brakeDip = 0;
   const rigHook = ['manualClock', 'debug'].some(flag => new URLSearchParams(location.search).has(flag));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  // Test hook (?manualClock or ?debug): scene cost of the last frame, for comparing districts.
+  if (rigHook) (window as unknown as { sceneStats?: () => unknown }).sceneStats = () => ({
+    meshes: scene.meshes.length, enabledMeshes: scene.meshes.filter(mesh => mesh.isEnabled()).length,
+    activeMeshes: scene.getActiveMeshes().length, activeIndices: scene.getActiveIndices(),
+    drawCalls: (engine as unknown as { _drawCalls: { current: number } })._drawCalls.current,
+    squeeze: scene.transformNodes.filter(node => node.name === 'squeeze').map(node => ({
+      enabled: node.isEnabled(), x: node.position.x, y: node.position.y, z: node.position.z, yaw: node.rotation.y,
+      hinge: (node.getChildren().find(child => child.name === 'awning hinge') as TransformNode | undefined)?.rotation.z,
+    })),
+  });
   const wipeout = createWipeout(scene, material, courier);
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
-    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites, mountPads, lid) };
+    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites, mountPads, lid, market) };
   }
 
   function finish(work: Generator<void, Stretch>) {
@@ -1356,6 +1373,7 @@ const WEATHER_DEPTH = 46;
     for (const glow of neon) glow.alpha = night * 0.19 + wet * 0.32;
     for (const mat of walls) mat.diffuseColor.scaleToRef(0.26 - 0.22 * night, mat.emissiveColor);
     for (const mat of luminous) mat.diffuseColor.scaleToRef(0.25 + 0.72 * night, mat.emissiveColor);
+    market.update(night, wet, frost);
     streetlight.alpha = night * 0.48;
     headlight.alpha = night * 0.54;
     lampFixtures.forEach((fixture, index) =>

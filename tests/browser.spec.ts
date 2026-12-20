@@ -7,7 +7,8 @@ import { eventTarget, makeCourse, megaEvent, PAD_HALF_LENGTH } from '../src/stag
 import type { MegaEvent } from '../src/stage.ts';
 import { seedWithEvent } from './seeds.ts';
 
-// Delivery 1 is a truck, delivery 2 a Flash Flood. Delivery 1 matches the old seed 1250 road sections with a centered truck ramp.
+// Delivery 1 is a truck in Port Electric, delivery 2 a Flash Flood in the Neon Night Market. Delivery 1 matches the old
+// seed 1250 road sections with a centered truck ramp.
 const TRUCK_THEN_FLOOD = 448778;
 const warningClip = {
   truck: clips.effects.truckWarning, collapse: clips.effects.collapseWarning,
@@ -55,7 +56,7 @@ function captureScene() {
 
 // Freight panels belong to the stretch built for the next delivery: report their own enabled flag,
 // their effective visibility, and whether the stretch root is already showing them through the connector.
-function freightPanels(page: Page, kind: 'cargo' | 'gates') {
+function freightPanels(page: Page, kind: 'cargo' | 'gates' | 'squeeze') {
   return page.evaluate((kind): FreightPanel[] => {
     type Node = { name: string; parent?: Node; position: { z: number }; isEnabled(checkAncestors?: boolean): boolean };
     const { babylonScene } = window as Window & { babylonScene?: { transformNodes: Node[] } };
@@ -531,13 +532,14 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   const finalTotal = await deliveryTotal.innerText();
   await simulate(page, Math.ceil(DELIVERY_CUT * 60) - tallyDoneStep + 6);
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
-  // The connector already shows the preloaded delivery 2 stretch. Its cargo container must stay hidden
-  // at its default position until update() moves it into range.
-  await expect.poll(async () => (await freightPanels(page, 'cargo')).filter(panel => panel.rootShown).length,
-    { message: 'delivery 2 stretch is built and shown by the connector' }).toBe(1);
-  expect(await freightPanels(page, 'cargo')).toEqual([
-    expect.objectContaining({ name: 'stretch-1', own: false, shown: false, rootShown: true }),
-  ]);
+  // The connector already shows the preloaded delivery 2 stretch. Its two market awnings must stay hidden
+  // at their default positions until update() moves them into range.
+  const market = makeCourse(1, TRUCK_THEN_FLOOD);
+  expect(market.districtId).toBe('night-market');
+  await expect.poll(async () => (await freightPanels(page, 'squeeze')).filter(panel => panel.rootShown).length,
+    { message: 'delivery 2 stretch is built and shown by the connector' }).toBe(2);
+  expect(await freightPanels(page, 'squeeze')).toEqual([0, 1].map(() =>
+    expect.objectContaining({ name: 'stretch-1', own: false, shown: false, rootShown: true })));
   await expect(page.locator('#score')).toHaveText(finalTotal);
   // Delivery 2's flood props are built by the connector but stay hidden until the rider is in range.
   for (const name of ['flood surface', 'manhole']) {
@@ -556,8 +558,8 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
     return nextSky === 32; // Seeded transition from daylight to violet dusk.
   }).toBe(true);
   await advanceToIn(page, 1, 61);
-  // Delivery 2 has started but the freight event at 420 m is still outside the 165 m reveal range.
-  expect(await freightPanels(page, 'cargo')).toEqual([expect.objectContaining({ shown: false })]);
+  // Delivery 2 has started but the squeeze at 410 and 434 m is still outside the 165 m reveal range.
+  expect(await freightPanels(page, 'squeeze')).toEqual([0, 1].map(() => expect.objectContaining({ shown: false })));
   await expect.poll(() => skyGreen(page)).toBe(nextSky);
   await expect.poll(() => roadColors(page)).toBeGreaterThan(35);
   await advanceToIn(page, 1, 100);
@@ -566,13 +568,14 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await advanceToIn(page, 1, 230);
   await expect(page.locator('#route')).toHaveText('LOW ROAD ↑ · HIGH ROAD →');
   await advanceToIn(page, 1, 400);
-  await expect(page.locator('#route')).toHaveText(/CARGO/);
+  const open = market.freight!.target < 0 ? 'LEFT THEN RIGHT' : 'RIGHT THEN LEFT';
+  await expect(page.locator('#route')).toHaveText('SQUEEZE · ' + open);
   await advanceToIn(page, 1, 426);
-  // Inside the reveal range the container is enabled and placed on the course.
-  expect(await freightPanels(page, 'cargo')).toEqual([
-    expect.objectContaining({ own: true, shown: true, z: expect.any(Number) }),
-  ]);
-  expect((await freightPanels(page, 'cargo'))[0].z).toBeGreaterThan(0);
+  // Inside the reveal range both awnings are enabled and sit at the simulated distances along the stretch.
+  const awnings = await freightPanels(page, 'squeeze');
+  expect(awnings).toEqual([0, 1].map(() => expect.objectContaining({ own: true, shown: true })));
+  expect(awnings.map(panel => panel.z).sort((a, b) => a - b))
+    .toEqual(market.freight!.panels.map(panel => expect.closeTo(panel.distance, 1)));
   const { starts } = await probe(page);
   expect(starts).toContain(clips.effects.deliver[0]);
   expect(starts).toContain(clips.effects.tire[0]);

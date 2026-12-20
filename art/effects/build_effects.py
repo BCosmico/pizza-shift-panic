@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 OUT = Path(__file__).parent
 C = 32
-COLS, ROWS = 8, 4
+COLS, ROWS = 8, 6
 rnd = random.Random(7)
 
 def cell():
@@ -94,9 +94,28 @@ def coin(f):
         d.rectangle([6, 2, 9, 13], fill=OUT_); d.rectangle([7, 3, 8, 12], fill=RIM); d.rectangle([7, 4, 7, 6], fill=HI)
     im, _ = cell(); im.paste(g.resize((32, 32), Image.NEAREST), (0, 0)); return im
 
+def steam(f):
+    """Neon Night Market food-cart and stall steam: a soft white plume that rises and thins over 6 frames."""
+    im, d = cell(); t = f / 5; a = int(215 * (1 - t * .8))
+    for i, (dx, dy, k) in enumerate([(0, 0, 1.0), (-3, -5, .8), (3, -9, .7), (-2, -13, .55)]):
+        r = (3.5 + 5 * t) * k
+        cy = 25 - 2.4 * f + dy * (.35 + .35 * t)
+        blob(d, 16 + dx * (1 + t), cy, r, r * .9, (238, 242, 252, a), seed=f * 5 + i)
+        blob(d, 15 + dx * (1 + t), cy - 1, r * .55, r * .5, (255, 255, 255, a), seed=f * 5 + i + 40)
+    return im
+
+def lantern_glow(f):
+    """Warm lantern halo. Frames 0-3 flicker slightly in size and brightness (alpha blended, not additive)."""
+    im, d = cell(); r = [13, 11.5, 14, 12.5][f]; k = [1.0, .85, .95, .75][f]
+    for rad, a, col in [(r, 40, (255, 150, 60)), (r * .76, 70, (255, 170, 70)), (r * .52, 110, (255, 195, 100)), (r * .3, 170, (255, 230, 150))]:
+        d.ellipse([16 - rad, 16 - rad, 16 + rad - 1, 16 + rad - 1], fill=col + (int(a * k),))
+    return im
+
 cells = [flame(i) for i in range(6)] + [spark(0), spark(1)]
 cells += [smoke(i) for i in range(6)] + [dust(i) for i in range(3)] + [star(i) for i in range(3)]
 cells += [plank(), slice_(), boxbit(), yellow_star(), rain(), splash(0), splash(1), splash(2), flake(), coin(0), coin(1), coin(2)]
+# Cells 32-37 steam, 38-41 lantern flicker (FX.steam, FX.glow in src/effects.ts).
+cells += [steam(i) for i in range(6)] + [lantern_glow(i) for i in range(4)]
 atlas = Image.new('RGBA', (C * COLS, C * ROWS), (0, 0, 0, 0))
 for i, im in enumerate(cells): atlas.paste(im, ((i % COLS) * C, (i // COLS) * C))
 atlas.save(OUT / 'effects-atlas.png')
@@ -165,8 +184,34 @@ signs = {
 arrow().save(OUT / 'sign-arrow.png')
 for n, im in signs.items(): im.save(OUT / f'{n}.png')
 
+# Neon Night Market hanging blade signs: four 32 x 32 pictograms (noodle bowl, skewer, lantern, tea cup), no lettering.
+def pictogram(kind):
+    im = Image.new('RGBA', (32, 32), (50, 28, 62, 255)); d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 31, 31], outline=(255, 201, 74, 255)); d.rectangle([2, 2, 29, 29], outline=(130, 60, 110, 255))
+    for x in (4, 27):
+        d.rectangle([x, 4, x + 1, 5], fill=(255, 201, 74, 255)); d.rectangle([x, 26, x + 1, 27], fill=(255, 201, 74, 255))
+    if kind == 'noodle':
+        d.polygon([(6, 17), (26, 17), (23, 26), (9, 26)], fill=(255, 120, 100, 255)); d.rectangle([6, 15, 25, 17], fill=(255, 235, 150, 255))
+        for x in range(8, 25, 3): d.line([(x, 17), (x + 1, 11), (x - 1, 8)], fill=(255, 226, 120, 255))
+        d.line([(23, 6), (16, 20)], fill=(110, 255, 225, 255)); d.line([(26, 7), (19, 20)], fill=(110, 255, 225, 255))
+    elif kind == 'skewer':
+        d.line([(7, 25), (25, 7)], fill=(210, 170, 110, 255), width=2)
+        for cx, cy, col in [(11, 21, (255, 110, 90)), (15, 17, (255, 205, 80)), (19, 13, (110, 255, 200)), (23, 9, (255, 110, 90))]:
+            d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=col + (255,))
+    elif kind == 'lantern':
+        d.rectangle([13, 4, 18, 6], fill=(255, 201, 74, 255)); d.ellipse([7, 6, 24, 26], fill=(255, 96, 80, 255))
+        d.ellipse([11, 9, 20, 23], fill=(255, 150, 90, 255)); d.rectangle([13, 25, 18, 27], fill=(255, 201, 74, 255))
+        d.line([(15, 27), (15, 30)], fill=(255, 201, 74, 255)); d.line([(17, 27), (17, 30)], fill=(255, 201, 74, 255))
+    else:
+        d.polygon([(8, 14), (24, 14), (22, 25), (10, 25)], fill=(110, 255, 225, 255)); d.arc([20, 15, 28, 22], 270, 90, fill=(110, 255, 225, 255), width=2)
+        d.rectangle([8, 13, 24, 14], fill=(255, 245, 200, 255)); d.line([(14, 6), (16, 11)], fill=(235, 240, 255, 255)); d.line([(19, 5), (17, 11)], fill=(235, 240, 255, 255))
+    return im
+strip_ = Image.new('RGBA', (128, 32))
+for i, kind in enumerate(['noodle', 'skewer', 'lantern', 'tea']): strip_.paste(pictogram(kind), (i * 32, 0))
+strip_.save(OUT / 'sign-market.png')
+
 # Preview sheet --------------------------------------------------------------
-P = Image.new('RGB', (1100, 760), (28, 20, 44)); pd = ImageDraw.Draw(P)
+P = Image.new('RGB', (1100, 900), (28, 20, 44)); pd = ImageDraw.Draw(P)
 lab = ImageFont.truetype('C:/Windows/Fonts/consolab.ttf', 16)
 def put(im, x, y, s): P.paste(im.resize((im.width * s, im.height * s), Image.NEAREST), (x, y), im.resize((im.width * s, im.height * s), Image.NEAREST))
 pd.text((20, 10), 'Boost flame (6 frames) + exhaust smoke (6 frames)', font=lab, fill=(255, 220, 140))
@@ -186,5 +231,9 @@ dsign = signs['sign-delivery'].copy(); dr = dsign.copy(); dl = dsign.copy()
 dr.paste(ar, (dr.width - 24, 6), ar); dl.paste(ar_l, (4, 6), ar_l)
 put(dr, 20, 640, 3); put(dl, 440, 640, 3)
 
+
+pd.text((20, 740), 'Night Market: steam (6), lantern flicker (4), pictogram signs', font=lab, fill=(255, 220, 140))
+for k, i in enumerate(range(32, 42)): put(cells[i], 20 + k * 70, 766, 2)
+put(strip_, 20, 836, 2)
 
 P.save(OUT / 'preview.png'); print('done', len(cells), 'sprites')

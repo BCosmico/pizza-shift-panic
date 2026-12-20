@@ -7,7 +7,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import atlasUrl from './assets/effects.png';
 
-/** First atlas cell of each 32 x 32 sprite group (8 columns x 4 rows, see art/effects). */
+/** First atlas cell of each 32 x 32 sprite group (8 columns x 6 rows, see art/effects). */
 export const FX = {
   flame: 0, // 6 frames
   spark: 6, // spark, streak
@@ -19,10 +19,12 @@ export const FX = {
   splash: 25, // 3 frames
   flake: 28,
   coin: 29, // 3 frames: face, turning, edge-on. The HUD tips burst draws these on a 2D canvas.
+  steam: 32, // 6 frames: Neon Night Market food-cart and stall steam
+  glow: 38, // 4 frames: lantern halo flicker
 } as const;
 
 const COLUMNS = 8;
-const ROWS = 4;
+const ROWS = 6;
 const STRIDE = 8;
 
 /**
