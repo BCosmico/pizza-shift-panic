@@ -72,6 +72,10 @@ export function createSprites(scene: Scene, camera: Camera, capacity = 420) {
       if (count >= capacity || alpha <= 0.01 || size <= 0) return;
       queue.set([frame, x, y, z, size, alpha, roll, aspect], count++ * STRIDE);
     },
+    /** Sprites still free this frame, so decorative effects can stand down before the batch fills. */
+    free() {
+      return capacity - count;
+    },
     draw() {
       const view = camera.getViewMatrix(true).m;
       const rx = view[0], ry = view[4], rz = view[8];

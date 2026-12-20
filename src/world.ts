@@ -45,6 +45,8 @@ import { confettiPiece, deliveryBox, riderLean, riderPoseState, throwArc } from 
 import { createSprites, FX } from './effects.ts';
 import { createScooterContact } from './scooter-contact.ts';
 import type { Sprites } from './effects.ts';
+import { BACKFIRE_DURATION, boostCore, createExhaustFx, IGNITION_DURATION, SMOKE_SPRITE_BUDGET } from './exhaust.ts';
+import { createLitter, LITTER_SPRITE_BUDGET } from './litter.ts';
 import { mountSign } from './signs.ts';
 import type { SignKind } from './signs.ts';
 
@@ -223,6 +225,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     }
   }
   const updateDeliveryZone = buildDeliveryZone(root, course, sprites);
+  // Kerbside litter: plain data on its own cosmetic seed, released with the stretch.
+  const litter = createLitter(course, sprites, root.position, [FX.scrap, FX.plank, FX.flake]);
+  root.onDisposeObservable.addOnce(() => litter.dispose());
   // The gold pad, chevrons, edge rails and start/end lines are painted by buildDeliveryZone from BAY_SCORE_START/END.
   yield;
   for (let s = course.section === 0 ? -18 : 26; s < TRACK_END - 22; s += 11) {
@@ -842,6 +847,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         }
       });
       pizza.rotation.y = run.elapsed * 0.9;
+      // Decorative litter stands down first when the shared sprite batch is tight.
+      if (sprites.free() > LITTER_SPRITE_BUDGET) litter.update(run, distance, reducedMotion);
     },
   };
 }
@@ -1097,6 +1104,8 @@ const WEATHER_DEPTH = 46;
   const rigHook = ['manualClock', 'debug'].some(flag => new URLSearchParams(location.search).has(flag));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const wipeout = createWipeout(scene, material, courier);
+  // Boost-entry tracking: the ignition puff and backfire fire once per entry, never on a refresh.
+  const exhaustFx = createExhaustFx();
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
@@ -1298,6 +1307,8 @@ const WEATHER_DEPTH = 46;
       piece.rotation.set(at.spin, at.spin * 0.7, at.spin * 0.4);
     });
     const emit = (px: number, py: number, pz: number) => Vector3.TransformCoordinatesToRef(new Vector3(px, py, pz), pose, fxPoint);
+    // Exhaust: the boost entry (never a refresh) fires one ignition puff and a 70 ms backfire.
+    const exhaust = exhaustFx.frame(run, step);
     // Boost: stacked flame sprites behind the rack, plus smoke that stays where it was left.
     if (run.boost > 0 && !cutting) {
       const frame = Math.floor(run.elapsed * 18);
@@ -1306,9 +1317,28 @@ const WEATHER_DEPTH = 46;
         sprites.add(FX.flame + (frame + i * 2) % 6, at.x, at.y + 0.25, at.z, 1.7 - i * 0.3, 1 - i * 0.18, 0, 1.2);
       }
       if (!reducedMotion.matches) {
-        for (puffClock += step * 28; puffClock >= 1; puffClock--) {
-          const at = emit((Math.random() - 0.5) * 0.3, 0.55, -2.2);
-          puffs.push({ x: at.x, y: at.y, z: at.z, age: 0, kind: 'smoke', vx: 0 });
+        // A warmer core while the boost is fresh, inside the stack so the silhouette is unchanged.
+        const core = boostCore(run.boost);
+        if (core > 0) {
+          const at = emit(0, 0.52, -1.5);
+          sprites.add(FX.flame + frame % 3, at.x, at.y + 0.25, at.z, 0.6 + core * 0.35, 0.5 + core * 0.5, 0, 1.1);
+        }
+        if (exhaust.ignition > 0) {
+          const t = 1 - exhaust.ignition / IGNITION_DURATION;
+          const at = emit(0, 0.58, -1.75);
+          sprites.add(FX.smoke + Math.min(5, Math.floor(t * 6)), at.x, at.y + t * 0.4, at.z,
+            0.6 + t * 1.2, 0.85 * (1 - t));
+        }
+        if (exhaust.backfire > 0) {
+          const t = 1 - exhaust.backfire / BACKFIRE_DURATION;
+          const at = emit(0, 0.6, -1.45);
+          sprites.add(FX.flame, at.x, at.y + 0.22, at.z, 1.5 - t * 0.6, 1 - t * 0.45, 0, 1.3);
+        }
+        if (sprites.free() > SMOKE_SPRITE_BUDGET) {
+          for (puffClock += step * 28; puffClock >= 1; puffClock--) {
+            const at = emit((Math.random() - 0.5) * 0.3, 0.55, -2.2);
+            puffs.push({ x: at.x, y: at.y, z: at.z, age: 0, kind: 'smoke', vx: 0 });
+          }
         }
       }
     }
@@ -1324,7 +1354,10 @@ const WEATHER_DEPTH = 46;
       if (puff.age < 0) continue;
       const t = puff.age / life;
       if (puff.kind === 'smoke') {
-        sprites.add(FX.smoke + Math.min(5, Math.floor(t * 6)), puff.x, puff.y + t * 1.1, puff.z, 0.9 + t * 2.2, 0.85 * (1 - t));
+        // Decorative smoke stands down first when the shared batch is nearly full.
+        if (sprites.free() > SMOKE_SPRITE_BUDGET) {
+          sprites.add(FX.smoke + Math.min(5, Math.floor(t * 6)), puff.x, puff.y + t * 1.1, puff.z, 0.9 + t * 2.2, 0.85 * (1 - t));
+        }
       } else {
         sprites.add(FX.dust + Math.min(2, Math.floor(t * 3)), puff.x + puff.vx * puff.age * (1 - t * 0.5), puff.y + t * 0.4, puff.z, 1.6 + t * 2.6, 1 - t);
       }
@@ -1349,6 +1382,15 @@ const WEATHER_DEPTH = 46;
         sprites.add([FX.glint, FX.scrap, FX.slice, FX.plank][i % 4], x + Math.cos(angle) * speed * crashAge,
           y + height + 1 + (4 + i % 3) * crashAge - 12 * crashAge ** 2, z + Math.sin(angle) * speed * crashAge + 1,
           i % 4 === 0 ? 0.9 : 1.2, 1 - Math.max(0, crashAge - 0.5) / 0.3, crashAge * (i % 2 ? 9 : -9));
+      }
+      // Road scuff where the slices and toppings land, low so the way ahead stays clear.
+      if (crashAge > 0.1 && crashAge < 0.55) {
+        for (let i = 0; i < 3; i++) {
+          const t = (crashAge - 0.1 - i * 0.05) / 0.45;
+          if (t <= 0) continue;
+          sprites.add(FX.dust + Math.min(2, Math.floor(t * 3)), x + (i - 1) * 0.8, y + 0.14, z + 0.6 + i * 0.35,
+            1.1 + t * 1.6, (1 - t) * 0.7);
+        }
       }
     }
     const { night, wet, frost } = updateAtmosphere(run, delta, reducedMotion.matches);
