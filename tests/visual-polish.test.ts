@@ -241,3 +241,17 @@ test('clearing the hold on pause, retry or phase change leaves nothing to carry 
   assert.equal(hold.afterStep(STEP), STEP);
   assert.equal(hold.consume(0.016), 0.016);
 });
+
+import { cornerSlip, RIBBON_SLIP } from '../src/speed-feel.ts';
+
+test('hard cornering at speed slips enough for a ribbon; gentle steering and low speed do not', () => {
+  const run = createRun('run', 1);
+  run.speed = TOP_SPEED;
+  run.lateral = 11.5;
+  assert.ok(cornerSlip(run) > RIBBON_SLIP);
+  run.lateral = 4;
+  assert.equal(cornerSlip(run), 0);
+  run.lateral = -11.5;
+  run.speed = 6;
+  assert.ok(cornerSlip(run) < RIBBON_SLIP);
+});

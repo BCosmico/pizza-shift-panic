@@ -63,3 +63,14 @@ export function createNearMissMerge(window = NEAR_MERGE) {
     return { start: true, pan: side };
   };
 }
+
+/**
+ * Tyre slip from hard cornering, 0 to 1. The tyre screech and the skid ribbon share it. Only meaningful in the
+ * 'run' phase: `run.lateral` stays frozen through the delivery beat.
+ */
+export function cornerSlip(run: Run) {
+  const steering = Math.min(1, Math.abs(run.lateral) / 11.5);
+  return Math.max(0, steering - .45) / .55 * Math.min(1, run.speed / TOP_SPEED);
+}
+/** Slip above this lays a ribbon; the screech starts at 0.32. */
+export const RIBBON_SLIP = 0.3;

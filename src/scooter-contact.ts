@@ -7,6 +7,7 @@ import type { Run, Touchdown } from './game.ts';
 import { createLandingFx, landingStyle } from './landing-fx.ts';
 import { createSkidMesh } from './skid-mesh.ts';
 import { DECK_LIFT, inConnector, onBayPad, ROAD_LIFT } from './skid-marks.ts';
+import { cornerSlip, RIBBON_SLIP } from './speed-feel.ts';
 import type { Course } from './stage.ts';
 import {
   createEdge, createPack, createSpring, createTouchdownTracker, hitSpring, packLanding, packRattle, packTakeoff, resetPack, resetSpring,
@@ -145,8 +146,9 @@ export function createScooterContact(scene: Scene, sprites: Sprites, rider: Tran
         }
       }
       landing.draw(dt);
-      // Rear tyre ribbon while the scooter skids on the ground.
-      const skidding = Math.abs(run.skid) > 0.18 && run.speed > 2 && f.surfaceHeight < 0.15 && run.airHeight <= 0 && !f.hidden
+      // Rear tyre ribbon while the scooter skids on the ground: the delivery brake skid, or hard cornering slip.
+      const sliding = Math.abs(run.skid) > 0.18 || (run.phase === 'run' && run.impact === 0 && cornerSlip(run) > RIBBON_SLIP);
+      const skidding = sliding && run.speed > 2 && f.surfaceHeight < 0.15 && run.airHeight <= 0 && !f.hidden
         && run.falling === undefined && (run.phase === 'run' || run.phase === 'delivery');
       if (skidding) {
         Vector3.TransformCoordinatesToRef(REAR_CONTACT, f.pose, rear);

@@ -1,7 +1,7 @@
 import type { Cue, Run } from './game.ts';
 import { BEAT_CATCH, deliverySecondsLeft } from './game.ts';
 import { createBeatTrigger, createTickLimiter } from './audio-beat.ts';
-import { createNearMissMerge } from './speed-feel.ts';
+import { cornerSlip, createNearMissMerge } from './speed-feel.ts';
 import clips from './assets/audio/clips.json';
 import effectsUrl from './assets/audio/effects.flac?url';
 import musicUrl from './assets/audio/music.mp3?url';
@@ -349,7 +349,7 @@ function mixer(context: AudioContext, muted: boolean) {
     scrub.frequency.setTargetAtTime(750 + 21 * run.speed + 460 * steering, now, .045);
     const slide = moving && !air ? steering * run.speed * .0016 + .06 * run.impact : 0;
     tires.gain.setTargetAtTime(delivery ? .35 * run.speed / 44 : slide, now, .04);
-    const slip = Math.max(0, steering - .45) / .55 * Math.min(1, run.speed / 32);
+    const slip = cornerSlip(run);
     corner(moving && !air ? slip : 0, run.speed, now);
   }
 
