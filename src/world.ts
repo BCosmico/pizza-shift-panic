@@ -43,6 +43,7 @@ import { deliveryVariants } from './celebration.ts';
 import { customerTime, customerApproach, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, riderStopDistance } from './customer.ts';
 import { confettiPiece, deliveryBox, riderLean, riderPoseState, throwArc } from './rider-poses.ts';
 import { createSprites, FX } from './effects.ts';
+import { createScooterContact } from './scooter-contact.ts';
 import type { Sprites } from './effects.ts';
 import { mountSign } from './signs.ts';
 import type { SignKind } from './signs.ts';
@@ -1068,6 +1069,8 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   // The GLB rack has a level load surface at y = 0.925.
   pizzaPack.parent = rider;
   pizzaPack.position.set(0, 0.925, -0.91);
+  // Suspension, rack rattle, landing effects and tyre marks (src/scooter-contact.ts).
+  const contact = createScooterContact(scene, sprites, rider, pizzaPack, wheels);
   // Billboard effects: exhaust smoke, landing dust and rain splashes keep their world position once emitted.
   const puffs: { x: number; y: number; z: number; age: number; kind: 'smoke' | 'dust'; vx: number }[] = [];
   const splashes: { x: number; y: number; z: number; age: number }[] = [];
@@ -1081,7 +1084,6 @@ const RIDER_ARM_SIGN = -1;
 const RIDER_ARM_RAISE = 2.6;
 const WEATHER_DEPTH = 46;
   let puffClock = 0;
-  let wasAirborne = false;
 
   const target = Vector3.Zero();
   const fixedEye = Vector3.Zero();
@@ -1255,9 +1257,11 @@ const WEATHER_DEPTH = 46;
     const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022) + (poseState?.wheelie ?? 0) * 0.17;
     rider.rotation.x = (run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch + brakeDip * 0.1;
+    contact.body(run, delta, !showingCrash && !preview && run.falling === undefined, reducedMotion.matches);
     // Test hook (?manualClock or ?debug): what is actually drawn, so browser tests can assert the scooter is level.
     if (rigHook) (window as unknown as { riderRig?: unknown }).riderRig = { time: run.deliveryTime, phase: run.phase,
-      riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y };
+      riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y,
+      contact: contact.inspect(), meshes: scene.meshes.length };
     const step = Math.min(delta, 0.1);
     const pose = rider.computeWorldMatrix(true);
     // Win pose: arms, then the box (tossed, thrown to the customer, or already in their hands) and confetti.
@@ -1269,6 +1273,7 @@ const WEATHER_DEPTH = 46;
     });
     const boxState = celebrating ? deliveryBox(variants.riderPose, run.deliveryTime, reducedMotion.matches) : undefined;
     pizzaPack.setEnabled(!loose && (!boxState || boxState.stage === 'rack'));
+    contact.pack(run, delta, !loose && !showingCrash && !preview && !boxState, reducedMotion.matches, distance, offset, active.course);
     if (boxState && (boxState.stage === 'toss' || boxState.stage === 'flight')) {
       pizzaPack.computeWorldMatrix(true);
       const rack = pizzaPack.getAbsolutePosition();
@@ -1308,15 +1313,9 @@ const WEATHER_DEPTH = 46;
       }
     }
     if (!showingCrash && !preview) drawCombo(pose, comboTier(run.comboCount), run.totalTime, reducedMotion.matches);
-    // Hard landing: dust rolls out to both sides.
-    const airborne = run.airHeight > 0.5;
-    if (wasAirborne && !airborne && run.airHeight <= 0 && !showingCrash && !reducedMotion.matches) {
-      for (let i = 0; i < 6; i++) {
-        puffs.push({ x: x + (i % 2 ? 0.5 : -0.5), y: y + height + 0.35, z: z - 0.4 + (i >> 1) * 0.5, age: -i * 0.02,
-          kind: 'dust', vx: (i % 2 ? 1 : -1) * (5 + (i >> 1) * 1.8) });
-      }
-    }
-    wasAirborne = airborne;
+    // Touchdown: dust, spray or sparks and a tyre mark from the fixed-step landing record, plus the skid ribbon.
+    contact.effects(run, delta, { reduced: reducedMotion.matches, hidden: showingCrash || preview, stretch: active, pose,
+      yaw: bike.rotation.y, distance, offset, height, surfaceHeight });
     for (let i = puffs.length - 1; i >= 0; i--) {
       const puff = puffs[i];
       puff.age += step;
@@ -1353,6 +1352,7 @@ const WEATHER_DEPTH = 46;
       }
     }
     const { night, wet, frost } = updateAtmosphere(run, delta, reducedMotion.matches);
+    contact.setRain(wet);
     drawWeather(wet, frost, run, x, y, z, step);
     for (const { mat, base } of roofs) Color3.LerpToRef(base, snowColor, frost, mat.diffuseColor);
     Color3.LerpToRef(dryRoad, wetRoad, wet, road.diffuseColor);
