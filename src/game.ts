@@ -91,6 +91,41 @@ interface LoosePizza {
   side: number;
 }
 
+/** What the wheels met on touchdown. 'wet' only inside flood water; rain is a presentation layer on 'road'. */
+export type Surface = 'road' | 'wet' | 'metal' | 'roof';
+
+/**
+ * Presentation record of one scored touchdown, captured on the fixed step that increments `run.jumps`.
+ * `seq` equals `run.jumps` after the landing, so a consumer fires once when `seq` changes (and resets on a new Run).
+ * Nothing in the simulation reads it.
+ */
+export interface Touchdown {
+  seq: number;
+  /** run.totalTime at contact. */
+  time: number;
+  section: number;
+  distance: number;
+  offset: number;
+  /** Height of the deck the wheels met (0 on the road). */
+  deck: number;
+  surface: Surface;
+  /** Downward speed in m/s just before contact. */
+  impact: number;
+  /** Peak height of the jump, in metres. */
+  height: number;
+  kind: 'land' | 'rooftop' | 'escape' | 'perfect';
+}
+
+/**
+ * Presentation record of one close call. `side` is where the hazard was relative to the rider at the smallest
+ * clearance (-1 left, 1 right, 0 unknown). `seq` equals `run.closeCalls` after the award.
+ */
+export interface NearMiss {
+  seq: number;
+  time: number;
+  side: number;
+}
+
 export function loosePizzaPose(pizza: LoosePizza) {
   const drift = clamp(pizza.age / 0.62, 0, 1);
   return {
@@ -166,6 +201,12 @@ export interface Run {
   floodOutcome?: 'hit' | 'clear';
   heliOutcome?: 'hit' | 'clear';
   heliHits: Set<number>;
+  /** Side of each hazard relative to the rider at its smallest clearance (presentation only). */
+  hazardSides: number[];
+  /** Latest scored touchdown (presentation only). */
+  touchdown?: Touchdown;
+  /** Latest close call (presentation only). */
+  nearMiss?: NearMiss;
 }
 
 export function createRun(phase: Phase = 'menu', seed = 0): Run {
@@ -180,7 +221,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
     airTicks: 0, crateCount: 0, countedLips: new Set(), countingJump: false,
     bestJump: 0, jumps: 0, score: 0, hits: 0, closeCalls: 0, alley: false,
     impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
-    hazardGaps: course.hazards.map(() => Infinity), passedHazards: new Set(), smashedCrates: new Map(),
+    hazardGaps: course.hazards.map(() => Infinity), hazardSides: course.hazards.map(() => 0), passedHazards: new Set(), smashedCrates: new Map(),
     struckTraffic: new Map(), usedPads: new Set(), heliHits: new Set(),
   };
 }
@@ -322,6 +363,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     run.peakHeight = Math.max(run.peakHeight, run.airHeight);
     run.onRooftop = deck > 0 && run.airVelocity < 0 && previousHeight >= deck && run.airHeight <= deck;
     if (run.airHeight > 0 && !run.onRooftop) return;
+    const impact = Math.max(0, -run.airVelocity);
     run.airHeight = 0;
     run.airVelocity = 0;
     run.truckJump = false;
@@ -340,12 +382,14 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
       run.speed = Math.max(run.speed, 52);
       base += ROOFTOP_POINTS;
     }
-    if (crossingGap && run.collapseOutcome !== 'clear') {
-      const perfect = !run.collapseOutcome;
-      base += perfect ? 500 : 250;
+    const kind = crossingGap && run.collapseOutcome !== 'clear' ? (run.collapseOutcome ? 'escape' : 'perfect')
+      : run.onRooftop ? 'rooftop' : 'land';
+    recordTouchdown(run, kind, impact, height);
+    if (kind === 'escape' || kind === 'perfect') {
+      base += kind === 'perfect' ? 500 : 250;
       run.collapseOutcome = 'clear';
-      award(run, emit, perfect ? 'perfect' : 'escape', base);
-    } else award(run, emit, run.onRooftop ? 'rooftop' : 'land', base);
+    }
+    award(run, emit, kind, base);
     return;
   }
   const ramp = run.course.ramps.find(crossed);
@@ -359,6 +403,19 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     run.airVelocity = 0;
     run.peakHeight = 0;
   }
+}
+
+function recordTouchdown(run: Run, kind: Touchdown['kind'], impact: number, height: number) {
+  const roof = run.course.rooftop;
+  const deck = run.onRooftop && roof ? rooftopHeight(run.distance, roof) : supportDeck(run.course, run.distance, run.offset);
+  const water = run.course.flood?.water;
+  const surface: Surface = run.onRooftop ? 'roof'
+    : floodDeck(run.course, run.distance, run.offset) > 0 ? 'metal'
+      : deck === 0 && water && run.distance >= water.start && run.distance < water.end ? 'wet' : 'road';
+  run.touchdown = {
+    seq: run.jumps, time: run.totalTime, section: run.section, distance: run.distance, offset: run.offset,
+    deck, surface, impact, height, kind,
+  };
 }
 
 function updateLoosePizza(run: Run, emit: Emit) {
@@ -606,7 +663,10 @@ export function step(run: Run, input: Input, emit: Emit) {
         : hazard.kind === 'island' ? 1.47 : hazard.kind === 'crates' ? 1.14
         : hazard.kind === 'barrels' ? 1.65 : hazard.kind === 'barricade' ? (Math.abs(dx) < 1.52 ? 2.35 : 1.07) : 1.9;
       if (height > top) return;
-      run.hazardGaps[index] = Math.min(run.hazardGaps[index], clearance);
+      if (clearance < run.hazardGaps[index]) {
+        run.hazardGaps[index] = clearance;
+        run.hazardSides[index] = Math.sign(offset - run.offset);
+      }
       if (clearance < 0.52) {
         if (hazard.kind === 'crates') {
           const crate = dx < 0 ? 0 : 1;
@@ -635,6 +695,7 @@ export function step(run: Run, input: Input, emit: Emit) {
       if (!run.smashedCrates.has(index) && run.hazardGaps[index] < 1.8 && run.speed > 12) {
         run.closeCalls++;
         run.charge = Math.min(100, run.charge + 22);
+        run.nearMiss = { seq: run.closeCalls, time: run.totalTime, side: run.hazardSides[index] ?? 0 };
         award(run, emit, 'near', 150);
       }
     }
@@ -674,6 +735,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.checkpoint = 0;
     run.hazardAges = run.course.hazards.map(() => -1);
     run.hazardGaps = run.course.hazards.map(() => Infinity);
+    run.hazardSides = run.course.hazards.map(() => 0);
     run.passedHazards.clear();
     run.smashedCrates.clear();
     run.struckTraffic.clear();
