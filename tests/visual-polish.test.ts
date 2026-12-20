@@ -167,3 +167,77 @@ test('close-call air rushes within 100 ms merge, centering when the sides differ
   assert.deepEqual(merge(1.2, 1), { start: true, pan: 1 });
   assert.deepEqual(merge(2, 0), { start: true, pan: 0 });
 });
+
+import { createImpactHold, IMPACT_HOLD } from '../src/impact-hold.ts';
+import { STEP } from '../src/stage.ts';
+
+/** The live loop from main.ts: elapsed time (capped at 100 ms) minus any hold feeds the fixed-step accumulator. */
+function liveLoop(frameTimes: number[], impactAtTick: number) {
+  const hold = createImpactHold();
+  let accumulator = 0;
+  let ticks = 0;
+  let simulated = 0;
+  let penalties = 0;
+  const fractions: number[] = [];
+  for (const seconds of frameTimes) {
+    accumulator += hold.consume(Math.min(seconds, 0.1));
+    while (accumulator >= STEP) {
+      ticks++;
+      simulated += STEP;
+      if (ticks === impactAtTick) {
+        penalties++;
+        hold.trigger();
+      }
+      accumulator -= STEP;
+      accumulator = hold.afterStep(accumulator);
+    }
+    fractions.push(accumulator / STEP);
+  }
+  return { ticks, simulated, accumulator, penalties, fractions, holding: hold.holding };
+}
+
+test('a 50 ms impact hold removes exactly 50 ms of simulation at 30, 60 and 120 Hz without catch-up', () => {
+  for (const hz of [30, 60, 120]) {
+    const frames = [...Array.from({ length: hz * 2 }, () => 1 / hz), 0.25];
+    const free = liveLoop(frames, Infinity);
+    const held = liveLoop(frames, 30);
+    assert.equal(held.penalties, 1);
+    // Held time is lost, not replayed: simulated plus pending time is exactly 50 ms short of the free run.
+    const lost = free.simulated + free.accumulator - held.simulated - held.accumulator;
+    assert.ok(Math.abs(lost - IMPACT_HOLD) < 1e-9, `${hz} Hz lost ${lost} s`);
+    // No catch-up afterwards: the free and held runs keep the same step cadence once the hold has ended.
+    assert.ok(free.ticks - held.ticks >= 2 && free.ticks - held.ticks <= 4);
+    assert.ok(held.fractions.every((fraction) => fraction >= 0 && fraction < 1), 'interpolation stays bounded');
+    assert.equal(held.holding, false);
+  }
+});
+
+test('a 50 ms hold within 100 ms of elapsed time leaves 50 ms for simulation', () => {
+  const hold = createImpactHold();
+  hold.trigger();
+  assert.ok(Math.abs(hold.consume(0.1) - (0.1 - IMPACT_HOLD)) < 1e-12);
+  assert.equal(hold.holding, false);
+});
+
+test('the residual time of the triggering frame is held first, and a long frame only advances the excess', () => {
+  const hold = createImpactHold();
+  hold.trigger();
+  // 4.5 steps (75 ms) were left in a long frame when the impact tick ran: 50 ms of it is held, the rest simulates.
+  const residual = hold.afterStep(4.5 * STEP);
+  assert.ok(Math.abs(residual - (4.5 * STEP - IMPACT_HOLD)) < 1e-12);
+  assert.equal(hold.holding, false);
+  hold.trigger();
+  assert.equal(hold.afterStep(0.5 * STEP), 0);
+  assert.ok(hold.holding);
+  const excess = hold.consume(0.1);
+  assert.ok(Math.abs(excess - (0.1 - (IMPACT_HOLD - 0.5 * STEP))) < 1e-12);
+});
+
+test('clearing the hold on pause, retry or phase change leaves nothing to carry over', () => {
+  const hold = createImpactHold();
+  hold.trigger();
+  hold.clear();
+  assert.equal(hold.holding, false);
+  assert.equal(hold.afterStep(STEP), STEP);
+  assert.equal(hold.consume(0.016), 0.016);
+});

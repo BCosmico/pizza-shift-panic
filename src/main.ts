@@ -16,6 +16,7 @@ import type { Award, Cue, Input, Phase } from './game.ts';
 import { eventTarget, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 import { rampToward, speedLinesTarget } from './speed-feel.ts';
+import { createImpactHold, MAJOR_IMPACTS } from './impact-hold.ts';
 import { createTipsBurst } from './tips-burst.ts';
 import { createTipsView } from './tips-view.ts';
 import { totalTips } from './tips.ts';
@@ -240,6 +241,11 @@ async function boot() {
   let previousOffset = 0;
   let previousHeight = 0;
   let accumulator = 0;
+  // Optional impact pause (?impactPause): a 50 ms hold on major wipeouts in the live loop only. The manual clock
+  // used by tests always steps exactly.
+  const search = new URLSearchParams(location.search);
+  const impactPause = search.has('impactPause') && !search.has('manualClock');
+  const hold = createImpactHold();
   let countdownFrame = 0;
   let padStartHeld = false;
   let padDirection = 0;
@@ -266,6 +272,7 @@ async function boot() {
     daily = undefined;
     run = createRun('menu', newSeed());
     previousDistance = previousOffset = previousHeight = accumulator = 0;
+    hold.clear();
     cabinet.dataset.phase = shownPhase = 'menu';
     menu.reset();
   };
@@ -316,6 +323,7 @@ async function boot() {
     session.riding(!paused && run.phase === 'run');
     countdownFrame = performance.now();
     accumulator = 0;
+    hold.clear();
     held.clear();
     clearTouch();
     audio.update(run, paused);
@@ -376,6 +384,7 @@ async function boot() {
     previousOffset = 0;
     previousHeight = 0;
     accumulator = 0;
+    hold.clear();
     feedback.reset();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     showPhase();
@@ -414,6 +423,7 @@ async function boot() {
     if (impact) {
       if (announcedHits === run.hits || run.deliveries > run.section) return;
       announcedHits = run.hits;
+      if (impactPause && MAJOR_IMPACTS.has(cue) && run.phase === 'run' && !reducedMotion.matches) hold.trigger();
     }
     audio.play(cue);
     if (cue === 'near') {
@@ -631,12 +641,15 @@ async function boot() {
           accumulator += Math.min((now - countdownFrame) / 1000, run.countdown + 0.1);
           countdownFrame = now;
         } else {
-          accumulator += delta;
+          // An impact hold takes its share of elapsed time first; that time is never simulated later.
+          accumulator += hold.consume(delta);
         }
         while (accumulator >= STEP) {
           advanceStep(input);
           accumulator -= STEP;
+          accumulator = hold.afterStep(accumulator);
         }
+        if (run.phase !== 'run') hold.clear();
       }
     }
     showPhase();
@@ -648,7 +661,8 @@ async function boot() {
     }
     audio.update(run, paused);
     const fraction = accumulator / STEP;
-    world.draw(run, delta, previousDistance + (run.distance - previousDistance) * fraction,
+    // Presentation freezes with the simulation during an impact hold.
+    world.draw(run, hold.holding ? 0 : delta, previousDistance + (run.distance - previousDistance) * fraction,
       previousOffset + (run.offset - previousOffset) * fraction,
       previousHeight + (riderHeight(run) - previousHeight) * fraction);
     tipsView.render(world.riderScreenPosition);
