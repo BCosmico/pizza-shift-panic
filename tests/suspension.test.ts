@@ -6,9 +6,10 @@ import { clamp, collapseTarget, eventTarget, STEP } from '../src/stage.ts';
 import {
   COMPRESS_TIME, compressionFor, createEdge, createPack, createSpring, createTouchdownTracker, hitSpring, MAX_COMPRESSION, PACK_LIMIT,
   PACK_TILT_LIMIT, packAtRest, packLanding, packRattle, packTakeoff, SETTLE_TIME, seamsCrossed, stepPack, stepSpring, suspensionOffset,
+  THUMP_DOWN, THUMP_MAX, THUMP_TIME, thumpOffset, thumpSize,
 } from '../src/suspension.ts';
 
-test('the body dips at most 5 cm over 60 ms, rebounds once and is level by 240 ms', () => {
+test('the body dips at most MAX_COMPRESSION over 60 ms, rebounds once and is level by 240 ms', () => {
   for (const impact of [0.5, 3, 9, 30]) {
     const compression = compressionFor(impact);
     assert.ok(compression > 0 && compression <= MAX_COMPRESSION);
@@ -54,7 +55,8 @@ test('a second touchdown mid-rebound starts from where the body is, with no pop'
   hitSpring(spring, 9);
   assert.equal(stepSpring(spring, 0), before);
   stepSpring(spring, 0.2);
-  assert.ok(spring.offset <= 0.011);
+  // Only the single rebound can sit above rest, and it never exceeds 30% of the deepest dip.
+  assert.ok(spring.offset <= MAX_COMPRESSION * 0.3 + 1e-12);
 });
 
 test('the pizza box lifts at most 3 cm, tilts once and settles, at any frame rate', () => {
@@ -172,4 +174,21 @@ test('the takeoff edge fires once per rise and forgets a replaced run', () => {
   assert.equal(edge(a, false), false);
   assert.equal(edge(a, true), true);
   assert.equal(edge(b, true), false, 'a new run starts already airborne without a takeoff');
+});
+
+test('a touchdown drops the camera fast and returns it to exactly rest, sized by impact', () => {
+  assert.equal(thumpSize(0), 0);
+  assert.ok(thumpSize(3) < thumpSize(12));
+  assert.equal(thumpSize(40), THUMP_MAX);
+  const size = thumpSize(19);
+  assert.equal(thumpOffset(0, size), 0);
+  assert.ok(Math.abs(thumpOffset(THUMP_DOWN, size) + size) < 1e-12, 'full drop at THUMP_DOWN');
+  let last = -size;
+  for (let age = THUMP_DOWN; age < THUMP_TIME; age += 0.01) {
+    const at = thumpOffset(age, size);
+    assert.ok(at <= 0 && at >= last - 1e-12, `recovers monotonically at ${age}`);
+    last = at;
+  }
+  assert.equal(thumpOffset(THUMP_TIME, size), 0);
+  assert.equal(thumpOffset(-0.01, size), 0);
 });

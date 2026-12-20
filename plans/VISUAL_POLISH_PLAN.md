@@ -75,3 +75,15 @@ Open:
 - Boost speed lines are faint behind the TIME plate in landscape.
 - Skid ribbons do not break on low decks below 0.15 m.
 
+
+### Landing visibility follow-up (2026-12-20, after v0.29.0)
+
+Playtest report: the landing response could not be seen in play. Recording seed 1, delivery 1 (touchdown at tick 1500, landing boost 115 to 168 km/h) confirmed it. The dust showed for about one frame, the 5 cm dip was a few pixels and the boost flame covered the contact point. The v0.29.0 tests only checked effect counts.
+
+- Root cause: `landing-fx.ts` `spawn` declared a loop-local `speed` (the sideways fan speed) that shadowed the new carry parameter. Dust stayed where it landed and left the frame within ~100 ms at boost speed.
+- Dust is now carried along the course direction `(centre slope, 1)` at the scooter's speed, with drag (`CARRY`, `CARRY_DRAG`), counted from the touchdown. In the browser it trails 0.6 m behind at 50 ms and about 4.4 m at 0.5 s. It lives 0.55 s and is larger.
+- Camera thump: `thumpSize` / `thumpOffset` in `suspension.ts` drop the chase camera and its aim by up to 0.3 m over 50 ms, back to rest by 260 ms. It never accumulates into the eased camera, and it is skipped under reduced motion.
+- Body dip raised from 5 cm to 12 cm (`MAX_COMPRESSION`), with a 30% rebound.
+- The boost flame, ignition puff and backfire wait `FLAME_DELAY` (120 ms) after a touchdown, except under reduced motion.
+- Landing bursts and tyre marks use the course heading, not the drawn scooter yaw, which includes the steering lean.
+- Watched at normal speed: landscape, portrait and reduced-motion clips of seed 1, ticks 1440 to 1620, recorded with `scripts/record-polish.mjs`.

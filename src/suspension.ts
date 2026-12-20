@@ -6,17 +6,35 @@ import type { Touchdown } from './game.ts';
  * behaves the same at 30, 60 and 120 Hz.
  */
 
-export const MAX_COMPRESSION = 0.05;
+export const MAX_COMPRESSION = 0.12;
 export const COMPRESS_TIME = 0.06;
 export const REBOUND_TIME = 0.15;
 export const SETTLE_TIME = 0.24;
 /** Upward overshoot of the single rebound, as a fraction of the compression. */
-const REBOUND = 0.22;
+const REBOUND = 0.3;
 
 const smooth = (t: number) => {
   const x = Math.min(1, Math.max(0, t));
   return x * x * (3 - 2 * x);
 };
+
+/** Largest drop of the chase camera on a touchdown, in metres. */
+export const THUMP_MAX = 0.3;
+/** The camera drops over THUMP_DOWN and is back at rest by THUMP_TIME. */
+export const THUMP_DOWN = 0.05;
+export const THUMP_TIME = 0.26;
+/** Seconds the boost flame waits after a touchdown so the impact reads before the boost. */
+export const FLAME_DELAY = 0.12;
+
+/** Camera drop for a touchdown: 0 for a graze, otherwise 35% to 100% of THUMP_MAX by about 12 m/s of downward speed. */
+export const thumpSize = (impact: number) => impact > 0 ? THUMP_MAX * (0.35 + 0.65 * Math.min(1, impact / 12)) : 0;
+
+/** Camera offset (<= 0) `age` seconds after a touchdown of drop `size`: a fast dip, then a smooth recovery to exactly 0. */
+export function thumpOffset(age: number, size: number) {
+  if (!(age >= 0) || age >= THUMP_TIME) return 0;
+  if (age < THUMP_DOWN) return age > 0 ? -size * smooth(age / THUMP_DOWN) : 0;
+  return -size * (1 - smooth((age - THUMP_DOWN) / (THUMP_TIME - THUMP_DOWN)));
+}
 
 /** Compression in metres for a touchdown: 0 for a graze, MAX_COMPRESSION from about 9 m/s of downward speed. */
 export function compressionFor(impact: number) {

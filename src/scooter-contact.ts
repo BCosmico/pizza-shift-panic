@@ -11,7 +11,7 @@ import { cornerSlip, RIBBON_SLIP } from './speed-feel.ts';
 import type { Course } from './stage.ts';
 import {
   createEdge, createPack, createSpring, createTouchdownTracker, hitSpring, packLanding, packRattle, packTakeoff, resetPack, resetSpring,
-  seamsCrossed, stepPack, stepSpring,
+  seamsCrossed, stepPack, stepSpring, thumpOffset, thumpSize,
 } from './suspension.ts';
 
 /** Rear tyre contact in the rider rig's own frame (the GLB's rear axle sits at z = -0.82). */
@@ -42,6 +42,9 @@ export function createScooterContact(scene: Scene, sprites: Sprites, rider: Tran
   let lastDistance = 0;
   let landed: Touchdown | undefined;
   let rain = 0;
+  let thumpAge = Infinity;
+  let thump = 0;
+  let drop = 0;
   let seams = 0;
   let packDirty = false;
   let wheelsDirty = false;
@@ -53,6 +56,8 @@ export function createScooterContact(scene: Scene, sprites: Sprites, rider: Tran
     marks.reset();
     landed = undefined;
     seams = 0;
+    thumpAge = Infinity;
+    thump = drop = 0;
   }
 
   function restorePack() {
@@ -66,7 +71,12 @@ export function createScooterContact(scene: Scene, sprites: Sprites, rider: Tran
     /** The atmosphere's rain wetness (0 to 1) from the latest frame. A dry road only turns to spray while it is high. */
     setRain(wet: number) { rain = wet; },
     /** Visible state for tests and debugging. */
-    inspect: () => ({ spring: spring.offset, pack: { ...rack }, particles: landing.active, marks: marks.ribbon.live, meshes: 1 }),
+    inspect: () => ({ spring: spring.offset, pack: { ...rack }, particles: landing.active, marks: marks.ribbon.live, meshes: 1, thump: drop, dust: landing.trail,
+      rider: { x: rider.absolutePosition.x, y: rider.absolutePosition.y, z: rider.absolutePosition.z } }),
+    /** True on the drawn frame that consumed a touchdown. */
+    get touchedDown() { return landed !== undefined; },
+    /** Chase-camera drop for this frame in metres (<= 0): the touchdown thump. */
+    get cameraDrop() { return drop; },
     /**
      * Before the rider's world matrix: consume the touchdown once and dip the sprung body. `free` is false while a
      * crash, fall or garage preview owns the rider, and reduced motion never oscillates the body.
@@ -78,7 +88,13 @@ export function createScooterContact(scene: Scene, sprites: Sprites, rider: Tran
       }
       const dt = Math.min(delta, 0.1);
       landed = tracker(run);
-      if (landed && free && !reduced) hitSpring(spring, landed.impact);
+      if (landed && free && !reduced) {
+        hitSpring(spring, landed.impact);
+        thumpAge = 0;
+        thump = thumpSize(landed.impact);
+      } else if (thumpAge !== Infinity) thumpAge += dt;
+      if (reduced || thumpAge >= 1) thumpAge = Infinity;
+      drop = thumpAge === Infinity ? 0 : thumpOffset(thumpAge, thump);
       if (free && !reduced) rider.position.y = stepSpring(spring, dt);
       else {
         resetSpring(spring);
@@ -110,8 +126,8 @@ export function createScooterContact(scene: Scene, sprites: Sprites, rider: Tran
      * `pose` is the rider's world matrix, `height` the deck the bike rides on, `surfaceHeight` the rider height used by the skid sparks.
      */
     effects(run: Run, delta: number, f: {
-      reduced: boolean; hidden: boolean; stretch: ContactStretch; pose: Matrix; yaw: number;
-      distance: number; offset: number; height: number; surfaceHeight: number;
+      reduced: boolean; hidden: boolean; stretch: ContactStretch; pose: Matrix;
+      distance: number; offset: number; height: number; surfaceHeight: number; speed: number;
     }) {
       const dt = Math.min(delta, 0.1);
       const { origin, course } = f.stretch;
@@ -128,15 +144,19 @@ export function createScooterContact(scene: Scene, sprites: Sprites, rider: Tran
           wheelsDirty = compress !== 0;
         }
       }
-      const sideX = Math.cos(f.yaw), sideZ = -Math.sin(f.yaw);
-      const forwardX = Math.sin(f.yaw), forwardZ = Math.cos(f.yaw);
+      // Travel per metre of course distance: distance runs along z and the centre line drifts in x, so the scooter moves
+      // (slope, 1). Landing bursts are carried along it; the drawn yaw also carries the steering lean, so it is not used here.
+      const slope = center(f.distance + 1) - center(f.distance);
+      const heading = Math.atan2(slope, 1);
+      const sideX = Math.cos(heading), sideZ = -Math.sin(heading);
+      const forwardX = Math.sin(heading), forwardZ = Math.cos(heading);
       if (landed && !f.hidden) {
         const here = landed.section === course.section;
         const d = here ? landed.distance : f.distance;
         const cx = origin.x + center(d) + (here ? landed.offset : f.offset);
         const cz = origin.z + d;
         const cy = origin.y + elevation(d) + (here ? landed.deck : f.height);
-        if (!f.reduced) landing.spawn(landingStyle(landed, rain), landed.impact, cx, cy + 0.04, cz, sideX, sideZ);
+        if (!f.reduced) landing.spawn(landingStyle(landed, rain), landed.impact, cx, cy + 0.04, cz, sideX, sideZ, slope, 1, f.speed);
         const rearX = cx - forwardX * 0.82, rearZ = cz - forwardZ * 0.82;
         const rearDistance = rearZ - origin.z;
         const hard = landed.impact >= MARK_IMPACT && landed.surface !== 'wet' && landed.surface !== 'metal';

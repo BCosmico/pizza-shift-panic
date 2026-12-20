@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLandingFx, HARD_IMPACT, landingCount, landingStyle, MAX_PARTICLES } from '../src/landing-fx.ts';
+import { carried, createLandingFx, HARD_IMPACT, landingCount, landingStyle, MAX_PARTICLES } from '../src/landing-fx.ts';
 
 const frames = { dust: 14, splash: 25, spark: 6 };
 
@@ -70,4 +70,31 @@ test('the same burst plays out the same over elapsed time at 30 and 120 Hz', () 
     return t;
   };
   assert.ok(Math.abs(lifetime(30) - lifetime(120)) < 0.07);
+});
+
+test('landing particles ride forward with the scooter and fall behind it, never moving backwards', () => {
+  const speed = 47;
+  let last = 0;
+  for (let age = 0; age <= 0.6; age += 0.02) {
+    const along = carried(age, speed);
+    assert.ok(along >= last - 1e-9, `forward travel never reverses at ${age.toFixed(2)}`);
+    assert.ok(along <= speed * age + 1e-9, 'never ahead of the scooter');
+    last = along;
+  }
+  const behind = (age: number) => speed * age - carried(age, speed);
+  assert.ok(behind(0.1) < 0.5, 'still at the rear wheel after 100 ms');
+  assert.ok(behind(0.3) > 0.8 && behind(0.3) < 3, 'trailing the rear wheel, still on screen, at 300 ms');
+  assert.equal(carried(0.3, 0), 0, 'a standing touchdown is not carried');
+});
+
+test('a spawned burst is carried at the scooter speed it was given, not its own sideways fan speed', () => {
+  const fx = createLandingFx({ add() {} }, frames);
+  const speed = 40;
+  fx.spawn('dust', 9, 0, 0, 100, 1, 0, 0, 1, speed);
+  let elapsed = 0;
+  for (let i = 0; i < 18; i++) { fx.draw(1 / 60); elapsed += 1 / 60; }
+  const trail = fx.trail!;
+  // The fan spreads across x and staggers start times, so compare the mean z against the scooter (100 + speed * elapsed).
+  const behind = 100 + speed * elapsed - trail.z;
+  assert.ok(behind > 0 && behind < 2.5, `trails the scooter by ${behind.toFixed(2)} m after 300 ms`);
 });

@@ -44,6 +44,7 @@ import { customerTime, customerApproach, customerFollow, customerGoal, customerO
 import { confettiPiece, deliveryBox, riderLean, riderPoseState, throwArc } from './rider-poses.ts';
 import { createSprites, FX } from './effects.ts';
 import { createScooterContact } from './scooter-contact.ts';
+import { FLAME_DELAY } from './suspension.ts';
 import type { Sprites } from './effects.ts';
 import { BACKFIRE_DURATION, boostCore, createExhaustFx, IGNITION_DURATION, SMOKE_SPRITE_BUDGET } from './exhaust.ts';
 import { createLitter, LITTER_SPRITE_BUDGET } from './litter.ts';
@@ -1106,6 +1107,9 @@ const WEATHER_DEPTH = 46;
   const wipeout = createWipeout(scene, material, courier);
   // Boost-entry tracking: the ignition puff and backfire fire once per entry, never on a refresh.
   const exhaustFx = createExhaustFx();
+  let flameHold = 0;
+  /** Touchdown thump applied to the chase camera last frame, undone before the camera eases again. */
+  let thumpApplied = 0;
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
@@ -1309,9 +1313,12 @@ const WEATHER_DEPTH = 46;
     });
     const emit = (px: number, py: number, pz: number) => Vector3.TransformCoordinatesToRef(new Vector3(px, py, pz), pose, fxPoint);
     // Exhaust: the boost entry (never a refresh) fires one ignition puff and a 70 ms backfire.
-    const exhaust = exhaustFx.frame(run, step);
+    // A touchdown holds the flame for FLAME_DELAY so the impact reads before the landing boost. The exhaust tracker is
+    // not advanced meanwhile, so a fresh boost still fires its ignition puff and backfire once the hold ends.
+    flameHold = contact.touchedDown && !reducedMotion.matches ? FLAME_DELAY : Math.max(0, flameHold - step);
+    const exhaust = flameHold > 0 ? { entry: false, backfire: 0, ignition: 0 } : exhaustFx.frame(run, step);
     // Boost: stacked flame sprites behind the rack, plus smoke that stays where it was left.
-    if (run.boost > 0 && !cutting) {
+    if (run.boost > 0 && !cutting && flameHold <= 0) {
       const frame = Math.floor(run.elapsed * 18);
       for (let i = 0; i < 3; i++) {
         const at = emit(0, 0.5 + i * 0.1, -1.45 - i * 0.62);
@@ -1349,7 +1356,7 @@ const WEATHER_DEPTH = 46;
     contact.setRain(wet);
     // Touchdown: dust, spray or sparks and a tyre mark from the fixed-step landing record, plus the skid ribbon.
     contact.effects(run, delta, { reduced: reducedMotion.matches, hidden: showingCrash || preview, stretch: active, pose,
-      yaw: bike.rotation.y, distance, offset, height, surfaceHeight });
+      distance, offset, height, surfaceHeight, speed: run.speed });
     for (let i = puffs.length - 1; i >= 0; i--) {
       const puff = puffs[i];
       puff.age += step;
@@ -1444,6 +1451,9 @@ const WEATHER_DEPTH = 46;
       gapReach = wide * (portrait ? 0.7 : 0.85);
       gapOrbit = portrait ? Math.min(1, wide / 12) : 0;
     }
+    // Undo last frame's touchdown thump so the eased camera never accumulates it.
+    camera.position.y -= thumpApplied;
+    thumpApplied = 0;
     const behind = x + focusX - (center(distance + 4) - center(distance)) * 0.65;
     const orbit = sweep * (1.7 - gapOrbit * 1.1) * -Math.sign(offset || run.skid || 1);
     const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * (celebrating ? (portrait ? 0 : 0.4) : 3.2) + gapReach;
@@ -1464,6 +1474,10 @@ const WEATHER_DEPTH = 46;
       ? Math.max(0, Math.min(1, distance / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
     target.set(x + focusX + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
       y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
+    // Touchdown thump: the whole view drops briefly with the landing (zero under reduced motion).
+    thumpApplied = contact.cameraDrop;
+    camera.position.y += thumpApplied;
+    target.y += thumpApplied;
     camera.setTarget(target);
     const normalFov = cruiseFov(portrait, run.speed, reducedMotion.matches);
     // Landscape opens the lens a little through the beat so the braking rider is not clipped by the frame edge.
@@ -1485,6 +1499,7 @@ const WEATHER_DEPTH = 46;
       camera.setTarget(fixedAim);
       camera.fov = lensBase = portrait ? 1.35 : 0.93;
       widening = 0;
+      thumpApplied = 0;
     } else {
       fixedCourse = undefined;
     }
@@ -1496,6 +1511,7 @@ const WEATHER_DEPTH = 46;
       camera.setTarget(target);
       camera.fov = lensBase = shift ? .91 : 1.04;
       widening = 0;
+      thumpApplied = 0;
     }
     sprites.draw();
     scene.render();

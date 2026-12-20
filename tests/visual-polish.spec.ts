@@ -408,11 +408,11 @@ test.describe('visual polish', () => {
       expect(landing.n, 'landing response starts on touchdown').toBe(1500);
       const after = frames.filter((f) => f.n >= 1500);
 
-      // Suspension: one dip (bounded by 5 cm, at least 4 cm on this 18.9 m/s landing), one small rebound, settled by 240 ms.
+      // Suspension: one dip (bounded by MAX_COMPRESSION, at least 10 cm on this 18.9 m/s landing), one rebound of at most 30%, settled by 240 ms.
       const springs = after.map((f) => f.spring);
-      expect(Math.min(...springs), 'dip within the 5 cm limit').toBeGreaterThanOrEqual(-MAX_COMPRESSION - 1e-4);
-      expect(Math.min(...springs), 'dip is substantial on a hard landing').toBeLessThanOrEqual(-0.04);
-      expect(Math.max(...springs), 'single small rebound').toBeLessThanOrEqual(MAX_COMPRESSION * 0.22 + 1e-3);
+      expect(Math.min(...springs), 'dip within MAX_COMPRESSION').toBeGreaterThanOrEqual(-MAX_COMPRESSION - 1e-4);
+      expect(Math.min(...springs), 'dip is substantial on a hard landing').toBeLessThanOrEqual(-0.1);
+      expect(Math.max(...springs), 'single small rebound').toBeLessThanOrEqual(MAX_COMPRESSION * 0.3 + 1e-3);
       expect(Math.max(...springs), 'rebound is above rest').toBeGreaterThan(0);
       const lastNonZero = after.filter((f) => f.spring !== 0).at(-1)!;
       expect(lastNonZero.n - 1500, 'settled by 240 ms (+ frame slack)').toBeLessThanOrEqual(16);
