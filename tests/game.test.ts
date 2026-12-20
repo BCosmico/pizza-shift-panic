@@ -121,9 +121,14 @@ test('steering left after takeoff catches the rooftop and saves delivery time', 
     const target = run.distance > 900 ? run.course.deliveryOffset
       : run.distance >= roof.launch && run.distance < roof.end ? roof.offset : collapseTarget(run.course, run.distance)?.offset ?? truckRampTarget(run) ?? 0;
     const score = run.score;
+    const count = run.comboCount;
     step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, (cue) => {
       cues.push(cue);
-      if (cue === 'rooftop') assert.equal(run.score - score, Math.round(run.peakHeight * 45) + ROOFTOP_POINTS);
+      if (cue === 'rooftop') {
+        assert.equal(run.comboCount, count + 1);
+        assert.equal(run.comboCount, 6);
+        assert.equal(run.score - score, 3 * (Math.round(run.peakHeight * 45) + ROOFTOP_POINTS));
+      }
     });
     if (run.onRooftop) roofHeight = Math.max(roofHeight, riderHeight(run));
   }
@@ -681,6 +686,7 @@ test('the truck flings three parked cars and can be jumped at street and boost s
       while (run.phase === 'run' && run.distance < ramp.lip + 27) {
         step(run, idle, (cue) => {
           cues.push(cue);
+          if (cue === 'truckClear') assert.ok(run.comboCount > 0);
           if (cue === 'truckSmash') impactGaps.push(cars[cars.length - 1 - impactGaps.length].distance - run.distance);
         });
       }
@@ -806,7 +812,8 @@ test('each crate in a pair only flies away after its own collision', () => {
     step(run, straight, emit);
     assert.equal(run.smashedCrates.get(index)?.[first], firstImpact);
     assert.equal(run.smashedCrates.get(index)?.[1 - first], run.totalTime);
-    assert.equal(run.score, 220);
+    assert.equal(run.score, 275);
+    assert.equal(run.comboCount, 2);
     assert.equal(run.hits, 0);
     assert.deepEqual(cues.filter((cue) => cue === 'smash'), ['smash', 'smash']);
   }
@@ -898,6 +905,7 @@ test('Street Collapse alternates lanes and clears the gap at street and boost sp
       }
       assert.equal(run.hits, 0);
       assert.equal(run.collapseOutcome, 'clear');
+      assert.equal(run.comboCount, 1);
       assert.equal(run.score, 500 + Math.round(run.peakHeight * 45));
       assert.deepEqual(cues, ['tremor', 'collapseWarning', 'fracture', 'tremor', 'fracture',
         'tremor', 'fracture', 'launch', 'perfect']);
@@ -913,9 +921,10 @@ test('each missed break costs one wipeout and respawns on solid road', () => {
   for (const index of [0, 1, 2]) {
     const run = fixtureRun({}, 1, (course) => course.event === 'collapse');
     const gap = run.course.collapse!.breaks[index];
-    Object.assign(run, { distance: gap.start - .1, speed: TOP_SPEED });
+    Object.assign(run, { distance: gap.start - .1, speed: TOP_SPEED, comboCount: 6, comboTicks: 210 });
     step(run, idle, silence);
     assert.equal(run.falling, 0);
+    assert.equal(run.comboCount + run.comboTicks, 0);
     assert.equal(run.elapsed, STEP + WIPEOUT_PENALTY);
     advance(run, .55);
     assert.equal(run.falling, undefined);

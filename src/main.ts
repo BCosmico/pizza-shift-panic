@@ -1,3 +1,4 @@
+import { createCallout } from './callout.ts';
 import './style.css';
 import { createSession, frameBudget } from './session.ts';
 import { createMenu } from './menu.ts';
@@ -9,8 +10,8 @@ import { renderResults, renderTips } from './results.ts';
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
-import { createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, ROOFTOP_POINTS, step, WIPEOUT_PENALTY } from './game.ts';
-import type { Cue, Input, Phase } from './game.ts';
+import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, step, WIPEOUT_PENALTY } from './game.ts';
+import type { Award, Cue, Input, Phase } from './game.ts';
 import { eventTarget, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 import { createTipsBurst } from './tips-burst.ts';
@@ -44,6 +45,11 @@ const sound = element<HTMLButtonElement>('sound');
 const restart = element<HTMLButtonElement>('restart');
 const clock = element('clock');
 const score = element('score');
+const combo = element('combo');
+const comboLabel = element('combo-label');
+const comboTierText = element('combo-tier');
+const comboBank = element('combo-bank');
+const comboBonus = element('combo-bonus');
 const speed = element('speed');
 const timePlate = element('time-plate');
 const speedDial = element('speed-dial');
@@ -59,22 +65,22 @@ const timeBonus = element('time-bonus');
 const deliveryTotal = element('delivery-total');
 
 const messages: Record<Cue, string> = {
-  freightWarning: 'FREIGHT ALERT!', freightClear: 'CLEAR! +300', freightHit: `IMPACT! −${WIPEOUT_PENALTY} SEC`,
+  freightWarning: 'FREIGHT ALERT!', freightClear: 'CLEAR!', freightHit: `IMPACT! −${WIPEOUT_PENALTY} SEC`,
   go: 'GO!', hit: `WIPEOUT! −${WIPEOUT_PENALTY} SEC`, traffic: `TRAFFIC FLIP! −${WIPEOUT_PENALTY} SEC`,
   warning: 'CROSS TRAFFIC!', crosswalk: 'CROSSWALK!', pad: 'HOT STRIP!',
-  near: 'CLOSE CALL +150', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
-  rooftop: `ROOFTOP BOOST +${ROOFTOP_POINTS}`,
+  near: 'CLOSE CALL', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
+  rooftop: 'ROOFTOP BOOST',
   chain: 'CHAIN JUMP!',
   catch: `PIZZA CATCH +${PIZZA_CATCH_POINTS}`,
-  smash: 'CRATE SMASH +110', deliver: 'PIZZA!', timeout: '',
+  smash: 'CRATE SMASH', deliver: 'PIZZA!', timeout: '',
   collapseWarning: 'STREET COLLAPSE!', tremor: '', fracture: '', fall: `SINKHOLE! −${WIPEOUT_PENALTY} SEC`,
-  escape: 'COLLAPSE ESCAPED! +250', perfect: 'PERFECT ESCAPE! +500',
+  escape: 'COLLAPSE ESCAPED!', perfect: 'PERFECT ESCAPE!',
   truckWarning: 'ONCOMING TRUCK!', truckSmash: '', truckHit: `TRUCK WIPEOUT! −${WIPEOUT_PENALTY} SEC`,
   truckClear: 'TRUCK CLEARED!',
   floodWarning: 'FLASH FLOOD!', floodSurge: 'GET TO HIGH GROUND!', floodHit: `SWEPT AWAY! −${WIPEOUT_PENALTY} SEC`,
-  floodClear: 'HIGH AND DRY! +300',
+  floodClear: 'HIGH AND DRY!',
   heliWarning: 'CONTAINER DROP!', heliSwing: '', heliHit: `CONTAINER HIT! −${WIPEOUT_PENALTY} SEC`,
-  heliClear: 'DODGED THE DROP! +300', heliCrash: '',
+  heliClear: 'DODGED THE DROP!', heliCrash: '',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
 
@@ -227,8 +233,7 @@ async function boot() {
   );
   const acceptedKeys = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'KeyR']);
   let shownPhase: Phase = 'menu';
-  let cueText = '';
-  let cueUntil = 0;
+  const feedback = createCallout();
   let previousDistance = 0;
   let previousOffset = 0;
   let previousHeight = 0;
@@ -360,8 +365,7 @@ async function boot() {
     previousOffset = 0;
     previousHeight = 0;
     accumulator = 0;
-    cueText = '';
-    cueUntil = 0;
+    feedback.reset();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     showPhase();
     renderHud();
@@ -388,14 +392,15 @@ async function boot() {
       feedbackUrl(`\nShift seed: ${run.course.seed}\nDelivery at timeout: ${run.section + 1}`);
   }
 
-  function emit(cue: Cue) {
+  function emit(cue: Cue, award?: Award) {
     session.cue(run, cue);
     const previous = progression.snapshot();
     progression.record(run, cue);
     const current = progression.snapshot();
     tipsBurst.earn(previous.tips, current.tips, run.phase);
-    if (cue === 'traffic' || cue === 'truckHit' || cue === 'hit' || cue === 'fall' || cue === 'freightHit'
-      || cue === 'floodHit' || cue === 'heliHit') {
+    const impact = cue === 'traffic' || cue === 'truckHit' || cue === 'hit' || cue === 'fall' || cue === 'freightHit'
+      || cue === 'floodHit' || cue === 'heliHit';
+    if (impact) {
       if (announcedHits === run.hits || run.deliveries > run.section) return;
       announcedHits = run.hits;
     }
@@ -408,8 +413,8 @@ async function boot() {
       if (run.phase !== 'timeout' || !(current.tips.achievements || current.tips.daily)) audio.celebrate();
     }
     if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture' || cue === 'heliSwing' || cue === 'heliCrash') return;
-    cueText = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!` : messages[cue];
-    cueUntil = run.elapsed + (cue === 'truckWarning' || cue === 'floodWarning' || cue === 'heliWarning' ? 2 : cue === 'floodSurge' ? 1.5 : cue === 'warning' || cue === 'crosswalk' ? 1.65 : 1.05);
+    const label = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!` : messages[cue];
+    feedback.show(run.elapsed, cue, label, impact, award);
   }
 
   function readInput(): Input {
@@ -437,11 +442,21 @@ async function boot() {
 
   function renderHud() {
     if (hud.hidden) return;
+    combo.hidden = !run.comboCount;
+    if (run.comboCount) {
+      const tier = comboTier(run.comboCount);
+      setText(comboLabel, run.comboCount === 1 ? '1 / 2' : `${run.comboCount} chain`);
+      setText(comboTierText, `×${tier}`);
+      combo.toggleAttribute('data-hot', tier >= 3);
+      combo.style.setProperty('--life', String(run.comboTicks / COMBO_TICKS));
+    }
     const secondsLeft = deliverySecondsLeft(run);
     setText(clock, secondsLeft.toFixed(1));
     timePlate.toggleAttribute('data-low', secondsLeft < 10);
     if (run.phase === 'delivery') {
       const points = deliveryTally(run);
+      comboBank.hidden = !points.comboBonus;
+      setText(comboBonus, `+${points.comboBonus}`);
       setText(deliveryPoints, `+${points.deliveryPoints}`);
       setText(timeBonusLabel, `Time bonus · ${points.seconds}s × ${points.pointsPerSecond}`);
       setText(timeBonus, `+${points.counted} / ${points.timePoints}`);
@@ -520,10 +535,10 @@ async function boot() {
     const contact = run.impact > 0 && run.contact && !['truckHit', 'fall', 'floodHit', 'heliHit', 'flood', 'container'].includes(run.contact)
       ? run.contact.toUpperCase() + ' · Keep steering' : '';
     const district = run.phase === 'countdown' || (run.section && run.distance < 30) ? run.course.district : '';
-    setText(coach, contact || lesson || district || (!hint && run.elapsed >= cueUntil ? dailyStatus : ''));
+    setText(coach, contact || lesson || district || (!hint && run.elapsed >= feedback.until ? dailyStatus : ''));
     const banner = run.phase === 'delivery' ? 'PIZZA!'
       : run.phase === 'countdown' ? String(Math.ceil(run.countdown))
-        : !continuing && run.elapsed < cueUntil ? cueText : '';
+        : !continuing && run.elapsed < feedback.until ? feedback.text : '';
     setText(callout, paused ? 'PAUSED' : banner);
     cabinet.classList.toggle('boosting', run.boost > 0);
     cabinet.classList.toggle('impact', run.impact > 0.47);
@@ -536,6 +551,7 @@ async function boot() {
     previousOffset = run.offset;
     previousHeight = riderHeight(run);
     step(run, input, emit);
+    feedback.finishTick(run.comboCount, audio.combo);
     if (run.phase === 'delivery') {
       tipsBurst.updateDelivery(STEP, run.speed === 0, DELIVERY_CUT - run.deliveryTime);
     } else if (phase === 'delivery') {
@@ -543,7 +559,7 @@ async function boot() {
     }
     if (run.section !== section) {
       previousDistance -= TRACK_END;
-      cueUntil = 0;
+      feedback.reset();
     } else if (run.distance < previousDistance || run.distance - previousDistance > 2) {
       previousDistance = run.distance;
       previousOffset = run.offset;

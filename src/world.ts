@@ -31,7 +31,8 @@ import { floodDeck, freightPose, ALLEY_EDGE, ALLEY_END, ALLEY_START, crossingPro
   rampSurface, rooftopHeight, tremorStrength, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
-import { BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_THROW, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
+import { createComboEffects } from './combo-effects.ts';
+import { comboTier, BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_THROW, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
 import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 import { createTruckEffects } from './truck-effects.ts';
 import type { ScrapeWall } from './truck-effects.ts';
@@ -1036,6 +1037,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const puffs: { x: number; y: number; z: number; age: number; kind: 'smoke' | 'dust'; vx: number }[] = [];
   const splashes: { x: number; y: number; z: number; age: number }[] = [];
   let splashClock = 0;
+  const drawCombo = createComboEffects(sprites);
   const fxPoint = Vector3.Zero();
   const flakes = Array.from({ length: 80 }, (_, i) => ({
     x: (i * 41 % 83) / 83, y: (i * 59 % 79) / 79, z: (i * 23 % 89) / 89, speed: 0.6 + (i * 19 % 11) / 22, size: (i * 7 % 5) / 5 }));
@@ -1268,6 +1270,7 @@ const WEATHER_DEPTH = 46;
         }
       }
     }
+    if (!showingCrash && !preview) drawCombo(pose, comboTier(run.comboCount), run.totalTime, reducedMotion.matches);
     // Hard landing: dust rolls out to both sides.
     const airborne = run.airHeight > 0.5;
     if (wasAirborne && !airborne && run.airHeight <= 0 && !showingCrash && !reducedMotion.matches) {

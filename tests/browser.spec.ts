@@ -427,12 +427,16 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await advanceTo(page, 66);
   await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/);
   await advanceTo(page, 96);
-  await expect(page.locator('#callout')).toContainText('LANDING BOOST!');
+  // The landing lights the meter but does not displace a live truck warning.
+  await expect(page.locator('#callout')).toHaveText('ONCOMING TRUCK!');
+  await expect(page.locator('#combo-label')).toHaveText('1 / 2');
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
   await expect(speedLines).toBeVisible();
   await expect(page.locator('#route')).toHaveText('TRUCK RAMP ↑');
   await advanceTo(page, 160);
-  await expect(page.locator('#callout')).toHaveText('TRUCK CLEARED!');
+  // The zero-point truck clear advances the streak while traffic has priority.
+  await expect(page.locator('#callout')).toHaveText('CROSS TRAFFIC!');
+  await expect(page.locator('#combo-tier')).toHaveText('×1.5');
   await advanceTo(page, 470);
   await expect(page.locator('#route')).toHaveText('← PIZZA RAMP · JUMP RAMP →');
   // Steer through the pizza fork and the van ramp, then let go.

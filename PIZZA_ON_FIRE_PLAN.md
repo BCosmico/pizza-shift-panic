@@ -1,12 +1,12 @@
 # Pizza on Fire
 
-Status — Planned, ready for implementation. Updated 2026-12-20.
+Status — Implemented locally. Physical-device checks and the five-player playtest remain open. Updated 2026-12-20.
 
 ## Player experience
 
 Give riders a reason to take the next risk even with plenty of time left. Thread past a car, smash a crate, land a jump and watch the scooter heat up. Reach ten actions for Pizza Inferno and bring the streak to the customer for a bonus. Keep steering as the only riding input.
 
-## Proposed rules
+## Rules
 
 The thresholds and four-second window follow the original pitch. The banking amounts and edge cases below are starting values for playtesting.
 
@@ -76,11 +76,11 @@ Read the persistent meter from the final simulation state. Keep transient award 
 
 ### Implementation checks
 
-- [ ] Node tests cover every threshold, ×5 cap, odd-point rounding, the 760-point example, timer boundaries, pause, multiple events in one tick, duplicate contacts, rooftop and collapse grouping, truck clear and unsuccessful events.
-- [ ] Test wipeout, fall, miss with recovery, fatal miss, timeout, retry, connector and next delivery. Verify a last-tick landing, tally skip and catch cannot duplicate the bonus. Assert unchanged tips, base penalties and record handling.
-- [ ] Verify peak and daily scores after an award followed by a same-tick hit, immediately after banking and after reload. Test warnings before and after a tier crossing in one tick and on subsequent ticks while the warning is active. The meter stays current throughout.
-- [ ] Check the fixed +300 flood and helicopter expectations in [browser.spec.ts](tests/browser.spec.ts). Keep a cold clear case and add a multiplied clear with a known prior count. Assert the displayed delta against that award, even when another event follows in the same frame.
-- [ ] Run `npm test`, `npm run build` and `npx playwright test --workers=1` on Node 24. Add manual-clock browser coverage for tier changes, expiry, warning priority, banking and reset. Inspect portrait and landscape in Sharp and Retro, muted and reduced-motion modes.
+- [x] Node and browser tests cover every threshold, ×5 cap, odd-point rounding, the 760-point example, timer boundaries, pause, multiple events in one tick, duplicate contacts, rooftop and collapse grouping, truck clear and unsuccessful events.
+- [x] Test wipeout, fall, miss with recovery, fatal miss, timeout, retry, connector and next delivery. Verify a last-tick landing, tally skip and catch cannot duplicate the bonus. Assert unchanged tips, base penalties and record handling.
+- [x] Verify peak and daily scores after an award followed by a same-tick hit, immediately after banking and after reload. Test warnings before and after a tier crossing in one tick and on subsequent ticks while the warning is active. The meter stays current throughout.
+- [x] Check the fixed +300 flood and helicopter expectations in [browser.spec.ts](tests/browser.spec.ts). Keep a cold clear case and add a multiplied clear with a known prior count. Assert the displayed delta against that award, even when another event follows in the same frame.
+- [x] Run `npm test`, `npm run build` and `npx playwright test --workers=1` on Node 24. Add manual-clock browser coverage for tier changes, expiry, warning priority, banking and reset. Inspect portrait and landscape in Sharp and Retro, muted and reduced-motion modes.
 - [ ] Record seed, delivery, inputs, score breakdown and frame timings for a successful streak and an interrupted one. Compare mobile frame times against baseline. Reduce particles first if performance drops.
 - [ ] During the five-player test in `TASKS.md`, ask what built and broke the streak after play. Aim for four of five to explain it and retain the existing target of four finishing by attempt three without coaching.
 
@@ -90,6 +90,27 @@ Replay the same seed and per-tick steering against the baseline and candidate. V
 
 Measure frame times in real time on the same device, quality and route. Compare slow frames and any automatic resolution drops using [session.ts](src/session.ts). Keep manual-clock captures for state verification only.
 
+### Local results
+
+On 2026-12-20, Node 24.15 passed 227 tests and the production build. Serial Playwright passed 52 with 24 configured skips. The combo-specific browser cases run in Chromium.
+
+Run `node scripts/combo-balance.mjs <baseline-checkout>` with a checkout at `7b5ab48`. The [trace script](scripts/combo-balance.mjs) records the inputs and prints the gaps between actions. All eight replays matched movement, hits, time, phase and delivery count on every tick. Delivery four starts with a fresh rider on section three to isolate course difficulty.
+
+| Seed / delivery | Steering | Event | Peak actions | Original score | Extra action points | Bank | Final score | Last action to bay (ticks) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 / 1 | Optimized | Flood | 16 | 3,578 | 6,034 | 400 | 10,012 | 0 |
+| 1 / 4 | Optimized | Truck | 20 | 4,050 | 9,292 | 400 | 13,742 | 10 |
+| 4 / 1 | Optimized | Collapse | 16 | 3,975 | 6,242 | 400 | 10,617 | 58 |
+| 5 / 4 | Optimized, alley | Helicopter | 14 | 3,903 | 5,929 | 400 | 10,232 | 34 |
+| 2 / 1 | Straight | Truck | 3 | 649 | 150 | 0 | 799 | Timeout |
+| 3 / 1 | Straight | Truck | 7 | 1,749 | 1,050 | 200 | 2,999 | 73 |
+| 5 / 4 | Straight | Helicopter | 1 | 150 | 0 | 0 | 150 | Timeout |
+| 7 / 4 | Straight | Flood | 2 | 300 | 75 | 0 | 375 | Timeout |
+
+Five of five successful traces banked points. The optimized routes used a steering search and earned 62–71% of their score from multipliers and banking. The straight routes steer only toward the bay after 890 m. Three timed out. Keep the original thresholds until player testing shows whether the rewards feel proportionate.
+
+Real-time measurements used Chromium with a 390 × 844 touch viewport in Sharp mode at 1× pixel density. Instrumented builds ran the same straight steering policy through the normal frame loop. On delivery one, seed 3 finished with two hits at 55 FPS before and 53 after (16/1,500 and 17/1,458 frames over 34 ms). Seed 2 timed out with four hits at 51 FPS before and 52 after (13/1,230 and 13/1,243 slow frames). Canvas width stayed at 390. One sample per build and route cannot establish a performance trend. Check physical phones before tuning particles.
+
 ## Handoff
 
-Next action — Add deterministic scoring fixtures and the tier helper. No blockers identified. This is a local design only. Implementation, balance checks and playtests remain pending. No new services, external assets or save migration are required. If scoring needs rollback, restore the original award paths and disable the meter and effects together, preserving player profiles.
+Implementation and automated checks are local. The [playtest checklist](TASKS.md) covers the remaining five-player and device checks. Keep G1 open. No new services, external assets or save migration are required. To roll back, revert the scoring and presentation changes together, preserving player profiles.

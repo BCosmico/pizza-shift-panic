@@ -29,6 +29,21 @@ The start screen lists the keyboard, gamepad, and touch controls. Selecting **St
 
 The scooter accelerates on its own. On every device, hold either arrow to steer — the keyboard, the on-screen buttons, and a gamepad all work the same way. Acceleration, boost, and delivery braking are automatic.
 
+## Pizza on Fire
+
+Link close calls, crate smashes, scored landings and freight or mega-event clears less than four seconds apart. Each action refills the meter under the score. A rooftop landing or collapse escape counts once. Clearing a truck builds the chain even though the pass itself pays zero.
+
+| Chain | Action points | Extra at the gold bay |
+| --- | --- | --- |
+| 0–1 | ×1 | 0 |
+| 2–3 | ×1.5 | 50 |
+| 4–5 | ×2 | 100 |
+| 6–7 | ×3 | 200 |
+| 8–9 | ×4 | 300 |
+| 10+ · Pizza Inferno | ×5 | 400 |
+
+The action that reaches a tier gets its multiplier immediately. Reach the bay while the meter is live to collect the extra points. A wipeout, fall, missed bay or timeout breaks the chain. Pausing freezes it. Each delivery starts fresh. Pads, pizza catches, tips and the regular delivery and time awards keep their usual values.
+
 ## Records, tips and achievements
 
 The first countdown lasts 2.5 seconds. In ordinary shifts, Play Again, Restart, R and gamepad Start give you a fresh route after a 0.8-second countdown. Open Personal bests, Tip breakdown or Achievements on the results screen for details.

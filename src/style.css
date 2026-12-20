@@ -219,6 +219,23 @@ kbd + kbd { margin-left: 2px; }
 .time-plate > strong, .score-plate > strong { padding-top: calc(var(--p) * 2); }
 /* Right column: Score with the Tips plate under it. */
 .hud-right { display: grid; gap: calc(var(--p) * 3); justify-items: end; align-content: start; }
+.combo {
+  --trim: var(--gold); --head: var(--ink);
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  min-width: calc(var(--p) * 76); gap: calc(var(--p) * 2) calc(var(--p) * 5);
+  padding: calc(var(--p) * 4) calc(var(--p) * 6);
+  font: 400 calc(var(--p) * 16)/1 'Pizza Pixel 10';
+  text-transform: uppercase; white-space: nowrap;
+}
+.combo[data-hot] { --trim: var(--heat); }
+.combo strong { font: 400 calc(var(--p) * 18)/1 'Pizza Pixel 20'; color: var(--trim); }
+.combo-bar { grid-column: 1 / -1; height: calc(var(--p) * 3); background: #574052; }
+.combo-bar::before {
+  content: ''; display: block; height: 100%; background: var(--trim);
+  transform: scaleX(var(--life)); transform-origin: left;
+}
+@media (prefers-reduced-motion: reduce) { .combo-bar { display: none; } }
+#combo-bank dd { color: var(--gold); }
 /* Tips plate: mint trim, coin icon, label and the shift total. The number is the shift's tips, never the wallet. */
 .tips-plate {
   --trim: var(--mint); --cap: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));

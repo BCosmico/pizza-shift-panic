@@ -185,6 +185,19 @@ function mixer(context: AudioContext, muted: boolean) {
     voice(tick, now + .06);
   }
 
+  // A short upward glide, pitched higher at each new multiplier.
+  function combo(tier: number) {
+    const now = context.currentTime;
+    if (muted || now < duckUntil) return;
+    const accent = context.createOscillator();
+    accent.type = 'triangle';
+    const pitch = 440 * 2 ** ((tier - 1.5) / 3.5);
+    accent.frequency.setValueAtTime(pitch, now);
+    accent.frequency.exponentialRampToValueAtTime(pitch * 1.5, now + .085);
+    accent.connect(envelopeOn(.12, now, .006, .16));
+    voice(accent, now + .18);
+  }
+
   function play(cue: Sound) {
     if (muted) return;
     const now = context.currentTime;
@@ -329,7 +342,7 @@ function mixer(context: AudioContext, muted: boolean) {
     active.add(tone);
     tone.onended = () => active.delete(tone);
   }
-  return { update, play, setMuted, celebrate, coinTick };
+  return { update, play, setMuted, celebrate, coinTick, combo };
 }
 
 export function createAudio() {
@@ -372,6 +385,7 @@ export function createAudio() {
     return muted;
   }
 
-  return { unlock, celebrate: () => mix?.celebrate(), coinTick: () => { if (!hidden) mix?.coinTick(); }, play: (cue: Cue) => mix?.play(cue === 'freightWarning' ? 'warning'
+  return { unlock, combo: (tier: number) => { if (!hidden) mix?.combo(tier); },
+    celebrate: () => mix?.celebrate(), coinTick: () => { if (!hidden) mix?.coinTick(); }, play: (cue: Cue) => mix?.play(cue === 'freightWarning' ? 'warning'
     : cue === 'freightHit' ? 'hit' : cue === 'freightClear' ? 'truckClear' : cue), update, toggle };
 }

@@ -50,7 +50,7 @@ export function deliveryTally(run: Run) {
   const counted = Math.floor(timePoints * progress);
   return {
     seconds, timePoints, counted, pointsPerSecond: POINTS_PER_SECOND,
-    deliveryPoints: DELIVERY_POINTS, total: Math.floor(run.score - timePoints + counted),
+    deliveryPoints: DELIVERY_POINTS, comboBonus: run.comboBonus, total: Math.floor(run.score - timePoints + counted),
   };
 }
 export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
@@ -128,6 +128,9 @@ export interface Run {
   bestJump: number;
   jumps: number;
   score: number;
+  comboCount: number;
+  comboTicks: number;
+  comboBonus: number;
   hits: number;
   closeCalls: number;
   alley: boolean;
@@ -158,6 +161,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
     distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: 2.5,
     charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, truckJump: false,
     peakHeight: 0, onRooftop: false,
+    comboCount: 0, comboTicks: 0, comboBonus: 0,
     bestJump: 0, jumps: 0, score: 0, hits: 0, closeCalls: 0, alley: false,
     impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
     hazardGaps: course.hazards.map(() => Infinity), passedHazards: new Set(), smashedCrates: new Map(),
@@ -182,11 +186,39 @@ function supportDeck(course: Course, distance: number, offset: number) {
   return Math.max(underpassDeck(course, distance, offset), floodDeck(course, distance, offset));
 }
 
-function hit(run: Run, direction: number, emit: (cue: Cue) => void, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' | 'floodHit' | 'heliHit' = 'hit', contact: string = cue) {
+export const COMBO_TICKS = 240;
+const tiers = [
+  { multiplier: 1, bonus: 0 }, { multiplier: 1.5, bonus: 50 }, { multiplier: 2, bonus: 100 },
+  { multiplier: 3, bonus: 200 }, { multiplier: 4, bonus: 300 }, { multiplier: 5, bonus: 400 },
+];
+const tierFor = (count: number) => tiers[Math.min(Math.floor(count / 2), tiers.length - 1)];
+export const comboTier = (count: number) => tierFor(count).multiplier;
+
+export type Award = { base: number; points: number; count: number; previousTier: number; tier: number };
+type Emit = (cue: Cue, award?: Award) => void;
+
+function breakCombo(run: Run) {
+  run.comboCount = run.comboTicks = 0;
+}
+
+function award(run: Run, emit: Emit, cue: Cue, base: number) {
+  const previousTier = comboTier(run.comboCount);
+  if (run.deliveries === run.section && !run.impact && run.falling === undefined) {
+    run.comboCount++;
+    run.comboTicks = COMBO_TICKS;
+  }
+  const tier = comboTier(run.comboCount);
+  const points = Math.round(base * tier);
+  run.score += points;
+  emit(cue, { base, points, count: run.comboCount, previousTier, tier });
+}
+
+function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' | 'floodHit' | 'heliHit' = 'hit', contact: string = cue) {
   if (run.impact > 0) {
     if (cue !== 'hit' && cue !== 'fall') emit(cue);
     return;
   }
+  breakCombo(run);
   run.contact = contact;
   run.crash = {
     section: run.section, distance: run.distance, offset: run.offset, height: riderHeight(run),
@@ -213,7 +245,7 @@ function startBoost(run: Run, speed: number, duration: number) {
   run.boost = Math.max(duration, run.boost);
 }
 
-function launch(run: Run, ramp: Ramp, base: number, emit: (cue: Cue) => void) {
+function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
   run.onRooftop = false;
   run.airHeight = base + ramp.rise;
   run.peakHeight = run.airHeight;
@@ -241,7 +273,7 @@ function launch(run: Run, ramp: Ramp, base: number, emit: (cue: Cue) => void) {
   emit(base > 0 ? 'chain' : 'launch');
 }
 
-function updateJump(run: Run, previousDistance: number, previousOffset: number, emit: (cue: Cue) => void) {
+function updateJump(run: Run, previousDistance: number, previousOffset: number, emit: Emit) {
   const roof = run.course.rooftop;
   const overRoof = roof && run.distance >= roof.start && run.distance < roof.end
     && Math.abs(run.offset - roof.offset) <= roof.halfWidth;
@@ -284,18 +316,18 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     startBoost(run, Math.min(56, TOP_SPEED + kick), 0.55 + height * 0.15);
     run.speed = Math.min(run.boostSpeed, run.speed + kick);
     run.charge = Math.min(100, run.charge + height * 2.4);
-    run.score += Math.round(height * 45);
+    let base = Math.round(height * 45);
     if (run.onRooftop) {
       startBoost(run, 56, 2.45);
       run.speed = Math.max(run.speed, 52);
-      run.score += ROOFTOP_POINTS;
+      base += ROOFTOP_POINTS;
     }
     if (crossingGap && run.collapseOutcome !== 'clear') {
       const perfect = !run.collapseOutcome;
-      run.score += perfect ? 500 : 250;
+      base += perfect ? 500 : 250;
       run.collapseOutcome = 'clear';
-      emit(perfect ? 'perfect' : 'escape');
-    } else emit(run.onRooftop ? 'rooftop' : 'land');
+      award(run, emit, perfect ? 'perfect' : 'escape', base);
+    } else award(run, emit, run.onRooftop ? 'rooftop' : 'land', base);
     return;
   }
   const ramp = run.course.ramps.find(crossed);
@@ -311,7 +343,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
   }
 }
 
-function updateLoosePizza(run: Run, emit: (cue: Cue) => void) {
+function updateLoosePizza(run: Run, emit: Emit) {
   const pizza = run.loosePizza;
   if (!pizza) return;
   pizza.age += STEP;
@@ -324,7 +356,7 @@ function updateLoosePizza(run: Run, emit: (cue: Cue) => void) {
   }
 }
 
-function updateTruck(run: Run, previousDistance: number, height: number, emit: (cue: Cue) => void) {
+function updateTruck(run: Run, previousDistance: number, height: number, emit: Emit) {
   const truck = run.course.truck;
   if (!truck || run.truckOutcome || run.distance < truck.ramp.lip - TRUCK_LEAD) return;
   if (previousDistance < truck.ramp.lip - TRUCK_LEAD) emit('truckWarning');
@@ -356,7 +388,7 @@ function updateTruck(run: Run, previousDistance: number, height: number, emit: (
     hit(run, run.offset, emit, 'truckHit');
   } else if (forward > TRUCK_HALF_LENGTH + 0.75) {
     run.truckOutcome = 'clear';
-    emit('truckClear');
+    award(run, emit, 'truckClear', 0);
   }
 }
 
@@ -364,7 +396,7 @@ function crossed(run: Run, previousDistance: number, distance: number) {
   return previousDistance < distance && run.distance >= distance;
 }
 
-function updateFlood(run: Run, previousDistance: number, height: number, emit: (cue: Cue) => void) {
+function updateFlood(run: Run, previousDistance: number, height: number, emit: Emit) {
   const flood = run.course.flood;
   if (!flood) return;
   const { water, scaffold } = flood;
@@ -376,12 +408,11 @@ function updateFlood(run: Run, previousDistance: number, height: number, emit: (
     hit(run, run.offset - scaffold.offset, emit, 'floodHit', 'flood');
   } else if (crossed(run, previousDistance, scaffold.end)) {
     run.floodOutcome = 'clear';
-    run.score += 300;
-    emit('floodClear');
+    award(run, emit, 'floodClear', 300);
   }
 }
 
-function updateHelicopter(run: Run, previousDistance: number, height: number, emit: (cue: Cue) => void) {
+function updateHelicopter(run: Run, previousDistance: number, height: number, emit: Emit) {
   const heli = run.course.helicopter;
   if (!heli) return;
   if (crossed(run, previousDistance, heli.warning)) emit('heliWarning');
@@ -398,13 +429,12 @@ function updateHelicopter(run: Run, previousDistance: number, height: number, em
   const last = heli.swings[heli.swings.length - 1];
   if (!run.heliOutcome && crossed(run, previousDistance, last.distance + depth)) {
     run.heliOutcome = 'clear';
-    run.score += 300;
-    emit('heliClear');
+    award(run, emit, 'heliClear', 300);
   }
   if (crossed(run, previousDistance, heli.crash.distance + 6)) emit('heliCrash');
 }
 
-export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
+export function step(run: Run, input: Input, emit: Emit) {
   if (run.phase === 'countdown') {
     run.countdown -= STEP;
     if (run.countdown <= 0) {
@@ -422,6 +452,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.distance = Math.min(DELIVERY_STOP_LIMIT, run.distance + run.speed * STEP);
     if (run.deliveryTime >= DELIVERY_CUT) {
       run.phase = 'run';
+      run.comboBonus = 0;
       run.speed = 13;
       run.skid = 0;
     }
@@ -430,6 +461,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   if (run.phase !== 'run') return;
 
   const continuing = run.deliveries > run.section;
+  if (!continuing && run.comboTicks > 0 && --run.comboTicks === 0) breakCombo(run);
   if (!continuing) run.elapsed = Math.min(deliveryLimit(run.section), run.elapsed + STEP);
   run.totalTime += STEP;
   run.impact = Math.max(0, run.impact - STEP);
@@ -437,6 +469,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
   if (run.falling !== undefined) {
     run.falling += STEP;
     if (deliverySecondsLeft(run) === 0) {
+      breakCombo(run);
       run.phase = 'timeout';
       emit('timeout');
     } else if (run.falling >= 0.5) {
@@ -496,6 +529,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
         hit(run, gap.safe, emit, 'fall');
         run.crash = undefined;
         run.collapseOutcome = 'miss';
+        breakCombo(run);
         run.falling = 0;
         break;
       }
@@ -519,8 +553,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
       }
     } else if (gap < -depth && previousDistance <= freight.distance + depth) {
       run.freightOutcome = 'clear';
-      run.score += 300;
-      emit('freightClear');
+      award(run, emit, 'freightClear', 300);
     }
   }
   run.course.hazards.forEach((hazard, index) => {
@@ -550,8 +583,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
           run.smashedCrates.set(index, impacts);
           run.speed *= 0.72 + 0.22 * Math.min(run.speed / 17, 1);
           run.charge = Math.min(100, run.charge + 12);
-          run.score += 110;
-          emit('smash');
+          award(run, emit, 'smash', 110);
         } else {
           run.passedHazards.add(index);
           const traffic = hazard.kind === 'taxi' || hazard.kind === 'van';
@@ -568,9 +600,8 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
       run.passedHazards.add(index);
       if (!run.smashedCrates.has(index) && run.hazardGaps[index] < 1.8 && run.speed > 12) {
         run.closeCalls++;
-        run.score += 150;
         run.charge = Math.min(100, run.charge + 22);
-        emit('near');
+        award(run, emit, 'near', 150);
       }
     }
   });
@@ -609,6 +640,7 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.collapseOutcome = undefined;
     run.freightOutcome = undefined;
   } else if (!continuing && deliverySecondsLeft(run) === 0) {
+    breakCombo(run);
     run.phase = 'timeout';
     emit('timeout');
   } else if (!continuing && atCustomer && run.airHeight === 0) {
@@ -619,9 +651,12 @@ export function step(run: Run, input: Input, emit: (cue: Cue) => void) {
     run.deliveries++;
     run.skid = skidDirection;
     run.boost = 0;
-    run.score += DELIVERY_POINTS + Math.floor(deliverySecondsLeft(run)) * POINTS_PER_SECOND;
+    run.comboBonus = tierFor(run.comboCount).bonus;
+    breakCombo(run);
+    run.score += run.comboBonus + DELIVERY_POINTS + Math.floor(deliverySecondsLeft(run)) * POINTS_PER_SECOND;
     emit('deliver');
   } else if (!continuing && run.distance > BAY_MISS_DISTANCE) {
+    breakCombo(run);
     run.elapsed = Math.min(deliveryLimit(run.section), run.elapsed + MISSED_DELIVERY_PENALTY);
     if (deliverySecondsLeft(run) === 0) {
       run.phase = 'timeout';

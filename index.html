@@ -33,6 +33,10 @@
             <div class="hud-right">
               <div class="readout plate score-plate"><span class="shade cream header">Score</span><strong id="score" class="shade">0</strong></div>
               <div id="tips-plate" class="plate tips-plate" role="status" aria-label="Tips this shift"><span class="tips-coin" aria-hidden="true"></span><span class="tips-label">Tips</span><strong id="tips">0</strong><span id="driving-tip" class="driving-tip" aria-hidden="true" hidden></span></div>
+              <div id="combo" class="plate combo" hidden>
+                <span id="combo-label"></span><strong id="combo-tier"></strong>
+                <span class="combo-bar" aria-hidden="true"></span>
+              </div>
             </div>
           </div>
           <canvas id="tips-coins" class="tips-coins" aria-hidden="true"></canvas>
@@ -48,6 +52,7 @@
           <dl id="delivery-tally" class="delivery-tally plate" hidden>
             <div><dt>Delivery</dt><dd id="delivery-points"></dd></div>
             <div><dt id="time-bonus-label">Time bonus</dt><dd id="time-bonus"></dd></div>
+            <div id="combo-bank" hidden><dt>On fire bonus</dt><dd id="combo-bonus"></dd></div>
             <div class="delivery-total"><dt>Total score</dt><dd id="delivery-total"></dd></div>
           </dl>
         </div>
