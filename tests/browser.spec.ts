@@ -431,7 +431,8 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#callout')).toHaveText('ONCOMING TRUCK!');
   await expect(page.locator('#combo-label')).toHaveText('1 / 2');
   await expect(page.locator('#cabinet')).toHaveClass(/boosting/);
-  await expect(speedLines).toBeVisible();
+  // This run emulates reduced motion, which suppresses the speed-line streaks (VISUAL_POLISH_PLAN.md section 1).
+  await expect(speedLines).toBeHidden();
   await expect(page.locator('#route')).toHaveText('TRUCK RAMP ↑');
   await advanceTo(page, 160);
   // The zero-point truck clear advances the streak while traffic has priority.
