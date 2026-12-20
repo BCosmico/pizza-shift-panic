@@ -73,7 +73,7 @@ Each delivery takes you through one of three districts, chosen at random from th
 - **Stall squeeze** in the Neon Night Market. Two awnings fold down from opposite sides at 410 and 434 m. The HUD names the open side first (`SQUEEZE · LEFT THEN RIGHT` or the mirror). Slalom from one side to the other between them.
 - The market alley, when present, stays open as a bypass. Clearing any freight obstacle earns 300 points. A hit costs the usual two seconds and you keep steering.
 
-The Neon Night Market also has its own obstacles. Runaway food carts ring a handbell and roll from curb to curb at the top of a downhill grade. Hold your line and the cart passes just ahead for a close call. Steer toward the side it is rolling to and you hit it. A full jump clears it. Stall fronts narrow the road by 1.5 m on each side along some stretches, marked by a bright painted curb.
+The Neon Night Market also has its own obstacles. Runaway food carts ring a handbell and roll from curb to curb at the top of a downhill grade. Hold your line and it passes just ahead. Lean into its path for a close call, but steer too far toward the side it is rolling to and you hit it. A full jump clears it. Stall fronts narrow the road by 1.5 m on each side along some stretches, marked by a bright painted curb.
 
 ## Mega events
 

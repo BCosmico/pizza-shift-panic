@@ -613,8 +613,8 @@ export const FOODCART_LEAD = 46;
 const FOODCART_DEPTH = 0.8;
 /** game.ts TOP_SPEED. stage.ts cannot import game.ts, which imports it. */
 export const FOODCART_TOP_SPEED = 32;
-/** Where a cart passes the centre line rider at top speed: this far beyond the scooter's side of it. */
-// Beyond the 1.8 m close-call range, so a near miss takes steering toward the cart's path.
+/** How far a cart's edge clears a rider holding the centre line. Beyond the 1.8 m close-call range, so a near
+ * miss takes steering toward the cart's path. */
 const FOODCART_PASS = 2;
 /** Lateral half extent of a crossing cart (its `length`). */
 const FOODCART_HALF_ACROSS = 1.15;
@@ -640,8 +640,8 @@ function foodcarts(random: () => number, widthAt: (distance: number) => number, 
     const distance = candidates[Math.floor(random() * candidates.length)];
     if (carts.some(cart => Math.abs(cart.distance - distance) < 34)) continue;
     const side = random() < 0.5 ? -1 : 1;
-    // The cart rolls from one curb to the other. A rider holding the centre line at top speed sees it pass
-    // FOODCART_PASS clear on the far side: a close call. game.ts rolls it with the rider's distance, so speed
+    // The cart rolls from one curb to the other. A rider holding the centre line sees it pass FOODCART_PASS
+    // clear on the far side, just outside close-call range. game.ts rolls it with the rider's distance, so speed
     // never changes that, and only steering toward the side it rolls to runs into it.
     const curb = widthAt(distance) - 1.2;
     const reach = (FOODCART_LEAD - FOODCART_DEPTH - 0.75) / FOODCART_TOP_SPEED;

@@ -325,11 +325,6 @@ function stringGaps(kit: SceneryKit) {
   return gaps;
 }
 
-const smooth = (from: number, to: number, value: number) => {
-  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-};
-
 function marketStreet(kit: SceneryKit) {
   const { course, facade, box, strip, random, market } = kit;
   const { center, roadWidth, elevation } = course;

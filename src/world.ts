@@ -632,8 +632,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         merged.parent = node;
         merged.isPickable = false;
       }
-      market.mountLantern(node, panel.distance === event.panels[0].distance ? 0 : 1, side * (width / 2 + 0.55), 7.0, -0.7, 1.25);
-      market.mountSign(node, (side + 3) % 4, side * (width / 2 + 0.55), 5.4, -0.55, 1.6);
+      market.mountLantern(node, panel.distance === event.panels[0].distance ? 0 : 1, side * mast, 7.0, -0.7, 1.25);
+      market.mountSign(node, (side + 3) % 4, side * mast, 5.4, -0.55, 1.6);
       return node;
     }
     box(event.kind === 'cargo' ? '#dc5537' : '#f59934', width, height, depth, 0, height / 2, 0, node, 'steel');
