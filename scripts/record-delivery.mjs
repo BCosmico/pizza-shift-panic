@@ -16,6 +16,9 @@
  *     --url <url>        use a running server (e.g. http://localhost:4173) instead of building and serving dist/
  *     --no-build         with no --url, serve the existing dist/ without rebuilding
  *     --lineUpAt <m>     hold the road centre until this course distance, then line up (a late bay entry)
+ *     --from start       start the clip 4 s before the delivery's course begins (connector, then the whole course)
+ *                        instead of 5 s before the delivery triggers
+ *     --squeezeHit       on a Neon Night Market course, steer into the first stall-squeeze awning
  *     --overshoot        deliberately miss the bay (stay in the middle of the road past it) and record through the
  *                        overshoot hint and the miss reset, instead of delivering
  *
@@ -46,6 +49,8 @@ const reducedMotion = flag('reducedMotion');
 const tail = Number(opt('tail', 2));
 const overshoot = flag('overshoot');
 const lineUpAt = Number(opt('lineUpAt', '0'));
+const fromStart = opt('from', '') === 'start';
+const squeezeHit = flag('squeezeHit');
 const sizes = { landscape: { width: 1280, height: 720 }, portrait: { width: 390, height: 844 } };
 let viewport = sizes[viewportName];
 if (!viewport) {
@@ -94,6 +99,14 @@ await page.waitForTimeout(500);
 // unit tests do (collapse, truck ramp, then the bay) and the plan stops a few seconds after control returns.
 const { createRun, step } = await import('../src/game.ts');
 const { clamp, collapseTarget } = await import('../src/stage.ts');
+// Thread the roadworks barricades and the underpass piers as tests/order-driver.ts does.
+function featureTarget(run) {
+  const feature = run.course.approach;
+  const d = run.distance;
+  if (feature?.kind === 'roadworks' && d > feature.start && d < feature.barricades[1].distance + 4)
+    return d < feature.barricades[0].distance + 4 ? -3.2 : 3.2;
+  if (feature?.kind === 'underpass' && d > feature.start && d < feature.ramp.lip) return feature.ramp.offset;
+}
 function plan() {
   let overshootAt = -1;
   const run = createRun('countdown', seed);
@@ -108,8 +121,10 @@ function plan() {
     // --overshoot also chases the boost pads: a plain run reaches the miss line too late for the 6 s penalty to leave any clock.
     const padAhead = overshoot ? run.course.pads.find((p, i) => p.distance > run.distance - 5 && p.distance < run.distance + 80 && !run.usedPads.has(i)) : undefined;
     const target = run.distance > 900 ? (overshoot || (lineUpAt && run.distance < lineUpAt) ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
-      : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? padAhead?.offset ?? 0;
-    const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((target - run.offset) * 1.4, -1, 1) : 0;
+      : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? featureTarget(run) ?? padAhead?.offset ?? 0;
+    const squeeze = squeezeHit && run.section === delivery - 1 && run.course.freight?.kind === 'squeeze' ? run.course.freight : undefined;
+    const aim = squeeze && run.distance > squeeze.warning + 40 && run.distance < squeeze.panels[0].distance + 2 ? -squeeze.lanes[0].offset : target;
+    const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((aim - run.offset) * 1.4, -1, 1) : 0;
     steers.push(steer);
     const before = run.section;
     const d0 = run.deliveries;
@@ -155,7 +170,7 @@ const replay = (from, to, paced) => page.evaluate(async ([steers, from, to, pace
 }, [steers, from, to, paced]);
 const fsx = await import('node:fs');
 fsx.mkdirSync(tmp, { recursive: true });
-const from = Math.max(sectionStart, trig - 5 * 60), to = steers.length;
+const from = fromStart ? Math.max(0, sectionStart - 4 * 60) : Math.max(sectionStart, trig - 5 * 60), to = steers.length;
 await replay(0, from, false);
 await page.waitForTimeout(300);
 let n = 0, done = from;

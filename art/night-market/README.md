@@ -83,3 +83,19 @@ The market adds about 1 to 4 draw calls and 9 percent more indices than Downtown
 ## Before and after
 
 Downtown and Port Electric render pixel for pixel as before: the same seeds, camera and frames were rendered from the base commit and from this branch and compared (0 differing pixels in every pair). [Downtown](screens/before-downtown-s0-240.jpg) vs [after](screens/after-downtown-s0-240.jpg), [gates](screens/before-downtown-gates-390.jpg) vs [after](screens/after-downtown-gates-390.jpg), [Port Electric cargo](screens/before-port-cargo-395.jpg) vs [after](screens/after-port-cargo-395.jpg). Draw calls and indices are identical too.
+
+## Recordings
+
+Normal-speed clips from the rider's view, recorded with `node scripts/record-delivery.mjs --delivery 2 --from start` (the clip starts 4 s before delivery 2's course: the connector, then the whole market course to the bay). No audio track. The sky is the one each seed draws for delivery 2.
+
+| Clip | Seed | Shows |
+| --- | --- | --- |
+| [market-d2-day-landscape.mp4](clips/market-d2-day-landscape.mp4) | 774553834 | Daylight. Connector into the market, squeeze cleared (+300), carts and kerbs |
+| [market-d2-night-landscape.mp4](clips/market-d2-night-landscape.mp4) | 1013904226 | Night. Squeeze cleared, a cart at 492 m beside a kerb |
+| [market-d2-night-portrait.mp4](clips/market-d2-night-portrait.mp4) | 1013904226 | The same run at 390 × 844 with touch controls |
+| [market-d2-rain-landscape.mp4](clips/market-d2-rain-landscape.mp4) | 3668339987 | Rain. Carts at 676 and 734 m, a kerb at 773–837 m |
+| [market-d2-night-squeeze-hit.mp4](clips/market-d2-night-squeeze-hit.mp4) | 1013904226 | `--squeezeHit`: the rider holds the first awning's side and crashes into it (−2 s), then recovers |
+
+Known gap: on an awning hit the chase camera briefly passes inside the canopy, so one frame or two fill with red. Clips above 3 MB are encoded at crf 42 and look soft.
+
+Frame budget: `node scripts/perf-district.mjs <preview url> 147926525 352355708` (Downtown and market delivery 1, both truck openings in daylight). At 4× CPU throttle and 390 × 844, frames over 34 ms averaged 0.78% Downtown and 1.27% in the market over three runs each, within the plan's one-point target. Physical phones are unmeasured.
