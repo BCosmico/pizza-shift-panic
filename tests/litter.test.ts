@@ -219,3 +219,18 @@ test('reduced motion keeps resting litter still and suppresses the scatter', () 
   field.update(run, cluster.distance + LITTER_VIEW_BEHIND + 1, true);
   assert.equal(drawn.length, settled);
 });
+
+test('a disposed field (its stretch streamed out) draws nothing, even for a new run', () => {
+  const course = makeCourse(3, 42);
+  const cluster = litterClusters(course, FRAMES)[0];
+  const { drawn, sprites } = recorder();
+  const field = createLitterField([cluster], FLAT, sprites, ORIGIN);
+  const run = fakeRun(0);
+  field.update(run, cluster.distance - TRIGGER_RANGE, false);
+  assert.ok(drawn.length > 0);
+  field.dispose();
+  const settled = drawn.length;
+  field.update(run, cluster.distance - 1, false);
+  field.update(fakeRun(0), cluster.distance - 20, false);
+  assert.equal(drawn.length, settled);
+});

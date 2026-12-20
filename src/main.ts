@@ -16,7 +16,7 @@ import type { Award, Cue, Input, Phase } from './game.ts';
 import { eventTarget, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 import { rampToward, speedLinesTarget } from './speed-feel.ts';
-import { createImpactHold, MAJOR_IMPACTS } from './impact-hold.ts';
+import { createImpactHold, drainSteps, MAJOR_IMPACTS } from './impact-hold.ts';
 import { createTipsBurst } from './tips-burst.ts';
 import { createTipsView } from './tips-view.ts';
 import { totalTips } from './tips.ts';
@@ -644,11 +644,7 @@ async function boot() {
           // An impact hold takes its share of elapsed time first; that time is never simulated later.
           accumulator += hold.consume(delta);
         }
-        while (accumulator >= STEP) {
-          advanceStep(input);
-          accumulator -= STEP;
-          accumulator = hold.afterStep(accumulator);
-        }
+        accumulator = drainSteps(accumulator, STEP, hold, () => advanceStep(input));
         if (run.phase !== 'run') hold.clear();
       }
     }

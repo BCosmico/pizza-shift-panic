@@ -163,9 +163,11 @@ export function createLitterField(clusters: LitterCluster[], road: LitterRoad, s
   const triggered = new Uint8Array(clusters.length);
   const active: { index: number; time: number }[] = [];
   let run: unknown;
+  let disposed = false;
   return {
     /** Call once per drawn frame from the stretch update. */
     update(current: Run, distance: number, reducedMotion: boolean) {
+      if (disposed) return;
       // A retry is a new Run on the same stretch: every cluster is fresh again.
       if (current !== run) {
         run = current;
@@ -220,6 +222,7 @@ export function createLitterField(clusters: LitterCluster[], road: LitterRoad, s
     },
     /** The stretch is gone: drop every cluster and forget the run. */
     dispose() {
+      disposed = true;
       triggered.fill(1);
       active.length = 0;
       run = undefined;

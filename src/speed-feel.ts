@@ -23,7 +23,7 @@ export function cruiseFov(portrait: boolean, speed: number, reducedMotion: boole
 
 /** Target strength of the speed lines, 0 to 1. Clear while braking for the bay, crashing, falling or timed out. */
 export function speedLinesTarget(run: Run, reducedMotion: boolean) {
-  if (reducedMotion || run.phase !== 'run' || run.impact > 0 || run.falling !== undefined || run.deliveries > run.section) return 0;
+  if (reducedMotion || run.phase !== 'run' || run.impact > 0 || run.falling !== undefined) return 0;
   if (run.boost > 0) return 1;
   return LINES_CRUISE * Math.min(1, Math.max(0, (run.speed - LINES_FROM) / (TOP_SPEED - LINES_FROM)));
 }

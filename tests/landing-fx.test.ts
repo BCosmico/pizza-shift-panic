@@ -43,11 +43,18 @@ test('every style frees its particles by itself and uses its own frames', () => 
   for (const [style, base, span] of [['dust', frames.dust, 3], ['spray', frames.splash, 3], ['sparks', frames.spark, 2]] as const) {
     const sprites = recorder();
     const fx = createLandingFx(sprites, frames);
-    fx.spawn(style, 8, 0, 2, 0, 1, 0);
+    for (const deck of [0.5, 5.25]) {
+      sprites.added.length = 0;
+      fx.clear();
+      fx.spawn(style, 8, 0, deck, 0, 1, 0);
+      fx.draw(1 / 60);
+      assert.ok(sprites.added.length > 0, style);
+      // The first frame sits on the deck it was given (within half a metre above it), never below it.
+      assert.ok(sprites.added.every(s => s.y >= deck - 1e-9 && s.y < deck + 0.5), `${style} starts at deck ${deck}`);
+    }
     for (let i = 0; i < 40; i++) fx.draw(1 / 60);
-    assert.ok(sprites.added.length > 0, style);
     assert.ok(sprites.added.every(s => s.frame >= base && s.frame < base + span), style);
-    assert.ok(sprites.added.every(s => s.y >= 1.9), `${style} starts at the contact deck height`);
+    assert.ok(sprites.added.every(s => s.y >= 5.25 - 1e-9), `${style} never drops below the deck`);
     for (let i = 0; i < 60; i++) fx.draw(1 / 60);
     assert.equal(fx.active, 0, `${style} is gone after its life`);
   }

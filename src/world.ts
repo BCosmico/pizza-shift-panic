@@ -34,7 +34,7 @@ import type { Run } from './game.ts';
 import { createComboEffects } from './combo-effects.ts';
 import { comboTier, BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_THROW, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
 import { boostWidening, BOOST_FOV, cruiseFov } from './speed-feel.ts';
-import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
+import { bounceHeight, crashDeck, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 import { createTruckEffects } from './truck-effects.ts';
 import type { ScrapeWall } from './truck-effects.ts';
 import { loadVehicles } from './vehicles.ts';
@@ -1250,7 +1250,8 @@ const WEATHER_DEPTH = 46;
       && crashAge < WIPEOUT_DURATION && !reducedMotion.matches;
     rider.setEnabled(!showingCrash || crashAge > 0.48);
     rider.scaling.setAll(showingCrash ? Math.min(1, 0.15 + Math.max(0, crashAge - 0.48) * 7) : 1);
-    if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation);
+    // Wheels, slices and toppings bounce on the deck the scooter crashed on (rooftop, scaffold or underpass ramp).
+    if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation, crashDeck(active.course, crash));
     else wipeout.hide();
     shadow.position.set(x, y + underpassDeck(active.course, distance, offset) + floodDeck(active.course, distance, offset) + 0.04, z);
     const overGap = active.course.collapse?.breaks.some(g => distance >= g.start && distance < g.end);
@@ -1343,6 +1344,9 @@ const WEATHER_DEPTH = 46;
       }
     }
     if (!showingCrash && !preview) drawCombo(pose, comboTier(run.comboCount), run.totalTime, reducedMotion.matches);
+    // Rain is read before the landing effects so a touchdown picks this frame's surface style.
+    const { night, wet, frost } = updateAtmosphere(run, delta, reducedMotion.matches);
+    contact.setRain(wet);
     // Touchdown: dust, spray or sparks and a tyre mark from the fixed-step landing record, plus the skid ribbon.
     contact.effects(run, delta, { reduced: reducedMotion.matches, hidden: showingCrash || preview, stretch: active, pose,
       yaw: bike.rotation.y, distance, offset, height, surfaceHeight });
@@ -1393,8 +1397,6 @@ const WEATHER_DEPTH = 46;
         }
       }
     }
-    const { night, wet, frost } = updateAtmosphere(run, delta, reducedMotion.matches);
-    contact.setRain(wet);
     drawWeather(wet, frost, run, x, y, z, step);
     for (const { mat, base } of roofs) Color3.LerpToRef(base, snowColor, frost, mat.diffuseColor);
     Color3.LerpToRef(dryRoad, wetRoad, wet, road.diffuseColor);

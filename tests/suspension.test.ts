@@ -135,7 +135,7 @@ test('a replayed shift produces exactly one response per scored landing', () => 
     const run = createRun('run', seed);
     const track = createTouchdownTracker();
     assert.equal(track(run), undefined, 'the first frame of the run');
-    let landings = 0, responses = 0, missed = 0;
+    let landings = 0, responses = 0, landedSinceDraw = false;
     for (let tick = 0; tick < 60 * 100 && run.phase !== 'timeout'; tick++) {
       const ramp = run.course.truck?.ramp;
       const truck = ramp && run.distance > ramp.lip - 50 && run.distance < ramp.lip ? ramp.offset : undefined;
@@ -143,19 +143,23 @@ test('a replayed shift produces exactly one response per scored landing', () => 
         : collapseTarget(run.course, run.distance)?.offset ?? eventTarget(run.course, run.distance)?.offset ?? truck ?? Math.sin(tick * STEP * 0.8 + seed) * 3;
       const before = run.jumps;
       step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, () => {});
-      if (run.jumps > before) landings++;
+      if (run.jumps > before) {
+        landings++;
+        landedSinceDraw = true;
+      }
       // A coarse render rate: draw every 5th tick, so some frames see two landings at once and every frame is drawn twice.
       if (tick % 5 !== 0) continue;
       const first = track(run);
+      // Every drawn frame that follows at least one landing responds exactly once, to the latest landing.
+      assert.equal(Boolean(first), landedSinceDraw, `seed ${seed} tick ${tick}`);
       if (first) {
         assert.equal(first.seq, run.jumps);
         responses++;
       }
+      landedSinceDraw = false;
       assert.equal(track(run), undefined, 'a second draw of the same frame');
     }
-    assert.ok(landings > 0);
-    missed = landings - responses;
-    assert.ok(missed >= 0 && responses > 0, `seed ${seed}: ${responses} responses for ${landings} landings`);
+    assert.ok(landings > 0 && responses > 0, `seed ${seed}: ${responses} responses for ${landings} landings`);
   }
 });
 

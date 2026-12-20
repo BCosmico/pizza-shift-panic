@@ -5,6 +5,8 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { Crash } from './game.ts';
+import { floodDeck, rooftopHeight, underpassDeck } from './stage.ts';
+import type { Course } from './stage.ts';
 
 const GRAVITY = 26;
 export const WIPEOUT_DURATION = 0.9;
@@ -19,6 +21,16 @@ export function bounceHeight(age: number, height: number, velocity: number) {
     velocity = impactSpeed * 0.43;
   }
   return 0;
+}
+
+/** Height of the deck under a crash: the rooftop when the rider was on it, else the underpass ramp or flood scaffold. */
+export function crashDeck(course: Course, crash: Crash) {
+  const roof = course.rooftop;
+  if (roof && crash.distance >= roof.start && crash.distance < roof.end && Math.abs(crash.offset - roof.offset) <= roof.halfWidth) {
+    const top = rooftopHeight(crash.distance, roof);
+    if (crash.height >= top - 0.1) return top;
+  }
+  return Math.max(underpassDeck(course, crash.distance, crash.offset), floodDeck(course, crash.distance, crash.offset));
 }
 
 export function createWipeout(scene: Scene, material: (color: string) => StandardMaterial, courier: AbstractMesh) {
@@ -79,7 +91,7 @@ export function createWipeout(scene: Scene, material: (color: string) => Standar
   });
 
   function draw(crash: Crash, age: number, hitNumber: number, origin: { x: number; y: number; z: number },
-    center: (distance: number) => number, elevation: (distance: number) => number) {
+    center: (distance: number) => number, elevation: (distance: number) => number, deck = 0) {
     root.setEnabled(true);
     const variant = hitNumber % 3;
     const riderTravel = (7 + crash.speed * 0.43) * age;
@@ -104,7 +116,7 @@ export function createWipeout(scene: Scene, material: (color: string) => Standar
         const travel = age * (5.2 + index * 1.6 + crash.speed * 0.16);
         const distance = crash.distance + travel;
         piece.position.set(origin.x + center(distance) + crash.offset + side * (0.8 + travel * 0.5),
-          origin.y + elevation(distance) + 0.36 + bounceHeight(age, 0.42 + crash.height * 0.15, 2.6),
+          origin.y + deck + elevation(distance) + 0.36 + bounceHeight(age, 0.42 + crash.height * 0.15, 2.6),
           origin.z + distance);
         piece.rotation.set(travel / 0.36, angle * 0.2, side * 0.1);
         piece.scaling.setAll(fade);
@@ -115,7 +127,7 @@ export function createWipeout(scene: Scene, material: (color: string) => Standar
         const travel = age * (3.4 + index * 0.9 + crash.speed * 0.12);
         const distance = crash.distance + travel;
         piece.position.set(origin.x + center(distance) + crash.offset + side * (1.4 + travel * 0.7),
-          origin.y + elevation(distance) + 0.07 + bounceHeight(age, 0.34 + index * 0.08, 3.2),
+          origin.y + deck + elevation(distance) + 0.07 + bounceHeight(age, 0.34 + index * 0.08, 3.2),
           origin.z + distance);
         piece.rotation.set(0.02 * Math.sin(age * 12 + index), angle + age * 7.5 * side, 0);
         piece.scaling.setAll(fade);
@@ -126,7 +138,7 @@ export function createWipeout(scene: Scene, material: (color: string) => Standar
         const travel = age * (3 + index * 0.7 + crash.speed * 0.1);
         const distance = crash.distance + travel;
         piece.position.set(origin.x + center(distance) + crash.offset + side * (1 + travel * 0.8),
-          origin.y + elevation(distance) + 0.06 + bounceHeight(age, 0.3 + index * 0.1, 3.6 + index % 3),
+          origin.y + deck + elevation(distance) + 0.06 + bounceHeight(age, 0.3 + index * 0.1, 3.6 + index % 3),
           origin.z + distance);
         piece.rotation.set(age * (5 + index), angle + age * 6, age * (index % 3 ? 8 : -9));
         piece.scaling.setAll(fade);

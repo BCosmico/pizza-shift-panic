@@ -168,7 +168,7 @@ test('close-call air rushes within 100 ms merge, centering when the sides differ
   assert.deepEqual(merge(2, 0), { start: true, pan: 0 });
 });
 
-import { createImpactHold, IMPACT_HOLD } from '../src/impact-hold.ts';
+import { createImpactHold, drainSteps, IMPACT_HOLD } from '../src/impact-hold.ts';
 import { STEP } from '../src/stage.ts';
 
 /** The live loop from main.ts: elapsed time (capped at 100 ms) minus any hold feeds the fixed-step accumulator. */
@@ -181,16 +181,14 @@ function liveLoop(frameTimes: number[], impactAtTick: number) {
   const fractions: number[] = [];
   for (const seconds of frameTimes) {
     accumulator += hold.consume(Math.min(seconds, 0.1));
-    while (accumulator >= STEP) {
+    accumulator = drainSteps(accumulator, STEP, hold, () => {
       ticks++;
       simulated += STEP;
       if (ticks === impactAtTick) {
         penalties++;
         hold.trigger();
       }
-      accumulator -= STEP;
-      accumulator = hold.afterStep(accumulator);
-    }
+    });
     fractions.push(accumulator / STEP);
   }
   return { ticks, simulated, accumulator, penalties, fractions, holding: hold.holding };
@@ -254,4 +252,43 @@ test('hard cornering at speed slips enough for a ribbon; gentle steering and low
   run.lateral = -11.5;
   run.speed = 6;
   assert.ok(cornerSlip(run) < RIBBON_SLIP);
+});
+
+import { retryRun } from '../src/game.ts';
+import { crashDeck } from '../src/wipeout.ts';
+
+test('a retry after landings and close calls starts with no presentation records', () => {
+  let run: Run | undefined;
+  replay(1234, 60 * 100, (driven) => { run = driven; });
+  assert.ok(run?.touchdown && run.nearMiss, 'the replay landed and had a close call');
+  assert.ok(run.hazardSides.some((side) => side !== 0));
+  const retry = retryRun(run, run.course.seed);
+  assert.notEqual(retry, run);
+  assert.equal(retry.touchdown, undefined);
+  assert.equal(retry.nearMiss, undefined);
+  assert.ok(retry.hazardSides.every((side) => side === 0));
+});
+
+test('speed lines stay available on the connector after a delivery', () => {
+  const run = createRun('run', 1);
+  run.deliveries = 1;
+  run.speed = TOP_SPEED;
+  run.boost = 1;
+  assert.equal(speedLinesTarget(run, false), 1);
+});
+
+test('crash debris sits on the rooftop when the rider crashed up there, else on the road or deck', () => {
+  for (let seed = 0; seed < 400; seed++) {
+    const course = createRun('run', seed).course;
+    const roof = course.rooftop;
+    if (!roof) continue;
+    const distance = (roof.start + roof.end) / 2;
+    const crash = { section: 0, distance, offset: roof.offset, height: 6, speed: 30, side: 1, time: 0 };
+    const top = crashDeck(course, { ...crash, height: 99 });
+    assert.ok(top > 0);
+    assert.equal(crashDeck(course, { ...crash, height: top }), top);
+    assert.equal(crashDeck(course, { ...crash, height: 0 }), 0, 'a street crash beside the building stays on the road');
+    return;
+  }
+  assert.fail('no rooftop course in 400 seeds');
 });
