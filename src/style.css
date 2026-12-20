@@ -77,19 +77,34 @@ button { cursor: pointer; font-family: inherit; text-transform: uppercase; }
   background: repeating-linear-gradient(0deg, #180c191a 0 1px, transparent 1px 4px);
 }
 #cabinet.boosting::after { box-shadow: inset 0 0 32px #4bd59850; }
+/* Strength comes from --lines (0 to 1), ramped in main.ts: 90 ms rise, 180 ms fade. Corners only, so the middle 70% stays clear. */
 .speed-lines {
   display: none;
   position: absolute;
   inset: 0;
   pointer-events: none;
+  opacity: var(--lines, 0);
 }
-#cabinet.boosting .speed-lines { display: block; }
+#cabinet[data-lines] .speed-lines { display: block; }
 .speed-lines > span {
   position: absolute;
   inset: 0 auto auto 0;
-  width: 22%;
+  width: 15%;
   height: 27%;
 }
+/* Visible touch prompts own the bottom corners. */
+#cabinet:is([data-phase='countdown'], [data-phase='run'], [data-phase='delivery']):not([data-touch-faded]) .speed-lines > span:nth-child(n+3) { display: none; }
+/* Close call: a 140 ms streak on the screen edge where the hazard passed (animated from main.ts). */
+.near-streak {
+  position: absolute;
+  inset: 12% auto 12% 0;
+  width: 8%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, #fff1d2c0, #83f0bd40 45%, transparent);
+  clip-path: polygon(0 0, 100% 18%, 35% 50%, 100% 82%, 0 100%);
+}
+.near-streak[data-side='1'] { inset: 12% 0 12% auto; transform: scaleX(-1); }
 .speed-lines > span:nth-child(2) { left: auto; right: 0; transform: scaleX(-1); }
 .speed-lines > span:nth-child(3) { top: auto; bottom: 0; transform: scaleY(-1); }
 .speed-lines > span:nth-child(4) { inset: auto 0 0 auto; transform: scale(-1); }

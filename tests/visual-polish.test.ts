@@ -99,3 +99,71 @@ test('retry starts without stale presentation records', () => {
   assert.equal(run.nearMiss, undefined);
   assert.deepEqual(run.hazardSides, run.course.hazards.map(() => 0));
 });
+
+import { BOOST_FOV, boostWidening, createNearMissMerge, cruiseFov, LINES_CRUISE, rampToward, speedLinesTarget } from '../src/speed-feel.ts';
+import { TOP_SPEED } from '../src/game.ts';
+
+/** About `hz` frames covering exactly `seconds` of elapsed time. */
+function frames(hz: number, seconds: number, update: (dt: number) => void) {
+  const count = Math.max(1, Math.round(hz * seconds));
+  for (let i = 0; i < count; i++) update(seconds / count);
+}
+
+test('speed lines rise in 90 ms and fade in 180 ms at any frame rate', () => {
+  for (const hz of [30, 60, 120]) {
+    let value = 0;
+    frames(hz, 0.09, (dt) => { value = rampToward(value, 1, dt); });
+    assert.ok(value > 0.99, `${hz} Hz rise`);
+    frames(hz, 0.09, (dt) => { value = rampToward(value, 0, dt); });
+    assert.ok(Math.abs(value - 0.5) < 0.02, `${hz} Hz half faded at 90 ms`);
+    frames(hz, 0.09, (dt) => { value = rampToward(value, 0, dt); });
+    assert.equal(value, 0);
+  }
+});
+
+test('speed lines are faint near top speed, full on boost and clear when braking, crashing or with reduced motion', () => {
+  const run = createRun('run', 1);
+  run.speed = TOP_SPEED * 0.5;
+  assert.equal(speedLinesTarget(run, false), 0);
+  run.speed = TOP_SPEED;
+  assert.equal(speedLinesTarget(run, false), LINES_CRUISE);
+  run.boost = 1;
+  assert.equal(speedLinesTarget(run, false), 1);
+  assert.equal(speedLinesTarget(run, true), 0);
+  run.impact = 0.3;
+  assert.equal(speedLinesTarget(run, false), 0);
+  run.impact = 0;
+  run.phase = 'delivery';
+  assert.equal(speedLinesTarget(run, false), 0);
+  run.phase = 'timeout';
+  assert.equal(speedLinesTarget(run, false), 0);
+});
+
+test('boost widens the lens by at most 0.10 rad, 90% within 160 ms and settled within 300 ms', () => {
+  assert.equal(BOOST_FOV, 0.1);
+  for (const hz of [30, 60, 120]) {
+    let widening = 0;
+    frames(hz, 0.16, (dt) => { widening = boostWidening(widening, true, dt); });
+    assert.ok(widening >= 0.899 && widening <= 1, `${hz} Hz rise ${widening}`);
+    frames(hz, 1, (dt) => { widening = boostWidening(widening, true, dt); });
+    assert.equal(widening, 1);
+    frames(hz, 0.3, (dt) => { widening = boostWidening(widening, false, dt); });
+    assert.ok(widening <= 0.011, `${hz} Hz settle ${widening}`);
+  }
+});
+
+test('reduced motion keeps one riding FOV per orientation', () => {
+  for (const portrait of [true, false]) {
+    assert.equal(cruiseFov(portrait, 0, true), cruiseFov(portrait, 44, true));
+    assert.ok(cruiseFov(portrait, 0, false) < cruiseFov(portrait, 36, false));
+  }
+});
+
+test('close-call air rushes within 100 ms merge, centering when the sides differ', () => {
+  const merge = createNearMissMerge();
+  assert.deepEqual(merge(1, -1), { start: true, pan: -1 });
+  assert.deepEqual(merge(1.05, -1), { start: false, pan: -1 });
+  assert.deepEqual(merge(1.08, 1), { start: false, pan: 0 });
+  assert.deepEqual(merge(1.2, 1), { start: true, pan: 1 });
+  assert.deepEqual(merge(2, 0), { start: true, pan: 0 });
+});

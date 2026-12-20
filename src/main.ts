@@ -15,6 +15,7 @@ import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, d
 import type { Award, Cue, Input, Phase } from './game.ts';
 import { eventTarget, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
+import { rampToward, speedLinesTarget } from './speed-feel.ts';
 import { createTipsBurst } from './tips-burst.ts';
 import { createTipsView } from './tips-view.ts';
 import { totalTips } from './tips.ts';
@@ -249,6 +250,15 @@ async function boot() {
   let firstDelivery = false;
   let celebrationUntil = 0;
   let announcedHits = 0;
+  const nearStreak = element('near-streak-anchor');
+  let lines = 0;
+  // Close call: a 140 ms streak on the edge the hazard passed, once per award. Omitted with reduced motion.
+  function closeCallStreak(side: number) {
+    if (reducedMotion.matches || !side) return;
+    nearStreak.dataset.side = String(side);
+    nearStreak.getAnimations().forEach(animation => animation.cancel());
+    nearStreak.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: 140, easing: 'ease-out' });
+  }
   const milestone = element('milestone');
   const coach = element('coach');
   const menu = createMenu(progression, world.paint, challenge => launch(challenge), session);
@@ -406,6 +416,11 @@ async function boot() {
       announcedHits = run.hits;
     }
     audio.play(cue);
+    if (cue === 'near') {
+      const side = run.nearMiss?.seq === run.closeCalls ? run.nearMiss.side : 0;
+      audio.nearMiss(side);
+      closeCallStreak(side);
+    }
     for (const id of current.profile.earned.slice(previous.profile.earned.length)) session.unlock(id);
     const records = milestones(previous.before.records, previous.profile.records, current.profile.records);
     if (records.length) {
@@ -626,6 +641,11 @@ async function boot() {
     }
     showPhase();
     renderHud();
+    if (!paused) {
+      lines = rampToward(lines, speedLinesTarget(run, reducedMotion.matches), delta);
+      cabinet.style.setProperty('--lines', lines.toFixed(3));
+      cabinet.toggleAttribute('data-lines', lines > 0);
+    }
     audio.update(run, paused);
     const fraction = accumulator / STEP;
     world.draw(run, delta, previousDistance + (run.distance - previousDistance) * fraction,

@@ -33,6 +33,7 @@ import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { createComboEffects } from './combo-effects.ts';
 import { comboTier, BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_THROW, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
+import { boostWidening, BOOST_FOV, cruiseFov } from './speed-feel.ts';
 import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 import { createTruckEffects } from './truck-effects.ts';
 import type { ScrapeWall } from './truck-effects.ts';
@@ -1089,6 +1090,8 @@ const WEATHER_DEPTH = 46;
   const throwTarget = Vector3.Zero();
   let wheelie = 0;
   let brakeDip = 0;
+  let lensBase = camera.fov;
+  let widening = 0;
   const rigHook = ['manualClock', 'debug'].some(flag => new URLSearchParams(location.search).has(flag));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const wipeout = createWipeout(scene, material, courier);
@@ -1418,11 +1421,13 @@ const WEATHER_DEPTH = 46;
     target.set(x + focusX + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
       y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
     camera.setTarget(target);
-    const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
-    const boostFov = portrait ? 1.43 : 1.03;
+    const normalFov = cruiseFov(portrait, run.speed, reducedMotion.matches);
     // Landscape opens the lens a little through the beat so the braking rider is not clipped by the frame edge.
     const beatFov = celebrating && !portrait && !reducedMotion.matches ? 0.11 * pairFraming : 0;
-    camera.fov += ((run.boost > 0 ? boostFov : normalFov) + framing * 0.19 + beatFov - sweep * (celebrating ? 0 : 0.19) - camera.fov) * blend;
+    lensBase += (normalFov + framing * 0.19 + beatFov - sweep * (celebrating ? 0 : 0.19) - lensBase) * blend;
+    // Boost widens the lens on its own faster curve, at most BOOST_FOV above cruising, and never during the beat.
+    widening = boostWidening(widening, run.boost > 0 && !cutting && !reducedMotion.matches, step);
+    camera.fov = lensBase + widening * BOOST_FOV;
     if (staticBeat) {
       // Lock the shot at entry. The scooter brakes into the frame while the lens stays still.
       if (fixedCourse !== active.course) {
@@ -1434,7 +1439,8 @@ const WEATHER_DEPTH = 46;
       }
       camera.position.copyFrom(fixedEye);
       camera.setTarget(fixedAim);
-      camera.fov = portrait ? 1.35 : 0.93;
+      camera.fov = lensBase = portrait ? 1.35 : 0.93;
+      widening = 0;
     } else {
       fixedCourse = undefined;
     }
@@ -1444,7 +1450,8 @@ const WEATHER_DEPTH = 46;
       camera.position.set(x + 3.2 - shift * .51, y + 1.65, z - 1.9 - shift * .86);
       target.set(x - shift * .51, y + (shift ? 1.12 : .28), z - shift * .86);
       camera.setTarget(target);
-      camera.fov = shift ? .91 : 1.04;
+      camera.fov = lensBase = shift ? .91 : 1.04;
+      widening = 0;
     }
     sprites.draw();
     scene.render();
