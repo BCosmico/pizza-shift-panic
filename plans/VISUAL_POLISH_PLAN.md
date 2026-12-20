@@ -1,6 +1,6 @@
 # Visual polish
 
-Status — Planned, 2026-12-20. Section 3 of the gameplay suggestions. No implementation or device measurements yet.
+Status — Implemented locally on branch `dev-team/visual-polish-3d1de1`, 2026-12-20. Device performance, audio by ear and player preference (including the impact pause) remain open. Section 3 of the gameplay suggestions.
 
 Make it easy to feel acceleration, judge how close a pass was and see the scooter take weight on touchdown. Keep the road, hazard warnings and gold bay readable even when boost, rain and Pizza on Fire overlap. All numbers below are starting values for playtesting.
 
@@ -48,3 +48,30 @@ After processing the impact tick and its normal penalty, hold that pose. In the 
 5. **Performance and recovery.** Compare three matched mobile runs using [session reports](../src/session.ts). Target at most a one percentage point increase in the median share of frames over 34 ms and no growing mesh or particle counts across ten retries. If over budget, remove litter first, then shorten marks and reduce puffs. Revert each effect independently to its baseline. Leave impact pause off if any timing check fails.
 
 No external blockers for the first pass. Device performance and player preference remain unverified. Record measurements, clips and remaining gaps here when implementation lands.
+
+## Implementation record (2026-12-20)
+
+Where each part lives:
+- Contracts: `src/game.ts` adds presentation-only `run.touchdown` (captured on the step that increments `run.jumps`), `run.nearMiss` and `run.hazardSides`. The six seeded replay fingerprints in `tests/visual-polish.test.ts` match v0.28.0 exactly.
+- Section 1: `src/speed-feel.ts`, the camera FOV block in `src/world.ts`, `src/main.ts` (speed lines and close-call streak), `src/audio.ts` (`airRush`), `src/style.css` and `index.html`.
+- Section 2: `src/scooter-contact.ts`, `src/suspension.ts`, `src/landing-fx.ts`, `src/skid-marks.ts` and `src/skid-mesh.ts`. Skid ribbons come from the delivery brake skid and from hard cornering slip (`cornerSlip`, shared with the tyre screech), and never over the bay pad or connector.
+- Section 3: `src/exhaust.ts`, `src/litter.ts` and `src/wipeout.ts`.
+- Section 4: `src/impact-hold.ts`, used through `drainSteps` in the live loop. It is off unless the page has `?impactPause`. Major impacts are traffic, truck, freight, helicopter and flood.
+
+Evidence:
+- `npm test`: 289 pass. `npm run build` passes. `npx playwright test --workers=1` on the final branch: 67 passed, 31 skipped (Chromium-only specs on Firefox), 0 failed.
+- `tests/visual-polish.spec.ts` covers speed lines, FOV in landscape and portrait, landing response, mesh count across ten retries, both close-call sides, and the impact pause in the fake-clock live loop. It passes 7 of 7 in Chromium.
+- `browser.spec.ts` now expects hidden speed lines in its reduced-motion delivery run.
+- Clips were recorded at game speed with `scripts/record-polish.mjs` (Playwright `page.clock`, no audio):
+  - seed 1, delivery 1, landscape, with motion and with reduced motion
+  - seed 2, delivery 2, portrait
+
+Open:
+- Mobile frame budget (three matched session reports).
+- The air rush checked by ear.
+- Wet spray, metal sparks and rooftop landings checked in the running game.
+- Firefox coverage of the new behaviour.
+- Whether the impact pause reads better. Keep it off until a player compares it.
+- Boost speed lines are faint behind the TIME plate in landscape.
+- Skid ribbons do not break on low decks below 0.15 m.
+
