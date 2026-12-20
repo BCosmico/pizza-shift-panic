@@ -599,7 +599,7 @@ function marketLayout(section: number, seed: number, blocked: Spans, rampSpans: 
   random();
   const kerbs: { start: number; end: number }[] = [];
   for (let attempt = 0; attempt < 40 && kerbs.length < 2; attempt++) {
-    const length = 30 + random() * 30;
+    const length = 2 * KERB_TAPER + 12 + random() * 30;
     const start = KERB_WINDOW.start + random() * (KERB_WINDOW.end - KERB_WINDOW.start - length);
     const end = start + length;
     if (overlaps(start - 12, end + 12, [...blocked, ...rampSpans, ...kerbs])) continue;
@@ -612,9 +612,10 @@ export const FOODCART_LEAD = 46;
 /** Half the cart's length along the road (its `width` while crossing). */
 const FOODCART_DEPTH = 0.8;
 /** game.ts TOP_SPEED. stage.ts cannot import game.ts, which imports it. */
-const FOODCART_TOP_SPEED = 32;
+export const FOODCART_TOP_SPEED = 32;
 /** Where a cart passes the centre line rider at top speed: this far beyond the scooter's side of it. */
-const FOODCART_PASS = 1.2;
+// Beyond the 1.8 m close-call range, so a near miss takes steering toward the cart's path.
+const FOODCART_PASS = 2;
 /** Lateral half extent of a crossing cart (its `length`). */
 const FOODCART_HALF_ACROSS = 1.15;
 /** Drop over the 30 m ahead of a cart that counts as a downhill grade for it to roll down. */
@@ -651,9 +652,13 @@ function foodcarts(random: () => number, widthAt: (distance: number) => number, 
   return carts.sort((a, b) => a.distance - b.distance);
 }
 
-function kerbNarrowing(kerbs: Spans, distance: number) {
+/** Length of each end of a kerb stretch. Long enough that a rider hugging the curb can steer off as it narrows. */
+export const KERB_TAPER = 18;
+
+/** How far stall fronts narrow the road at `distance`, per side. The renderer draws the same curve. */
+export function kerbNarrowing(kerbs: Spans, distance: number) {
   return kerbs.reduce((width, kerb) =>
-    width + KERB_NARROWING * (smooth(kerb.start, kerb.start + 8, distance) - smooth(kerb.end - 8, kerb.end, distance)), 0);
+    width + KERB_NARROWING * (smooth(kerb.start, kerb.start + KERB_TAPER, distance) - smooth(kerb.end - KERB_TAPER, kerb.end, distance)), 0);
 }
 
 export function makeCourse(section: number, seed = 0, districtId: DistrictId = districtFor(section, seed)) {

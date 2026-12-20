@@ -13,7 +13,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { FX } from './effects.ts';
 import type { DistrictScenery, Lot, SceneryFrame, SceneryKit } from './scenery.ts';
-import { BAY_SCORE_START, KERB_NARROWING, TRUCK_LEAD } from './stage.ts';
+import { BAY_SCORE_START, kerbNarrowing, TRUCK_LEAD } from './stage.ts';
 import awningTexture from './assets/market-awning.png';
 import lanternTexture from './assets/lantern.png';
 import signTexture from './assets/sign-market.png';
@@ -344,7 +344,7 @@ function marketStreet(kit: SceneryKit) {
     mat.emissiveColor = mat.diffuseColor.scale(0.75);
   }
   for (const kerb of course.kerbs) {
-    const narrowing = (z: number) => KERB_NARROWING * (smooth(kerb.start, kerb.start + 8, z) - smooth(kerb.end - 8, kerb.end, z));
+    const narrowing = (z: number) => kerbNarrowing([kerb], z);
     for (const side of [-1, 1]) {
       const edge = (z: number) => side * roadWidth(z);
       for (let z = kerb.start + 2, index = 0; z + 1.6 <= kerb.end - 2; z += 1.6, index++) {

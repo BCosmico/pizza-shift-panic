@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { makeCourse } from '../src/stage.ts';
 import { COMBO_TICKS } from '../src/game.ts';
 
 type Frame = { distance: number; offset: number; bayOffset: number; section: number; phase: string };
@@ -31,16 +32,18 @@ test('a live chain expires exactly four riding seconds after the last close call
 test('bank a seven-action chain, reset and multiply the next freight clear', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await start(page, 3);
-  const driveTo = (section: number, distance: number) => page.evaluate(([section, distance]) => {
+  // Delivery 2's freight lane: the course's own district decides gates or cargo.
+  const lane = makeCourse(1, 3).freight!.target;
+  const driveTo = (section: number, distance: number) => page.evaluate(([section, distance, lane]) => {
     const { stepSimulation } = window as Clock;
     let state = stepSimulation(0, 0);
     for (let i = 0; i < 3000 && (state.section < section || state.distance < distance); i++) {
-      const target = state.section ? (state.distance > 340 ? 4 : 0) : (state.distance >= 890 ? state.bayOffset : 0);
+      const target = state.section ? (state.distance > 340 ? lane : 0) : (state.distance >= 890 ? state.bayOffset : 0);
       const gap = target - state.offset;
       state = stepSimulation(1, Math.abs(gap) > .6 ? Math.sign(gap) : 0);
     }
     return state;
-  }, [section, distance]);
+  }, [section, distance, lane]);
   await driveTo(0, 890);
   await expect(page.locator('#combo-tier')).toHaveText('×3');
   await expect(page.locator('.combo-bar')).toBeHidden();

@@ -13,7 +13,8 @@ export function createCallout() {
       text = '';
     },
     show(now: number, cue: Cue, label: string, impact: boolean, award?: Award) {
-      const warning = cue.endsWith('Warning') || cue === 'warning' || cue === 'crosswalk' || cue === 'floodSurge';
+      const warning = cue.endsWith('Warning') || cue === 'warning' || cue === 'crosswalk' || cue === 'cartBell'
+        || cue === 'floodSurge';
       const next = warning || impact || cue === 'recovery' ? 2 : award ? 1 : 0;
       if (now < until && next < priority) return;
       priority = next;
@@ -22,7 +23,7 @@ export function createCallout() {
       if (promoted && award.tier === 5) label = 'PIZZA INFERNO!';
       text = award?.points ? label + ' +' + award.points : label;
       until = now + (cue === 'truckWarning' || cue === 'floodWarning' || cue === 'heliWarning' ? 2
-        : cue === 'floodSurge' ? 1.5 : cue === 'warning' || cue === 'crosswalk' ? 1.65 : 1.05);
+        : cue === 'floodSurge' ? 1.5 : cue === 'warning' || cue === 'crosswalk' || cue === 'cartBell' ? 1.65 : 1.05);
     },
     finishTick(count: number, play: (tier: number) => void) {
       // A warning or a crash later in the same tick can still cancel a tier accent.

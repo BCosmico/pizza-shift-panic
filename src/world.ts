@@ -619,11 +619,13 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       const side = panel.side ?? 1;
       hinges.push(market.mountAwning(node, side).hinge);
       hinges[hinges.length - 1].position.set(side * width / 2, height, 0);
+      // The mast stands beyond the road edge, so on alley courses it stays out of the bypass lane.
+      const mast = Math.max(width / 2 + 0.55, roadWidth(panel.distance) + 0.9 - side * panel.offset);
       const frame = [
-        box('#3d2146', 0.4, 9.6, 0.4, side * (width / 2 + 0.55), 4.8, 0, node),
-        box('#2a1830', 1.5, 0.24, 0.62, side * (width / 2 + 0.2), height + 0.12, 0, node),
-        box('#ffc94a', 0.5, 0.16, 0.5, side * (width / 2 + 0.55), 9.7, 0, node),
-        box('#2a1830', 0.12, 0.12, 1.0, side * (width / 2 + 0.55), 7.2, -0.25, node),
+        box('#3d2146', 0.4, 9.6, 0.4, side * mast, 4.8, 0, node),
+        box('#2a1830', mast - width / 2 + 0.95, 0.24, 0.62, side * (width / 2 + mast + 0.4) / 2, height + 0.12, 0, node),
+        box('#ffc94a', 0.5, 0.16, 0.5, side * mast, 9.7, 0, node),
+        box('#2a1830', 0.12, 0.12, 1.0, side * mast, 7.2, -0.25, node),
       ];
       const merged = Mesh.MergeMeshes(frame, true, true);
       if (merged) {

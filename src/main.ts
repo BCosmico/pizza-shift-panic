@@ -65,6 +65,8 @@ const timeBonusLabel = element('time-bonus-label');
 const timeBonus = element('time-bonus');
 const deliveryTotal = element('delivery-total');
 
+const contactNames: Record<string, string> = { foodcart: 'FOOD CART', squeeze: 'AWNING' };
+
 const messages: Record<Cue, string> = {
   freightWarning: 'FREIGHT ALERT!', freightClear: 'CLEAR!', freightHit: `IMPACT! −${WIPEOUT_PENALTY} SEC`,
   awning: '', cartBell: 'RUNAWAY CART!',
@@ -536,7 +538,7 @@ async function boot() {
       : progression.snapshot().profile.daily[daily.key]?.won ? 'Daily complete'
       : run.hits ? 'Daily · Crash · Retry for bonus' : 'Daily · ' + run.deliveries + '/' + dailyGoal + ' pizzas';
     const contact = run.impact > 0 && run.contact && !['truckHit', 'fall', 'floodHit', 'heliHit', 'flood', 'container'].includes(run.contact)
-      ? run.contact.toUpperCase() + ' · Keep steering' : '';
+      ? (contactNames[run.contact] ?? run.contact.toUpperCase()) + ' · Keep steering' : '';
     const district = run.phase === 'countdown' || (run.section && run.distance < 30) ? run.course.district : '';
     const optional = orderHint(run);
     const safeHint = dailyStatus && (!optional || run.elapsed % 6 >= 4) ? dailyStatus : optional;
