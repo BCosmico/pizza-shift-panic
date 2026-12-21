@@ -15,7 +15,15 @@ const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarni
 const levels: Partial<Record<Sound, number>> = {
   warning: .17, cartBell: .2, awning: .3, truckWarning: .38, near: .22, tremor: .22,
   floodWarning: .4, floodSurge: .42, heliWarning: .4, heliSwing: .3, heliCrash: .4,
+  // The bus layer sits between the car honk (.17) and the truck blast (.38), under the shared warning.
+  busPullout: .26, ballBoing: .22, sand: .45,
 };
+// Minimum seconds between plays of one cue. Sand is also fired once per drift by the simulation, so this only
+// guards against a quick re-entry stacking grains.
+const minGap: Partial<Record<Sound, number>> = { sand: .25, ballBoing: .12 };
+// Beach ambience: a quiet surf bed with a sparse gull call every 9 to 17 seconds.
+const SURF_LEVEL = .11;
+const GULL_LEVEL = .07;
 
 async function load(context: AudioContext, url: string) {
   const response = await fetch(url);
@@ -71,6 +79,10 @@ function mixer(context: AudioContext, muted: boolean) {
   // Looping layers for the helicopter rotor and the flood water. Both stay silent until needed.
   const rotorBus = bus(master);
   const waterBus = bus(master);
+  const surfBus = bus(master);
+  let surfSource: AudioBufferSourceNode | undefined;
+  let nextGull = 0;
+  let gullSeed = 53;
   let rotorSource: AudioBufferSourceNode | undefined;
   let waterSource: AudioBufferSourceNode | undefined;
   let skid: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
@@ -233,14 +245,17 @@ function mixer(context: AudioContext, muted: boolean) {
   function play(cue: Sound) {
     if (muted) return;
     const now = context.currentTime;
-    if (now - (last.get(cue) ?? -1) < .07) return;
+    if (now - (last.get(cue) ?? -1) < (minGap[cue] ?? .07)) return;
     last.set(cue, now);
     const [offset, duration] = clips.effects[cue];
-    if (priority.has(cue)) duckUntil = Math.max(duckUntil, now + duration);
+    if (priority.has(cue) || cue === 'busPullout') duckUntil = Math.max(duckUntil, now + duration);
     let source: AudioScheduledSourceNode;
     if (effects) {
       const sample = context.createBufferSource();
       sample.buffer = effects;
+      // The bump records its closing speed (0 to 56 m/s) before the cue fires: harder hits boing higher.
+      const bump = cue === 'ballBoing' ? currentRun?.ballBump : undefined;
+      if (bump) sample.playbackRate.value = .88 + .5 * ramp(bump.speed / 56);
       const gain = levels[cue] ?? (priority.has(cue) ? .44 : .32);
       sample.connect(bus(master, gain));
       sample.start(now, offset, duration);
@@ -276,6 +291,22 @@ function mixer(context: AudioContext, muted: boolean) {
 
   const ramp = (value: number) => Math.max(0, Math.min(1, value));
 
+  // A gull now and then, never while a warning is sounding. A fixed seed keeps the pacing repeatable.
+  function gullCall(now: number) {
+    const draw = () => (gullSeed = (Math.imul(gullSeed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+    if (!nextGull) nextGull = now + 5 + 4 * draw();
+    if (now < nextGull || now < duckUntil + .5 || !effects) return;
+    nextGull = now + 9 + 8 * draw();
+    const [offset, duration] = clips.effects.gull;
+    const call = context.createBufferSource();
+    call.buffer = effects;
+    call.playbackRate.value = .92 + .22 * draw();
+    call.connect(bus(master, GULL_LEVEL * (.7 + .3 * draw())));
+    call.start(now, offset, duration);
+    active.add(call);
+    call.onended = () => active.delete(call);
+  }
+
   // The rotor swells as the container nears and fades as the helicopter leaves, 15 to 60 m after the last swing.
   // The water roars from the surge until the scaffold ends.
   function ambience(run: Run, driving: boolean, now: number) {
@@ -295,6 +326,17 @@ function mixer(context: AudioContext, muted: boolean) {
     }
     if (rotor > 0 && !rotorSource) rotorSource = loop(effects!, clips.effects.rotorLoop, rotorBus, now);
     if (flow > 0 && !waterSource) waterSource = loop(effects!, clips.effects.rushLoop, waterBus, now);
+    // Beach Boulevard bed. During the delivery beat the next course's district decides, so the surf crosses
+    // over at the connector. The gain smoothing makes both the fade in and out about two seconds long.
+    const delivery = run.phase === 'delivery';
+    const next = delivery && run.incoming ? run.incoming.course : run.course;
+    const surf = effects && (driving || delivery || run.phase === 'countdown') && next.districtId === 'beach-boulevard'
+      ? SURF_LEVEL * (now < duckUntil ? .35 : 1) : 0;
+    if (surf > 0 && !surfSource) surfSource = loop(effects!, clips.effects.surfLoop, surfBus, now);
+    surfBus.gain.setTargetAtTime(surf, now, .7);
+    if (!surf && surfSource && surfBus.gain.value < .003) { surfSource.stop(now); surfSource = undefined; }
+    if (!surf) nextGull = 0;
+    else if (driving && !muted) gullCall(now);
     rotorBus.gain.setTargetAtTime(rotor, now, .12);
     waterBus.gain.setTargetAtTime(flow, now, .15);
     if (!rotor && rotorSource && rotorBus.gain.value < .004) { rotorSource.stop(now); rotorSource = undefined; }

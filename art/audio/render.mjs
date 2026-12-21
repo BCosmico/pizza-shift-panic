@@ -81,11 +81,33 @@ function horn(file, start, duration) {
   ].join(','));
 }
 
+
+// Tour bus pull-out: the air-brake release (Freesound 457294, first 1.25 s) with the bus's own two-tone horn
+// (Freesound 635681, the 312 Hz + 517 Hz chord at 1.80 to 2.12 s and 2.15 to 2.72 s) as a short and a long toot.
+function toot(start, duration) {
+  return decode('./bus-horn-635681.mp3', 1, [
+    `atrim=start=${start}:duration=${duration}`, 'asetpts=PTS-STARTPTS',
+    'highpass=f=150', 'lowpass=f=3800', 'afade=t=in:d=0.012',
+    `afade=t=out:st=${duration - .05}:d=0.05`,
+  ].join(','));
+}
+function busPullout() {
+  const brake = decode('./air-brake-457294.mp3', 1, [
+    'atrim=start=0:duration=1.25', 'asetpts=PTS-STARTPTS', 'highpass=f=500',
+    'afade=t=in:d=0.02', 'afade=t=out:st=0.7:d=0.55',
+  ].join(','));
+  const layers = [[0, brake, .55], [.12, toot(1.8, .32), 1.5], [.5, toot(2.15, .57), 1.5]];
+  const out = new Float32Array(Math.max(...layers.map(([t, d]) => Math.round(t * rate) + d.length)));
+  for (const [t, data, gain] of layers) data.forEach((x, i) => { out[Math.round(t * rate) + i] += x * gain; });
+  return out;
+}
+
 const effectsBank = {
   ...sounds, tire,
   traffic: trafficImpact(horn('./car-349922.mp3', .012, .26)),
   warning: horn('./car-349922.mp3', 1.47, .52),
   truckWarning: horn('./truck-272203.mp3', 11.1, 1.22),
+  busPullout: busPullout(),
 };
 const effects = render('effects.flac', 1,
   Object.fromEntries(Object.entries(effectsBank).map(([name, data]) => [name, [data]])),

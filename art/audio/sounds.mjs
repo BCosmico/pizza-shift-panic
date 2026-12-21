@@ -114,8 +114,59 @@ function awningFold() {
     [.29, thump(180, .06), .5], [.29, crunch(1250, .04), .3]);
 }
 
+
+// Beach ball bump: a rubbery "boing". The pitch drops fast while a decaying vibrato wobbles it,
+// with a soft squeak of the second harmonic. The mixer shifts the playback rate by closing speed.
+function boing(length = .46) {
+  const out = new Float32Array(Math.round(length * rate));
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate;
+    const hz = 270 + 560 * Math.exp(-t * 7.5) + 110 * Math.exp(-t * 5) * Math.sin(2 * Math.PI * 17 * t);
+    phase += 2 * Math.PI * hz / rate;
+    const env = Math.exp(-t * 7) * (1 - Math.exp(-t * 700));
+    out[i] = (Math.sin(phase) + .38 * Math.sin(2 * phase + .7) + .12 * Math.sin(3 * phase)) * env;
+  }
+  return out;
+}
+
+// Sand sprayed under the tyres: grainy band-passed noise with a sparse crackle of single grains.
+function sandHiss(length = .36) {
+  const n = Math.round(length * rate);
+  const raw = noiseSource(length, 23);
+  const bright = lowpass(raw, .55);
+  const dark = lowpass(raw, .06);
+  const grains = noiseSource(length, 29);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    const env = Math.min(1, t / .02) * Math.exp(-t * 7.5);
+    const grain = grains[i] > .985 ? grains[i] * 1.3 : 0;
+    out[i] = ((bright[i] - dark[i]) * 1.6 + grain) * env;
+  }
+  return out;
+}
+
+// One gull call: a falling, harmonically rich "kee-ah" with a little wobble. It sits in the 1 to 3 kHz band,
+// above the warning horns, and is mixed in only as a soft ambience.
+function gull(length = .62) {
+  const n = Math.round(length * rate);
+  const out = new Float32Array(n);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    const hz = 1150 + 950 * Math.exp(-t * 5) + 90 * Math.sin(2 * Math.PI * 31 * t) * Math.min(1, t * 6);
+    phase += 2 * Math.PI * hz / rate;
+    const env = Math.min(1, t / .03) * Math.exp(-t * 3.4) * (t > length - .06 ? (length - t) / .06 : 1);
+    out[i] = (Math.sin(phase) + .55 * Math.sin(2 * phase) + .3 * Math.sin(3 * phase + 1)) * env;
+  }
+  return mix([0, out], [.31, out.map(x => x * .7)]);
+}
+
 const rotorLoop = rotor(13);
 const rushLoop = water(1.2, .22, 2.5);
+// Slow surf for the beach: soft hiss with a long swell, three swells in six seconds.
+const surfLoop = water(6, .06, .5);
 
 // Keep the D minor palette for the arcade jingles.
 export const sounds = {
@@ -164,5 +215,9 @@ export const sounds = {
   cartBell: mix(...[0, .075, .15, .225, .3].map((t, i) => [t, handbell(i % 2 ? 77 : 79), 1 - i * .1]),
     [0, crunch(520, .42), .18]),
   awning: awningFold(),
-  rotorLoop, rushLoop,
+  // Beach Boulevard: rubbery ball bump, sand spray and the gull call for the ambience bed.
+  ballBoing: boing(),
+  sand: sandHiss(),
+  gull: gull(),
+  rotorLoop, rushLoop, surfLoop,
 };

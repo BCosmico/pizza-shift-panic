@@ -4,7 +4,7 @@
 
 Use Node.js 24 and FFmpeg with FLAC and libmp3lame on PATH. From the repository root run `npm ci`, then `npm run audio`. Allow about 20 MB for working files. The game ships the rendered audio, so playing or building it needs no audio tools or model weights.
 
-1. Edit [sounds.mjs](sounds.mjs) for ZzFX patches, layers, pitch slides, timing and jingles. Names match the [simulation cues](../../src/game.ts), with extra clips for the countdown and tire loop. Edit [render.mjs](render.mjs) for [Freesound recordings](#freesound-workflow) and music trims.
+1. Edit [sounds.mjs](sounds.mjs) for ZzFX patches, layers, pitch slides, timing and jingles. Names match the [simulation cues](../../src/game.ts), with extra clips for the countdown, tire loop, beach surf bed and gull call. Edit [render.mjs](render.mjs) for [Freesound recordings](#freesound-workflow) and music trims.
 2. The menu and results use [Market](market-1250.flac), 16 bars at 152 BPM. The driving loop uses [Redline](redline-9132.flac) from 5.245 seconds into the recording, 20 bars at about 182 BPM. Both loops use a 50 ms crossfade. [score.mjs](score.mjs) sets the driving loop length and generates two bars of low-time percussion. Ten repeats fit the loop exactly.
 3. [render.mjs](render.mjs) writes stereo music and mono effects WAVs and matching Audacity label files in `work/`. In Audacity open a WAV, import the corresponding TXT labels and loop the labeled selection. Listen at each join and compare the truck horn, pedestrian bell and collapse alarm at low volume. Keep experiments in `work/`. The next render replaces the WAVs and labels.
 4. Commit the sources and all three [runtime files](../../src/assets/audio/) together. The MP3 includes a short copy of the opposite end around each loop to accommodate encoder padding. The FLAC separates effects with silence. Each clip in `clips.json` has a start and duration in seconds. The tire loop skips the initial chirp on repeat using `tireAttack`.
@@ -28,6 +28,16 @@ The following sources are the high-quality MP3 previews from Freesound. Each sou
 | [Car Horn Honk.wav by DeVern](https://freesound.org/people/DeVern/sounds/349922/) | [car-349922.mp3](car-349922.mp3) | Use the double honk for crossing traffic. Layer the first single honk under the collision. |
 | [ZUR_pfx_Truck_Horns_different_MS.wav by markuse](https://freesound.org/people/markuse/sounds/272203/) | [truck-272203.mp3](truck-272203.mp3) | Use the lower sustained blast at 11.1 seconds for the oncoming truck. |
 | [Tires Squeaking.aif by RutgerMuller](https://freesound.org/people/RutgerMuller/sounds/104026/) | [tires-104026.mp3](tires-104026.mp3) | Trim to 85–715 ms, filter low rumble and loop the sustained portion for hard turns. |
+| [Air (or steam) pressure release by brunoboselli](https://freesound.org/people/brunoboselli/sounds/457294/) | [air-brake-457294.mp3](air-brake-457294.mp3) | Beach `busPullout`: the first 1.25 s, high-passed at 500 Hz, fading out from 0.7 s and mixed at 0.55. |
+| [BusHorn_LAURENPOND.wav by LaurenPonder](https://freesound.org/people/LaurenPonder/sounds/635681/) | [bus-horn-635681.mp3](bus-horn-635681.mp3) | Beach `busPullout`: the two-tone chord (about 312 and 517 Hz) as a 0.32 s toot from 1.80 s at +0.12 s, then a 0.57 s toot from 2.15 s at +0.5 s. High-passed at 150 Hz, low-passed at 3.8 kHz. |
+
+### Beach Boulevard cues
+
+- `busPullout` plays on the same tick as the shared `warning` honk, so it layers under it. The mixer plays it at 0.26, between the car honk (0.17) and the truck blast (0.38), and ducks the music for its length. Against the other horns: the car honk is a single bright 797 Hz tone with harmonics, the truck is a long low blast with a 124 Hz fundamental and strong energy under 600 Hz, and the bus is a mid-register 312 + 517 Hz chord with nothing below 260 Hz, sounded as a short toot, a gap and a long toot, with the air-brake hiss in front. The bus is spectrally closest to the truck (the 517 and 619 Hz partials sit near the truck's 490 and 614 Hz), so they are told apart by the hiss, the rhythm and the missing low end. Check them together at low volume.
+- `ballBoing` is a synthesized boing. The mixer reads the closing speed from `run.ballBump.speed` and sets the playback rate from 0.88 at a standstill to 1.38 at 56 m/s, so no call from `main.ts` is needed.
+- `sand` is a synthesized hiss with sparse grains. The simulation fires it once per drift and the mixer allows at most one play every 0.25 s.
+- Beach ambience is the `surfLoop` bed (6 s, three swells) plus the synthesized `gull` call. It runs on beach courses, and during the delivery beat it follows the incoming course so it crosses over at the connector. It is ducked to 35% under a warning. A gull call comes every 9 to 17 seconds from a fixed seed, never within half a second of a warning, and sits above 1 kHz where the horns do not.
+- This FFmpeg build rejects `-t .52` and `-ss .012` on the command line. Write a leading zero, or use `atrim=start=.012` inside a filter as the renderer does.
 
 ## Optional ACE-Step concept workflow
 
