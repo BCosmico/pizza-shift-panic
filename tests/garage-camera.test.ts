@@ -139,12 +139,13 @@ test('tab change with reduced motion is instant', () => {
 
 test('yaw eases the short way round the circle', () => {
   const camera = createCamera('paint');
-  camera.yaw = 3.0;
+  camera.yaw = -2.0;
   setSlot(camera, 'paint');
   const paintYaw = slotDefaults('paint').yaw;
-  // paint default is 0.6, so the shortest path from 3.0 is downward through 0.
+  // paint default is 2.1, so the shortest path from -2.0 runs downward through -PI.
   step(camera, 0.05);
-  assert.ok(camera.yaw < 3.0 && camera.yaw > paintYaw, `expected to move toward ${paintYaw} the short way, got ${camera.yaw}`);
+  assert.ok(wrapYaw(camera.yaw - -2.0) < 0, `expected to turn the short way (negative), got ${camera.yaw}`);
+  assert.ok(Math.abs(wrapYaw(paintYaw - camera.yaw)) < Math.abs(wrapYaw(paintYaw - -2.0)));
 });
 
 test('helmet and box focus can be overridden from outside', () => {
@@ -159,7 +160,7 @@ test('helmet and box focus can be overridden from outside', () => {
 });
 
 test('per-slot defaults match the garage layout', () => {
-  assert.equal(slotDefaults('paint').distance, 3.6);
+  assert.equal(slotDefaults('paint').distance, 3.84);
   assert.equal(slotDefaults('helmet').distance, 1.3);
   assert.equal(slotDefaults('box').distance, 1.4);
   assert.equal(slotDefaults('paint').focus.y, 0.7);

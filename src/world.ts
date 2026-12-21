@@ -1,4 +1,5 @@
 import { buildCollapse } from './collapse.ts';
+import { createCamera, eyeFromState, orbit as orbitCamera, release, setSlot, setSlotFocus, step as stepGarage, type Slot as GarageSlot } from './garage-camera.ts';
 import { buildDeliveryZone } from './delivery-zone.ts';
 import { createDashPads } from './dash-pads.ts';
 import { buildBridge, FALL_DROP } from './bridge.ts';
@@ -1109,6 +1110,14 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const { width, height: atlasHeight } = original.getSize();
   const landscape = window.matchMedia('(orientation: landscape)');
   let preview = false;
+  // Garage free camera: orbit state lives in garage-camera.ts, the renderer only places the eye.
+  const garage = createCamera('paint');
+  const baseMinZ = camera.minZ;
+  let helmetMeasured = false;
+  function setGarageFocus(slot: GarageSlot) { setSlot(garage, slot, reducedMotion.matches); }
+  function orbitGarage(dx: number, dy: number) { orbitCamera(garage, dx, dy); }
+  function releaseGarage() { release(garage); }
+  function resetGarage() { Object.assign(garage, createCamera('paint')); }
   let custom: RawTexture | undefined;
   // The crash courier shares this material. Only modify the helmet panel of
   // the 128px courier atlas (art/courier/build_courier.py).
@@ -1646,14 +1655,42 @@ const WEATHER_DEPTH = 46;
       fixedCourse = undefined;
     }
     if (preview) {
-      // Frame the scooter beside the landscape controls or above the portrait drawer.
+      if (!helmetMeasured) {
+        // Measure the helmet once from the courier mesh, in rider space.
+        helmetMeasured = true;
+        const mesh = courier.getChildMeshes().find(m => m.name === 'Jacket and helmet');
+        if (mesh) {
+          mesh.computeWorldMatrix(true);
+          const box = mesh.getBoundingInfo().boundingBox;
+          const top = Vector3.TransformCoordinates(new Vector3(box.centerWorld.x, box.maximumWorld.y, box.centerWorld.z),
+            rider.computeWorldMatrix(true).clone().invert());
+          setSlotFocus('helmet', { x: top.x, y: top.y - 0.13, z: top.z });
+        }
+      }
+      stepGarage(garage, Math.min(delta, 0.1), { reducedMotion: reducedMotion.matches });
+      const view = eyeFromState(garage);
+      // Shift the frame beside the landscape controls or above the portrait drawer. The shift is on the
+      // target and sideways in camera space, so orbiting stays centred on the item.
       const shift = landscape.matches ? 1.05 : 0;
-      camera.position.set(x + 3.2 - shift * .51, y + 1.65, z - 1.9 - shift * .86);
-      target.set(x - shift * .51, y + (shift ? 1.12 : .28), z - shift * .86);
+      const scale = garage.distance / 3.84;
+      const dirX = view.target.x - view.eye.x;
+      const dirZ = view.target.z - view.eye.z;
+      const flat = Math.hypot(dirX, dirZ) || 1;
+      // Close views need a larger share of the shift than the distance ratio alone gives, or the item sits under the drawer.
+      const close = 1 - Math.min(1, scale);
+      const side = -shift * (scale + .2 * close);
+      const sideX = (dirZ / flat) * side;
+      const sideZ = (-dirX / flat) * side;
+      const lift = (shift ? .42 : -.42) * scale - .3 * close;
+      camera.minZ = 0.1;
+      camera.position.set(x + view.eye.x + sideX, Math.max(y + .2, y + view.eye.y), z + view.eye.z + sideZ);
+      target.set(x + view.target.x + sideX, y + view.target.y + lift, z + view.target.z + sideZ);
       camera.setTarget(target);
       camera.fov = lensBase = shift ? .91 : 1.04;
       widening = 0;
       thumpApplied = 0;
+    } else {
+      camera.minZ = baseMinZ;
     }
     if (cameraOverride) {
       const [rx, ry, rz] = cameraOverride.absolute ? [active.origin.x, active.origin.y, active.origin.z] : [x, y, z];
@@ -1661,6 +1698,11 @@ const WEATHER_DEPTH = 46;
       target.set(rx + cameraOverride.aim[0], ry + cameraOverride.aim[1], rz + cameraOverride.aim[2]);
       camera.setTarget(target);
       if (cameraOverride.fov) camera.fov = cameraOverride.fov;
+    }
+    if (rigHook) {
+      const rig = (window as unknown as { riderRig?: { garageCamera?: unknown } }).riderRig;
+      if (rig) rig.garageCamera = preview ? { slot: garage.slot, yaw: garage.yaw, pitch: garage.pitch, distance: garage.distance,
+        focus: { ...garage.focus }, eye: camera.position.asArray(), target: target.asArray() } : undefined;
     }
     sprites.draw();
     scene.render();
@@ -1671,5 +1713,5 @@ const WEATHER_DEPTH = 46;
     return Vector3.Project(pizzaPack.position, rider.getWorldMatrix(), scene.getTransformMatrix(), camera.viewport);
   }
 
-  return { engine, draw, riderScreenPosition, setGraphicsMode, paint, limitMobileResolution };
+  return { engine, draw, riderScreenPosition, setGraphicsMode, paint, limitMobileResolution, setGarageFocus, orbitGarage, releaseGarage, resetGarage };
 }

@@ -61,7 +61,8 @@ export const DRAG_DEAD_ZONE = 6;
 const TAU = Math.PI * 2;
 
 const DEFAULTS: Record<Slot, SlotDefaults> = {
-  paint: { focus: { x: 0, y: 0.7, z: 0 }, distance: 3.6, yaw: 0.6, pitch: 0.12 },
+  // Paint matches the pre-orbit garage shot: eye 3.2 m right and 1.9 m behind the scooter, 0.95 m above the focus.
+  paint: { focus: { x: 0, y: 0.7, z: 0 }, distance: 3.84, yaw: 2.1, pitch: 0.25 },
   helmet: { focus: { x: 0, y: 1.2, z: 0 }, distance: 1.3, yaw: 0.6, pitch: 0.3 },
   box: { focus: { x: 0, y: 1.035, z: -0.91 }, distance: 1.4, yaw: 2.5, pitch: 0.5 },
 };

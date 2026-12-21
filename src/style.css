@@ -555,6 +555,12 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
 #history dd { margin: 0; text-align: right; color: var(--mint); }
 #history h2, #shop h2 { margin: 0 0 .45em; text-transform: uppercase; }
 .overlay:has(#shop:not([hidden])) { background: linear-gradient(transparent 62%, #160f1ec9); justify-content: center; padding: 8px; }
+#orbit-pad { position: absolute; inset: 0; touch-action: none; }
+#orbit-pad[hidden] { display: none; }
+@media (pointer: fine) { #orbit-pad { cursor: grab; } #orbit-pad.dragging { cursor: grabbing; } }
+#shop { position: relative; z-index: 1; touch-action: manipulation; }
+#orbit-hint { margin: 0 0 .4em; color: var(--mint); font-size: .8em; opacity: .85; }
+#orbit-hint[hidden] { display: none; }
 #shop { margin: auto 0 0; text-align: center; font-size: clamp(16px, 2.4dvh, 24px); }
 #shop h2 { border-left: .8em solid; }
 .shop-row { display: grid; grid-template-columns: 44px 1fr 44px; gap: .4em; }
