@@ -111,11 +111,45 @@ def lantern_glow(f):
         d.ellipse([16 - rad, 16 - rad, 16 + rad - 1, 16 + rad - 1], fill=col + (int(a * k),))
     return im
 
+
+def sand_spray(f):
+    """Beach Boulevard sand spray: a puff of warm grains that spreads and thins over 3 frames."""
+    im, d = cell(); r = random.Random(900 + f); t = (f + 1) / 3
+    spread = 5 + 9 * t
+    for i in range(26):
+        a = r.uniform(0, math.tau); dist = r.uniform(0, spread) * (.5 + .5 * r.random())
+        x, y = 16 + math.cos(a) * dist, 20 + math.sin(a) * dist * .6 - 3 * t
+        col = r.choice([(240, 214, 156), (222, 186, 124), (252, 238, 196), (200, 160, 100)])
+        size = 2 if r.random() < .55 else 1
+        d.rectangle([x, y, x + size - 1, y + size - 1], fill=col + (int(235 - 90 * t),))
+    blob(d, 16, 21 - 2 * t, 4 + 4 * t, 2.5 + 2 * t, (236, 208, 152, int(120 - 50 * t)), seed=f + 70)
+    return im
+
+def sea_foam(f):
+    """Beach Boulevard sea foam: a lacy white wash. Frame 0 is the fresh wash, frame 1 thinned and broken up."""
+    im, d = cell(); r = random.Random(950 + f)
+    for i in range(7):
+        cx = 5 + i * 3.7; cy = 16 + math.sin(i * 1.9 + f) * 4; rad = (4.4 if f == 0 else 3.2) + r.uniform(-.8, .8)
+        blob(d, cx, cy, rad, rad * .55, (240, 252, 250, 225 if f == 0 else 170), seed=i + f * 9)
+    for i in range(9 if f == 0 else 5):
+        x, y = r.randrange(3, 28), r.randrange(8, 25)
+        d.rectangle([x, y, x + 1, y + 1], fill=(255, 255, 255, 255))
+    return im
+
+def ball_shadow():
+    """Beach ball shadow on the road: a soft dark ellipse with a denser core. The game sizes and fades it by height."""
+    im, d = cell()
+    for rad, a in [(15, 70), (13, 110), (11, 150), (8.5, 190), (6, 225)]:
+        d.ellipse([16 - rad, 16 - rad, 16 + rad - 1, 16 + rad - 1], fill=(28, 24, 44, a))
+    return im
+
 cells = [flame(i) for i in range(6)] + [spark(0), spark(1)]
 cells += [smoke(i) for i in range(6)] + [dust(i) for i in range(3)] + [star(i) for i in range(3)]
 cells += [plank(), slice_(), boxbit(), yellow_star(), rain(), splash(0), splash(1), splash(2), flake(), coin(0), coin(1), coin(2)]
 # Cells 32-37 steam, 38-41 lantern flicker (FX.steam, FX.glow in src/effects.ts).
 cells += [steam(i) for i in range(6)] + [lantern_glow(i) for i in range(4)]
+# Cells 42-44 sand spray, 45-46 sea foam, 47 ball shadow (FX.sand, FX.foam, FX.shadow in src/effects.ts).
+cells += [sand_spray(i) for i in range(3)] + [sea_foam(0), sea_foam(1), ball_shadow()]
 atlas = Image.new('RGBA', (C * COLS, C * ROWS), (0, 0, 0, 0))
 for i, im in enumerate(cells): atlas.paste(im, ((i % COLS) * C, (i // COLS) * C))
 atlas.save(OUT / 'effects-atlas.png')
@@ -235,5 +269,7 @@ put(dr, 20, 640, 3); put(dl, 440, 640, 3)
 pd.text((20, 740), 'Night Market: steam (6), lantern flicker (4), pictogram signs', font=lab, fill=(255, 220, 140))
 for k, i in enumerate(range(32, 42)): put(cells[i], 20 + k * 70, 766, 2)
 put(strip_, 20, 836, 2)
+pd.text((620, 740), 'Beach: sand spray (3), sea foam (2), ball shadow', font=lab, fill=(255, 220, 140))
+for k, i in enumerate(range(42, 48)): put(cells[i], 620 + k * 70, 766, 2)
 
 P.save(OUT / 'preview.png'); print('done', len(cells), 'sprites')

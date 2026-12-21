@@ -15,6 +15,7 @@ import helicopterUrl from './assets/cargo-helicopter.glb?url';
 import containerUrl from './assets/shipping-container.glb?url';
 import dumpsterUrl from './assets/dumpster.glb?url';
 import stallUrl from './assets/market-stall.glb?url';
+import tourBusUrl from './assets/tour-bus.glb?url';
 import type { Hazard } from './stage.ts';
 
 // Exported half-extents and lamp positions in model units.
@@ -29,7 +30,7 @@ const paintVariants = new Map([
   ['#52d3b9', { ...shapes.hatch, url: tealHatchUrl }], ['#ef72a1', { ...shapes.hatch, url: pinkHatchUrl }],
   ['#ffbc57', { ...shapes.hatch, url: goldHatchUrl }],
 ]);
-const urls = [busUrl, taxiUrl, vanUrl, cartUrl, truckUrl, helicopterUrl, containerUrl, dumpsterUrl, stallUrl, ...Array.from(paintVariants.values(), ({ url }) => url)];
+const urls = [busUrl, taxiUrl, vanUrl, cartUrl, truckUrl, helicopterUrl, containerUrl, dumpsterUrl, stallUrl, tourBusUrl, ...Array.from(paintVariants.values(), ({ url }) => url)];
 
 export async function loadVehicles(scene: Scene) {
   const templates = new Map(await Promise.all(urls.map(async (url) => {
@@ -72,6 +73,12 @@ export async function loadVehicles(scene: Scene) {
     },
     mountBus(parent: TransformNode) {
       mount(busUrl, parent);
+    },
+    /** Beach Boulevard open-top tour bus: origin at ground level in the middle of its 2.6 x 11 m footprint, nose toward +Z.
+     * `Indicator.L` and `Indicator.R` are the blinking lamp nodes; callers pick the one toward the road. */
+    mountTourBus(parent: TransformNode) {
+      const model = mount(tourBusUrl, parent);
+      return { model, left: part(model, 'Indicator.L'), right: part(model, 'Indicator.R') };
     },
     mountTruck(parent: TransformNode) {
       mount(truckUrl, parent);

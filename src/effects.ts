@@ -21,6 +21,9 @@ export const FX = {
   coin: 29, // 3 frames: face, turning, edge-on. The HUD tips burst draws these on a 2D canvas.
   steam: 32, // 6 frames: Neon Night Market food-cart and stall steam
   glow: 38, // 4 frames: lantern halo flicker
+  sand: 42, // 3 frames: Beach Boulevard sand spray (wheels in a drift, sand landings)
+  foam: 45, // 2 frames: sea foam wash along the shore
+  shadow: 47, // soft ball shadow, drawn flat on the road by beach.ts
 } as const;
 
 const COLUMNS = 8;

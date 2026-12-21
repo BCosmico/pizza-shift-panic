@@ -4,6 +4,8 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { Tile } from './city.ts';
+import type { BeachAssets } from './beach.ts';
+import { beachScenery } from './beach.ts';
 import type { Sprites } from './effects.ts';
 import type { MarketAssets } from './market.ts';
 import { marketScenery } from './market.ts';
@@ -21,6 +23,7 @@ export interface SceneryKit {
   origin: Vector3;
   sprites: Sprites;
   market: MarketAssets;
+  beach: BeachAssets;
   /** The stretch's seeded stream, shared with the lot loop so a district only changes what it draws. */
   random(): number;
   /** A static box merged into the stretch's facade batches. */
@@ -69,13 +72,21 @@ export interface SceneryFrame {
   night: number;
   time: number;
   reducedMotion: boolean;
+  /** Rain and snow amounts (0 to 1), already zero under reduced motion like the sky. */
+  wet: number;
+  frost: number;
 }
 
 export interface DistrictScenery {
   facades: readonly string[];
-  height(random: () => number): number;
+  /** Lot height; `sign` is the side of the road and `course` lets a district build one side low and open. */
+  height(random: () => number, sign?: -1 | 1, course?: Course): number;
   lot: LotBuilder;
   street?: StreetBuilder;
+  /** Colour of the ground plane under the road and the lots (default: the dark city ground). */
+  ground?: string;
+  /** True where a lot must be left out because the district builds something else there (e.g. a hotel bay). */
+  reserved?(course: Course, sign: -1 | 1, z: number, depth: number): boolean;
 }
 
 const downtown: DistrictScenery = {
@@ -152,10 +163,10 @@ const docks: DistrictScenery = {
   },
 };
 
-/** One builder per district, all with the same signature. Beach Boulevard has no scenery yet and falls back to Downtown. */
+/** One builder per district, all with the same signature. */
 export const SCENERY: Record<DistrictId, DistrictScenery> = {
   downtown,
   'port-electric': docks,
   'night-market': marketScenery,
-  'beach-boulevard': downtown,
+  'beach-boulevard': beachScenery,
 };

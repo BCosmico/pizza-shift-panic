@@ -4,7 +4,7 @@ import { createRun, retryRun, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/ga
 import type { Cue, Run } from '../src/game.ts';
 import {
   BALL_BOUNCES, BALL_CONTACT_HEIGHT, BALL_CROSSING, BALL_LEAD, BALL_PUSH, BALL_RADIUS, BAY_SCORE_START, BUS_HALF_ACROSS,
-  BUS_REACH, clamp, districtFor, FREIGHT_SETTLE, freightContact, freightPose, hazardOffset, beachBallHeight, makeCourse,
+  BUS_REACH, busContact, roadHeading, clamp, districtFor, FREIGHT_SETTLE, freightContact, freightPose, hazardOffset, beachBallHeight, makeCourse,
   PAD_HALF_LENGTH, SAND_SLOW, SAND_SPEED_SCALE, STEP, surfaceAt, TRACK_END,
 } from '../src/stage.ts';
 import type { Course, Hazard } from '../src/stage.ts';
@@ -300,6 +300,36 @@ test('the bus pull-out clears once in the open lane and hits on the bus side, on
     if (seen.size === 2) break;
   }
   assert.equal(seen.size, 2);
+});
+
+test('on a bend the bus is hit and cleared where it is drawn: turned by the road heading', () => {
+  // Courses whose road is turned well away from straight at 420 m: the drawn bus is rigid, so a road-frame box
+  // would be up to 2 m off at its corners.
+  const bent = WIDE.map(seed => makeCourse(2, seed, BEACH)).filter(course => !course.alley
+    && Math.abs(roadHeading(course.center, course.freight!.distance)) > 0.4).slice(0, 6);
+  assert.ok(bent.length >= 4, String(bent.length));
+  for (const course of bent) {
+    const event = course.freight!;
+    const side = event.panels[0].side!;
+    for (const lane of ['open', 'centre', 'curb'] as const) {
+      const offset = lane === 'open' ? event.target : lane === 'centre' ? 0 : side * 6.6;
+      const run = place(course, 2, event.warning - 1, offset);
+      run.hazardAges = run.hazardAges.map(() => 99);
+      const cues = ride(run, event.distance + 12, () => offset);
+      assert.ok(cues.includes(lane === 'open' ? 'freightClear' : 'freightHit'), `seed ${course.seed} ${lane}`);
+    }
+    // The contact test agrees with the drawn box: a world point inside the turned rectangle touches it.
+    const panel = freightPose(event, FREIGHT_SETTLE)[0];
+    const turn = roadHeading(course.center, panel.distance) + panel.yaw;
+    const x0 = course.center(panel.distance) + panel.offset;
+    for (const [u, w] of [[4.5, 0], [-4.5, 0], [0, 0.9], [5, -1]]) {
+      const x = x0 + u * Math.sin(turn) + w * Math.cos(turn);
+      const z = panel.distance + u * Math.cos(turn) - w * Math.sin(turn);
+      assert.ok(busContact(course, panel, z, x - course.center(z)), `inside at ${u}, ${w}`);
+    }
+    const far = x0 + 3 * Math.cos(turn);
+    assert.ok(!busContact(course, panel, panel.distance - 3 * Math.sin(turn), far - course.center(panel.distance - 3 * Math.sin(turn))));
+  }
 });
 
 test('the bus clears at pad-boost speed in the open lane', () => {

@@ -2,9 +2,9 @@ import type { Touchdown } from './game.ts';
 import type { FX, Sprites } from './effects.ts';
 
 /** Atlas cells the landing effects use (pass `FX`; kept as a parameter so this module has no image import). */
-export type LandingFrames = Pick<typeof FX, 'dust' | 'splash' | 'spark'>;
+export type LandingFrames = Pick<typeof FX, 'dust' | 'splash' | 'spark' | 'sand'>;
 
-export type LandingStyle = 'dust' | 'spray' | 'sparks';
+export type LandingStyle = 'dust' | 'spray' | 'sparks' | 'sand';
 
 /** Downward speed in m/s from which a metal or rooftop landing throws sparks. Softer ones kick up dust. */
 export const HARD_IMPACT = 4;
@@ -30,6 +30,7 @@ export function landingStyle(touchdown: Pick<Touchdown, 'surface' | 'impact'>, r
     case 'wet': return 'spray';
     case 'metal':
     case 'roof': return touchdown.impact >= HARD_IMPACT ? 'sparks' : 'dust';
+    case 'sand': return 'sand';
     case 'road': return rain > 0.6 ? 'spray' : 'dust';
     default: return 'dust';
   }
@@ -82,14 +83,14 @@ export function createLandingFx(sprites: Pick<Sprites, 'add'>, frames: LandingFr
         if (!particle) break;
         const side = i % 2 ? 1 : -1;
         const rank = i >> 1;
-        const speed = side * (style === 'dust' ? 5 + rank * 1.8 : style === 'spray' ? 2.2 + rank * 1.1 : 1.6 + rank * 0.9) * power;
+        const speed = side * (style === 'dust' || style === 'sand' ? 5 + rank * 1.8 : style === 'spray' ? 2.2 + rank * 1.1 : 1.6 + rank * 0.9) * power;
         Object.assign(particle, {
           live: true, style, age: -i * 0.02, start: -i * 0.02, index: i,
-          life: style === 'dust' ? 0.55 : style === 'spray' ? 0.42 : 0.32, fx: forwardX, fz: forwardZ, carry: Math.max(0, carrySpeed),
-          floor: y, x: x + side * 0.45 * sideX, y: y + (style === 'dust' ? 0.3 : 0.1), z: z + side * 0.45 * sideZ - 0.4 + rank * 0.5,
+          life: style === 'dust' || style === 'sand' ? 0.55 : style === 'spray' ? 0.42 : 0.32, fx: forwardX, fz: forwardZ, carry: Math.max(0, carrySpeed),
+          floor: y, x: x + side * 0.45 * sideX, y: y + (style === 'dust' || style === 'sand' ? 0.3 : 0.1), z: z + side * 0.45 * sideZ - 0.4 + rank * 0.5,
           vx: speed * sideX, vz: speed * sideZ + (rank - 1) * 0.6,
-          vy: style === 'dust' ? 2.2 : style === 'spray' ? 3.4 * power + rank * 0.5 : 2.4 * power + rank * 0.7,
-          size: (style === 'dust' ? 2.1 : style === 'spray' ? 1.1 : 0.7) * (0.7 + 0.5 * power),
+          vy: style === 'dust' ? 2.2 : style === 'sand' ? 2.8 : style === 'spray' ? 3.4 * power + rank * 0.5 : 2.4 * power + rank * 0.7,
+          size: (style === 'dust' ? 2.1 : style === 'sand' ? 1.7 : style === 'spray' ? 1.1 : 0.7) * (0.7 + 0.5 * power),
           roll: (i * 1.7) % 6.28,
         });
         live++;
@@ -118,6 +119,10 @@ export function createLandingFx(sprites: Pick<Sprites, 'add'>, frames: LandingFr
         if (style === 'dust') {
           sprites.add(frames.dust + Math.min(2, Math.floor(t * 3)), ax + particle.x + particle.vx * age * drift,
             particle.y + particle.vy * age * 0.5, az + particle.z + particle.vz * age * drift, particle.size + t * 3, 0.95 * (1 - t));
+        } else if (style === 'sand') {
+          // Grains kicked up arc and fall back: a lighter, warmer, higher spray than road dust.
+          sprites.add(frames.sand + Math.min(2, Math.floor(t * 3)), ax + particle.x + particle.vx * age * drift,
+            Math.max(particle.floor, particle.y + particle.vy * age - 6 * age * age), az + particle.z + particle.vz * age * drift, particle.size + t * 2, 0.95 * (1 - t * t));
         } else if (style === 'spray') {
           sprites.add(frames.splash + Math.min(2, Math.floor(t * 3)), ax + particle.x + particle.vx * age,
             Math.max(particle.floor, particle.y + particle.vy * age - 9 * age * age), az + particle.z + particle.vz * age, particle.size + t * 0.5, 1 - t * t);

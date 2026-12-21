@@ -27,7 +27,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
 import { createLightPatch, createScooterBeam, findLightHit, lightMaterial, scooterLampPitch, scooterLampReach } from './night-lights.ts';
-import { floodDeck, freightPose, ALLEY_EDGE, ALLEY_END, ALLEY_START, crossingProgress, BAY_SCORE_END, BAY_SCORE_START, hazardOffset, makeCourse,
+import { clamp, floodDeck, freightPose, roadHeading, BALL_CONTACT_HEIGHT, BALL_RADIUS, beachBallHeight, ALLEY_EDGE, ALLEY_END, ALLEY_START, crossingProgress, BAY_SCORE_END, BAY_SCORE_START, hazardOffset, makeCourse,
   rampSurface, rooftopHeight, tremorStrength, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
@@ -44,6 +44,8 @@ import { customerTime, customerApproach, customerFollow, customerGoal, customerO
 import { confettiPiece, deliveryBox, riderLean, riderPoseState, throwArc } from './rider-poses.ts';
 import { createSprites, FX } from './effects.ts';
 import { loadMarket, AWNING_STOWED } from './market.ts';
+import { BEACH_GROUND, loadBeach } from './beach.ts';
+import type { BeachAssets } from './beach.ts';
 import type { CartRig, MarketAssets } from './market.ts';
 import { SCENERY } from './scenery.ts';
 import type { SceneryKit } from './scenery.ts';
@@ -64,7 +66,7 @@ interface Stretch {
   origin: Vector3;
   course: Course;
   root: TransformNode;
-  update(run: Run, distance: number, night: number, reducedMotion: boolean, gateOpen: number): void;
+  update(run: Run, distance: number, night: number, reducedMotion: boolean, gateOpen: number, wet: number, frost: number): void;
   /** The customer's hands in world space, where the thrown box lands. */
   customerHand(out: Vector3): Vector3;
   /** Camera shake strength from the mega event at this distance. */
@@ -88,7 +90,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   vehicles: Awaited<ReturnType<typeof loadVehicles>>,
   mountPedestrian: Awaited<ReturnType<typeof loadPedestrians>>,
   prop: Awaited<ReturnType<typeof loadProps>>, sprites: Sprites, mountPads: ReturnType<typeof createDashPads>,
-  lid: StandardMaterial, market: MarketAssets): Generator<void, Stretch> {
+  lid: StandardMaterial, market: MarketAssets, beach: BeachAssets): Generator<void, Stretch> {
   const { center, elevation, approach: feature, finish, hazards, ramps, roadWidth } = course;
   const staticMeshes: Mesh[] = [];
   const scenery = new Map<string, Mesh[]>();
@@ -160,16 +162,18 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     return base + (elevation(start + roadSegment) - base) * (z - start) / roadSegment;
   }
   const breaks = course.collapse?.breaks ?? [];
+  const district = SCENERY[course.districtId];
+  const ground = district.ground ?? '#282437';
   function pavement(start: number, end: number) {
-    strip('ground', start, end, -110, 110, '#282437', -0.44);
+    strip('ground', start, end, -110, 110, ground, -0.44);
     strip('road', start, end, (s) => -roadWidth(s), roadWidth, '#454356');
   }
   let cursor = from;
   for (const gap of breaks) {
     pavement(cursor, gap.start);
     cursor = gap.end;
-    strip('ground', gap.start, gap.end, -110, s => -roadWidth(s), '#282437', -0.44);
-    strip('ground', gap.start, gap.end, roadWidth, 110, '#282437', -0.44);
+    strip('ground', gap.start, gap.end, -110, s => -roadWidth(s), ground, -0.44);
+    strip('ground', gap.start, gap.end, roadWidth, 110, ground, -0.44);
     if (gap.safe) {
       strip('road', gap.start, gap.end, gap.safe > 0 ? 0 : s => -roadWidth(s),
         gap.safe > 0 ? roadWidth : 0, '#454356');
@@ -338,7 +342,6 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     return seed / 4294967296;
   }
 
-  const district = SCENERY[course.districtId];
   const facades = district.facades;
   const truckRamp = course.truck?.ramp;
   const scrapeWalls: ScrapeWall[] = [];
@@ -394,7 +397,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     for (const index of cube.indices!) batch.indices.push(start + index);
   }
   const kit: SceneryKit = {
-    scene, course, root, origin, sprites, market, random, facade, box, strip, material, staticMeshes, roadHeight,
+    scene, course, root, origin, sprites, market, beach, random, facade, box, strip, material, staticMeshes, roadHeight,
     streetlight, neon, baySide, truckRamp,
     glow(mat, x, z, yaw = 0, widthScale = 1) {
       const pool = createLightPatch(root, mat, 'lamp', roadHeight);
@@ -408,11 +411,12 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     for (const sign of [-1, 1] as const) {
       const z = s + random() * 2;
       const y = elevation(z);
-      const gap = hazards.some((hazard) => hazard.crossing && Math.abs(hazard.distance - z) < 10);
+      const gap = hazards.some((hazard) => hazard.crossing && Math.abs(hazard.distance - z) < 10)
+        || district.reserved?.(course, sign, z, 8) === true;
       if (gap || (sign === baySide && z > BAY_SCORE_START - 14 && z < BAY_SCORE_END + 14)) continue;
       const depth = 6 + random() * 2;
       const width = 5 + random() * 5;
-      const height = district.height(random);
+      const height = district.height(random, sign, course);
       const wall = center(z) + sign * (roadWidth(z) + 3.1);
       const x = wall + sign * width / 2;
       const color = facades[Math.floor(random() * facades.length)];
@@ -549,6 +553,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   let pedestrianVariant = course.section;
   const crateNodes = new Map<number, TransformNode[]>();
   const cartRigs = new Map<number, CartRig>();
+  /** Beach balls: the model, its flat shadow and the presentation-only kick after a bump (see `run.ballBump`). */
+  const ballRigs = new Map<number, { model: TransformNode; shadow: Mesh;
+    bump: { time: number; offset: number; height: number; side: number; speed: number; seq: number } | undefined }>();
   const beams = new Map<number, { lateral: number; front: number; patches: ReturnType<typeof createLightPatch>[] }>();
   const roadworkLights: Mesh[] = [];
   const hazardNodes = hazards.map((hazard, index) => {
@@ -605,6 +612,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       }
     } else if (hazard.kind === 'foodcart') {
       cartRigs.set(index, market.mountCart(node));
+    } else if (hazard.kind === 'beachball') {
+      node.rotation.y = 0;
+      ballRigs.set(index, { model: beach.mountBall(node), shadow: beach.mountShadow(node), bump: undefined });
     } else {
       const lamps = vehicles.mountHazard(hazard, node);
       if (lamps) {
@@ -614,8 +624,57 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     return node;
   });
 
+  /**
+   * Beach ball: drawn from the simulated ground position and height (hazardOffset, beachBallHeight), with a flat shadow on
+   * the road. After a bump (`run.ballBump`) the drawn ball is kicked away and bounces off; the simulation is untouched.
+   */
+  function updateBall(index: number, rig: { model: TransformNode; shadow: Mesh;
+    bump: { time: number; offset: number; height: number; side: number; speed: number; seq: number } | undefined },
+  hazard: Course['hazards'][number], run: Run, node: TransformNode) {
+    const age = run.hazardAges[index];
+    let offset = hazardOffset(hazard, age);
+    let clearance = beachBallHeight(age) - BALL_RADIUS;
+    let along = 0;
+    let spin = -Math.sign(hazard.crossing ?? 1) * Math.abs(hazard.crossing ?? 0) * crossingProgress(hazard, age) / BALL_RADIUS;
+    const latest = run.ballBump;
+    if (run.ballBumps === 0) rig.bump = undefined;
+    else if (latest?.hazard === index && rig.bump?.time !== latest.time) {
+      rig.bump = { time: latest.time, offset, height: clearance, side: latest.side, speed: latest.speed, seq: latest.seq };
+    }
+    const kick = rig.bump;
+    const t = kick ? run.totalTime - kick.time : -1;
+    if (kick && t >= 0) {
+      if (t > 1.7) { node.setEnabled(false); return; }
+      // Shoved away from the rider and forward, bouncing on the road three times with 55% rebound.
+      offset = kick.offset - kick.side * (7.5 * t - 2.2 * t * t);
+      along = kick.speed * 0.45 * t * (1 - t / 3.4);
+      let rest = t, vy = 4.8, start = kick.height;
+      clearance = start;
+      for (let bounce = 0; bounce < 4; bounce++) {
+        const land = (vy + Math.sqrt(vy * vy + 2 * 9.8 * start)) / 9.8;
+        if (rest < land) { clearance = Math.max(0, start + vy * rest - 4.9 * rest * rest); break; }
+        vy = 0.55 * Math.sqrt(vy * vy + 2 * 9.8 * start);
+        rest -= land;
+        start = 0;
+        clearance = 0;
+      }
+      spin += -kick.side * t * 9;
+    }
+    const z = hazard.distance + along;
+    node.position.set(center(z) + offset, elevation(z) + BALL_RADIUS + clearance, z);
+    node.rotation.set(0, 0, 0);
+    rig.model.rotation.z = spin;
+    // The shadow is the timing tell: tight and dark while the ball is low enough to hit, larger and paler as it rises.
+    const high = clamp(clearance / 2.2, 0, 1);
+    const low = clearance + BALL_RADIUS < BALL_CONTACT_HEIGHT;
+    rig.shadow.position.set(0, -(clearance + BALL_RADIUS) + 0.065, 0);
+    rig.shadow.scaling.set(1.6 + 0.9 * high, 1, 1.6 + 0.9 * high);
+    rig.shadow.visibility = (low ? 1 : 0.85) - 0.3 * high;
+  }
+
   const event = course.freight;
   const hinges: TransformNode[] = [];
+  const busRigs: { indicator: TransformNode; other: TransformNode }[] = [];
   const panels = event?.panels.map(panel => {
     const node = new TransformNode(event.kind, scene);
     node.parent = root;
@@ -644,6 +703,20 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       market.mountSign(node, (side + 3) % 4, side * mast, 5.4, -0.55, 1.6);
       return node;
     }
+    if (event.kind === 'pullout') {
+      // Tour bus: the collision panel is 2.6 x 11 m, yawed about its centre. The model is drawn at that footprint.
+      const bus = vehicles.mountTourBus(node);
+      node.computeWorldMatrix(true);
+      bus.model.computeWorldMatrix(true);
+      const lateral = (mesh: TransformNode) => { mesh.computeWorldMatrix(true); return mesh.getAbsolutePosition().x - node.getAbsolutePosition().x; };
+      // The lamp toward the road is on the opposite side to the hotel the bus leaves.
+      const towardRoad = -(panel.side ?? 1);
+      const [near, far] = Math.sign(lateral(bus.left)) === towardRoad ? [bus.left, bus.right] : [bus.right, bus.left];
+      near.setEnabled(false);
+      far.setEnabled(false);
+      busRigs.push({ indicator: near, other: far });
+      return node;
+    }
     box(event.kind === 'cargo' ? '#dc5537' : '#f59934', width, height, depth, 0, height / 2, 0, node, 'steel');
     for (const edge of [-1, 1]) {
       box('#ffedac', .18, height, depth + .08, edge * (width / 2 - .13), height / 2, 0, node);
@@ -670,13 +743,14 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     } else {
       const span = roadWidth(z) + .9;
       for (const sign of [-1, 1]) {
-        box('#433547', .7, 10, .8, x + sign * span, y + 5, z);
+        // The tour bus has no gantry: the hotel bay and the bus itself frame the open lane.
+        if (event.kind !== 'pullout') box('#433547', .7, 10, .8, x + sign * span, y + 5, z);
         for (let d = z - 42; d < z; d += 6) {
           const lane = event.target + sign * 1.65;
           strip('guide', d, d + 3.5, lane - .15, lane + .15, '#63ffcb', aboveRoad(.05));
         }
       }
-      box('#ff9b39', span * 2 + .7, .8, .8, x, y + 10, z);
+      if (event.kind !== 'pullout') box('#ff9b39', span * 2 + .7, .8, .8, x, y + 10, z);
       if (event.kind === 'cargo') {
         for (const sign of [-1, 1]) box('#30283e', .11, 6, .11, x + event.panels[0].offset + sign * 3, y + 7, z);
       }
@@ -729,7 +803,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       return hit;
     },
     quake: (distance) => Math.max(flood?.quake(distance) ?? 0, helicopter?.quake(distance) ?? 0),
-    update(run, distance, night, reducedMotion, gateOpen) {
+    update(run, distance, night, reducedMotion, gateOpen, wet, frost) {
       gate.setEnabled(gateOpen < 1);
       gate.scaling.y = 1 - gateOpen;
       // Shift time pauses during the tally. Continue the same animation phase through the connector.
@@ -743,8 +817,17 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       if (event && panels) {
         const visible = Math.abs(event.distance - distance) < 165;
         for (const panel of panels) panel.setEnabled(visible);
-        if (visible) freightPose(event, distance).forEach(({ offset, lift, fold, distance: at, side }, i) => {
-          if (event.kind === 'squeeze') {
+        if (visible) freightPose(event, distance).forEach(({ offset, lift, fold, distance: at, side, yaw, pull }, i) => {
+          if (event.kind === 'pullout') {
+            // A rigid box at the road heading plus the pose yaw: game.ts tests the same box with busContact.
+            panels[i].position.set(center(at) + offset, elevation(at), at);
+            panels[i].rotation.y = roadHeading(center, at) + yaw;
+            // The indicator toward the road blinks while the bus pulls out; it stays lit (no blink) under reduced motion.
+            const rig = busRigs[i];
+            const pulling = pull > 0 && pull < 1;
+            rig.indicator.setEnabled(pulling && (reducedMotion || Math.floor(run.totalTime * 3) % 2 === 0));
+            rig.other.setEnabled(false);
+          } else if (event.kind === 'squeeze') {
             // Awnings hang from the curbs and follow the road: the collision is measured across the road at the panel's own distance.
             panels[i].position.set(center(at) + offset, elevation(at) + lift, at);
             panels[i].rotation.y = Math.atan2(center(at + 1) - center(at - 1), 2);
@@ -754,7 +837,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
           }
         });
       }
-      updateScenery?.({ distance, night, time: run.totalTime, reducedMotion });
+      updateScenery?.({ distance, night, time: run.totalTime, reducedMotion, wet, frost });
       for (const light of roadworkLights) light.setEnabled(reducedMotion || run.totalTime % 0.8 < 0.5);
       if (truck && truckRamp) {
         const z = truckDistance(truckRamp, distance);
@@ -808,6 +891,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         node.setEnabled(true);
         node.position.set(center(hazard.distance) + hazardOffset(hazard, run.hazardAges[index]),
           elevation(hazard.distance), hazard.distance);
+        const ballRig = ballRigs.get(index);
+        if (ballRig) updateBall(index, ballRig, hazard, run, node);
         if (showBeams && vehicleBeams) {
           vehicleBeams.patches.forEach((beam, side) => {
             const lateral = (side === 0 ? -1 : 1) * vehicleBeams.lateral;
@@ -957,7 +1042,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent: TransformNode) {
     return boxMesh(scene, material(color), width, height, depth, x, y, z, parent);
   }
-  const roofs = ['#a4473b', '#30283e'].map(color => ({ mat: material(color), base: Color3.FromHexString(color) }));
+  const roofs = ['#a4473b', '#30283e', BEACH_GROUND].map(color => ({ mat: material(color), base: Color3.FromHexString(color) }));
   const snowColor = Color3.FromHexString('#d8efff');
   const road = material('#454356', 'asphalt');
   const dryRoad = road.diffuseColor.clone();
@@ -985,13 +1070,14 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   shadow.scaling.z = 1.55;
   const rider = new TransformNode('rider rig', scene);
   rider.parent = bike;
-  const [courier, scooter, vehicles, mountPedestrian, prop, market] = await Promise.all([
+  const [courier, scooter, vehicles, mountPedestrian, prop, market, beach] = await Promise.all([
     ImportMeshAsync(courierUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
     ImportMeshAsync(scooterUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
     loadVehicles(scene),
     loadPedestrians(scene),
     loadProps(scene),
     loadMarket(scene),
+    loadBeach(scene),
   ]);
   const riderArms = ['Arm.L', 'Arm.R'].map(name => {
     const arm = courier.getChildMeshes().find(mesh => mesh.name === name);
@@ -1118,11 +1204,21 @@ const WEATHER_DEPTH = 46;
     meshes: scene.meshes.length, enabledMeshes: scene.meshes.filter(mesh => mesh.isEnabled()).length,
     activeMeshes: scene.getActiveMeshes().length, activeIndices: scene.getActiveIndices(),
     drawCalls: (engine as unknown as { _drawCalls: { current: number } })._drawCalls.current,
+    pullout: scene.transformNodes.filter(node => node.name === 'pullout').map(node => ({
+      enabled: node.isEnabled(), x: node.position.x, y: node.position.y, z: node.position.z, yaw: node.rotation.y,
+      indicators: node.getDescendants(false, child => child.name.includes('Indicator')).map(lamp => (lamp as TransformNode).isEnabled(false)),
+    })),
+    beachballs: scene.transformNodes.filter(node => node.name === 'beachball').map(node => ({
+      enabled: node.isEnabled(), x: node.position.x, y: node.position.y, z: node.position.z,
+    })),
     squeeze: scene.transformNodes.filter(node => node.name === 'squeeze').map(node => ({
       enabled: node.isEnabled(), x: node.position.x, y: node.position.y, z: node.position.z, yaw: node.rotation.y,
       hinge: (node.getChildren().find(child => child.name === 'awning hinge') as TransformNode | undefined)?.rotation.z,
     })),
   });
+  // Test hook (?manualClock or ?debug): park the camera at an offset from the rider for top-down and close-up checks.
+  let cameraOverride: { eye: [number, number, number]; aim: [number, number, number]; fov?: number; absolute?: boolean } | undefined;
+  if (rigHook) (window as unknown as { setCamera?: (view?: typeof cameraOverride) => void }).setCamera = view => { cameraOverride = view; };
   const wipeout = createWipeout(scene, material, courier);
   // Boost-entry tracking: the ignition puff and backfire fire once per entry, never on a refresh.
   const exhaustFx = createExhaustFx();
@@ -1132,7 +1228,7 @@ const WEATHER_DEPTH = 46;
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
-    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites, mountPads, lid, market) };
+    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites, mountPads, lid, market, beach) };
   }
 
   function finish(work: Generator<void, Stretch>) {
@@ -1423,6 +1519,16 @@ const WEATHER_DEPTH = 46;
         }
       }
     }
+    // Sand drift: grains thrown out behind the rear wheel while the wheels are in sand. A still puff under reduced motion.
+    if (run.sand && run.airHeight <= 0 && !showingCrash && !preview) {
+      const yaw = bike.rotation.y;
+      for (let i = 0; i < 8; i++) {
+        const age = reducedMotion.matches ? 0.15 + (i % 4) * 0.22 : (run.totalTime * 4.5 + i / 8) % 1;
+        const lx = (i % 2 ? 1 : -1) * (0.3 + age * 1.1), lz = -0.75 - 2.2 * age;
+        sprites.add(FX.sand + Math.min(2, Math.floor(age * 3)), x + lx * Math.cos(yaw) + lz * Math.sin(yaw),
+          bike.position.y + 0.12 + Math.sin(age * Math.PI) * 0.6, z - lx * Math.sin(yaw) + lz * Math.cos(yaw), 0.9 + age * 1.3, 0.95 * (1 - age * age));
+      }
+    }
     drawWeather(wet, frost, run, x, y, z, step);
     for (const { mat, base } of roofs) Color3.LerpToRef(base, snowColor, frost, mat.diffuseColor);
     Color3.LerpToRef(dryRoad, wetRoad, wet, road.diffuseColor);
@@ -1436,7 +1542,7 @@ const WEATHER_DEPTH = 46;
       Color3.LerpToRef(fixtureEmissions[index], fixture.diffuseColor, night, fixture.emissiveColor));
     // Never reveal an unfinished stretch. Keep the passage clear through the handoff.
     const gateOpen = celebrating && upcoming ? (reducedMotion.matches ? Number(!cutting) : 1 - sweepRemaining) : 0;
-    active.update(run, distance, night, reducedMotion.matches, gateOpen);
+    active.update(run, distance, night, reducedMotion.matches, gateOpen, wet, frost);
     const scooterLit = night > 0 && !showingCrash;
     scooterLight.mesh.setEnabled(scooterLit);
     if (scooterLit) {
@@ -1532,6 +1638,13 @@ const WEATHER_DEPTH = 46;
       camera.fov = lensBase = shift ? .91 : 1.04;
       widening = 0;
       thumpApplied = 0;
+    }
+    if (cameraOverride) {
+      const [rx, ry, rz] = cameraOverride.absolute ? [active.origin.x, active.origin.y, active.origin.z] : [x, y, z];
+      camera.position.set(rx + cameraOverride.eye[0], ry + cameraOverride.eye[1], rz + cameraOverride.eye[2]);
+      target.set(rx + cameraOverride.aim[0], ry + cameraOverride.aim[1], rz + cameraOverride.aim[2]);
+      camera.setTarget(target);
+      if (cameraOverride.fov) camera.fov = cameraOverride.fov;
     }
     sprites.draw();
     scene.render();

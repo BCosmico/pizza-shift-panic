@@ -620,6 +620,23 @@ export function freightReach(panel: FreightPanel & { yaw?: number }) {
   return Math.abs(panel.depth / 2 * Math.cos(yaw)) + Math.abs(panel.width / 2 * Math.sin(yaw)) + .75;
 }
 
+/** Heading of the road at `distance`, in radians from the +distance axis toward +offset. The renderer turns the bus
+ * by this plus its pose `yaw`. */
+export function roadHeading(center: (distance: number) => number, distance: number) {
+  return Math.atan2(center(distance + 1) - center(distance - 1), 2);
+}
+
+/** Whether a rider at road `distance` and `offset` touches the posed tour bus. The bus is a rigid box drawn at the road
+ * heading plus its yaw, so the test runs in world space: the rider's world position is turned into the bus frame. */
+export function busContact(course: { center: (distance: number) => number },
+  panel: FreightPanel & { yaw: number }, distance: number, offset: number) {
+  const heading = roadHeading(course.center, panel.distance);
+  const dx = course.center(distance) + offset - course.center(panel.distance) - panel.offset;
+  const dz = distance - panel.distance;
+  // Undo the road heading; freightContact then applies the pose yaw.
+  return freightContact(panel, dx * Math.cos(heading) - dz * Math.sin(heading), dx * Math.sin(heading) + dz * Math.cos(heading));
+}
+
 /** Whether a rider at `dx` across and `dz` along the road from a panel's centre touches it. Panels with `yaw` are
  * tested as an oriented box; the rider counts as 0.52 m across and 0.75 m along, as for upright panels. */
 export function freightContact(panel: FreightPanel & { yaw?: number }, dx: number, dz: number) {

@@ -143,3 +143,62 @@ for i, (body, lit) in enumerate([('#d9473f', '#ff8a5c'), ('#ffc94a', '#fff0a0'),
     for x in range(x0 + 2, x0 + 16, 4):
         d.line((x, 2, x, 13), tuple(max(0, c - 40) for c in ImageColor.getrgb(body)))
 lantern.save(OUT/'lantern.png')
+
+# Beach Boulevard textures. Appended last with their own random streams, so every PNG above is unchanged.
+# sea.png: a 64 px tile of turquoise water with pale wave crests, built from whole-number sine waves so it wraps on
+# both axes (the game scrolls it along the road). sand.png: the beach itself. sand-drift.png: sand blown over
+# asphalt, lighter and warmer than the road, with wind ripples and a few dark grains of road showing through; it is
+# painted with a darker border row so the drifts read as patches with an edge, even where the road is wet.
+def wrap_tile(size, fn):
+    im = Image.new('RGB', (size, size))
+    px = im.load()
+    for y in range(size):
+        for x in range(size):
+            px[x, y] = fn(x, y)
+    return im
+
+def mixc(a, b, t):
+    return tuple(round(p + (q - p) * max(0, min(1, t))) for p, q in zip(a, b))
+
+SEA_DEEP, SEA_MID, SEA_LIGHT, SEA_FOAM = (30, 150, 176), (45, 182, 190), (112, 220, 214), (236, 250, 244)
+def sea(x, y):
+    # Crests run mostly across the road (along x), so scrolling along v reads as swell moving toward the shore.
+    w = (sin(tau_ * (4 * y / 64 + x / 64)) + .8 * sin(tau_ * (6 * y / 64 - 2 * x / 64 + .3))
+         + .5 * sin(tau_ * (3 * x / 64 + 9 * y / 64 + .7)) + .4 * sin(tau_ * (2 * x / 64 + .2)))
+    base = mixc(SEA_DEEP, SEA_MID, (w + 2) / 4)
+    if w > 2.05:
+        return SEA_FOAM
+    if w > 1.55:
+        return SEA_LIGHT
+    return base
+tau_ = 2 * pi
+sea_img = wrap_tile(64, sea)
+sea_img.save(OUT/'sea.png')
+
+sand_rng = Random(2025)
+SAND, SAND_DARK, SAND_LIGHT = (230, 200, 146), (206, 170, 112), (246, 226, 176)
+def sand_px(x, y):
+    w = sin(tau_ * (2 * x / 64 + y / 64)) + .6 * sin(tau_ * (5 * x / 64 - 3 * y / 64))
+    return mixc(SAND, SAND_LIGHT if w > 0 else SAND_DARK, abs(w) * .22)
+sand_img = wrap_tile(64, sand_px)
+sd = ImageDraw.Draw(sand_img)
+for _ in range(300):
+    x, y = sand_rng.randrange(64), sand_rng.randrange(64)
+    sd.point((x, y), sand_rng.choice([SAND_DARK, SAND_LIGHT, (190, 150, 96)]))
+sand_img.save(OUT/'sand.png')
+
+DRIFT, DRIFT_LIGHT, DRIFT_DARK = (240, 214, 154), (252, 236, 190), (216, 184, 124)
+def drift_px(x, y):
+    # Ripples at a slant, like wind-blown sand: lighter crests, darker troughs.
+    w = sin(tau_ * (3 * x / 64 + 2 * y / 64)) + .7 * sin(tau_ * (6 * x / 64 - y / 64 + .2))
+    return mixc(DRIFT, DRIFT_LIGHT if w > 0 else DRIFT_DARK, abs(w) * .45)
+drift_img = wrap_tile(64, drift_px)
+dd = ImageDraw.Draw(drift_img)
+drift_rng = Random(404)
+for _ in range(70):
+    x, y = drift_rng.randrange(64), drift_rng.randrange(64)
+    dd.point((x, y), (92, 84, 92))
+for _ in range(220):
+    x, y = drift_rng.randrange(64), drift_rng.randrange(64)
+    dd.point((x, y), (255, 245, 210))
+drift_img.save(OUT/'sand-drift.png')

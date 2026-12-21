@@ -1,6 +1,6 @@
 import { prepareOrder, meetsOrder, type OrderId } from './orders.ts';
 import {
-  freightPose, freightContact, freightReach, FOODCART_TOP, clamp, beachBallHeight, BALL_CONTACT_HEIGHT, BALL_PUSH,
+  freightPose, freightContact, freightReach, busContact, FOODCART_TOP, clamp, beachBallHeight, BALL_CONTACT_HEIGHT, BALL_PUSH,
   SAND_SLOW, SAND_SPEED_SCALE, surfaceAt, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
@@ -724,11 +724,13 @@ export function step(run: Run, input: Input, emit: Emit) {
     for (const panel of freightPose(freight, run.distance)) {
       if (Math.abs(panel.distance - run.distance) > freightReach(panel)) continue;
       // Awnings hang from the curbs and follow the road, so the squeeze is measured across the road.
-      // The tour bus is measured the same way, at its angle to the road, so a bend cannot open or close its lane.
+      // The tour bus is a rigid box at the road heading plus its yaw, tested in world space as it is drawn.
       // Gates and cargo stand square to the street at their own distance.
-      const bend = freight.kind === 'squeeze' || freight.kind === 'pullout' ? 0 : run.course.center(run.distance) - run.course.center(panel.distance);
+      const bend = freight.kind === 'squeeze' ? 0 : run.course.center(run.distance) - run.course.center(panel.distance);
       const dx = run.offset + bend - panel.offset;
-      if (!freightContact(panel, dx, run.distance - panel.distance) || height > panel.height + panel.lift) continue;
+      const touches = freight.kind === 'pullout' ? busContact(run.course, panel, run.distance, run.offset)
+        : freightContact(panel, dx, run.distance - panel.distance);
+      if (!touches || height > panel.height + panel.lift) continue;
       run.freightOutcome = 'hit';
       hit(run, dx, emit, 'freightHit', freight.kind);
       break;

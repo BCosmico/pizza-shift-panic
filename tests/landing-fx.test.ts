@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { carried, createLandingFx, HARD_IMPACT, landingCount, landingStyle, MAX_PARTICLES } from '../src/landing-fx.ts';
 
-const frames = { dust: 14, splash: 25, spark: 6 };
+const frames = { dust: 14, splash: 25, spark: 6, sand: 42 };
 
 function recorder() {
   const added: { frame: number; y: number; alpha: number }[] = [];
@@ -19,6 +19,8 @@ test('the response follows known surface data and defaults to dust', () => {
   assert.equal(landingStyle({ surface: 'roof', impact: HARD_IMPACT + 1 }), 'sparks');
   assert.equal(landingStyle({ surface: 'roof', impact: 1 }, 1), 'dust');
   assert.equal(landingStyle({ surface: 'mystery' as never, impact: 9 }, 1), 'dust');
+  assert.equal(landingStyle({ surface: 'sand', impact: 8 }), 'sand');
+  assert.equal(landingStyle({ surface: 'sand', impact: 8 }, 1), 'sand', 'a drift sprays sand even in rain');
 });
 
 test('a landing spawns at most six sprites from a fixed pool, using the right atlas frames', () => {
@@ -40,7 +42,7 @@ test('a landing spawns at most six sprites from a fixed pool, using the right at
 });
 
 test('every style frees its particles by itself and uses its own frames', () => {
-  for (const [style, base, span] of [['dust', frames.dust, 3], ['spray', frames.splash, 3], ['sparks', frames.spark, 2]] as const) {
+  for (const [style, base, span] of [['dust', frames.dust, 3], ['spray', frames.splash, 3], ['sparks', frames.spark, 2], ['sand', frames.sand, 3]] as const) {
     const sprites = recorder();
     const fx = createLandingFx(sprites, frames);
     for (const deck of [0.5, 5.25]) {

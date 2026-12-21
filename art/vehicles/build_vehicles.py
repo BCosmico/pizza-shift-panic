@@ -189,20 +189,20 @@ def fenders(body, sections, axles, radius, sill, band=None):
     body.box(0, .40, 0, sections[1][1] * 1.14, .26, (sections[-1][0] - sections[0][0]) * .84, "shade")
 
 
-def wheel(material, uv, name, x, z, radius, width, hub, direction):
+def wheel(material, uv, name, x, z, radius, width, hub, direction, sides=8):
     wheel = MeshBuilder(material, uv)
     sign = 1 if x > 0 else -1
     sections = [(-.5, .81), (-.33, 1), (.31, 1), (.5, .81), (.53, .46)]
-    rings = [[(x + sign * width * step, radius + radius * scale * cos(tau * i / 8),
-               z + radius * scale * sin(tau * i / 8)) for i in range(8)] for step, scale in sections]
-    faces = [tuple(reversed(range(8)))]
+    rings = [[(x + sign * width * step, radius + radius * scale * cos(tau * i / sides),
+               z + radius * scale * sin(tau * i / sides)) for i in range(sides)] for step, scale in sections]
+    faces = [tuple(reversed(range(sides)))]
     colors = ["rubber"]
     for j, color in enumerate(("rubber", "tread", "rubber", hub)):
-        for i in range(8):
-            a, b = 8*j + i, 8*j + (i + 1) % 8
-            faces.append((a, b, b + 8, a + 8))
+        for i in range(sides):
+            a, b = sides*j + i, sides*j + (i + 1) % sides
+            faces.append((a, b, b + sides, a + sides))
             colors.append("rubber" if j == 1 and i % 2 else color)
-    faces.append(tuple(range(32, 40)))
+    faces.append(tuple(range(sides * 4, sides * 5)))
     wheel.add([p for ring in rings for p in ring], faces, colors + ["hub"])
     return wheel.finish(name, (x, radius, z), direction)
 
@@ -444,6 +444,71 @@ def bus(body):
     return (-3.75, 4.1), 1.64, .69, .46, "rim"
 
 
+# Beach Boulevard tour bus: open-top double-decker, 2.6 m wide, 11 m long, 4.2 m high (BUS_WIDTH, BUS_LENGTH and
+# BUS_HEIGHT in src/stage.ts). Origin at ground level in the middle of the footprint, nose toward +Z.
+BEACH = {
+    "paint": "f4604f", "light": "ff8f78", "dark": "b8413f", "roof": "fff4dc", "cargo": "fbfaf4",
+    "cargo_light": "dff6f4", "cargo_dark": "1fb2ae", "blue": "37c9c2", "blue_dark": "168e8d", "gold": "ffd27a",
+    "amber": "ff9d2e", "seat": "1d9aa3", "glass": "2d4658", "reflection": "6fb8c8", "bronze": "ff7e3a",
+    "shade": "2b2c3c", "trim": "393747",
+}
+BUS_HALF_WIDTH, BUS_HALF_LENGTH = 1.3, 5.5
+
+
+def side_panel(body, sign, y0, y1, z0, z1, finish, x=1.262):
+    body.panel([(sign * x, y0, z0), (sign * x, y0, z1), (sign * x, y1, z1), (sign * x, y1, z0)], finish)
+
+
+def tour_bus(body):
+    axles, radius = (-3.55, 3.5), .56
+    # Lower deck: coral shell on a dark skirt, a white band under the sunset-orange stripe, sea-glass windows.
+    body.box(0, .62, 0, 2.5, .5, 10.9, "shade")
+    body.box(0, 1.55, 0, 2.5, 1.7, 10.9, "paint")
+    for sign in (-1, 1):
+        side_panel(body, sign, .96, 1.18, -5.4, 5.4, "cargo")
+        side_panel(body, sign, 1.2, 1.32, -5.4, 5.4, "bronze")
+        for i in range(6):
+            z = -4.2 + i * 1.68
+            side_panel(body, sign, 1.52, 2.26, z - .72, z + .72, "glass")
+    # Windscreen, destination board and lamps on the nose, tail lights and plate on the back.
+    body.panel([(-1.0, 1.45, 5.46), (1.0, 1.45, 5.46), (1.0, 2.25, 5.46), (-1.0, 2.25, 5.46)], "glass")
+    body.panel([(-.9, 1.95, 5.468), (-.1, 1.95, 5.468), (-.1, 2.2, 5.468), (-.9, 2.2, 5.468)], "reflection")
+    body.box(0, 2.31, 5.5, 1.5, .14, .06, "cargo_dark")
+    for sign in (-1, 1):
+        body.box(sign * .92, .98, 5.5, .32, .2, .08, "lamp")
+        body.box(sign * .92, .98, -5.5, .32, .2, .08, "red")
+    body.box(0, .62, 5.52, 2.56, .28, .2, "trim")
+    body.box(0, .62, -5.52, 2.56, .28, .2, "trim")
+    body.box(0, .86, -5.52, .6, .16, .04, "plate")
+    # Upper deck: cream floor, turquoise-striped rails, a glass windscreen and five rows of open-air seats.
+    body.box(0, 2.5, 0, 2.6, .2, 10.9, "cargo")
+    for sign in (-1, 1):
+        body.box(sign * 1.25, 2.95, .1, .1, .7, 10.6, "cargo")
+        body.box(sign * 1.31, 2.9, .1, .03, .24, 10.6, "blue")
+        for i in range(5):
+            body.box(sign * .57, 2.98, -3.7 + i * 1.46, .9, .7, .14, "seat")
+    body.box(0, 3.05, 5.2, 2.5, 1.0, .06, "glass")
+    body.box(0, 3.58, 5.2, 2.6, .12, .16, "cargo")
+    body.box(0, 3.0, -5.4, 2.5, .7, .1, "cargo")
+    # Striped sun canopy over the rear third (concept C), top at 4.2 m.
+    for sign in (-1, 1):
+        for z in (-5.2, -1.5):
+            body.box(sign * 1.16, 3.7, z, .08, 1.0, .08, "trim")
+    for i in range(5):
+        body.box(-1.04 + i * .52, 4.15, -3.35, .52, .1, 4.2, "paint" if i % 2 == 0 else "cargo")
+    return axles, 1.07, radius, .42, "rim"
+
+
+def tour_bus_indicators(material, uv):
+    """One blinking node per side: amber lamps at the nose, tail and mid-body. They sit just proud of the dim housings."""
+    for sign, name in ((-1, "Indicator.L"), (1, "Indicator.R")):
+        lamps = MeshBuilder(material, uv)
+        lamps.box(0, 0, 5.49, .24, .16, .08, "amber")
+        lamps.box(0, 0, -5.49, .24, .16, .08, "amber")
+        lamps.box(0.04, 0, 0, .08, .16, .5, "amber")
+        lamps.finish(name, origin=(sign * 1.2, 1.1, 0))
+
+
 SPECS = [
     ("city-bus", "City Bus", bus, {"paint":"ffbf17", "light":"ffdf61"}, 1, 1200),
     ("city-taxi", "City Taxi", taxi, {}, 1, 850),
@@ -463,23 +528,31 @@ SPECS = [
           ("gold",("ffbc57","ffda80","ba772e","ffd071"))]],
     ("oncoming-truck", "Oncoming Truck", truck, {"paint":"cf453e","light":"f1624e",
         "dark":"96363b","roof":"e45143"}, -1, 1700),
+    ("tour-bus", "Tour Bus", tour_bus, BEACH, 1, 900),
 ]
+EXTRAS = {"tour-bus": tour_bus_indicators}
+SAVED = {"city-bus", "city-taxi", "crossing-van", "utility-cart", "event-hatch-teal", "oncoming-truck", "tour-bus"}
 
 
-def build():
+def build(only=()):
+    """Build every spec, or only the named files: `blender -b --python build_vehicles.py -- tour-bus`."""
     for filename, name, shape, palette, direction, budget in SPECS:
+        if only and filename not in only:
+            continue
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.preferences.filepaths.save_version = 0
         material, uv = atlas(name, COMMON | palette)
         body = MeshBuilder(material, uv)
-        axles, track, radius, width, hub = shape(body)
+        axles, track, radius, width, hub, *sides = shape(body)
         body.finish(name + " body", direction=direction)
         for i, z in enumerate(axles):
             for side, sign in (("L", -1), ("R", 1)):
-                wheel(material, uv, f"Axle {i + 1}.{side}", sign * track, z, radius, width, hub, direction)
+                wheel(material, uv, f"Axle {i + 1}.{side}", sign * track, z, radius, width, hub, direction, *sides)
+        if filename in EXTRAS:
+            EXTRAS[filename](material, uv)
         triangles = sum(len(obj.data.loop_triangles) for obj in bpy.context.scene.objects)
         assert triangles <= budget, (filename, triangles, budget)
-        if filename in {"city-bus", "city-taxi", "crossing-van", "utility-cart", "event-hatch-teal", "oncoming-truck"}:
+        if filename in SAVED:
             bpy.ops.wm.save_as_mainfile(filepath=str(HERE / (filename + ".blend")), compress=True)
         bpy.ops.export_scene.gltf(filepath=str(ASSETS / (filename + ".glb")),
                                   export_format="GLB", export_yup=True)
@@ -487,4 +560,5 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    import sys
+    build(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ())
