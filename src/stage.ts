@@ -48,7 +48,7 @@ export interface Hazard {
   offset: number;
   width: number;
   length: number;
-  kind: 'van' | 'cart' | 'barrels' | 'taxi' | 'crates' | 'pedestrian' | 'barricade' | 'island' | 'pier' | 'foodcart';
+  kind: 'van' | 'cart' | 'barrels' | 'taxi' | 'crates' | 'pedestrian' | 'barricade' | 'island' | 'pier' | 'foodcart' | 'beachball';
   crossing?: number;
   crossingLead?: number;
   crossingDuration?: number;
@@ -489,7 +489,7 @@ function sampleProfile(profile: Profile, distance: number) {
 
 export type FreightKind = 'gates' | 'cargo' | 'squeeze' | 'pullout';
 
-/** Every district, in display order. Beach Boulevard is listed for its own plan and is not drawn yet. */
+/** Every district, in display order. */
 export const DISTRICTS = [
   { id: 'downtown', name: 'Downtown', freight: 'gates' },
   { id: 'port-electric', name: 'Port Electric', freight: 'cargo' },
@@ -500,7 +500,7 @@ export type District = (typeof DISTRICTS)[number];
 export type DistrictId = District['id'];
 
 /** Districts with content. A district joins the rotation only once its course, scenery and freight exist. */
-export const DISTRICT_POOL: readonly DistrictId[] = ['downtown', 'port-electric', 'night-market'];
+export const DISTRICT_POOL: readonly DistrictId[] = ['downtown', 'port-electric', 'night-market', 'beach-boulevard'];
 
 export function districtById(id: DistrictId): District {
   return DISTRICTS.find(district => district.id === id)!;
@@ -538,9 +538,24 @@ export interface FreightPanel {
   depth: number;
   /** Along-road position of this panel. Gates and cargo use the event distance. */
   distance: number;
-  /** For the squeeze: the curb the awning hangs from (-1 left, 1 right). */
+  /** For the squeeze: the curb the awning hangs from (-1 left, 1 right). For the pull-out: the hotel side. */
   side?: -1 | 1;
 }
+
+/** Tour bus pull-out. The bus leaves a hotel bay beyond the curb on its side and settles angled across that half of
+ * the road, nose toward the centre line, by FREIGHT_SETTLE. The settled footprint reaches BUS_REACH past the centre. */
+export const BUS_WIDTH = 2.6;
+export const BUS_LENGTH = 11;
+export const BUS_HEIGHT = 4.2;
+/** Settled heading against the road direction, in radians: the nose points across toward the centre line. */
+export const BUS_YAW = 0.49;
+/** How far the settled bus reaches past the road centre, so the open lane is the other half. */
+export const BUS_REACH = 0.3;
+/** Lateral and along-road half extents of the settled bus footprint. */
+export const BUS_HALF_ACROSS = (BUS_LENGTH / 2) * Math.sin(BUS_YAW) + (BUS_WIDTH / 2) * Math.cos(BUS_YAW);
+export const BUS_HALF_ALONG = (BUS_LENGTH / 2) * Math.cos(BUS_YAW) + (BUS_WIDTH / 2) * Math.sin(BUS_YAW);
+/** Where the bus waits in the hotel bay before the warning, measured from the road centre. */
+export const BUS_BAY_OFFSET = 11.5;
 
 // Keep the market alley open as a high-risk bypass. Every animated obstacle
 // settles before contact, so braking or boosting cannot change the safe lane.
@@ -566,21 +581,54 @@ export function freightEvent(section: number, seed: number, kind: FreightKind = 
       const lanes = panels.map(panel => ({ distance: panel.distance, offset: -panel.side! * SQUEEZE_LANE }));
       return { ...base, kind, distance: SQUEEZE_AWNINGS[1], target: lanes[0].offset, lanes, panels };
     }
-    case 'pullout':
-      return;
+    case 'pullout': {
+      // `side` is the hotel the bus pulls out from: it covers that half, so the open lane is the other one.
+      const offset = side * (BUS_HALF_ACROSS - BUS_REACH);
+      return { ...base, kind, distance: FREIGHT_DISTANCE, target: -side * 4,
+        lanes: [{ distance: FREIGHT_DISTANCE, offset: -side * 4 }],
+        panels: [{ offset, width: BUS_WIDTH, height: BUS_HEIGHT, depth: BUS_LENGTH, distance: FREIGHT_DISTANCE, side }] as FreightPanel[] };
+    }
   }
 }
 
 export type FreightEvent = NonNullable<ReturnType<typeof freightEvent>>;
 
-/** `fold` runs from 0 (awning stowed against the stall) to 1 (down across the road). */
+/** `fold` runs from 0 (awning stowed against the stall) to 1 (down across the road). `yaw` turns the bus about its
+ * centre, positive turning its nose (the +distance end) toward +offset. `pull` runs from 0 (bus in the hotel bay) to 1. */
 export function freightPose(event: FreightEvent, distance: number) {
   const open = 1 - smooth(event.warning, event.settle, distance);
-  return event.panels.map(panel => ({
-    ...panel, offset: panel.offset + (event.kind === 'gates' ? Math.sign(panel.offset) * 5.5 * open : 0),
-    lift: event.kind === 'cargo' ? open * 5 : 0,
-    fold: event.kind === 'squeeze' ? 1 - open : 1,
-  }));
+  return event.panels.map(panel => {
+    if (event.kind === 'pullout') {
+      const side = panel.side ?? 1;
+      // Out of the bay first, then swing the nose across: the bus is square to the road while it is still parked.
+      const pull = 1 - open;
+      const slide = smooth(0, 0.75, pull);
+      return { ...panel, offset: side * BUS_BAY_OFFSET + (panel.offset - side * BUS_BAY_OFFSET) * slide,
+        yaw: -side * BUS_YAW * smooth(0.1, 1, pull), lift: 0, fold: 1, pull };
+    }
+    return {
+      ...panel, offset: panel.offset + (event.kind === 'gates' ? Math.sign(panel.offset) * 5.5 * open : 0),
+      yaw: 0, lift: event.kind === 'cargo' ? open * 5 : 0,
+      fold: event.kind === 'squeeze' ? 1 - open : 1, pull: 1,
+    };
+  });
+}
+
+/** Along-road half extent of a freight panel's footprint, plus the rider's reach. */
+export function freightReach(panel: FreightPanel & { yaw?: number }) {
+  const yaw = panel.yaw ?? 0;
+  return Math.abs(panel.depth / 2 * Math.cos(yaw)) + Math.abs(panel.width / 2 * Math.sin(yaw)) + .75;
+}
+
+/** Whether a rider at `dx` across and `dz` along the road from a panel's centre touches it. Panels with `yaw` are
+ * tested as an oriented box; the rider counts as 0.52 m across and 0.75 m along, as for upright panels. */
+export function freightContact(panel: FreightPanel & { yaw?: number }, dx: number, dz: number) {
+  const yaw = panel.yaw ?? 0;
+  if (!yaw) return Math.abs(dz) <= panel.depth / 2 + .75 && Math.abs(dx) < panel.width / 2 + .52;
+  // Rotate into the bus frame: `across` along its width, `along` along its length.
+  const across = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+  const along = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  return Math.abs(across) < panel.width / 2 + .52 && Math.abs(along) <= panel.depth / 2 + .75;
 }
 
 /** Stall fronts narrow the market road by this much per side. */
@@ -652,6 +700,102 @@ function foodcarts(random: () => number, widthAt: (distance: number) => number, 
   return carts.sort((a, b) => a.distance - b.distance);
 }
 
+/** Beach ball bounce: three arcs from the curb, each lower than the last. Heights in metres, times in seconds. */
+export const BALL_BOUNCES = [2.2, 1.4, 0.8] as const;
+const BALL_GRAVITY = 9.8;
+const BALL_ARCS = BALL_BOUNCES.map(peak => 2 * Math.sqrt(2 * peak / BALL_GRAVITY));
+/** Time for the ball to cross from one pavement to the other: the sum of its arcs. */
+export const BALL_CROSSING = BALL_ARCS.reduce((sum, arc) => sum + arc, 0);
+/** The ball only collides while its centre is below this height. Above it the rider passes underneath. */
+export const BALL_CONTACT_HEIGHT = 1.1;
+/** Radius of the drawn ball and its collision half extent. */
+export const BALL_RADIUS = 0.45;
+/** Sideways shove from a beach ball, in metres. */
+export const BALL_PUSH = 1.5;
+/** Distance before the ball at which it leaves the pavement. */
+export const BALL_LEAD = 62;
+/** No ball within this many metres of any other crossing. */
+const BALL_SPACING = 30;
+
+/** Height of a beach ball's centre above the road at `age` seconds after it leaves the pavement. Rests after landing. */
+export function beachBallHeight(age: number) {
+  if (age <= 0) return BALL_RADIUS;
+  let start = 0;
+  for (let index = 0; index < BALL_ARCS.length; index++) {
+    const arc = BALL_ARCS[index];
+    if (age < start + arc) {
+      const t = age - start;
+      const rise = Math.sqrt(2 * BALL_GRAVITY * BALL_BOUNCES[index]);
+      return BALL_RADIUS + Math.max(0, rise * t - BALL_GRAVITY * t * t / 2);
+    }
+    start += arc;
+  }
+  return BALL_RADIUS;
+}
+
+/** Sand drifts slow the scooter to this share of its speed on entry, over SAND_SLOW seconds. */
+export const SAND_SPEED_SCALE = 0.8;
+export const SAND_SLOW = 0.4;
+/** Every sand patch leaves at least this much road clear beside it (half the 8 m road), so a clean line exists. */
+const SAND_CLEAR = 3.6;
+
+/** A sand patch on the road. `from` and `to` are lateral offsets (from < to). */
+export interface SandDrift { start: number; end: number; from: number; to: number }
+
+/** What the wheels roll on at `distance` and `offset`. Presentation and the sand slowdown both read it. */
+export function surfaceAt(course: { sand: readonly SandDrift[] }, distance: number, offset: number): 'sand' | 'road' {
+  return course.sand.some(patch => distance >= patch.start && distance < patch.end && offset >= patch.from && offset <= patch.to)
+    ? 'sand' : 'road';
+}
+
+// Beach obstacles draw from their own seeded stream, so the shared course is unchanged. Balls cross on straight-ish
+// road between features; sand lies on straights and never under ramps, landings, pads, the freight window or the bay.
+function beachLayout(section: number, seed: number, widthAt: (distance: number) => number,
+  center: (distance: number) => number, blocked: Spans, rampSpans: Spans, shared: readonly Hazard[]) {
+  const random = makeRandom(mixSeed(seed, section + 0x3c6ef3a5));
+  random();
+  const crossings = shared.filter(hazard => hazard.crossing).map(hazard => hazard.distance);
+  const candidates: number[] = [];
+  for (let distance = 236; distance <= 850; distance += 2) {
+    if (overlaps(distance - 8, distance + 8, [...blocked, ...rampSpans])) continue;
+    if (crossings.some(at => Math.abs(at - distance) < BALL_SPACING)) continue;
+    if (shared.some(hazard => !hazard.crossing && Math.abs(hazard.distance - distance) < 10)) continue;
+    candidates.push(distance);
+  }
+  const wanted = 2 + Math.floor(random() * 2);
+  const balls: Hazard[] = [];
+  for (let attempt = 0; attempt < 60 && balls.length < wanted && candidates.length; attempt++) {
+    const distance = candidates[Math.floor(random() * candidates.length)];
+    if (balls.some(ball => Math.abs(ball.distance - distance) < BALL_SPACING)) continue;
+    const side = random() < 0.5 ? -1 : 1;
+    // From pavement to pavement, so a ball at rest lies off the road.
+    const reach = widthAt(distance) + 1.5;
+    balls.push({ kind: 'beachball', distance, offset: side * reach, crossing: -side * 2 * reach,
+      crossingLead: BALL_LEAD, crossingDuration: BALL_CROSSING, width: BALL_RADIUS, length: BALL_RADIUS });
+  }
+  // Landing zones: no ramp in the shared set throws the rider more than about 45 m past its lip.
+  const landings = rampSpans.map(span => ({ start: span.start, end: span.end + 45 }));
+  const sand: SandDrift[] = [];
+  const wantedSand = 2 + Math.floor(random() * 2);
+  for (let attempt = 0; attempt < 60 && sand.length < wantedSand; attempt++) {
+    const length = 14 + random() * 12;
+    const start = 236 + random() * (850 - 236 - length);
+    const end = start + length;
+    if (overlaps(start - 6, end + 6, [...blocked, ...landings, ...sand])) continue;
+    // Straights only: the centre line bends less than a metre across the patch.
+    const mid = (start + end) / 2;
+    if (Math.abs(center(end) - 2 * center(mid) + center(start)) > 0.8) continue;
+    const half = Math.min(widthAt(start), widthAt(end)) - 0.55;
+    const lanes = random() < 0.5 ? 1 : 2;
+    const width = Math.min(lanes === 1 ? 3.6 : 6.8, 2 * half - SAND_CLEAR);
+    const side = random() < 0.5 ? -1 : 1;
+    const outer = side * half;
+    const inner = outer - side * width;
+    sand.push({ start: Math.round(start), end: Math.round(end), from: Math.min(outer, inner), to: Math.max(outer, inner) });
+  }
+  return { balls: balls.sort((a, b) => a.distance - b.distance), sand: sand.sort((a, b) => a.start - b.start) };
+}
+
 /** Length of each end of a kerb stretch. Long enough that a rider hugging the curb can steer off as it narrows. */
 export const KERB_TAPER = 18;
 
@@ -664,6 +808,7 @@ export function kerbNarrowing(kerbs: Spans, distance: number) {
 export function makeCourse(section: number, seed = 0, districtId: DistrictId = districtFor(section, seed)) {
   const district = districtById(districtId);
   const market = districtId === 'night-market';
+  const beach = districtId === 'beach-boulevard';
   const deliveryOffset = section % 2 === 0 ? 4 : -4;
   const side = Math.sign(deliveryOffset);
   const random = makeRandom(seed ^ Math.imul(section + 1, 0x9e3779b1) ^ 0x85ebca6b);
@@ -776,6 +921,11 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     const crowded = (hazard: Hazard) => hazard.kind === 'pedestrian' && carts.some(cart => Math.abs(cart.distance - hazard.distance) < 40);
     courseHazards.splice(0, courseHazards.length, ...courseHazards.filter(hazard => !crowded(hazard)), ...carts);
   }
+  const center = (distance: number) => bendScale * sampleProfile(turns, distance);
+  // The beach keeps every shared hazard and adds balls in the gaps between crossings.
+  const beachSet = beach ? beachLayout(section, seed, widthAt, center,
+    [...blocked, ...(megaSpan ? [megaSpan] : [])], rampSpans, courseHazards.filter(h => h.distance > (openingClear ? 222 : 0))) : undefined;
+  if (beachSet) courseHazards.push(...beachSet.balls);
   const traffic = freight ? courseHazards.filter(h => h.distance < freight.warning - 8 || h.distance > freight.distance + 32) : courseHazards;
   const coursePads = pads.filter((pad) => pad.offset < 8 || alley)
     .filter((pad) => !features.some((feature) => pad.distance >= feature.start && pad.distance <= feature.end))
@@ -785,10 +935,10 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
         : pad.distance === 587 && split ? Math.abs(pad.offset) * side : lane(pad.distance, pad.offset),
     }));
   return {
-    district: district.name, districtId, freight, kerbs,
+    district: district.name, districtId, freight, kerbs, sand: beachSet?.sand ?? [],
     section, seed, sections, event, truck, collapse, flood, helicopter, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
-    center: (distance: number) => bendScale * sampleProfile(turns, distance),
+    center,
     elevation,
     hazards: openingClear ? traffic.filter(h => h.distance > 222) : truckHazards(traffic, truck),
     ramps: courseRamps,

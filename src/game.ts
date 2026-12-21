@@ -1,6 +1,7 @@
 import { prepareOrder, meetsOrder, type OrderId } from './orders.ts';
 import {
-  freightPose, FOODCART_TOP, clamp, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
+  freightPose, freightContact, freightReach, FOODCART_TOP, clamp, beachBallHeight, BALL_CONTACT_HEIGHT, BALL_PUSH,
+  SAND_SLOW, SAND_SPEED_SCALE, surfaceAt, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
 } from './stage.ts';
@@ -58,7 +59,7 @@ export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
 export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
   | 'rooftop' | 'chain' | 'catch' | 'smash' | 'deliver' | 'timeout' | 'recovery'
   | 'collapseWarning' | 'tremor' | 'fracture' | 'fall' | 'escape' | 'perfect'
-  | 'freightWarning' | 'freightClear' | 'freightHit' | 'awning' | 'cartBell'
+  | 'freightWarning' | 'freightClear' | 'freightHit' | 'awning' | 'cartBell' | 'busPullout' | 'ballBoing' | 'sand'
   | 'truckWarning' | 'truckSmash' | 'truckHit' | 'truckClear'
   | 'floodWarning' | 'floodSurge' | 'floodHit' | 'floodClear'
   | 'heliWarning' | 'heliSwing' | 'heliHit' | 'heliClear' | 'heliCrash';
@@ -92,7 +93,7 @@ interface LoosePizza {
 }
 
 /** What the wheels met on touchdown. 'wet' only inside flood water; rain is a presentation layer on 'road'. */
-export type Surface = 'road' | 'wet' | 'metal' | 'roof';
+export type Surface = 'road' | 'wet' | 'metal' | 'roof' | 'sand';
 
 /**
  * Presentation record of one scored touchdown, captured on the fixed step that increments `run.jumps`.
@@ -124,6 +125,18 @@ export interface NearMiss {
   seq: number;
   time: number;
   side: number;
+}
+
+/**
+ * Presentation record of one beach ball bump. `side` is the way the rider was shoved (-1 left, 1 right), `speed` the
+ * closing speed in m/s for pitching the boing. `seq` counts bumps in the run.
+ */
+export interface BallBump {
+  seq: number;
+  time: number;
+  side: number;
+  speed: number;
+  hazard: number;
 }
 
 export function loosePizzaPose(pizza: LoosePizza) {
@@ -207,6 +220,14 @@ export interface Run {
   touchdown?: Touchdown;
   /** Latest close call (presentation only). */
   nearMiss?: NearMiss;
+  /** Sideways shove still to apply from a beach ball, in metres (signed). */
+  ballPush: number;
+  /** Beach balls bumped this run. Soft hits: not wipeouts, so `hits` does not count them. */
+  ballBumps: number;
+  /** Latest beach ball bump (presentation only). */
+  ballBump?: BallBump;
+  /** While in a sand drift: the speed it slows the scooter to and the drift's start, so the cue fires once a drift. */
+  sand?: { cap: number; rate: number; start: number; limit: number };
 }
 
 export function createRun(phase: Phase = 'menu', seed = 0): Run {
@@ -222,7 +243,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
     bestJump: 0, jumps: 0, score: 0, hits: 0, closeCalls: 0, alley: false,
     impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
     hazardGaps: course.hazards.map(() => Infinity), hazardSides: course.hazards.map(() => 0), passedHazards: new Set(), smashedCrates: new Map(),
-    struckTraffic: new Map(), usedPads: new Set(), heliHits: new Set(),
+    struckTraffic: new Map(), usedPads: new Set(), heliHits: new Set(), ballPush: 0, ballBumps: 0,
   };
 }
 
@@ -411,7 +432,8 @@ function recordTouchdown(run: Run, kind: Touchdown['kind'], impact: number, heig
   const water = run.course.flood?.water;
   const surface: Surface = run.onRooftop ? 'roof'
     : floodDeck(run.course, run.distance, run.offset) > 0 ? 'metal'
-      : deck === 0 && water && run.distance >= water.start && run.distance < water.end ? 'wet' : 'road';
+      : deck === 0 && water && run.distance >= water.start && run.distance < water.end ? 'wet'
+        : deck === 0 ? surfaceAt(run.course, run.distance, run.offset) : 'road';
   run.touchdown = {
     seq: run.jumps, time: run.totalTime, section: run.section, distance: run.distance, offset: run.offset,
     deck, surface, impact, height, kind,
@@ -509,6 +531,60 @@ function updateHelicopter(run: Run, previousDistance: number, height: number, em
   if (crossed(run, previousDistance, heli.crash.distance + 6)) emit('heliCrash');
 }
 
+// Sand drifts ease the scooter toward SAND_SPEED_SCALE of its entry speed over SAND_SLOW seconds and hold it there
+// until it leaves. Airborne riders fly over. The cue fires once per drift.
+function updateSand(run: Run, airborne: boolean, emit: Emit) {
+  const patch = airborne ? undefined
+    : run.course.sand.find(p => run.distance >= p.start && run.distance < p.end && run.offset >= p.from && run.offset <= p.to);
+  if (!patch) {
+    run.sand = undefined;
+    return;
+  }
+  if (run.sand?.start !== patch.start) {
+    run.sand = { cap: run.speed * SAND_SPEED_SCALE, rate: run.speed * (1 - SAND_SPEED_SCALE) / SAND_SLOW, start: patch.start,
+      limit: run.speed };
+    emit('sand');
+  }
+  // The limit falls on its own clock, so acceleration cannot cancel the drag.
+  run.sand.limit = Math.max(run.sand.cap, run.sand.limit - run.sand.rate * STEP);
+  run.speed = Math.min(run.speed, run.sand.limit);
+}
+
+// A beach ball collides only while low. Contact shoves the rider sideways and ends the streak, with no wipeout and
+// no time penalty. Riding underneath it while it is high is a close call.
+function updateBall(run: Run, index: number, gap: number, offset: number, height: number, emit: Emit) {
+  const hazard = run.course.hazards[index];
+  const ball = beachBallHeight(run.hazardAges[index]);
+  const dx = run.offset - offset;
+  const clearance = Math.abs(dx) - hazard.length;
+  if (Math.abs(gap) <= hazard.width + 0.75) {
+    const low = ball < BALL_CONTACT_HEIGHT && height < BALL_CONTACT_HEIGHT;
+    // Under a high ball counts as the closest possible shave; beside a low one counts its real clearance.
+    const effective = low ? clearance : clearance < 0.52 ? 0 : clearance;
+    if (effective < run.hazardGaps[index]) {
+      run.hazardGaps[index] = effective;
+      run.hazardSides[index] = Math.sign(offset - run.offset);
+    }
+    if (low && clearance < 0.52) {
+      run.passedHazards.add(index);
+      const side = Math.sign(dx || -hazard.crossing! || 1);
+      run.ballPush = side * BALL_PUSH;
+      run.ballBumps++;
+      run.ballBump = { seq: run.ballBumps, time: run.totalTime, side, speed: run.speed, hazard: index };
+      breakCombo(run);
+      emit('ballBoing');
+    }
+  } else if (gap < -hazard.width - 0.75) {
+    run.passedHazards.add(index);
+    if (run.hazardGaps[index] < 1.8 && run.speed > 12) {
+      run.closeCalls++;
+      run.charge = Math.min(100, run.charge + 22);
+      run.nearMiss = { seq: run.closeCalls, time: run.totalTime, side: run.hazardSides[index] ?? 0 };
+      award(run, emit, 'near', 150);
+    }
+  }
+}
+
 export function step(run: Run, input: Input, emit: Emit) {
   if (run.phase === 'countdown') {
     run.countdown -= STEP;
@@ -591,12 +667,21 @@ export function step(run: Run, input: Input, emit: Emit) {
   if (water && run.distance >= water.start && run.distance < water.end && riderHeight(run) < FLOOD_DEPTH_CLEARANCE) {
     run.speed = Math.min(run.speed, FLOOD_SPEED); // Dragging through the flood is visible and costly.
   }
+  updateSand(run, airborne, emit);
   const steeringSpeed = Math.min(11.5, 2.5 + run.speed * 0.35);
   const targetLateral = input.steer * steeringSpeed * (airborne ? 0.55 : 1);
   run.lateral += (targetLateral - run.lateral) * 10 * STEP;
   if (run.speed < 0.3) run.lateral = 0;
   run.distance += run.speed * STEP;
   run.offset += run.lateral * STEP;
+  if (run.ballPush) {
+    // A beach ball shoves the rider over about a fifth of a second, never past the road edge.
+    const move = Math.sign(run.ballPush) * Math.min(Math.abs(run.ballPush), BALL_PUSH * 5 * STEP);
+    const limit = run.course.roadWidth(run.distance) - 0.6;
+    run.offset = clamp(run.offset + move, -limit, limit);
+    run.ballPush -= move;
+    if (Math.abs(run.ballPush) < 1e-6) run.ballPush = 0;
+  }
   updateJump(run, previousDistance, previousOffset, emit);
   updateLoosePizza(run, emit);
   const height = riderHeight(run);
@@ -633,21 +718,22 @@ export function step(run: Run, input: Input, emit: Emit) {
     if (previousDistance < freight.warning) {
       emit('freightWarning');
       if (freight.kind === 'squeeze') emit('awning');
+      if (freight.kind === 'pullout') emit('busPullout');
     }
     // Each panel has its own distance (the squeeze staggers two awnings). One contact ends the event.
     for (const panel of freightPose(freight, run.distance)) {
-      const depth = panel.depth / 2 + .75;
-      if (Math.abs(panel.distance - run.distance) > depth) continue;
+      if (Math.abs(panel.distance - run.distance) > freightReach(panel)) continue;
       // Awnings hang from the curbs and follow the road, so the squeeze is measured across the road.
+      // The tour bus is measured the same way, at its angle to the road, so a bend cannot open or close its lane.
       // Gates and cargo stand square to the street at their own distance.
-      const bend = freight.kind === 'squeeze' ? 0 : run.course.center(run.distance) - run.course.center(panel.distance);
+      const bend = freight.kind === 'squeeze' || freight.kind === 'pullout' ? 0 : run.course.center(run.distance) - run.course.center(panel.distance);
       const dx = run.offset + bend - panel.offset;
-      if (Math.abs(dx) >= panel.width / 2 + .52 || height > panel.height + panel.lift) continue;
+      if (!freightContact(panel, dx, run.distance - panel.distance) || height > panel.height + panel.lift) continue;
       run.freightOutcome = 'hit';
       hit(run, dx, emit, 'freightHit', freight.kind);
       break;
     }
-    const last = freight.panels.reduce((end, panel) => Math.max(end, panel.distance + panel.depth / 2 + .75), 0);
+    const last = freightPose(freight, freight.settle).reduce((end, panel) => Math.max(end, panel.distance + freightReach(panel)), 0);
     if (!run.freightOutcome && run.distance > last && previousDistance <= last) {
       run.freightOutcome = 'clear';
       award(run, emit, 'freightClear', 300);
@@ -657,7 +743,10 @@ export function step(run: Run, input: Input, emit: Emit) {
     const gap = hazard.distance - run.distance;
     const lead = hazard.crossingLead ?? 70;
     if (hazard.crossing && gap < lead) {
-      if (run.hazardAges[index] < 0) emit(hazard.kind === 'pedestrian' ? 'crosswalk' : hazard.kind === 'foodcart' ? 'cartBell' : 'warning');
+      // The beach ball has no warning: its shadow on the road is the tell.
+      if (run.hazardAges[index] < 0 && hazard.kind !== 'beachball') {
+        emit(hazard.kind === 'pedestrian' ? 'crosswalk' : hazard.kind === 'foodcart' ? 'cartBell' : 'warning');
+      }
       // A food cart rolls with the rider's distance, timed as if at top speed, so a charge boost or a pad
       // cannot move its pass point. Its danger is steering toward the side it rolls to.
       run.hazardAges[index] = hazard.kind === 'foodcart' ? Math.max(run.hazardAges[index], (lead - gap) / TOP_SPEED)
@@ -669,6 +758,10 @@ export function step(run: Run, input: Input, emit: Emit) {
     const offset = hazardOffset(hazard, run.hazardAges[index]);
     const dx = run.offset - offset;
     const clearance = Math.abs(dx) - halfWidth;
+    if (hazard.kind === 'beachball') {
+      updateBall(run, index, gap, offset, height, emit);
+      return;
+    }
     if (Math.abs(gap) <= halfDepth + 0.75) {
       const top = hazard.kind === 'pier' ? 7.2 : hazard.kind === 'van' ? 2.6
         : hazard.kind === 'island' ? 1.47 : hazard.kind === 'crates' ? 1.14
@@ -757,6 +850,8 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.heliHits.clear();
     run.collapseOutcome = undefined;
     run.freightOutcome = undefined;
+    run.ballPush = 0;
+    run.sand = undefined;
   } else if (!continuing && deliverySecondsLeft(run) === 0) {
     breakCombo(run);
     run.order = undefined;

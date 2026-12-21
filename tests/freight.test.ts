@@ -8,7 +8,7 @@ import { CLASSIC_SEED } from './seeds.ts';
 // Unseeded runs use the classic truck opening so the scenarios below see the same course.
 const createRun = (phase: Parameters<typeof startRun>[0] = 'menu', seed = CLASSIC_SEED) => startRun(phase, seed);
 
-const FREIGHT_OF = { downtown: 'gates', 'port-electric': 'cargo', 'night-market': 'squeeze' } as const;
+const FREIGHT_OF = { downtown: 'gates', 'port-electric': 'cargo', 'night-market': 'squeeze', 'beach-boulevard': 'pullout' } as const;
 
 test('seeded freight follows the district without changing the opening schedule or connector', () => {
   assert.equal(makeCourse(0).freight, undefined);

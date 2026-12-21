@@ -80,9 +80,10 @@ test('countdown holds bike and timer, then starts the shift', () => {
 });
 
 test('successive courses shorten the clock and the alley can deliver at the minimum limit', () => {
-  // Seed 18 deals collapse, truck, collapse, flood, truck, helicopter on deliveries 1 to 6.
-  const run = createRun('run', 18);
-  assert.deepEqual(new Set([0, 1, 2, 3, 4, 5].map((section) => makeCourse(section, 18).event)), new Set(['flood', 'collapse', 'truck', 'helicopter']));
+  // Seed 44 deals flood, collapse, flood, truck, collapse, helicopter on deliveries 1 to 6, with two Beach
+  // Boulevard courses among them. Re-picked when the beach joined the district rotation.
+  const run = createRun('run', 44);
+  assert.deepEqual(new Set([0, 1, 2, 3, 4, 5].map((section) => makeCourse(section, 44).event)), new Set(['flood', 'collapse', 'truck', 'helicopter']));
   for (const limit of [32, 31, 30, 29, 29, 29]) {
     assert.equal(deliveryLimit(run.section), limit);
     drive(true, run);

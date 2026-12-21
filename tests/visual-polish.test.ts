@@ -8,9 +8,10 @@ import { replay } from './support/replay.ts';
 
 // Recorded on v0.28.0 (4392e60) before any visual polish. Presentation records must never change the simulation.
 // Seeds 2, 3, 42 and 1234 were re-recorded when the Neon Night Market joined the district rotation: each of their
-// replays reaches a market course. Seeds 1 and 7 stay in Downtown and Port Electric and keep their v0.28.0 values.
+// replays reaches a market course. Seeds 3, 42 and 1234 were re-recorded again when Beach Boulevard joined: their
+// replays reach a beach course. Seeds 1 and 7 still keep their v0.28.0 values.
 const BASELINE: Record<number, string> = {
-  1: '588fc796c3d82a53', 2: 'b416fc88860461b0', 3: '1c3634f3e24c88c9', 7: 'fa438a8c0e665dd2', 42: '6278399e9842c420', 1234: '9ce7b44ba9368516',
+  1: '588fc796c3d82a53', 2: 'b416fc88860461b0', 3: '5dd4c29f823c6801', 7: 'fa438a8c0e665dd2', 42: '8be1827bb8508ca6', 1234: '9698effec5eee3c4',
 };
 const fingerprint = (seed: number) => {
   const result = replay(seed);
@@ -34,7 +35,7 @@ test('a touchdown record appears once per scored landing, on the tick that incre
       assert.equal(touchdown.kind, cue);
       assert.equal(touchdown.time, run.totalTime);
       assert.ok(touchdown.impact > 0, 'downward speed is captured before it resets');
-      assert.ok(['road', 'wet', 'metal', 'roof'].includes(touchdown.surface));
+      assert.ok(['road', 'wet', 'metal', 'roof', 'sand'].includes(touchdown.surface));
       if (cue === 'rooftop') assert.equal(touchdown.surface, 'roof');
       lastSeq = touchdown.seq;
     });
