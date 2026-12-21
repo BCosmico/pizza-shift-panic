@@ -1,6 +1,7 @@
 import { buildCollapse } from './collapse.ts';
 import { buildDeliveryZone } from './delivery-zone.ts';
 import { createDashPads } from './dash-pads.ts';
+import { buildBridge } from './bridge.ts';
 import { buildFlood } from './flood.ts';
 import { buildHelicopter } from './helicopter.ts';
 import { loadProps, roadPanels, surface, tiles } from './city.ts';
@@ -161,7 +162,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     const base = elevation(start);
     return base + (elevation(start + roadSegment) - base) * (z - start) / roadSegment;
   }
-  const breaks = course.collapse?.breaks ?? [];
+  const breaks = course.collapse?.breaks ?? (course.bridge ? [course.bridge.gap] : []);
   const district = SCENERY[course.districtId];
   const ground = district.ground ?? '#282437';
   function pavement(start: number, end: number) {
@@ -180,6 +181,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     }
   }
   pavement(cursor, TRACK_END);
+  const bridge = course.bridge && buildBridge(scene, root, course, course.bridge, strip, box);
   const collapse = course.collapse && buildCollapse(scene, root, course, course.collapse, vehicles, sprites, strip, box);
   const flood = course.flood && buildFlood(scene, root, course, course.flood, vehicles, sprites, strip, box, material);
   const helicopter = course.helicopter && buildHelicopter(scene, root, course, course.helicopter, vehicles, sprites, material);
@@ -268,7 +270,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const scooterBeam = createLightPatch(root, headlight, 'scooter', scooterSurface);
   scooterBeam.mesh.name = 'scooter headlight beam';
   for (const ramp of [...ramps, ...rooftopRamps]) {
-    if (ramp === course.collapse?.ramp) continue;
+    if (ramp === course.collapse?.ramp || ramp === course.bridge?.ramp) continue;
     const base = roof && ramp === roof.ramp ? roof.height : 0;
     const upperRoad = feature?.kind === 'underpass' && ramp === feature.ramp;
     const panel = ramp.truckJump ? 'escape' : ramp.tossesPizza ? 'pizza'
@@ -812,6 +814,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       updateDeliveryZone(distance, run.totalTime + (delivered ? run.deliveryTime : 0), delivered, reducedMotion);
       updatePads(run, reducedMotion);
       collapse?.(distance, reducedMotion);
+      bridge?.(distance);
       flood?.update(distance, run.totalTime, reducedMotion);
       helicopter?.update(distance, run.totalTime, reducedMotion);
       if (event && panels) {
@@ -1373,7 +1376,7 @@ const WEATHER_DEPTH = 46;
     if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation, crashDeck(active.course, crash));
     else wipeout.hide();
     shadow.position.set(x, y + underpassDeck(active.course, distance, offset) + floodDeck(active.course, distance, offset) + 0.04, z);
-    const overGap = active.course.collapse?.breaks.some(g => distance >= g.start && distance < g.end);
+    const overGap = (active.course.collapse?.breaks ?? (active.course.bridge ? [active.course.bridge.gap] : [])).some(g => distance >= g.start && distance < g.end);
     shadow.setEnabled(run.airHeight > 0.7 && !overGap);
     const lean = riderLean(run.skid, run.lateral, cutting, run.deliveryTime, poseState?.yaw ?? 0);
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + lean.lateral * 0.12, 2);

@@ -13,7 +13,7 @@ import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
 import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Award, Cue, Input, Phase } from './game.ts';
-import { eventTarget, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
+import { eventTarget, setEventPool, CANDIDATE_EVENTS, MEGA_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 import { rampToward, speedLinesTarget } from './speed-feel.ts';
 import { createImpactHold, drainSteps, MAJOR_IMPACTS } from './impact-hold.ts';
@@ -121,6 +121,10 @@ async function boot() {
   window.addEventListener('pointerdown', e => session.device(e.pointerType === 'touch' ? 'touch' : 'pointer'), true);
   const canvas = element<HTMLCanvasElement>('road');
   const newSeed = () => Math.floor(Math.random() * 2 ** 32);
+  // Playtest hook: ?events=bridge,truck draws from that pool. Candidate events stay out of the shipped pool otherwise.
+  const requested = (new URLSearchParams(location.search).get('events') ?? '').split(',')
+    .filter((id): id is MegaEvent => [...MEGA_EVENTS, ...CANDIDATE_EVENTS].includes(id as MegaEvent));
+  if (requested.length > 1) setEventPool(requested);
   let run = createRun('menu', newSeed());
   const progression = createProgression();
   // HUD tips plate. The burst model only displays gains read from the progression snapshot.
