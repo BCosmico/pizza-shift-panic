@@ -19,10 +19,10 @@ function replay(seed: number, section: number, takeAlley: boolean) {
 // Zero-based section, shift seed, mega event. Each row uses the steering trace above.
 // Sections 3 and 6 both run at the minimum limit, on opposite sides of the street.
 const cleanRoutes = [
-  [1, 0, 'truck'], [1, 3, 'collapse'], [1, 5, 'helicopter'], [1, 80, 'flood'],
-  [2, 48, 'truck'], [2, 13, 'collapse'], [2, 38, 'helicopter'], [2, 143, 'flood'],
-  [3, 27, 'truck'], [3, 2, 'collapse'], [3, 15, 'helicopter'], [3, 157, 'flood'],
-  [6, 80, 'truck'], [6, 16, 'collapse'], [6, 101, 'helicopter'], [6, 31, 'flood'],
+  [1, 0, 'truck'], [1, 35, 'collapse'], [1, 172, 'helicopter'], [1, 37, 'flood'], [1, 5, 'bridge'],
+  [2, 13, 'truck'], [2, 41, 'collapse'], [2, 38, 'helicopter'], [2, 86, 'flood'], [2, 3, 'bridge'],
+  [3, 2, 'truck'], [3, 24, 'collapse'], [3, 157, 'helicopter'], [3, 76, 'flood'], [3, 5, 'bridge'],
+  [6, 80, 'truck'], [6, 124, 'collapse'], [6, 16, 'helicopter'], [6, 49, 'flood'], [6, 28, 'bridge'],
 ] as const;
 
 test('clean alley deliveries are achievable across mega events, clock tiers and bay sides', () => {
@@ -36,11 +36,11 @@ test('clean alley deliveries are achievable across mega events, clock tiers and 
   }
 });
 
-// Seed 1257 completes six consecutive orders through all four districts (re-picked when Beach Boulevard joined). Seed 4 also demonstrates an Express win.
+// These seeds cover all six orders with the five-event opening pool.
 // Neutral steering throughout the celebration and connector preserves normal carry-in speed.
 test('connector previews survive the boundary and steering alone wins every enabled order', () => {
   const wins = new Set<string>();
-  for (const [seed, deliveries] of [[1257, 7], [4, 2], [2, 2]]) {
+  for (const [seed, deliveries] of [[0, 2], [2, 4], [3, 3]]) {
     const run = createRun('run', seed);
     assert.equal(run.order, undefined);
     assert.equal(selectOrder(run.course, 0), undefined);

@@ -2,6 +2,8 @@ import { megaEvent, MEGA_EVENTS } from '../src/stage.ts';
 import type { MegaEvent } from '../src/stage.ts';
 
 export type EventPlan = readonly (MegaEvent | undefined)[];
+export const LEGACY_EVENTS = ['truck', 'collapse', 'flood', 'helicopter'] as const;
+export const LEGACY_EVENT_QUERY = `events=${LEGACY_EVENTS.join(',')}`;
 
 // First seed whose deliveries follow the plan, where undefined entries accept any event.
 export function seedForPlan(plan: EventPlan, from = 0) {

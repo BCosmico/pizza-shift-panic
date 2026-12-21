@@ -3,7 +3,7 @@ import {
   freightPose, freightContact, freightReach, busContact, FOODCART_TOP, clamp, beachBallHeight, BALL_CONTACT_HEIGHT, BALL_PUSH,
   SAND_SLOW, SAND_SPEED_SCALE, surfaceAt, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
-  truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE,
+  truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE, onBridgeDeck, overBridgeWater,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -395,7 +395,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     run.truckJump = false;
     run.collapseJump = false;
     const bridge = run.course.bridge;
-    if (bridge && run.distance >= bridge.gap.start && run.distance < bridge.gap.end) {
+    if (bridge && overBridgeWater(bridge, run.distance, run.offset)) {
       // The fall handler owns a short landing in the canal.
       run.peakHeight = 0;
       return;
@@ -414,7 +414,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
       run.speed = Math.max(run.speed, 52);
       base += ROOFTOP_POINTS;
     }
-    const bridgeClear = bridge && crossingGap && run.distance >= bridge.gap.end && !run.bridgeOutcome;
+    const bridgeClear = bridge && crossingGap && onBridgeDeck(bridge, run.distance, run.offset) && !run.bridgeOutcome;
     const kind = !bridge && crossingGap && run.collapseOutcome !== 'clear' ? (run.collapseOutcome ? 'escape' : 'perfect')
       : run.onRooftop ? 'rooftop' : 'land';
     recordTouchdown(run, kind, impact, height);
@@ -449,8 +449,9 @@ function recordTouchdown(run: Run, kind: Touchdown['kind'], impact: number, heig
   const roof = run.course.rooftop;
   const deck = run.onRooftop && roof ? rooftopHeight(run.distance, roof) : supportDeck(run.course, run.distance, run.offset);
   const water = run.course.flood?.water;
+  const bridge = run.course.bridge;
   const surface: Surface = run.onRooftop ? 'roof'
-    : floodDeck(run.course, run.distance, run.offset) > 0 ? 'metal'
+    : (bridge && onBridgeDeck(bridge, run.distance, run.offset)) || floodDeck(run.course, run.distance, run.offset) > 0 ? 'metal'
       : deck === 0 && water && run.distance >= water.start && run.distance < water.end ? 'wet'
         : deck === 0 ? surfaceAt(run.course, run.distance, run.offset) : 'road';
   run.touchdown = {
@@ -517,7 +518,7 @@ function updateBridge(run: Run, previousDistance: number, height: number, emit: 
   if (!bridge) return;
   if (crossed(run, previousDistance, bridge.warning)) emit('bridgeWarning');
   if (crossed(run, previousDistance, bridge.lift.start)) emit('bridgeLift');
-  const { barrier, gap } = bridge;
+  const { barrier } = bridge;
   if (height === 0 && crossed(run, previousDistance, barrier.distance)
     && Math.abs(run.offset - barrier.offset) <= barrier.halfWidth) {
     // The soft gate knocks off speed. Only the canal fall charges a wipeout.
@@ -525,7 +526,7 @@ function updateBridge(run: Run, previousDistance: number, height: number, emit: 
     run.boost = 0;
     run.skid = bridge.side;
   }
-  if (run.distance < gap.start || run.distance >= gap.end || height > 0 || run.falling !== undefined) return;
+  if (height > 0 || run.falling !== undefined || !overBridgeWater(bridge, run.distance, run.offset)) return;
   // No road over the canal: a grounded rider drops. The first fall is the miss, and a respawn earns nothing.
   hit(run, bridge.side, emit, 'fall');
   run.crash = undefined;

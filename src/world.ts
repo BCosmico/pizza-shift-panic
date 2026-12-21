@@ -1,7 +1,7 @@
 import { buildCollapse } from './collapse.ts';
 import { buildDeliveryZone } from './delivery-zone.ts';
 import { createDashPads } from './dash-pads.ts';
-import { buildBridge } from './bridge.ts';
+import { buildBridge, FALL_DROP } from './bridge.ts';
 import { buildFlood } from './flood.ts';
 import { buildHelicopter } from './helicopter.ts';
 import { loadProps, roadPanels, surface, tiles } from './city.ts';
@@ -29,7 +29,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createAtmosphere } from './atmosphere.ts';
 import { createLightPatch, createScooterBeam, findLightHit, lightMaterial, scooterLampPitch, scooterLampReach } from './night-lights.ts';
 import { clamp, floodDeck, freightPose, roadHeading, BALL_CONTACT_HEIGHT, BALL_RADIUS, beachBallHeight, ALLEY_EDGE, ALLEY_END, ALLEY_START, crossingProgress, BAY_SCORE_END, BAY_SCORE_START, hazardOffset, makeCourse,
-  rampSurface, rooftopHeight, tremorStrength, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck } from './stage.ts';
+  rampSurface, rooftopHeight, tremorStrength, TRACK_END, TRUCK_LEAD, truckDistance, truckPitch, underpassDeck, overBridgeWater } from './stage.ts';
 import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { createComboEffects } from './combo-effects.ts';
@@ -163,6 +163,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     return base + (elevation(start + roadSegment) - base) * (z - start) / roadSegment;
   }
   const breaks = course.collapse?.breaks ?? (course.bridge ? [course.bridge.gap] : []);
+  const bridgeEvent = course.bridge;
+  const receivingDeck = bridgeEvent?.receivingDeck;
   const district = SCENERY[course.districtId];
   const ground = district.ground ?? '#282437';
   function pavement(start: number, end: number) {
@@ -172,21 +174,21 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   let cursor = from;
   for (const gap of breaks) {
     pavement(cursor, gap.start);
-    cursor = gap.end;
-    strip('ground', gap.start, gap.end, -110, s => -roadWidth(s), ground, -0.44);
-    strip('ground', gap.start, gap.end, roadWidth, 110, ground, -0.44);
+    cursor = receivingDeck?.end ?? gap.end;
+    strip('ground', gap.start, cursor, -110, s => -roadWidth(s), ground, -0.44);
+    strip('ground', gap.start, cursor, roadWidth, 110, ground, -0.44);
     if (gap.safe) {
       strip('road', gap.start, gap.end, gap.safe > 0 ? 0 : s => -roadWidth(s),
         gap.safe > 0 ? roadWidth : 0, '#454356');
     }
   }
   pavement(cursor, TRACK_END);
-  const bridge = course.bridge && buildBridge(scene, root, course, course.bridge, strip, box);
+  const bridge = course.bridge && buildBridge(scene, root, course, course.bridge, strip, box, material, sprites);
   const collapse = course.collapse && buildCollapse(scene, root, course, course.collapse, vehicles, sprites, strip, box);
   const flood = course.flood && buildFlood(scene, root, course, course.flood, vehicles, sprites, strip, box, material);
   const helicopter = course.helicopter && buildHelicopter(scene, root, course, course.helicopter, vehicles, sprites, material);
   const canal = course.bridge?.gap;
-  const sidewalkSpans = canal ? [[from, canal.start], [canal.end, TRACK_END]] : [[from, TRACK_END]];
+  const sidewalkSpans = canal && receivingDeck ? [[from, canal.start], [receivingDeck.end, TRACK_END]] : [[from, TRACK_END]];
   for (const [start, end] of sidewalkSpans) {
     for (const sign of [-1, 1]) {
       strip('curb', start, end, (s) => sign * roadWidth(s) - 0.22, (s) => sign * roadWidth(s) + 0.22, '#e48776', 0.06);
@@ -247,6 +249,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   yield;
   for (let s = course.section === 0 ? -18 : 26; s < TRACK_END - 22; s += 11) {
     if (breaks.some(g => s + 8.5 >= g.start && s < g.end)) continue;
+    if (receivingDeck && s + 8.5 >= receivingDeck.start && s < receivingDeck.end) continue;
     if (course.features.some((part) => s + 8.5 >= part.start && s < part.end)) continue;
     strip('lane mark', s, s + 3.4, -0.07, 0.07, '#b59684', 0.029);
     if (s < BAY_SCORE_START) {
@@ -797,10 +800,11 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     updateScooterLight(origin, aim, onRooftop, enabled) {
       scooterOnRoof = onRooftop;
       const hit = enabled ? findLightHit(origin, aim, scooterSurface) : undefined;
-      const overHole = hit !== undefined && breaks.some(g => {
-        const z = origin.z + aim.z * hit;
-        return z >= g.start && z < g.end && g.safe * (origin.x + aim.x * hit - center(z)) <= 0;
-      });
+      const z = origin.z + aim.z * (hit ?? 0);
+      const x = origin.x + aim.x * (hit ?? 0);
+      const offset = x - center(z);
+      const overHole = bridgeEvent ? overBridgeWater(bridgeEvent, z, offset)
+        : breaks.some(g => z >= g.start && z < g.end && g.safe * offset <= 0);
       scooterBeam.mesh.setEnabled(hit !== undefined && hit > 0 && !overHole);
       if (hit === undefined || hit <= 0) return hit;
       scooterBeam.mesh.visibility = Math.min(1, (scooterLampReach - hit) / 5);
@@ -818,7 +822,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       updateDeliveryZone(distance, run.totalTime + (delivered ? run.deliveryTime : 0), delivered, reducedMotion);
       updatePads(run, reducedMotion);
       collapse?.(distance, reducedMotion);
-      bridge?.(distance);
+      bridge?.(distance, run, reducedMotion);
       flood?.update(distance, run.totalTime, reducedMotion);
       helicopter?.update(distance, run.totalTime, reducedMotion);
       if (event && panels) {
@@ -1359,7 +1363,7 @@ const WEATHER_DEPTH = 46;
     const brakeTarget = cutting && !reducedMotion.matches ? ease(run.speed / 14) : 0;
     brakeDip += (brakeTarget - brakeDip) * (1 - Math.exp(-delta * (brakeTarget > brakeDip ? 18 : 12)));
     wheelie += (wheelieTarget - wheelie) * (1 - Math.exp(-delta * (wheelieTarget ? 15 : 5)));
-    bike.position.set(x, y + height - 31 * (run.falling ?? 0) ** 2 + 0.02 + (wheelie + (poseState?.wheelie ?? 0) * 0.6) * 0.21, z);
+    bike.position.set(x, y + height - FALL_DROP * (run.falling ?? 0) ** 2 + 0.02 + (wheelie + (poseState?.wheelie ?? 0) * 0.6) * 0.21, z);
     if (!reducedMotion.matches) wheelRoll = (wheelRoll + run.speed * Math.min(delta, 0.1) / WHEEL_RADIUS) % (Math.PI * 2);
     for (const wheel of wheels) wheel.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), wheelRoll);
     const loose = run.loosePizza;
@@ -1380,7 +1384,9 @@ const WEATHER_DEPTH = 46;
     if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation, crashDeck(active.course, crash));
     else wipeout.hide();
     shadow.position.set(x, y + underpassDeck(active.course, distance, offset) + floodDeck(active.course, distance, offset) + 0.04, z);
-    const overGap = (active.course.collapse?.breaks ?? (active.course.bridge ? [active.course.bridge.gap] : [])).some(g => distance >= g.start && distance < g.end);
+    const bridge = active.course.bridge;
+    const overGap = bridge ? overBridgeWater(bridge, distance, offset)
+      : active.course.collapse?.breaks.some(g => distance >= g.start && distance < g.end);
     shadow.setEnabled(run.airHeight > 0.7 && !overGap);
     const lean = riderLean(run.skid, run.lateral, cutting, run.deliveryTime, poseState?.yaw ?? 0);
     bike.rotation.y = Math.atan2(center(distance + 2) - center(distance) + lean.lateral * 0.12, 2);
@@ -1607,6 +1613,9 @@ const WEATHER_DEPTH = 46;
       ? Math.max(0, Math.min(1, distance / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
     target.set(x + focusX + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
       y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
+    if (active.course.bridge && run.falling !== undefined && !reducedMotion.matches) {
+      target.y -= 1.15 * ease(run.falling / 0.23);
+    }
     // Touchdown thump: the whole view drops briefly with the landing (zero under reduced motion).
     thumpApplied = contact.cameraDrop;
     camera.position.y += thumpApplied;

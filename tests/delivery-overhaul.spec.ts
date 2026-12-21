@@ -7,6 +7,7 @@ import {
   BEAT_CATCH, BEAT_SKIP_MIN, BEAT_TALLY_END, DELIVERY_CUT, MISSED_DELIVERY_PENALTY,
 } from '../src/game.ts';
 import { BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, STEP } from '../src/stage.ts';
+import { LEGACY_EVENT_QUERY } from './seeds.ts';
 
 // Same seed and route as the full-delivery test in browser.spec.ts: a truck, then a flood.
 const SEED = 448778;
@@ -26,7 +27,7 @@ test.beforeEach(async ({ page, browserName }) => {
 
 async function start(page: Page, reducedMotion: 'reduce' | 'no-preference') {
   await page.emulateMedia({ reducedMotion });
-  await page.goto('/?manualClock');
+  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}`);
   await page.getByRole('radio', { name: 'Retro' }).check();
   await page.getByRole('button', { name: 'Start delivery' }).click();
 }

@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createRun, step } from '../src/game.ts';
 import type { Run } from '../src/game.ts';
-import { districtFor, freightPose, hazardOffset, makeCourse, roadHeading } from '../src/stage.ts';
+import { districtFor, freightPose, hazardOffset, makeCourse, roadHeading, setEventPool } from '../src/stage.ts';
 import { drive } from './order-driver.ts';
+import { LEGACY_EVENTS, LEGACY_EVENT_QUERY } from './seeds.ts';
 
 // Delivery 1 is a Street Collapse in the Neon Night Market, delivery 2 Beach Boulevard with a flood, two beach balls
 // (492 and 682 m), two sand drifts and the tour bus at 420 m. The order driver delivers both without a wipeout.
@@ -36,7 +37,8 @@ function plan() {
     for (const steer of inputs) push(steer);
     if (section === 0) {
       // The delivery beat and the connector, hands off.
-      while (run.section === 0) push(0);
+      for (let frame = 0; frame < 900 && run.section === 0; frame++) push(0);
+      expect(run.section).toBe(1);
     }
   }
   return { steers, states, run };
@@ -68,12 +70,19 @@ function pulloutPanels(page: Page) {
 }
 
 test('the tour bus and beach balls are drawn where the simulation has them, and the connector hides the bus', async ({ page }) => {
+  setEventPool(LEGACY_EVENTS);
   test.setTimeout(240_000);
   expect(districtFor(1, SEED)).toBe('beach-boulevard');
   const beach = makeCourse(1, SEED);
   const event = beach.freight!;
   expect(event.kind).toBe('pullout');
-  const { steers, states } = plan();
+  let route: ReturnType<typeof plan>;
+  try {
+    route = plan();
+  } finally {
+    setEventPool();
+  }
+  const { steers, states } = route;
   const at = (section: number, distance: number) => states.findIndex(s => s.section === section && s.phase === 'run'
     && s.deliveries === section && s.distance >= distance);
   // Last step of the connector, still in delivery 1's section after the beat.
@@ -96,7 +105,7 @@ test('the tour bus and beach balls are drawn where the simulation has them, and 
     };
   });
   await page.addInitScript(seed => { Math.random = () => seed / 2 ** 32; }, SEED);
-  await page.goto('/?manualClock');
+  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}`);
   await page.getByRole('radio', { name: 'Retro' }).check();
   await page.getByRole('button', { name: 'Start delivery' }).click();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-seed', String(SEED));

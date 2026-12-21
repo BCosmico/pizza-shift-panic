@@ -3,7 +3,7 @@ import test from 'node:test';
 import { customerTime, customerApproach, customerFollow, customerGoal, customerOffset, customerPlacement, customerPose, CUSTOMER_BODY, CUSTOMER_FAR, CUSTOMER_KERB, CUSTOMER_SPEED, riderStopDistance, THROW_MAX } from '../src/customer.ts';
 import { BEAT_CATCH, BEAT_THROW, createRun, step } from '../src/game.ts';
 import { CUSTOMERS, deliveryVariants, RIDER_POSES } from '../src/celebration.ts';
-import { BAY_SCORE_END, BAY_SCORE_START, DELIVERY_STOP_LIMIT, makeCourse, megaEvent, roadWidth } from '../src/stage.ts';
+import { BAY_SCORE_END, BAY_SCORE_START, DELIVERY_STOP_LIMIT, makeCourse, MEGA_EVENTS, megaEvent, roadWidth } from '../src/stage.ts';
 
 function check(section: number, seed: number) {
   const course = makeCourse(section, seed);
@@ -39,13 +39,13 @@ test('the customer stands on the sidewalk beyond the kerb, out of the scooter re
     }
   }
   // Section 0 and a later section, after each mega event kind, and an alley and a rooftop route.
-  assert.deepEqual([...events].sort(), ['collapse', 'flood', 'helicopter', 'truck']);
+  assert.deepEqual([...events].sort(), [...MEGA_EVENTS].sort());
   assert.ok(routes.alley && routes.rooftop && routes.court);
   assert.ok(kinds.street && kinds.jump, 'both bay kinds');
 });
 
 test('a delivery after each mega event kind keeps the customer on the sidewalk', () => {
-  for (const kind of ['truck', 'collapse', 'flood', 'helicopter']) {
+  for (const kind of MEGA_EVENTS) {
     let found = 0;
     for (let seed = 0; seed <= 100 && found < 3; seed++) {
       for (let section = 1; section < 8 && found < 3; section++) {

@@ -10,6 +10,7 @@ import {
 } from '../src/stage.ts';
 import type { Course, DistrictId } from '../src/stage.ts';
 import { drive } from './order-driver.ts';
+import { LEGACY_EVENTS } from './seeds.ts';
 
 const SEEDS = Array.from({ length: 400 }, (_, seed) => seed);
 
@@ -230,9 +231,8 @@ test('the squeeze slalom clears once at street and boosted speed, and each awnin
 });
 
 test('the squeeze resets through the connector into the next delivery', () => {
-  // Seed 10: delivery two is a market course without a collapse, and the order driver still makes the bay after
-  // the awning hit. Re-picked when Beach Boulevard joined the rotation (seed 5 now times out after four hits).
-  const seed = 10;
+  // Delivery two is a market course and the driver still makes the bay after the awning hit.
+  const seed = 5;
   assert.equal(districtFor(1, seed), 'night-market');
   assert.notEqual(megaEvent(1, seed), 'collapse');
   const run = createRun('run', seed);
@@ -304,9 +304,10 @@ function layoutHash(course: Course) {
     freight: course.freight };
   return createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, 16);
 }
-test('Downtown and Port Electric layouts match the pre-registry courses', () => {
+test('Downtown and Port Electric layouts match the pre-registry courses for the same opening events', () => {
   const hashes = Object.fromEntries([1, 18, 1250, 448778].flatMap(seed => [1, 2, 5].flatMap(section =>
-    (['downtown', 'port-electric'] as const).map(id => [`${seed}/${section}/${id}`, layoutHash(makeCourse(section, seed, id))]))));
+    (['downtown', 'port-electric'] as const).map(id => [`${seed}/${section}/${id}`,
+      layoutHash(makeCourse(section, seed, id, megaEvent(section, seed, LEGACY_EVENTS)))]))));
   if (process.env.PRINT_GOLDEN) console.log(JSON.stringify(hashes));
   assert.deepEqual(hashes, GOLDEN);
 });

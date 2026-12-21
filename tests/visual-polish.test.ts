@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createRun, step } from '../src/game.ts';
 import type { Run } from '../src/game.ts';
-import { hazards } from '../src/stage.ts';
+import { hazards, setEventPool } from '../src/stage.ts';
+import { LEGACY_EVENTS } from './seeds.ts';
 import { replay } from './support/replay.ts';
 
 // Recorded on v0.28.0 (4392e60) before any visual polish. Presentation records must never change the simulation.
@@ -19,7 +20,9 @@ const fingerprint = (seed: number) => {
   return createHash('sha256').update(result.cues + JSON.stringify(result.state)).digest('hex').slice(0, 16);
 };
 
-test('seeded replays match the pre-polish simulation exactly', () => {
+test('seeded replays match the pre-polish simulation exactly at the original event pool', (context) => {
+  setEventPool(LEGACY_EVENTS);
+  context.after(() => setEventPool());
   for (const [seed, expected] of Object.entries(BASELINE)) assert.equal(fingerprint(Number(seed)), expected, `seed ${seed}`);
 });
 

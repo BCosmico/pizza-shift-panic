@@ -358,8 +358,11 @@ for (const speed of SPEEDS) {
       assert.deepEqual(cues.filter((cue) => cue.startsWith('bridge')), ['bridgeWarning', 'bridgeLift', 'bridgeClear']);
       assert.equal(run.jumps, 1);
       const touchdown = run.touchdown!;
-      assert.ok(touchdown.distance >= bridge.gap.end && Math.abs(touchdown.distance - bridge.landing) < 4,
+      assert.ok(touchdown.distance >= bridge.receivingDeck.start && touchdown.distance < bridge.receivingDeck.end
+        && Math.abs(touchdown.distance - bridge.landing) < 4,
         `seed ${seed}: touchdown at ${touchdown.distance}`);
+      assert.ok(Math.abs(touchdown.offset) <= bridge.receivingDeck.halfWidth);
+      assert.equal(touchdown.surface, 'metal');
       assert.equal(run.score, Math.round(touchdown.height * 45) + BRIDGE_CLEAR_POINTS);
       assert.equal(run.comboCount, 1);
 
@@ -427,6 +430,40 @@ test('Bridge Opening gives no landing award for a touchdown in the canal', (cont
   assert.deepEqual(cues.filter(cue => ['land', 'bridgeClear', 'fall'].includes(cue)), ['fall']);
   assert.equal(run.bridgeOutcome, 'miss');
   assert.equal(run.jumps, 0);
+  assert.equal(run.score, 0);
+  assert.equal(run.hits, 1);
+});
+
+test('Bridge Opening gives no clear for an overshoot onto the road beyond the bridge', (context) => {
+  setEventPool(['bridge', 'truck']);
+  context.after(() => setEventPool());
+  const { seed, section } = bridgeRoutes[0]!;
+  const run = setup(seed, section, TOP_SPEED);
+  const bridge = run.course.bridge!;
+  ride(run, follow, bridge.gap.start + 5);
+  assert.ok(run.airHeight > 0);
+  run.distance = bridge.receivingDeck.end;
+  run.airHeight = 0.1;
+  run.airVelocity = -12;
+  const cues = ride(run, follow, bridge.receivingDeck.end + 4);
+  assert.ok(cues.includes('land'));
+  assert.ok(!cues.includes('bridgeClear'));
+  assert.equal(run.bridgeOutcome, undefined);
+  assert.equal(run.touchdown?.surface, 'road');
+});
+
+test('Bridge Opening falls if the rider touches down beside the far leaf', (context) => {
+  setEventPool(['bridge', 'truck']);
+  context.after(() => setEventPool());
+  const { seed, section } = bridgeRoutes[0]!;
+  const run = setup(seed, section, TOP_SPEED);
+  const bridge = run.course.bridge!;
+  const approach = ride(run, follow, bridge.gap.start + 1);
+  assert.ok(approach.includes('launch'));
+  const aim = bridge.ramp.offset + bridge.side * 4;
+  const cues = ride(run, () => aim, bridge.receivingDeck.end + 4);
+  assert.deepEqual(cues.filter(cue => ['land', 'bridgeClear', 'fall'].includes(cue)), ['fall']);
+  assert.equal(run.bridgeOutcome, 'miss');
   assert.equal(run.score, 0);
   assert.equal(run.hits, 1);
 });

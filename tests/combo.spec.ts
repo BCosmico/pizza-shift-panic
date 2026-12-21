@@ -2,13 +2,14 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { makeCourse } from '../src/stage.ts';
 import { COMBO_TICKS } from '../src/game.ts';
+import { LEGACY_EVENT_QUERY } from './seeds.ts';
 
 type Frame = { distance: number; offset: number; bayOffset: number; section: number; phase: string };
 type Clock = Window & { stepSimulation(steps: number, steer: number): Frame };
 
 async function start(page: Page, seed: number) {
   await page.addInitScript(seed => { Math.random = () => seed / 2 ** 32; }, seed);
-  await page.goto('/?manualClock');
+  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}`);
   await page.getByRole('button', { name: 'Start delivery' }).click();
 }
 
@@ -93,7 +94,7 @@ test('Inferno appears on entry, survives a pause and gives way to the next award
 
 test('real-time riding freezes the chain on blur and resumes its countdown on focus', async ({ page }) => {
   await page.addInitScript(() => { Math.random = () => 3 / 2 ** 32; });
-  await page.goto('/');
+  await page.goto(`/?${LEGACY_EVENT_QUERY}`);
   await page.getByRole('button', { name: 'Start delivery' }).click();
   await page.waitForFunction(() => {
     const meter = document.querySelector<HTMLElement>('#combo')!;

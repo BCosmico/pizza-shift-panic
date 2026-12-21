@@ -4,6 +4,7 @@ import { createRun, retryRun } from '../src/game.ts';
 import { createProgression } from '../src/progression.ts';
 import { emptyRecords, milestones } from '../src/records.ts';
 import { challenge, dailyReward, nextPaint, paints } from '../src/unlocks.ts';
+import { makeCourse } from '../src/stage.ts';
 
 function save(data: object) {
   let json = JSON.stringify(data);
@@ -42,6 +43,9 @@ test('daily routes use UTC and repeat across retries while normal retries change
   const run = createRun('run', today.seed);
   const retry = retryRun(run, today.seed, true);
   assert.deepEqual(retry.course.sections, run.course.sections);
+  const openings = (seed: number) => Array.from({ length: 5 }, (_, section) => makeCourse(section, seed).event);
+  assert.ok(openings(today.seed).includes('bridge'));
+  assert.deepEqual(openings(retry.course.seed), openings(run.course.seed));
   assert.equal(retry.course.seed, today.seed);
   assert.equal(retry.countdown, .8);
   assert.notEqual(retryRun(run, today.seed).course.seed, today.seed);

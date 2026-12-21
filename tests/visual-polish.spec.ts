@@ -5,7 +5,8 @@
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import { createRun, step } from '../src/game.ts';
-import { clamp, collapseTarget } from '../src/stage.ts';
+import { clamp, collapseTarget, setEventPool } from '../src/stage.ts';
+import { LEGACY_EVENTS, LEGACY_EVENT_QUERY } from './seeds.ts';
 import { BOOST_FOV, cruiseFov, LINES_CRUISE } from '../src/speed-feel.ts';
 import { MAX_COMPRESSION, PACK_LIMIT, PACK_TILT_LIMIT } from '../src/suspension.ts';
 
@@ -50,8 +51,10 @@ function plan(seed: number, ticks: number): Planned {
 
 // Seed 1 route: near 724, boost 725, wipeout 822, CLOSE CALL 916, boost 917, launch 1397, landing 1500, boost 1615,
 // delivery beat 1694. Seed 2 route: CLOSE CALL 786 (left edge) and 1572 (right edge).
+setEventPool(LEGACY_EVENTS);
 const route1 = plan(1, 2000);
 const route2 = plan(2, 1650);
+setEventPool();
 
 interface Snapshot {
   phase: string; distance: number; speed: number; elapsed: number; deliveryTime: number;
@@ -115,7 +118,7 @@ async function openGame(browser: Browser, options: {
   page.on('console', (message) => { if (message.type() === 'error') errors.push(`console: ${message.text()}`); });
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, options.seed);
-  await page.goto(`${baseURL}/${options.path ?? '?manualClock'}`);
+  await page.goto(`${baseURL}/${options.path ?? '?manualClock'}&${LEGACY_EVENT_QUERY}`);
   await page.clock.pauseAt(new Date('2026-01-01T00:00:05Z'));
   await page.getByRole('button', { name: 'Start delivery' }).click({ timeout: 15_000 });
   // Warm up a few countdown frames so the engine delta and CSS state settle before stepping.
@@ -570,7 +573,7 @@ test.describe('visual polish', () => {
       try {
         await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
         await page.addInitScript(() => { Math.random = () => 1 / 2 ** 32; });
-        await page.goto(`${baseURL}/${path}`);
+        await page.goto(`${baseURL}/${path ? `${path}&` : '?'}${LEGACY_EVENT_QUERY}`);
         await page.clock.pauseAt(new Date('2026-01-01T00:00:05Z'));
         for (let i = 0; i < 3; i++) await page.clock.runFor(FRAME_MS);
         await page.getByRole('button', { name: 'Start delivery' }).click({ timeout: 15_000 });

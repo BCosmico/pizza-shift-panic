@@ -203,10 +203,8 @@ function makeCollapse(section: number, seed: number) {
   return { ramp, breaks };
 }
 
-export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter'] as const;
-/** Events built but not yet in the shipped pool. They play only through an explicit pool or event override. */
-export const CANDIDATE_EVENTS = ['bridge'] as const;
-export type MegaEvent = (typeof MEGA_EVENTS)[number] | (typeof CANDIDATE_EVENTS)[number];
+export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge'] as const;
+export type MegaEvent = (typeof MEGA_EVENTS)[number];
 
 let eventPool: readonly MegaEvent[] = MEGA_EVENTS;
 function playableEventPool(pool: readonly MegaEvent[]) {
@@ -227,7 +225,7 @@ export const BRIDGE_RECOVERY = 178;
 /**
  * Drawbridge over a canal. The marked leaf rises on the seeded side (`lift`, rider distance 45 to 90 m) and
  * locks before the hinge. `ramp` runs from the hinge to the lip and launches over the canal `gap`, which has no
- * road. A real far-bank touchdown (at or past `gap.end`) clears. A fall returns the rider to dry road at `recovery`.
+ * road. Touch down on the far leaf to clear. A fall returns the rider to dry road at `gap.recover`.
  */
 function makeBridge(section: number, seed: number) {
   const random = makeRandom(mixSeed(seed, section + 0x62726467));
@@ -239,9 +237,19 @@ function makeBridge(section: number, seed: number) {
   const gap = { start: ramp.lip, end: 165, safe: 0, recover: BRIDGE_RECOVERY };
   return {
     side, warning: 18, lift: { start: 45, end: 90 }, hinge: BRIDGE_HINGE, ramp, gap, landing: 170,
+    receivingDeck: { start: gap.end, end: BRIDGE_RECOVERY, halfWidth: 4.5 },
     // The unraised leaf is a soft barrier: it ends at the water like the rest of the road.
     barrier: { distance: ramp.lip - 3, offset: -side * 3.2, halfWidth: 2.3 },
   };
+}
+
+export function onBridgeDeck(bridge: NonNullable<Course['bridge']>, distance: number, offset: number) {
+  const { start, end, halfWidth } = bridge.receivingDeck;
+  return distance >= start && distance < end && Math.abs(offset) <= halfWidth;
+}
+
+export function overBridgeWater(bridge: NonNullable<Course['bridge']>, distance: number, offset: number) {
+  return distance >= bridge.gap.start && distance < bridge.receivingDeck.end && !onBridgeDeck(bridge, distance, offset);
 }
 
 /** Raised fraction of the marked leaf (0 flat, 1 locked) for a rider at `distance`. Drives drawing only. */

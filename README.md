@@ -86,6 +86,9 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Street Collapse.** Cross two failing lanes, then take the cyan ramp past the falling bus. Escaping earns 250 points, or 500 for a perfect escape.
 - **Flash Flood.** Manhole geysers burst and a wall of water carries cars, dumpsters and market stalls down the street. Steer onto the construction scaffold and ride it above the flood. Staying dry earns 300 points. Touching the water is a wipeout and slows you to a crawl.
 - **Helicopter Disaster.** A helicopter carries a shipping container down the street and drops it three times. Watch for the white X inside a red outline and steer into the opposite lane. Dodging all three earns 300 points. A hit costs a wipeout, and the container finally crashes behind you.
+- **Bridge Opening.** Line up with the rising cyan leaf and steer onto the steel landing deck across the canal. A clean landing adds 300 base points to your jump award. Missing the deck costs two seconds.
+
+**v0.32.0** adds Bridge Opening to the rotation. The five-event pool changes the opening sequence for some existing shift seeds, including daily routes. Retries within this build repeat the same route, and saved records and daily rewards carry forward. [Bridge crossing](art/mega-events/bridge-clear.mp4) · [Canal splash](art/mega-events/bridge-splash.mp4)
 
 Wipeouts cost the usual two seconds. The route hint and cue text name the safe side or the scaffold.
 

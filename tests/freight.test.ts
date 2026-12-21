@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRun as startRun, retryRun, step, TOP_SPEED, WIPEOUT_PENALTY, type Cue } from '../src/game.ts';
-import { DISTRICTS, districtFor, freightPose, FREIGHT_SETTLE, makeCourse, TRACK_END } from '../src/stage.ts';
+import { DISTRICTS, districtFor, freightPose, FREIGHT_SETTLE, makeCourse, MEGA_EVENTS, TRACK_END } from '../src/stage.ts';
 import { createSession, frameBudget } from '../src/session.ts';
 import { CLASSIC_SEED } from './seeds.ts';
 
@@ -18,7 +18,7 @@ test('seeded freight follows the district without changing the opening schedule 
       const id = districtFor(section, seed);
       assert.equal(course.districtId, id);
       assert.equal(course.district, DISTRICTS.find(district => district.id === id)!.name);
-      assert.equal([course.truck, course.collapse, course.flood, course.helicopter].filter(Boolean).length, 1);
+      assert.deepEqual(MEGA_EVENTS.filter(event => course[event]), [course.event]);
       assert.ok(course[course.event]);
       const event = course.freight!;
       assert.equal(event.kind, FREIGHT_OF[id as keyof typeof FREIGHT_OF]);
