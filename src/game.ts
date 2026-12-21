@@ -32,6 +32,7 @@ export const MISSED_DELIVERY_PENALTY = 6;
 export const WIPEOUT_PENALTY = 2;
 export const ROOFTOP_POINTS = 250;
 export const PIZZA_CATCH_POINTS = 200;
+export const BRIDGE_CLEAR_POINTS = 300;
 const GRAVITY = 20;
 const TRUCK_JUMP_GRAVITY = 50;
 const DELIVERY_POINTS = 500;
@@ -62,7 +63,8 @@ export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | '
   | 'freightWarning' | 'freightClear' | 'freightHit' | 'awning' | 'cartBell' | 'busPullout' | 'ballBoing' | 'sand'
   | 'truckWarning' | 'truckSmash' | 'truckHit' | 'truckClear'
   | 'floodWarning' | 'floodSurge' | 'floodHit' | 'floodClear'
-  | 'heliWarning' | 'heliSwing' | 'heliHit' | 'heliClear' | 'heliCrash';
+  | 'heliWarning' | 'heliSwing' | 'heliHit' | 'heliClear' | 'heliCrash'
+  | 'bridgeWarning' | 'bridgeLift' | 'bridgeClear';
 
 export interface Input {
   steer: number;
@@ -213,6 +215,8 @@ export interface Run {
   truckOutcome?: 'hit' | 'clear';
   floodOutcome?: 'hit' | 'clear';
   heliOutcome?: 'hit' | 'clear';
+  /** Bridge Opening: 'miss' after the first fall, 'clear' on a far-bank touchdown. */
+  bridgeOutcome?: 'miss' | 'clear';
   heliHits: Set<number>;
   /** Side of each hazard relative to the rider at its smallest clearance (presentation only). */
   hazardSides: number[];
@@ -333,7 +337,8 @@ function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
   const kick = onInnerHalf ? ramp.shortKick ?? ramp.kick : ramp.kick;
   run.truckJump = !!ramp.truckJump;
   run.airVelocity = run.truckJump ? kick : kick * clamp(run.speed / TOP_SPEED, 0.35, 1.22);
-  run.collapseJump = ramp === run.course.collapse?.ramp;
+  const bridgeJump = ramp === run.course.bridge?.ramp;
+  run.collapseJump = ramp === run.course.collapse?.ramp || bridgeJump;
   if (run.collapseJump) run.airVelocity = ramp.kick;
   const truckRamp = run.course.truck?.ramp;
   if (truckRamp && ramp.lip < truckRamp.lip) {
@@ -342,7 +347,7 @@ function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
     const flight = (truckRamp.lip - ramp.lip - 6) / speed;
     run.airVelocity = Math.min(run.airVelocity, GRAVITY * (flight + STEP) / 2 - run.airHeight / flight);
   }
-  if (ramp.landing !== undefined) {
+  if (ramp.landing !== undefined && !bridgeJump) {
     const flight = (ramp.landing - run.distance) / Math.max(run.speed, 24);
     run.airVelocity = GRAVITY * (flight + STEP) / 2 - run.airHeight / flight;
   }
@@ -403,12 +408,22 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
       run.speed = Math.max(run.speed, 52);
       base += ROOFTOP_POINTS;
     }
-    const kind = crossingGap && run.collapseOutcome !== 'clear' ? (run.collapseOutcome ? 'escape' : 'perfect')
-      : run.onRooftop ? 'rooftop' : 'land';
+    const bridge = run.course.bridge;
+    const bridgeClear = Boolean(bridge && crossingGap && run.distance >= bridge.gap.end && !run.bridgeOutcome);
+    const kind = bridge ? (run.onRooftop ? 'rooftop' : 'land')
+      : crossingGap && run.collapseOutcome !== 'clear' ? (run.collapseOutcome ? 'escape' : 'perfect')
+        : run.onRooftop ? 'rooftop' : 'land';
     recordTouchdown(run, kind, impact, height);
     if (kind === 'escape' || kind === 'perfect') {
       base += kind === 'perfect' ? 500 : 250;
       run.collapseOutcome = 'clear';
+    }
+    if (bridgeClear) {
+      // The clear rides on the touchdown award, so the combo advances once.
+      run.bridgeOutcome = 'clear';
+      base += BRIDGE_CLEAR_POINTS;
+      award(run, emit, 'bridgeClear', base);
+      return;
     }
     award(run, emit, kind, base);
     return;
@@ -491,6 +506,21 @@ function updateTruck(run: Run, previousDistance: number, height: number, emit: E
 
 function crossed(run: Run, previousDistance: number, distance: number) {
   return previousDistance < distance && run.distance >= distance;
+}
+
+function updateBridge(run: Run, previousDistance: number, height: number, emit: Emit) {
+  const bridge = run.course.bridge;
+  if (!bridge) return;
+  if (crossed(run, previousDistance, bridge.warning)) emit('bridgeWarning');
+  if (crossed(run, previousDistance, bridge.lift.start)) emit('bridgeLift');
+  const { gap } = bridge;
+  if (run.distance < gap.start || run.distance >= gap.end || height > 0 || run.falling !== undefined) return;
+  // No road over the canal: a grounded rider drops. The first fall is the miss, and a respawn earns nothing.
+  hit(run, bridge.side, emit, 'fall');
+  run.crash = undefined;
+  run.bridgeOutcome ||= 'miss';
+  breakCombo(run);
+  run.falling = 0;
 }
 
 function updateFlood(run: Run, previousDistance: number, height: number, emit: Emit) {
@@ -640,7 +670,9 @@ export function step(run: Run, input: Input, emit: Emit) {
       run.phase = 'timeout';
       emit('timeout');
     } else if (run.falling >= 0.5) {
-      const gap = run.course.collapse!.breaks.find(g => run.distance >= g.start && run.distance < g.end)!;
+      const bridge = run.course.bridge;
+      const gap = bridge ? { ...bridge.gap, end: bridge.gap.recover - 1 }
+        : run.course.collapse!.breaks.find(g => run.distance >= g.start && run.distance < g.end)!;
       run.distance = gap.end + 1;
       run.offset = gap.safe * 2;
       run.lateral = 0;
@@ -711,6 +743,7 @@ export function step(run: Run, input: Input, emit: Emit) {
       }
     }
   }
+  updateBridge(run, previousDistance, height, emit);
   updateTruck(run, previousDistance, height, emit);
   updateFlood(run, previousDistance, height, emit);
   updateHelicopter(run, previousDistance, height, emit);
@@ -852,6 +885,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.heliOutcome = undefined;
     run.heliHits.clear();
     run.collapseOutcome = undefined;
+    run.bridgeOutcome = undefined;
     run.freightOutcome = undefined;
     run.ballPush = 0;
     run.ballBump = undefined;

@@ -204,7 +204,43 @@ function makeCollapse(section: number, seed: number) {
 }
 
 export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter'] as const;
-export type MegaEvent = (typeof MEGA_EVENTS)[number];
+/** Events built but not yet in the shipped pool. They play only through an explicit pool or event override. */
+export const CANDIDATE_EVENTS = ['bridge'] as const;
+export type MegaEvent = (typeof MEGA_EVENTS)[number] | (typeof CANDIDATE_EVENTS)[number];
+
+let eventPool: readonly MegaEvent[] = MEGA_EVENTS;
+/** Swap the pool that `megaEvent` draws from, for playtests (`?events=bridge`). Pass nothing to restore the shipped pool. */
+export function setEventPool(pool: readonly MegaEvent[] = MEGA_EVENTS) {
+  eventPool = pool;
+}
+
+export const BRIDGE_HINGE = 100;
+export const BRIDGE_RECOVERY = 178;
+
+/**
+ * Drawbridge over a canal. The marked leaf rises on the seeded side (`lift`, rider distance 45 to 90 m) and
+ * locks before the hinge. `ramp` runs from the hinge to the lip and launches over the canal `gap`, which has no
+ * road. A real far-bank touchdown (at or past `gap.end`) clears. A fall returns the rider to dry road at `recovery`.
+ */
+function makeBridge(section: number, seed: number) {
+  const random = makeRandom(mixSeed(seed, section + 0x1b873593));
+  random();
+  const side: -1 | 1 = random() < 0.5 ? -1 : 1;
+  const ramp: Ramp = {
+    lip: 125, offset: side * 3.2, halfWidth: 2.3, length: 25, rise: 3, kick: 12, landing: 170,
+  };
+  const gap = { start: ramp.lip, end: 165, safe: 0, recover: BRIDGE_RECOVERY };
+  return {
+    side, warning: 18, lift: { start: 45, end: 90 }, hinge: BRIDGE_HINGE, ramp, gap, landing: 170,
+    // The unraised leaf is a soft barrier: it ends at the water like the rest of the road.
+    barrier: { distance: ramp.lip - 3, offset: -side * 3.2, halfWidth: 2.3 },
+  };
+}
+
+/** Raised fraction of the marked leaf (0 flat, 1 locked) for a rider at `distance`. Drives drawing only. */
+export function bridgeLeaf(bridge: NonNullable<Course['bridge']>, distance: number) {
+  return smooth(bridge.lift.start, bridge.lift.end, distance);
+}
 
 function mixSeed(seed: number, salt: number) {
   let h = (seed ^ Math.imul(salt, 0x9e3779b1)) | 0;
@@ -215,12 +251,12 @@ function mixSeed(seed: number, salt: number) {
 
 // Deterministic chain from delivery one. Every pick is uniform over the pool
 // minus the previous pick, so no two consecutive deliveries share an event.
-export function megaEvent(section: number, seed: number): MegaEvent {
+export function megaEvent(section: number, seed: number, events: readonly MegaEvent[] = eventPool): MegaEvent {
   let previous: MegaEvent | undefined;
   for (let index = 0; index <= section; index++) {
     const random = makeRandom(mixSeed(seed, index + 0x7f4a7c15));
     random();
-    const pool = MEGA_EVENTS.filter(kind => kind !== previous);
+    const pool = events.filter(kind => kind !== previous);
     previous = pool[Math.floor(random() * pool.length)];
   }
   return previous!;
@@ -351,6 +387,9 @@ function megaTarget(course: Course, distance: number): { offset: number; jump: b
     const next = collapse.breaks.find(gap => distance < gap.end)!;
     return { offset: next.safe * 3.5 || collapse.ramp.offset, jump: !next.safe };
   }
+  const bridge = course.bridge;
+  if (bridge) return distance < bridge.ramp.lip ? { offset: bridge.ramp.offset, jump: true }
+    : distance < bridge.landing ? { offset: 0, jump: true } : undefined;
   const flood = course.flood;
   if (flood) return distance < flood.scaffold.end ? { offset: flood.scaffold.offset, jump: false } : undefined;
   const heli = course.helicopter;
@@ -830,7 +869,7 @@ export function kerbNarrowing(kerbs: Spans, distance: number) {
     width + KERB_NARROWING * (smooth(kerb.start, kerb.start + KERB_TAPER, distance) - smooth(kerb.end - KERB_TAPER, kerb.end, distance)), 0);
 }
 
-export function makeCourse(section: number, seed = 0, districtId: DistrictId = districtFor(section, seed)) {
+export function makeCourse(section: number, seed = 0, districtId: DistrictId = districtFor(section, seed), forcedEvent?: MegaEvent) {
   const district = districtById(districtId);
   const market = districtId === 'night-market';
   const beach = districtId === 'beach-boulevard';
@@ -863,12 +902,13 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
       return width + extra * (smooth(feature.start, feature.start + 17, distance) - smooth(feature.end - 18, feature.end, distance));
     }, 0);
 
-  const event = megaEvent(section, seed);
+  const event = forcedEvent ?? megaEvent(section, seed);
   const truck = event === 'truck' ? makeTruckEvent(section, seed) : undefined;
   const collapse = event === 'collapse' ? makeCollapse(section, seed) : undefined;
   const flood = event === 'flood' ? makeFlood(section, seed) : undefined;
   const helicopter = event === 'helicopter' ? makeHelicopter(section, seed) : undefined;
-  const openingClear = Boolean(collapse || flood || helicopter);
+  const bridge = event === 'bridge' ? makeBridge(section, seed) : undefined;
+  const openingClear = Boolean(collapse || flood || helicopter || bridge);
   const streetPizzaRoll = random();
   const streetPizzaSide = streetPizzaRoll < 0.25 ? -1 : streetPizzaRoll < 0.5 ? 1 : 0;
   const earlyFork = streetFork({ ...ramps[1], lip: sections.opening === 'uphill-switchback' ? 158 : 184 }, streetPizzaSide);
@@ -882,7 +922,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   const delivery = sections.finish === 'bay-jump' ? { ...deliveryRamp, offset: deliveryRamp.offset * side } : undefined;
   const rampForks = [...(openingClear ? [] : [earlyFork]), ...(marketFork ? [marketFork] : [])];
   const courseRamps = [
-    ...(collapse ? [collapse.ramp] : flood || helicopter ? [] : [sections.opening === 'uphill-switchback' ? ramps[0] : { ...ramps[0], lip: 65 }]),
+    ...(collapse ? [collapse.ramp] : bridge ? [bridge.ramp] : flood || helicopter ? [] : [sections.opening === 'uphill-switchback' ? ramps[0] : { ...ramps[0], lip: 65 }]),
     ...(truck ? [truck.ramp] : []),
     ...rampForks.flat(),
     ...(sections.approach === 'traffic-street' ? [ramps[2]] : []),
@@ -907,6 +947,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   // Keep kerbs out of the mega event's stretch: its lanes and debris use the full road.
   const megaSpan = flood ? { start: 36, end: flood.scaffold.end + 8 }
     : collapse ? { start: 40, end: collapse.ramp.lip + 36 }
+    : bridge ? { start: 30, end: bridge.gap.recover + 12 }
     : helicopter ? { start: 50, end: helicopter.crash.distance + 12 }
     : truck ? { start: truck.ramp.lip - TRUCK_LEAD, end: truck.ramp.lip + 60 } : undefined;
   const kerbBlocked = [...blocked.filter(span => span.start > 0), ...(megaSpan ? [megaSpan] : [])];
@@ -961,7 +1002,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     }));
   return {
     district: district.name, districtId, freight, kerbs, sand: beachSet?.sand ?? [],
-    section, seed, sections, event, truck, collapse, flood, helicopter, deliveryOffset, features, approach, finish, alley,
+    section, seed, sections, event, truck, collapse, flood, helicopter, bridge, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     center,
     elevation,

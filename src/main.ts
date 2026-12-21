@@ -87,6 +87,7 @@ const messages: Record<Cue, string> = {
   floodClear: 'HIGH AND DRY!',
   heliWarning: 'CONTAINER DROP!', heliSwing: '', heliHit: `CONTAINER HIT! −${WIPEOUT_PENALTY} SEC`,
   heliClear: 'DODGED THE DROP!', heliCrash: '',
+  bridgeWarning: 'BRIDGE RISING!', bridgeLift: '', bridgeClear: 'ACROSS THE CANAL!',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
 

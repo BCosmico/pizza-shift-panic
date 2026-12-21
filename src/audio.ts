@@ -11,7 +11,11 @@ type Track = 'menu' | 'drive';
 // The customer cheers just after the catch lands.
 const CHEER_AFTER = .14;
 const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarning', 'collapseWarning', 'floodWarning',
-  'floodSurge', 'heliWarning', 'deliver', 'timeout']);
+  'floodSurge', 'heliWarning', 'bridgeWarning', 'deliver', 'timeout']);
+// Bridge Opening borrows existing clips until it gets its own bell and groan.
+const clipFor: Partial<Record<Sound, keyof typeof clips.effects>> = {
+  bridgeWarning: 'floodWarning', bridgeLift: 'tremor', bridgeClear: 'floodClear',
+};
 const levels: Partial<Record<Sound, number>> = {
   warning: .17, cartBell: .2, awning: .3, truckWarning: .38, near: .22, tremor: .22,
   floodWarning: .4, floodSurge: .42, heliWarning: .4, heliSwing: .3, heliCrash: .4,
@@ -247,7 +251,7 @@ function mixer(context: AudioContext, muted: boolean) {
     const now = context.currentTime;
     if (now - (last.get(cue) ?? -1) < (minGap[cue] ?? .07)) return;
     last.set(cue, now);
-    const [offset, duration] = clips.effects[cue];
+    const [offset, duration] = clips.effects[clipFor[cue] ?? cue as keyof typeof clips.effects];
     if (priority.has(cue) || cue === 'busPullout') duckUntil = Math.max(duckUntil, now + duration);
     let source: AudioScheduledSourceNode;
     if (effects) {

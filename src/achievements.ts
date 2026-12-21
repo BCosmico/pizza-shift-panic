@@ -48,7 +48,7 @@ export const achievements: Achievement[] = [
   },
   {
     id: 'air-delivery', name: 'Air Delivery', description: 'Land a jump at least 12 m high.',
-    earned: (event, run) => ['land', 'rooftop', 'escape', 'perfect'].includes(event) && run.bestJump >= 12,
+    earned: (event, run) => ['land', 'rooftop', 'escape', 'perfect', 'bridgeClear'].includes(event) && run.bestJump >= 12,
   },
   {
     id: 'close-shave', name: 'Close Shave', description: 'Get 5 close calls in one shift.',

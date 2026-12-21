@@ -40,7 +40,7 @@ export function updateTips(previous: Tips, run: Run, event: Cue | 'restart', new
     tips.shortcuts += 15;
   }
   // Each course has one mega event, so only one escape can pay per course.
-  if ((event === 'truckClear' || event === 'floodClear' || event === 'heliClear' || event === 'escape' || event === 'perfect') && previous.escapeSection !== run.section) {
+  if ((event === 'truckClear' || event === 'floodClear' || event === 'heliClear' || event === 'bridgeClear' || event === 'escape' || event === 'perfect') && previous.escapeSection !== run.section) {
     tips.escapeSection = run.section;
     tips.escapes += event === 'perfect' ? 25 : 15;
   }
