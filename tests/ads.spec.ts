@@ -45,7 +45,7 @@ test('a zero-tip shift hides the tip boost, and Play Again starts with no ad pan
   test.setTimeout(150_000);
   // A fixed seed keeps the wipeout route deterministic. Random shifts can pay close-call tips.
   await page.addInitScript(() => { Math.random = () => 0.5; });
-  await page.goto('/?ads=sim');
+  await page.goto(`/?ads=sim&${LEGACY_EVENT_QUERY}`);
   await expect(page.locator('#play')).toBeEnabled();
   await page.locator('#play').click();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run');
