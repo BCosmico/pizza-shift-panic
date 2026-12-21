@@ -3,7 +3,7 @@ import { BAY_MISS_DISTANCE } from './stage.ts';
 
 export type Device = 'keyboard' | 'touch' | 'gamepad' | 'pointer' | 'unknown';
 const signals = new Set<Cue>(['truckClear', 'truckHit', 'escape', 'perfect', 'fall', 'freightHit',
-  'floodHit', 'floodClear', 'heliHit', 'heliClear', 'bridgeClear', 'freightClear', 'rooftop', 'recovery', 'deliver', 'timeout', 'hit', 'traffic']);
+  'floodHit', 'floodClear', 'heliHit', 'heliClear', 'craneHit', 'craneClear', 'bridgeClear', 'freightClear', 'rooftop', 'recovery', 'deliver', 'timeout', 'hit', 'traffic']);
 
 // One in-memory report per page. No identifiers, storage writes or network transport.
 export function createSession(build: string, test: boolean, now = performance.now.bind(performance)) {

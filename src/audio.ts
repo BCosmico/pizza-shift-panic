@@ -11,10 +11,11 @@ type Track = 'menu' | 'drive';
 // The customer cheers just after the catch lands.
 const CHEER_AFTER = .14;
 const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarning', 'collapseWarning', 'floodWarning',
-  'floodSurge', 'heliWarning', 'bridgeWarning', 'deliver', 'timeout']);
-// Bridge Opening borrows existing clips until it gets its own bell and groan.
+  'floodSurge', 'heliWarning', 'bridgeWarning', 'craneWarning', 'deliver', 'timeout']);
+// Bridge Opening and Wrecking Ball borrow existing clips until they get their own sounds (plan S10 for the crane).
 const clipFor: Partial<Record<Sound, keyof typeof clips.effects>> = {
   bridgeWarning: 'floodWarning', bridgeLift: 'tremor', bridgeClear: 'floodClear',
+  craneWarning: 'heliWarning', craneSwing: 'heliSwing', craneHit: 'truckHit', craneClear: 'heliClear',
 };
 const levels: Partial<Record<Sound, number>> = {
   warning: .17, cartBell: .2, awning: .3, truckWarning: .38, near: .22, tremor: .22,

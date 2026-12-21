@@ -430,7 +430,7 @@ async function boot() {
     const current = progression.snapshot();
     tipsBurst.earn(previous.tips, current.tips, run.phase);
     const impact = cue === 'traffic' || cue === 'truckHit' || cue === 'hit' || cue === 'fall' || cue === 'freightHit'
-      || cue === 'floodHit' || cue === 'heliHit';
+      || cue === 'floodHit' || cue === 'heliHit' || cue === 'craneHit';
     if (impact) {
       if (announcedHits === run.hits || run.deliveries > run.section) return;
       announcedHits = run.hits;
@@ -450,7 +450,7 @@ async function boot() {
       if (run.phase !== 'timeout' || !(current.tips.achievements || current.tips.daily)) audio.celebrate();
     }
     if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture'
-      || cue === 'heliSwing' || cue === 'heliCrash' || cue === 'bridgeLift') return;
+      || cue === 'heliSwing' || cue === 'heliCrash' || cue === 'bridgeLift' || cue === 'craneSwing') return;
     const label = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!`
       : cue === 'fall' && run.course.bridge ? `IN THE CANAL! −${WIPEOUT_PENALTY} SEC` : messages[cue];
     feedback.show(run.elapsed, cue, label, impact, award);
@@ -529,7 +529,7 @@ async function boot() {
     const gap = target ? target.offset - run.offset : 0;
     const bridge = run.course.bridge;
     const label = bridge ? (run.distance < bridge.ramp.lip ? 'BRIDGE RAMP' : 'LAND ON DECK')
-      : run.course.flood ? 'SCAFFOLD' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
+      : run.course.flood ? 'SCAFFOLD' : run.course.crane ? 'SAFE LANE' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
     const truckRamp = run.course.truck?.ramp;
     const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;
@@ -571,11 +571,12 @@ async function boot() {
       : truckHint ? 'Take cyan to jump the truck'
       : target && run.course.event === 'flood' ? 'Ride the scaffold above the water'
       : target && run.course.event === 'helicopter' ? 'Ride the lane without the container'
+      : target && run.course.event === 'wreckingBall' ? 'Slip behind the ball on the safe side'
       : run.distance > 850 ? 'Gold bay · Line up to auto-brake' : '';
     const dailyStatus = !daily || continuing ? ''
       : progression.snapshot().profile.daily[daily.key]?.won ? 'Daily complete'
       : run.hits ? 'Daily · Crash · Retry for bonus' : 'Daily · ' + run.deliveries + '/' + dailyGoal + ' pizzas';
-    const contact = run.impact > 0 && run.contact && !['truckHit', 'fall', 'floodHit', 'heliHit', 'flood', 'container'].includes(run.contact)
+    const contact = run.impact > 0 && run.contact && !['truckHit', 'fall', 'floodHit', 'heliHit', 'craneHit', 'flood', 'container', 'wrecking ball'].includes(run.contact)
       ? (contactNames[run.contact] ?? run.contact.toUpperCase()) + ' · Keep steering' : '';
     const district = run.phase === 'countdown' || (run.section && run.distance < 30) ? run.course.district : '';
     const optional = orderHint(run);
