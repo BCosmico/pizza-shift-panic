@@ -394,6 +394,12 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     run.airVelocity = 0;
     run.truckJump = false;
     run.collapseJump = false;
+    const bridge = run.course.bridge;
+    if (bridge && run.distance >= bridge.gap.start && run.distance < bridge.gap.end) {
+      // The fall handler owns a short landing in the canal.
+      run.peakHeight = 0;
+      return;
+    }
     const height = run.peakHeight;
     run.bestJump = Math.max(run.bestJump, height);
     run.jumps++;
@@ -408,11 +414,9 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
       run.speed = Math.max(run.speed, 52);
       base += ROOFTOP_POINTS;
     }
-    const bridge = run.course.bridge;
-    const bridgeClear = Boolean(bridge && crossingGap && run.distance >= bridge.gap.end && !run.bridgeOutcome);
-    const kind = bridge ? (run.onRooftop ? 'rooftop' : 'land')
-      : crossingGap && run.collapseOutcome !== 'clear' ? (run.collapseOutcome ? 'escape' : 'perfect')
-        : run.onRooftop ? 'rooftop' : 'land';
+    const bridgeClear = bridge && crossingGap && run.distance >= bridge.gap.end && !run.bridgeOutcome;
+    const kind = !bridge && crossingGap && run.collapseOutcome !== 'clear' ? (run.collapseOutcome ? 'escape' : 'perfect')
+      : run.onRooftop ? 'rooftop' : 'land';
     recordTouchdown(run, kind, impact, height);
     if (kind === 'escape' || kind === 'perfect') {
       base += kind === 'perfect' ? 500 : 250;
@@ -513,7 +517,14 @@ function updateBridge(run: Run, previousDistance: number, height: number, emit: 
   if (!bridge) return;
   if (crossed(run, previousDistance, bridge.warning)) emit('bridgeWarning');
   if (crossed(run, previousDistance, bridge.lift.start)) emit('bridgeLift');
-  const { gap } = bridge;
+  const { barrier, gap } = bridge;
+  if (height === 0 && crossed(run, previousDistance, barrier.distance)
+    && Math.abs(run.offset - barrier.offset) <= barrier.halfWidth) {
+    // The soft gate knocks off speed. Only the canal fall charges a wipeout.
+    run.speed *= 0.65;
+    run.boost = 0;
+    run.skid = bridge.side;
+  }
   if (run.distance < gap.start || run.distance >= gap.end || height > 0 || run.falling !== undefined) return;
   // No road over the canal: a grounded rider drops. The first fall is the miss, and a respawn earns nothing.
   hit(run, bridge.side, emit, 'fall');
@@ -670,10 +681,9 @@ export function step(run: Run, input: Input, emit: Emit) {
       run.phase = 'timeout';
       emit('timeout');
     } else if (run.falling >= 0.5) {
-      const bridge = run.course.bridge;
-      const gap = bridge ? { ...bridge.gap, end: bridge.gap.recover - 1 }
-        : run.course.collapse!.breaks.find(g => run.distance >= g.start && run.distance < g.end)!;
-      run.distance = gap.end + 1;
+      const bridgeGap = run.course.bridge?.gap;
+      const gap = bridgeGap ?? run.course.collapse!.breaks.find(g => run.distance >= g.start && run.distance < g.end)!;
+      run.distance = bridgeGap?.recover ?? gap.end + 1;
       run.offset = gap.safe * 2;
       run.lateral = 0;
       run.falling = undefined;

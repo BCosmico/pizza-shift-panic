@@ -50,27 +50,27 @@ export function buildBridge(scene: Scene, root: TransformNode, course: Course,
     const edge = offset + sign * halfWidth;
     strip('leaf stripe', hinge, lip, edge - 0.14, edge + 0.14, '#ffd24a', s => deck(s) + 0.04, undefined, leaf);
   }
-  // Striped arm beside the leaf, swinging up with it.
-  const arm = group('bridge arm');
-  arm.parent = foot;
-  box('#e8e2d0', 0.25, 0.25, length, offset + event.side * (halfWidth + 0.5), 0.9, hinge + length / 2 - hinge, arm);
+  // Follow the same road profile as the leaf so the arm stays beside it on the switchback.
+  const rail = offset + event.side * (halfWidth + 0.15);
   for (let i = 0; i < 5; i++) {
-    box(i % 2 ? '#e8e2d0' : '#e0443e', 0.28, 0.28, length / 5, offset + event.side * (halfWidth + 0.5), 0.9,
-      (i + 0.5) * length / 5, arm);
+    strip('bridge arm', hinge + i * length / 5, hinge + (i + 1) * length / 5, rail - 0.14, rail + 0.14,
+      i % 2 ? '#e8e2d0' : '#e0443e', s => deck(s) + 0.28, undefined, leaf);
   }
-  arm.position.set(center(hinge) - center(hinge), 0, 0);
 
   // Unraised leaf: stays flat and ends at a soft striped barrier.
   strip('unraised leaf', hinge, barrier.distance, barrier.offset - barrier.halfWidth, barrier.offset + barrier.halfWidth,
     '#52505f', 0.05);
   for (let i = 0; i < 6; i++) {
     box(i % 2 ? '#fff0cc' : '#e0443e', barrier.halfWidth / 3, 0.9, 0.35,
-      center(barrier.distance) + barrier.offset - barrier.halfWidth + (i + 0.5) * barrier.halfWidth / 3, 0.5,
+      center(barrier.distance) + barrier.offset - barrier.halfWidth + (i + 0.5) * barrier.halfWidth / 3,
+      elevation(barrier.distance) + 0.5,
       barrier.distance, root);
   }
   // Twin warning posts before the canal.
+  const warningPost = gap.start - 6;
   for (const sign of [-1, 1]) {
-    box('#e0443e', 0.3, 2.4, 0.3, center(gap.start - 6) + sign * (roadWidth(gap.start - 6) - 0.5), 1.2, gap.start - 6, root);
+    box('#e0443e', 0.3, 2.4, 0.3, center(warningPost) + sign * (roadWidth(warningPost) - 0.5),
+      elevation(warningPost) + 1.2, warningPost, root);
   }
 
   const angle = Math.atan2(rise, length);

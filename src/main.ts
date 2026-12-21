@@ -122,11 +122,12 @@ async function boot() {
   const canvas = element<HTMLCanvasElement>('road');
   const newSeed = () => Math.floor(Math.random() * 2 ** 32);
   // Playtest hook: ?events=bridge,truck draws from that pool. Candidate events stay out of the shipped pool otherwise.
-  const requested = (new URLSearchParams(location.search).get('events') ?? '').split(',')
-    .filter((id): id is MegaEvent => [...MEGA_EVENTS, ...CANDIDATE_EVENTS].includes(id as MegaEvent));
-  if (requested.length > 1) setEventPool(requested);
+  const requested = new Set((new URLSearchParams(location.search).get('events') ?? '').split(',')
+    .filter((id): id is MegaEvent => [...MEGA_EVENTS, ...CANDIDATE_EVENTS].includes(id as MegaEvent)));
+  const playtest = requested.size > 1;
+  if (playtest) setEventPool([...requested]);
   let run = createRun('menu', newSeed());
-  const progression = createProgression();
+  const progression = createProgression(playtest ? () => window.sessionStorage : undefined);
   // HUD tips plate. The burst model only displays gains read from the progression snapshot.
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const tipsBurst = createTipsBurst(() => reducedMotion.matches, 7, () => audio.coinTick());
@@ -447,7 +448,8 @@ async function boot() {
       if (run.phase !== 'timeout' || !(current.tips.achievements || current.tips.daily)) audio.celebrate();
     }
     if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture' || cue === 'heliSwing' || cue === 'heliCrash') return;
-    const label = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!` : messages[cue];
+    const label = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!`
+      : cue === 'fall' && run.course.bridge ? `IN THE CANAL! −${WIPEOUT_PENALTY} SEC` : messages[cue];
     feedback.show(run.elapsed, cue, label, impact, award);
   }
 
@@ -522,7 +524,9 @@ async function boot() {
       && (run.distance < roof.launch || (run.airHeight > 0.5 && run.distance < roof.ramp.lip));
     const target = eventTarget(run.course, run.distance);
     const gap = target ? target.offset - run.offset : 0;
-    const label = run.course.event === 'flood' ? 'SCAFFOLD' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
+    const bridge = run.course.bridge;
+    const label = bridge ? (run.distance < bridge.ramp.lip ? 'BRIDGE RAMP' : 'LAND CENTER')
+      : run.course.flood ? 'SCAFFOLD' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
     const truckRamp = run.course.truck?.ramp;
     const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;

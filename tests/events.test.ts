@@ -357,19 +357,30 @@ for (const speed of SPEEDS) {
     context.after(() => setEventPool());
     for (const { section, seed } of bridgeRoutes) {
       const run = setup(seed, section, speed);
-      const { ramp, gap } = makeCourse(section, seed).bridge!;
+      const { ramp, gap, barrier } = makeCourse(section, seed).bridge!;
       let previousElapsed = run.elapsed;
+      let previousDistance = run.distance;
+      let previousSpeed = run.speed;
+      let gateChecked = false;
       let fallDistance: number | undefined;
       let recoveryDistance: number | undefined;
       const cues = ride(run, () => -ramp.offset, 215, () => {
+        if (previousDistance < barrier.distance && run.distance >= barrier.distance) {
+          assert.ok(run.speed < previousSpeed * 0.7);
+          assert.equal(run.hits, 0);
+          gateChecked = true;
+        }
         if (fallDistance === undefined && run.falling !== undefined) {
           fallDistance = run.distance;
           assert.ok(Math.abs(run.elapsed - previousElapsed - STEP - WIPEOUT_PENALTY) < 1e-8);
         }
         if (fallDistance !== undefined && run.falling === undefined) recoveryDistance ??= run.distance;
         previousElapsed = run.elapsed;
+        previousDistance = run.distance;
+        previousSpeed = run.speed;
       });
       assert.equal(run.section, section);
+      assert.ok(gateChecked);
       assert.ok(fallDistance !== undefined && fallDistance >= gap.start && fallDistance < gap.end);
       assert.equal(recoveryDistance, gap.recover);
       assert.ok(run.distance >= 215);
@@ -382,6 +393,23 @@ for (const speed of SPEEDS) {
     }
   });
 }
+
+test('Bridge Opening gives no landing award for a touchdown in the canal', (context) => {
+  setEventPool(['bridge', 'truck']);
+  context.after(() => setEventPool());
+  const { seed, section } = bridgeRoutes[0]!;
+  const run = setup(seed, section, TOP_SPEED);
+  const { gap } = run.course.bridge!;
+  ride(run, follow, gap.start + 5);
+  assert.ok(run.airHeight > 0);
+  run.airVelocity = -12;
+  const cues = ride(run, follow, gap.recover + 5);
+  assert.deepEqual(cues.filter(cue => ['land', 'bridgeClear', 'fall'].includes(cue)), ['fall']);
+  assert.equal(run.bridgeOutcome, 'miss');
+  assert.equal(run.jumps, 0);
+  assert.equal(run.score, 0);
+  assert.equal(run.hits, 1);
+});
 
 test('event outcomes reset at the connector and on retry', () => {
   const seed = seedForPlan(['flood', 'helicopter', 'flood']);

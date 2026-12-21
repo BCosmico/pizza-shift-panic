@@ -209,7 +209,7 @@ export const CANDIDATE_EVENTS = ['bridge'] as const;
 export type MegaEvent = (typeof MEGA_EVENTS)[number] | (typeof CANDIDATE_EVENTS)[number];
 
 let eventPool: readonly MegaEvent[] = MEGA_EVENTS;
-/** Swap the pool that `megaEvent` draws from, for playtests (`?events=bridge`). Pass nothing to restore the shipped pool. */
+/** Swap the pool that `megaEvent` draws from, for playtests such as `?events=bridge,truck`. */
 export function setEventPool(pool: readonly MegaEvent[] = MEGA_EVENTS) {
   eventPool = pool;
 }
