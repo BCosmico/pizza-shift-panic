@@ -3,7 +3,8 @@ import { createRun, step } from '../src/game.ts';
 import { profileKey } from '../src/progression.ts';
 import { drive } from './order-driver.ts';
 
-for (const [seed, equipped] of [[14, false], [14, true], [2, true]] as const)
+// Seed 15 wins the Alley order on a Beach Boulevard delivery 2 (seed 14 did before the beach joined the rotation).
+for (const [seed, equipped] of [[15, false], [15, true], [2, true]] as const)
 test(`order and award survive rotation, seed ${seed}, gear ${equipped}`, async ({ page }) => {
   const run = createRun('run', seed);
   const approach: number[] = [];

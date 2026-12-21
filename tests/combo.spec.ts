@@ -31,9 +31,11 @@ test('a live chain expires exactly four riding seconds after the last close call
 
 test('bank a seven-action chain, reset and multiply the next freight clear', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await start(page, 3);
-  // Delivery 2's freight lane: the course's own district decides gates or cargo.
-  const lane = makeCourse(1, 3).freight!.target;
+  // Seed 14922 (seed 3 before Beach Boulevard joined the rotation): a ×3 chain banked at the first bay, then one
+  // action in delivery 2 before its freight, so the clear pays at ×1.5.
+  await start(page, 14922);
+  // Delivery 2's freight lane: the course's own district decides the obstacle.
+  const lane = makeCourse(1, 14922).freight!.target;
   const driveTo = (section: number, distance: number) => page.evaluate(([section, distance, lane]) => {
     const { stepSimulation } = window as Clock;
     let state = stepSimulation(0, 0);
@@ -51,16 +53,16 @@ test('bank a seven-action chain, reset and multiply the next freight clear', asy
   await driveTo(0, 928);
   await expect(page.locator('#combo')).toBeHidden();
   await expect(page.locator('#combo-bonus')).toHaveText('+200');
-  await expect(page.locator('#delivery-total')).toHaveText('2999');
+  await expect(page.locator('#delivery-total')).toHaveText('2774');
   await driveTo(1, 10);
   await expect(page.locator('#combo')).toBeHidden();
   await expect(page.locator('#combo-bank')).toBeHidden();
   await driveTo(1, 390);
   await expect(page.locator('#combo-label')).toHaveText('1 / 2');
-  await expect(page.locator('#score')).toHaveText('2924');
+  await expect(page.locator('#score')).toHaveText('2699');
   await driveTo(1, 425);
   await expect(page.locator('#callout')).toHaveText('CLEAR! +450');
-  await expect(page.locator('#score')).toHaveText('3374');
+  await expect(page.locator('#score')).toHaveText('3149');
   await expect(page.locator('#combo-tier')).toHaveText('×1.5');
 });
 
