@@ -88,6 +88,8 @@ const messages: Record<Cue, string> = {
   heliWarning: 'CONTAINER DROP!', heliSwing: '', heliHit: `CONTAINER HIT! −${WIPEOUT_PENALTY} SEC`,
   heliClear: 'DODGED THE DROP!', heliCrash: '',
   bridgeWarning: 'BRIDGE RISING!', bridgeLift: '', bridgeClear: 'ACROSS THE CANAL!',
+  craneWarning: 'WRECKING BALL!', craneSwing: '', craneHit: `BALL HIT! −${WIPEOUT_PENALTY} SEC`,
+  craneClear: 'BALL DODGED!',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
 

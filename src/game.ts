@@ -4,6 +4,7 @@ import {
   SAND_SLOW, SAND_SPEED_SCALE, surfaceAt, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE, onBridgeDeck, overBridgeWater,
+  craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -64,7 +65,8 @@ export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | '
   | 'truckWarning' | 'truckSmash' | 'truckHit' | 'truckClear'
   | 'floodWarning' | 'floodSurge' | 'floodHit' | 'floodClear'
   | 'heliWarning' | 'heliSwing' | 'heliHit' | 'heliClear' | 'heliCrash'
-  | 'bridgeWarning' | 'bridgeLift' | 'bridgeClear';
+  | 'bridgeWarning' | 'bridgeLift' | 'bridgeClear'
+  | 'craneWarning' | 'craneSwing' | 'craneHit' | 'craneClear';
 
 export interface Input {
   steer: number;
@@ -215,6 +217,8 @@ export interface Run {
   truckOutcome?: 'hit' | 'clear';
   floodOutcome?: 'hit' | 'clear';
   heliOutcome?: 'hit' | 'clear';
+  /** Wrecking Ball: one ball strike ends the event as 'hit'; 'clear' once the second sweep has exited. */
+  craneOutcome?: 'hit' | 'clear';
   /** Bridge Opening: 'miss' after the first fall, 'clear' on a far-bank touchdown. */
   bridgeOutcome?: 'miss' | 'clear';
   heliHits: Set<number>;
@@ -295,7 +299,7 @@ function award(run: Run, emit: Emit, cue: Cue, base: number) {
   emit(cue, { base, points, count: run.comboCount, previousTier, tier });
 }
 
-function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' | 'floodHit' | 'heliHit' = 'hit', contact: string = cue) {
+function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' | 'floodHit' | 'heliHit' | 'craneHit' = 'hit', contact: string = cue) {
   if (run.impact > 0) {
     if (cue !== 'hit' && cue !== 'fall') emit(cue);
     return;
@@ -551,6 +555,44 @@ function updateFlood(run: Run, previousDistance: number, height: number, emit: E
   }
 }
 
+export const CRANE_CLEAR_POINTS = 300;
+
+/**
+ * Wrecking Ball. The ball's pose depends only on rider distance, so the rider's path between two ticks is
+ * sampled finely and checked against the sphere at every sample: no boost speed can step over a strike.
+ * A strike ends the event as a hit; the clear is awarded once the second pass has risen out of the way.
+ */
+function updateCrane(run: Run, previousDistance: number, previousOffset: number, emit: Emit) {
+  const crane = run.course.crane;
+  if (!crane) return;
+  if (crossed(run, previousDistance, crane.warning)) emit('craneWarning');
+  for (const pass of crane.passes) {
+    if (crossed(run, previousDistance, pass.distance - CRANE_APPROACH)) emit('craneSwing');
+  }
+  if (run.craneOutcome) return;
+  const travel = Math.hypot(run.distance - previousDistance, run.offset - previousOffset);
+  const samples = Math.max(1, Math.ceil(travel / 0.2));
+  const reach = crane.radius + CRANE_RIDER_HALF - crane.rimClearance;
+  const base = riderHeight(run);
+  for (let sample = 1; sample <= samples; sample++) {
+    const t = sample / samples;
+    const distance = previousDistance + (run.distance - previousDistance) * t;
+    const offset = previousOffset + (run.offset - previousOffset) * t;
+    const ball = craneBall(crane, distance);
+    // The rider is a vertical segment from the road (or the jump height) up to its top.
+    const closest = clamp(ball.height, base, base + CRANE_RIDER_TOP);
+    if (Math.hypot(ball.distance - distance, ball.offset - offset, ball.height - closest) >= reach) continue;
+    run.craneOutcome = 'hit';
+    hit(run, offset - ball.offset, emit, 'craneHit', 'wrecking ball');
+    return;
+  }
+  const last = crane.passes[crane.passes.length - 1];
+  if (crossed(run, previousDistance, last.distance + CRANE_RETURN)) {
+    run.craneOutcome = 'clear';
+    award(run, emit, 'craneClear', CRANE_CLEAR_POINTS);
+  }
+}
+
 function updateHelicopter(run: Run, previousDistance: number, height: number, emit: Emit) {
   const heli = run.course.helicopter;
   if (!heli) return;
@@ -758,6 +800,7 @@ export function step(run: Run, input: Input, emit: Emit) {
   updateTruck(run, previousDistance, height, emit);
   updateFlood(run, previousDistance, height, emit);
   updateHelicopter(run, previousDistance, height, emit);
+  updateCrane(run, previousDistance, previousOffset, emit);
   const freight = run.course.freight;
   if (freight && !run.freightOutcome && run.distance >= freight.warning) {
     if (previousDistance < freight.warning) {
@@ -894,6 +937,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.truckOutcome = undefined;
     run.floodOutcome = undefined;
     run.heliOutcome = undefined;
+    run.craneOutcome = undefined;
     run.heliHits.clear();
     run.collapseOutcome = undefined;
     run.bridgeOutcome = undefined;

@@ -406,9 +406,11 @@ export const CRANE_REST = 9.5;
 export const CRANE_LANE = 3.6;
 /** Top of the rider and scooter above the road. */
 export const CRANE_RIDER_TOP = 2.4;
-const CRANE_APPROACH = 22;
-const CRANE_HOLD = 2;
-const CRANE_RETURN = 14;
+export const CRANE_APPROACH = 22;
+export const CRANE_HOLD = 2;
+export const CRANE_RETURN = 14;
+/** Half width of the rider for ball contact. */
+export const CRANE_RIDER_HALF = 0.52;
 
 /**
  * Wrecking crane rolling on the demolition site beside the road. It makes two passes on opposite halves of the
