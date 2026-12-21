@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, retryRun, riderHeight, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
+import { BRIDGE_CLEAR_POINTS, createRun, deliverySecondsLeft, retryRun, riderHeight, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Run } from '../src/game.ts';
 import {
-  clamp, collapseTarget, eventTarget, FLOOD_SPEED, floodDeck, helicopterFlight, helicopterPose, HELI_DROP, HELI_LAND, makeCourse, MEGA_EVENTS, megaEvent, roadWidth, TRACK_END,
+  BAY_SCORE_END, clamp, collapseTarget, eventTarget, FLOOD_SPEED, floodDeck, helicopterFlight, helicopterPose, HELI_DROP, HELI_LAND, makeCourse, MEGA_EVENTS, megaEvent, roadWidth, setEventPool, STEP, TRACK_END,
 } from '../src/stage.ts';
 import type { MegaEvent } from '../src/stage.ts';
 import { seedForPlan, seedWithEvent } from './seeds.ts';
@@ -66,13 +66,18 @@ test('every event can open the shift and the draw is roughly uniform', () => {
   const first = new Map<MegaEvent, number>();
   const later = new Map<MegaEvent, number>();
   const total = 4000;
+  const probability = 1 / MEGA_EVENTS.length;
+  const expected = total * probability;
+  const tolerance = 5 * Math.sqrt(expected * (1 - probability));
   for (let seed = 0; seed < total; seed++) {
     first.set(megaEvent(0, seed), (first.get(megaEvent(0, seed)) ?? 0) + 1);
     later.set(megaEvent(7, seed), (later.get(megaEvent(7, seed)) ?? 0) + 1);
   }
   for (const kind of MEGA_EVENTS) {
-    assert.ok(first.get(kind)! > total * 0.2 && first.get(kind)! < total * 0.3, `delivery 1 ${kind}: ${first.get(kind)}`);
-    assert.ok(later.get(kind)! > total * 0.2 && later.get(kind)! < total * 0.3, `delivery 8 ${kind}: ${later.get(kind)}`);
+    const firstCount = first.get(kind) ?? 0;
+    const laterCount = later.get(kind) ?? 0;
+    assert.ok(Math.abs(firstCount - expected) <= tolerance, `delivery 1 ${kind}: ${firstCount}`);
+    assert.ok(Math.abs(laterCount - expected) <= tolerance, `delivery 8 ${kind}: ${laterCount}`);
     assert.equal(makeCourse(0, seedWithEvent(kind)).event, kind);
   }
 });
@@ -297,6 +302,86 @@ test('riding down the middle of the street is struck by every swing exactly once
   assert.equal(cues.filter((cue) => cue === 'heliHit').length, 3);
   assert.equal(run.hits, 3);
 });
+
+// Seeds for both bridge sides with a steering-only line from the opening to the bay.
+const bridgeRoutes = [
+  { section: 0, seed: 3, side: -1 },
+  { section: 0, seed: 66, side: 1 },
+  { section: 3, seed: 27, side: -1 },
+  { section: 3, seed: 60, side: 1 },
+];
+
+for (const speed of SPEEDS) {
+  test(`Bridge Opening clears on either side at speed ${speed} and leaves time to deliver`, (context) => {
+    setEventPool(['bridge', 'truck']);
+    context.after(() => setEventPool());
+    for (const { section, seed, side } of bridgeRoutes) {
+      const run = setup(seed, section, speed);
+      const course = makeCourse(section, seed);
+      const bridge = course.bridge!;
+      assert.equal(bridge.side, side);
+      assert.deepEqual(eventTarget(course, bridge.hinge), { offset: bridge.ramp.offset, jump: true });
+      assert.deepEqual(eventTarget(course, bridge.gap.start), { offset: 0, jump: true });
+      assert.equal(eventTarget(course, bridge.landing), undefined);
+
+      let gapEntrySpeed: number | undefined;
+      const cues = ride(run, follow, 215, () => {
+        if (run.section === section && run.distance >= bridge.gap.start && run.distance < bridge.gap.end) {
+          gapEntrySpeed ??= run.speed;
+          assert.ok(riderHeight(run) > 0, `seed ${seed}: grounded over the canal at ${run.distance}`);
+        }
+      });
+      assert.equal(gapEntrySpeed, speed);
+      assert.equal(run.section, section);
+      assert.equal(run.hits, 0);
+      assert.equal(run.bridgeOutcome, 'clear');
+      assert.deepEqual(cues.filter((cue) => cue.startsWith('bridge')), ['bridgeWarning', 'bridgeLift', 'bridgeClear']);
+      assert.equal(run.jumps, 1);
+      const touchdown = run.touchdown!;
+      assert.ok(touchdown.distance >= bridge.gap.end && Math.abs(touchdown.distance - bridge.landing) < 4,
+        `seed ${seed}: touchdown at ${touchdown.distance}`);
+      assert.equal(run.score, Math.round(touchdown.height * 45) + BRIDGE_CLEAR_POINTS);
+      assert.equal(run.comboCount, 1);
+
+      const finishCues = ride(run, (rider) => rider.distance > 900 ? rider.course.deliveryOffset : 0, BAY_SCORE_END);
+      assert.ok(!finishCues.includes('bridgeClear'));
+      assert.equal(run.phase, 'delivery', `seed ${seed}, delivery ${section + 1}`);
+      assert.equal(run.deliveries, section + 1);
+      assert.equal(run.hits, 0);
+      assert.ok(deliverySecondsLeft(run) > 0);
+    }
+  });
+
+  test(`Bridge Opening falls once from the wrong lane at speed ${speed} and recovers on dry road`, (context) => {
+    setEventPool(['bridge', 'truck']);
+    context.after(() => setEventPool());
+    for (const { section, seed } of bridgeRoutes) {
+      const run = setup(seed, section, speed);
+      const { ramp, gap } = makeCourse(section, seed).bridge!;
+      let previousElapsed = run.elapsed;
+      let fallDistance: number | undefined;
+      let recoveryDistance: number | undefined;
+      const cues = ride(run, () => -ramp.offset, 215, () => {
+        if (fallDistance === undefined && run.falling !== undefined) {
+          fallDistance = run.distance;
+          assert.ok(Math.abs(run.elapsed - previousElapsed - STEP - WIPEOUT_PENALTY) < 1e-8);
+        }
+        if (fallDistance !== undefined && run.falling === undefined) recoveryDistance ??= run.distance;
+        previousElapsed = run.elapsed;
+      });
+      assert.equal(run.section, section);
+      assert.ok(fallDistance !== undefined && fallDistance >= gap.start && fallDistance < gap.end);
+      assert.equal(recoveryDistance, gap.recover);
+      assert.ok(run.distance >= 215);
+      assert.equal(run.hits, 1);
+      assert.deepEqual(cues.filter((cue) => cue === 'fall' || cue.startsWith('bridge')),
+        ['bridgeWarning', 'bridgeLift', 'fall']);
+      assert.equal(run.bridgeOutcome, 'miss');
+      assert.equal(run.jumps, 0);
+      assert.equal(run.score, 0);
+    }
+  });
+}
 
 test('event outcomes reset at the connector and on retry', () => {
   const seed = seedForPlan(['flood', 'helicopter', 'flood']);
