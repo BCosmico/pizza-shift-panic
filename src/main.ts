@@ -275,7 +275,8 @@ async function boot() {
   }
   const milestone = element('milestone');
   const coach = element('coach');
-  const menu = createMenu(progression, world.paint, challenge => launch(challenge), session);
+  const menu = createMenu(progression, world.paint, challenge => launch(challenge), session,
+    { focus: world.setGarageFocus, orbit: world.orbitGarage, release: world.releaseGarage, reset: world.resetGarage });
   element('home-button').onclick = () => {
     daily = undefined;
     run = createRun('menu', newSeed());

@@ -1,4 +1,5 @@
 import { challenge, dailyGoal, dailyReward, catalog, type Slot, type Challenge } from './unlocks.ts';
+import { createDragTracker } from './garage-camera.ts';
 import type { createProgression } from './progression.ts';
 
 const node = (id: string) => document.getElementById(id)!;
@@ -6,10 +7,42 @@ const button = (id: string) => node(id) as HTMLButtonElement;
 
 export function createMenu(progress: ReturnType<typeof createProgression>,
   paint: (id: string, preview: boolean, helmet: string, box: string) => void, begin: (daily: Challenge) => void,
-  session: ReturnType<typeof import('./session.ts').createSession>) {
+  session: ReturnType<typeof import('./session.ts').createSession>,
+  garage: { focus(slot: Slot): void; orbit(dx: number, dy: number): void; release(): void; reset(): void } = { focus() {}, orbit() {}, release() {}, reset() {} }) {
   const home = node('home');
   const shop = node('shop');
   const history = node('history');
+  const pad = node('orbit-pad');
+  const hint = node('orbit-hint');
+  let hinted = false;
+  // One pointer orbits the garage camera. A second touch cancels the drag so the browser can pinch.
+  let drag: { id: number; x: number; y: number; tracker: ReturnType<typeof createDragTracker> } | undefined;
+  const touches = new Set<number>();
+  function endDrag() {
+    if (drag?.tracker.dragging) garage.release();
+    drag = undefined;
+    pad.classList.remove('dragging');
+  }
+  pad.onpointerdown = event => {
+    touches.add(event.pointerId);
+    if (touches.size > 1) { endDrag(); return; }
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, tracker: createDragTracker() };
+    pad.setPointerCapture(event.pointerId);
+  };
+  pad.onpointermove = event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const move = drag.tracker.move(event.clientX - drag.x, event.clientY - drag.y);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    if (!move.dragging) return;
+    pad.classList.add('dragging');
+    if (!hinted) { hinted = true; hint.hidden = true; }
+    garage.orbit(move.dx, move.dy);
+  };
+  pad.onpointerup = pad.onpointercancel = event => {
+    touches.delete(event.pointerId);
+    if (drag && event.pointerId === drag.id) endDrag();
+  };
   const headline = node('headline').innerHTML;
   const summary = node('summary').textContent;
   let index = 0;
@@ -39,6 +72,8 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   function back() {
     const from = shop.hidden ? 'bests' : 'garage';
     shop.hidden = history.hidden = true;
+    pad.hidden = true;
+    garage.reset();
     home.hidden = false;
     refresh();
     button(from).focus();
@@ -63,6 +98,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   }
   function browse(category: Slot) {
     slot = category;
+    garage.focus(slot);
     for (const tab of slots) button('slot-' + tab).setAttribute('aria-pressed', String(slot === tab));
     index = catalog[slot].findIndex(item => item.id === inventory().equipped);
     preview(0);
@@ -72,6 +108,8 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   button('garage').onclick = () => {
     home.hidden = true;
     shop.hidden = false;
+    pad.hidden = false;
+    garage.reset();
     browse('paint');
     button('next').focus();
   };
