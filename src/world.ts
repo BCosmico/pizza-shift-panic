@@ -33,7 +33,8 @@ import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { createComboEffects } from './combo-effects.ts';
 import { comboTier, BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_THROW, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
-import { bounceHeight, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
+import { boostWidening, BOOST_FOV, cruiseFov } from './speed-feel.ts';
+import { bounceHeight, crashDeck, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 import { createTruckEffects } from './truck-effects.ts';
 import type { ScrapeWall } from './truck-effects.ts';
 import { loadVehicles } from './vehicles.ts';
@@ -46,7 +47,11 @@ import { loadMarket, AWNING_STOWED } from './market.ts';
 import type { CartRig, MarketAssets } from './market.ts';
 import { SCENERY } from './scenery.ts';
 import type { SceneryKit } from './scenery.ts';
+import { createScooterContact } from './scooter-contact.ts';
+import { FLAME_DELAY } from './suspension.ts';
 import type { Sprites } from './effects.ts';
+import { BACKFIRE_DURATION, boostCore, createExhaustFx, IGNITION_DURATION, SMOKE_SPRITE_BUDGET } from './exhaust.ts';
+import { createLitter, LITTER_SPRITE_BUDGET } from './litter.ts';
 import { mountSign } from './signs.ts';
 import type { SignKind } from './signs.ts';
 
@@ -225,6 +230,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     }
   }
   const updateDeliveryZone = buildDeliveryZone(root, course, sprites);
+  // Kerbside litter: plain data on its own cosmetic seed, released with the stretch.
+  const litter = createLitter(course, sprites, root.position, [FX.scrap, FX.plank, FX.flake]);
+  root.onDisposeObservable.addOnce(() => litter.dispose());
   // The gold pad, chevrons, edge rails and start/end lines are painted by buildDeliveryZone from BAY_SCORE_START/END.
   yield;
   for (let s = course.section === 0 ? -18 : 26; s < TRACK_END - 22; s += 11) {
@@ -846,6 +854,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         }
       });
       pizza.rotation.y = run.elapsed * 0.9;
+      // Decorative litter stands down first when the shared sprite batch is tight.
+      if (sprites.free() > LITTER_SPRITE_BUDGET) litter.update(run, distance, reducedMotion);
     },
   };
 }
@@ -1076,6 +1086,8 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   // The GLB rack has a level load surface at y = 0.925.
   pizzaPack.parent = rider;
   pizzaPack.position.set(0, 0.925, -0.91);
+  // Suspension, rack rattle, landing effects and tyre marks (src/scooter-contact.ts).
+  const contact = createScooterContact(scene, sprites, rider, pizzaPack, wheels);
   // Billboard effects: exhaust smoke, landing dust and rain splashes keep their world position once emitted.
   const puffs: { x: number; y: number; z: number; age: number; kind: 'smoke' | 'dust'; vx: number }[] = [];
   const splashes: { x: number; y: number; z: number; age: number }[] = [];
@@ -1089,7 +1101,6 @@ const RIDER_ARM_SIGN = -1;
 const RIDER_ARM_RAISE = 2.6;
 const WEATHER_DEPTH = 46;
   let puffClock = 0;
-  let wasAirborne = false;
 
   const target = Vector3.Zero();
   const fixedEye = Vector3.Zero();
@@ -1098,6 +1109,8 @@ const WEATHER_DEPTH = 46;
   const throwTarget = Vector3.Zero();
   let wheelie = 0;
   let brakeDip = 0;
+  let lensBase = camera.fov;
+  let widening = 0;
   const rigHook = ['manualClock', 'debug'].some(flag => new URLSearchParams(location.search).has(flag));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   // Test hook (?manualClock or ?debug): scene cost of the last frame, for comparing districts.
@@ -1111,6 +1124,11 @@ const WEATHER_DEPTH = 46;
     })),
   });
   const wipeout = createWipeout(scene, material, courier);
+  // Boost-entry tracking: the ignition puff and backfire fire once per entry, never on a refresh.
+  const exhaustFx = createExhaustFx();
+  let flameHold = 0;
+  /** Touchdown thump applied to the chase camera last frame, undone before the camera eases again. */
+  let thumpApplied = 0;
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
@@ -1255,7 +1273,8 @@ const WEATHER_DEPTH = 46;
       && crashAge < WIPEOUT_DURATION && !reducedMotion.matches;
     rider.setEnabled(!showingCrash || crashAge > 0.48);
     rider.scaling.setAll(showingCrash ? Math.min(1, 0.15 + Math.max(0, crashAge - 0.48) * 7) : 1);
-    if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation);
+    // Wheels, slices and toppings bounce on the deck the scooter crashed on (rooftop, scaffold or underpass ramp).
+    if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation, crashDeck(active.course, crash));
     else wipeout.hide();
     shadow.position.set(x, y + underpassDeck(active.course, distance, offset) + floodDeck(active.course, distance, offset) + 0.04, z);
     const overGap = active.course.collapse?.breaks.some(g => distance >= g.start && distance < g.end);
@@ -1271,9 +1290,11 @@ const WEATHER_DEPTH = 46;
     const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022) + (poseState?.wheelie ?? 0) * 0.17;
     rider.rotation.x = (run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch + brakeDip * 0.1;
+    contact.body(run, delta, !showingCrash && !preview && run.falling === undefined, reducedMotion.matches);
     // Test hook (?manualClock or ?debug): what is actually drawn, so browser tests can assert the scooter is level.
     if (rigHook) (window as unknown as { riderRig?: unknown }).riderRig = { time: run.deliveryTime, phase: run.phase,
-      riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y };
+      riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y,
+      contact: contact.inspect(), meshes: scene.meshes.length, fov: camera.fov };
     const step = Math.min(delta, 0.1);
     const pose = rider.computeWorldMatrix(true);
     // Win pose: arms, then the box (tossed, thrown to the customer, or already in their hands) and confetti.
@@ -1285,6 +1306,7 @@ const WEATHER_DEPTH = 46;
     });
     const boxState = celebrating ? deliveryBox(variants.riderPose, run.deliveryTime, reducedMotion.matches) : undefined;
     pizzaPack.setEnabled(!loose && (!boxState || boxState.stage === 'rack'));
+    contact.pack(run, delta, !loose && !showingCrash && !preview && !boxState, reducedMotion.matches, distance, offset, active.course);
     if (boxState && (boxState.stage === 'toss' || boxState.stage === 'flight')) {
       pizzaPack.computeWorldMatrix(true);
       const rack = pizzaPack.getAbsolutePosition();
@@ -1309,30 +1331,51 @@ const WEATHER_DEPTH = 46;
       piece.rotation.set(at.spin, at.spin * 0.7, at.spin * 0.4);
     });
     const emit = (px: number, py: number, pz: number) => Vector3.TransformCoordinatesToRef(new Vector3(px, py, pz), pose, fxPoint);
+    // Exhaust: the boost entry (never a refresh) fires one ignition puff and a 70 ms backfire.
+    // A touchdown holds the flame for FLAME_DELAY so the impact reads before the landing boost. The exhaust tracker is
+    // not advanced meanwhile, so a fresh boost still fires its ignition puff and backfire once the hold ends.
+    flameHold = contact.touchedDown && !reducedMotion.matches ? FLAME_DELAY : Math.max(0, flameHold - step);
+    const exhaust = flameHold > 0 ? { entry: false, backfire: 0, ignition: 0 } : exhaustFx.frame(run, step);
     // Boost: stacked flame sprites behind the rack, plus smoke that stays where it was left.
-    if (run.boost > 0 && !cutting) {
+    if (run.boost > 0 && !cutting && flameHold <= 0) {
       const frame = Math.floor(run.elapsed * 18);
       for (let i = 0; i < 3; i++) {
         const at = emit(0, 0.5 + i * 0.1, -1.45 - i * 0.62);
         sprites.add(FX.flame + (frame + i * 2) % 6, at.x, at.y + 0.25, at.z, 1.7 - i * 0.3, 1 - i * 0.18, 0, 1.2);
       }
       if (!reducedMotion.matches) {
-        for (puffClock += step * 28; puffClock >= 1; puffClock--) {
-          const at = emit((Math.random() - 0.5) * 0.3, 0.55, -2.2);
-          puffs.push({ x: at.x, y: at.y, z: at.z, age: 0, kind: 'smoke', vx: 0 });
+        // A warmer core while the boost is fresh, inside the stack so the silhouette is unchanged.
+        const core = boostCore(run.boost);
+        if (core > 0) {
+          const at = emit(0, 0.52, -1.5);
+          sprites.add(FX.flame + frame % 3, at.x, at.y + 0.25, at.z, 0.6 + core * 0.35, 0.5 + core * 0.5, 0, 1.1);
+        }
+        if (exhaust.ignition > 0) {
+          const t = 1 - exhaust.ignition / IGNITION_DURATION;
+          const at = emit(0, 0.58, -1.75);
+          sprites.add(FX.smoke + Math.min(5, Math.floor(t * 6)), at.x, at.y + t * 0.4, at.z,
+            0.6 + t * 1.2, 0.85 * (1 - t));
+        }
+        if (exhaust.backfire > 0) {
+          const t = 1 - exhaust.backfire / BACKFIRE_DURATION;
+          const at = emit(0, 0.6, -1.45);
+          sprites.add(FX.flame, at.x, at.y + 0.22, at.z, 1.5 - t * 0.6, 1 - t * 0.45, 0, 1.3);
+        }
+        if (sprites.free() > SMOKE_SPRITE_BUDGET) {
+          for (puffClock += step * 28; puffClock >= 1; puffClock--) {
+            const at = emit((Math.random() - 0.5) * 0.3, 0.55, -2.2);
+            puffs.push({ x: at.x, y: at.y, z: at.z, age: 0, kind: 'smoke', vx: 0 });
+          }
         }
       }
     }
     if (!showingCrash && !preview) drawCombo(pose, comboTier(run.comboCount), run.totalTime, reducedMotion.matches);
-    // Hard landing: dust rolls out to both sides.
-    const airborne = run.airHeight > 0.5;
-    if (wasAirborne && !airborne && run.airHeight <= 0 && !showingCrash && !reducedMotion.matches) {
-      for (let i = 0; i < 6; i++) {
-        puffs.push({ x: x + (i % 2 ? 0.5 : -0.5), y: y + height + 0.35, z: z - 0.4 + (i >> 1) * 0.5, age: -i * 0.02,
-          kind: 'dust', vx: (i % 2 ? 1 : -1) * (5 + (i >> 1) * 1.8) });
-      }
-    }
-    wasAirborne = airborne;
+    // Rain is read before the landing effects so a touchdown picks this frame's surface style.
+    const { night, wet, frost } = updateAtmosphere(run, delta, reducedMotion.matches);
+    contact.setRain(wet);
+    // Touchdown: dust, spray or sparks and a tyre mark from the fixed-step landing record, plus the skid ribbon.
+    contact.effects(run, delta, { reduced: reducedMotion.matches, hidden: showingCrash || preview, stretch: active, pose,
+      distance, offset, height, surfaceHeight, speed: run.speed });
     for (let i = puffs.length - 1; i >= 0; i--) {
       const puff = puffs[i];
       puff.age += step;
@@ -1341,7 +1384,10 @@ const WEATHER_DEPTH = 46;
       if (puff.age < 0) continue;
       const t = puff.age / life;
       if (puff.kind === 'smoke') {
-        sprites.add(FX.smoke + Math.min(5, Math.floor(t * 6)), puff.x, puff.y + t * 1.1, puff.z, 0.9 + t * 2.2, 0.85 * (1 - t));
+        // Decorative smoke stands down first when the shared batch is nearly full.
+        if (sprites.free() > SMOKE_SPRITE_BUDGET) {
+          sprites.add(FX.smoke + Math.min(5, Math.floor(t * 6)), puff.x, puff.y + t * 1.1, puff.z, 0.9 + t * 2.2, 0.85 * (1 - t));
+        }
       } else {
         sprites.add(FX.dust + Math.min(2, Math.floor(t * 3)), puff.x + puff.vx * puff.age * (1 - t * 0.5), puff.y + t * 0.4, puff.z, 1.6 + t * 2.6, 1 - t);
       }
@@ -1367,8 +1413,16 @@ const WEATHER_DEPTH = 46;
           y + height + 1 + (4 + i % 3) * crashAge - 12 * crashAge ** 2, z + Math.sin(angle) * speed * crashAge + 1,
           i % 4 === 0 ? 0.9 : 1.2, 1 - Math.max(0, crashAge - 0.5) / 0.3, crashAge * (i % 2 ? 9 : -9));
       }
+      // Road scuff where the slices and toppings land, low so the way ahead stays clear.
+      if (crashAge > 0.1 && crashAge < 0.55) {
+        for (let i = 0; i < 3; i++) {
+          const t = (crashAge - 0.1 - i * 0.05) / 0.45;
+          if (t <= 0) continue;
+          sprites.add(FX.dust + Math.min(2, Math.floor(t * 3)), x + (i - 1) * 0.8, y + 0.14, z + 0.6 + i * 0.35,
+            1.1 + t * 1.6, (1 - t) * 0.7);
+        }
+      }
     }
-    const { night, wet, frost } = updateAtmosphere(run, delta, reducedMotion.matches);
     drawWeather(wet, frost, run, x, y, z, step);
     for (const { mat, base } of roofs) Color3.LerpToRef(base, snowColor, frost, mat.diffuseColor);
     Color3.LerpToRef(dryRoad, wetRoad, wet, road.diffuseColor);
@@ -1417,6 +1471,9 @@ const WEATHER_DEPTH = 46;
       gapReach = wide * (portrait ? 0.7 : 0.85);
       gapOrbit = portrait ? Math.min(1, wide / 12) : 0;
     }
+    // Undo last frame's touchdown thump so the eased camera never accumulates it.
+    camera.position.y -= thumpApplied;
+    thumpApplied = 0;
     const behind = x + focusX - (center(distance + 4) - center(distance)) * 0.65;
     const orbit = sweep * (1.7 - gapOrbit * 1.1) * -Math.sign(offset || run.skid || 1);
     const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * (celebrating ? (portrait ? 0 : 0.4) : 3.2) + gapReach;
@@ -1437,12 +1494,18 @@ const WEATHER_DEPTH = 46;
       ? Math.max(0, Math.min(1, distance / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
     target.set(x + focusX + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
       y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
+    // Touchdown thump: the whole view drops briefly with the landing (zero under reduced motion).
+    thumpApplied = contact.cameraDrop;
+    camera.position.y += thumpApplied;
+    target.y += thumpApplied;
     camera.setTarget(target);
-    const normalFov = (portrait ? 1.24 : 0.81) + Math.min(run.speed, 36) * 0.002;
-    const boostFov = portrait ? 1.43 : 1.03;
+    const normalFov = cruiseFov(portrait, run.speed, reducedMotion.matches);
     // Landscape opens the lens a little through the beat so the braking rider is not clipped by the frame edge.
     const beatFov = celebrating && !portrait && !reducedMotion.matches ? 0.11 * pairFraming : 0;
-    camera.fov += ((run.boost > 0 ? boostFov : normalFov) + framing * 0.19 + beatFov - sweep * (celebrating ? 0 : 0.19) - camera.fov) * blend;
+    lensBase += (normalFov + framing * 0.19 + beatFov - sweep * (celebrating ? 0 : 0.19) - lensBase) * blend;
+    // Boost widens the lens on its own faster curve, at most BOOST_FOV above cruising, and never during the beat.
+    widening = boostWidening(widening, run.boost > 0 && !cutting && !reducedMotion.matches, step);
+    camera.fov = lensBase + widening * BOOST_FOV;
     if (staticBeat) {
       // Lock the shot at entry. The scooter brakes into the frame while the lens stays still.
       if (fixedCourse !== active.course) {
@@ -1454,7 +1517,9 @@ const WEATHER_DEPTH = 46;
       }
       camera.position.copyFrom(fixedEye);
       camera.setTarget(fixedAim);
-      camera.fov = portrait ? 1.35 : 0.93;
+      camera.fov = lensBase = portrait ? 1.35 : 0.93;
+      widening = 0;
+      thumpApplied = 0;
     } else {
       fixedCourse = undefined;
     }
@@ -1464,7 +1529,9 @@ const WEATHER_DEPTH = 46;
       camera.position.set(x + 3.2 - shift * .51, y + 1.65, z - 1.9 - shift * .86);
       target.set(x - shift * .51, y + (shift ? 1.12 : .28), z - shift * .86);
       camera.setTarget(target);
-      camera.fov = shift ? .91 : 1.04;
+      camera.fov = lensBase = shift ? .91 : 1.04;
+      widening = 0;
+      thumpApplied = 0;
     }
     sprites.draw();
     scene.render();

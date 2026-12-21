@@ -1,6 +1,7 @@
 import type { Cue, Run } from './game.ts';
 import { BEAT_CATCH, deliverySecondsLeft } from './game.ts';
 import { createBeatTrigger, createTickLimiter } from './audio-beat.ts';
+import { cornerSlip, createNearMissMerge } from './speed-feel.ts';
 import clips from './assets/audio/clips.json';
 import effectsUrl from './assets/audio/effects.flac?url';
 import musicUrl from './assets/audio/music.mp3?url';
@@ -128,6 +129,37 @@ function mixer(context: AudioContext, muted: boolean) {
     envelope.gain.linearRampToValueAtTime(level, now + attack);
     envelope.gain.exponentialRampToValueAtTime(.001, now + attack + decay);
     return envelope;
+  }
+
+  // Close call: a short band-passed air rush panned to the side the hazard passed. It plays under the existing
+  // 'near' cue, drops to half level while a warning is ducking the mix, and merges repeats within 100 ms.
+  const nearMerge = createNearMissMerge();
+  let rushPan: StereoPannerNode | undefined;
+  function airRush(side: number) {
+    if (muted) return;
+    const now = context.currentTime;
+    const { start, pan } = nearMerge(now, side);
+    if (!start) {
+      rushPan?.pan.setTargetAtTime(pan * .8, now, .012);
+      return;
+    }
+    const source = context.createBufferSource();
+    source.buffer = burstNoise;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 1.1;
+    filter.frequency.setValueAtTime(650, now);
+    filter.frequency.exponentialRampToValueAtTime(2800, now + .08);
+    filter.frequency.exponentialRampToValueAtTime(800, now + .26);
+    const envelope = envelopeOn(now < duckUntil ? .07 : .14, now, .018, .24);
+    if (context.createStereoPanner) {
+      rushPan = context.createStereoPanner();
+      rushPan.pan.setValueAtTime(pan * .8, now);
+      source.connect(filter).connect(rushPan).connect(envelope);
+    } else {
+      source.connect(filter).connect(envelope);
+    }
+    voice(source, now + .28);
   }
 
   // Soft thump with a short airy whoosh as the box lands in the customer's hands.
@@ -317,7 +349,7 @@ function mixer(context: AudioContext, muted: boolean) {
     scrub.frequency.setTargetAtTime(750 + 21 * run.speed + 460 * steering, now, .045);
     const slide = moving && !air ? steering * run.speed * .0016 + .06 * run.impact : 0;
     tires.gain.setTargetAtTime(delivery ? .35 * run.speed / 44 : slide, now, .04);
-    const slip = Math.max(0, steering - .45) / .55 * Math.min(1, run.speed / 32);
+    const slip = cornerSlip(run);
     corner(moving && !air ? slip : 0, run.speed, now);
   }
 
@@ -342,7 +374,7 @@ function mixer(context: AudioContext, muted: boolean) {
     active.add(tone);
     tone.onended = () => active.delete(tone);
   }
-  return { update, play, setMuted, celebrate, coinTick, combo };
+  return { update, play, setMuted, celebrate, coinTick, combo, airRush };
 }
 
 export function createAudio() {
@@ -386,6 +418,6 @@ export function createAudio() {
   }
 
   return { unlock, combo: (tier: number) => { if (!hidden) mix?.combo(tier); },
-    celebrate: () => mix?.celebrate(), coinTick: () => { if (!hidden) mix?.coinTick(); }, play: (cue: Cue) => mix?.play(cue === 'freightWarning' ? 'warning'
+    celebrate: () => mix?.celebrate(), nearMiss: (side: number) => { if (!hidden) mix?.airRush(side); }, coinTick: () => { if (!hidden) mix?.coinTick(); }, play: (cue: Cue) => mix?.play(cue === 'freightWarning' ? 'warning'
     : cue === 'freightHit' ? 'hit' : cue === 'freightClear' ? 'truckClear' : cue), update, toggle };
 }
