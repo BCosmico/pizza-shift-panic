@@ -78,7 +78,8 @@ for (const view of [{ name: 'portrait', width: 360, height: 640, x: 140, y: 220 
   });
 }
 
-test('garage touch slide orbits and keyboard still changes items', async ({ page }) => {
+test('garage touch slide orbits and keyboard still changes items', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Touch input is injected through the Chromium DevTools protocol');
   await page.goto('/?debug');
   await page.click('#garage');
   await expect.poll(() => camera(page)).toMatchObject({ slot: 'paint' });
