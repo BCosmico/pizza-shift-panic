@@ -13,7 +13,7 @@ import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
 import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Award, Cue, Input, Phase } from './game.ts';
-import { eventTarget, setEventPool, MEGA_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
+import { eventTarget, setEventPool, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 import { rampToward, speedLinesTarget } from './speed-feel.ts';
 import { createImpactHold, drainSteps, MAJOR_IMPACTS } from './impact-hold.ts';
@@ -123,7 +123,7 @@ async function boot() {
   const newSeed = () => Math.floor(Math.random() * 2 ** 32);
   // Playtest hook: ?events=bridge,truck limits the opening draw for this tab.
   const requested = (new URLSearchParams(location.search).get('events') ?? '').split(',')
-    .filter((id): id is MegaEvent => MEGA_EVENTS.includes(id as MegaEvent));
+    .filter((id): id is MegaEvent => [...MEGA_EVENTS, ...PROTOTYPE_EVENTS].includes(id as MegaEvent));
   const playtest = setEventPool(requested);
   let run = createRun('menu', newSeed());
   const progression = createProgression(playtest ? () => window.sessionStorage : undefined);

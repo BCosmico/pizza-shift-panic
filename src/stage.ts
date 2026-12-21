@@ -204,7 +204,9 @@ function makeCollapse(section: number, seed: number) {
 }
 
 export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge'] as const;
-export type MegaEvent = (typeof MEGA_EVENTS)[number];
+/** Playable only through `?events=` and `makeCourse(..., forcedEvent)` until their plan's release slice. */
+export const PROTOTYPE_EVENTS = ['wreckingBall'] as const;
+export type MegaEvent = (typeof MEGA_EVENTS)[number] | (typeof PROTOTYPE_EVENTS)[number];
 
 let eventPool: readonly MegaEvent[] = MEGA_EVENTS;
 function playableEventPool(pool: readonly MegaEvent[]) {
@@ -392,6 +394,76 @@ export function helicopterFlight(event: NonNullable<Course['helicopter']>, dista
   };
 }
 
+export const CRANE_RADIUS = 1.1;
+export const CRANE_CABLE = 13;
+/** Ball center height at the bottom of the swing. The ball just touches the road. */
+export const CRANE_LOW = 1.1;
+/** Ball center height while parked or returning, with the crane luffed up. */
+export const CRANE_HIGH = 7;
+/** Lateral reach of the low swing into the marked half, and where the ball waits beside the road. */
+export const CRANE_REACH = 3.4;
+export const CRANE_REST = 9.5;
+export const CRANE_LANE = 3.6;
+/** Top of the rider and scooter above the road. */
+export const CRANE_RIDER_TOP = 2.4;
+const CRANE_APPROACH = 22;
+const CRANE_HOLD = 2;
+const CRANE_RETURN = 14;
+
+/**
+ * Wrecking crane rolling on the demolition site beside the road. It makes two passes on opposite halves of the
+ * street (`passes`, rider distance from the course start). The first marked half is the site side. Between passes
+ * the ball is parked above head height outside the road, so only the marked half is ever dangerous.
+ */
+function makeCrane(section: number, seed: number) {
+  const random = makeRandom(mixSeed(seed, section + 0x63726e65));
+  random();
+  const side: -1 | 1 = random() < 0.5 ? -1 : 1;
+  const passes = [
+    { distance: 90, side },
+    { distance: 165, side: -side as -1 | 1 },
+  ];
+  return {
+    side, warning: 20, passes, pivot: side * 8.5, cable: CRANE_CABLE, radius: CRANE_RADIUS, rimClearance: 0.35,
+    recover: passes[1].distance + CRANE_RETURN + 14,
+  };
+}
+
+/** Swing fraction for a pass (0 parked, 1 at the low point). Depends on rider distance only. */
+export function craneSwing(pass: { distance: number }, riderDistance: number) {
+  const { distance } = pass;
+  return smooth(distance - CRANE_APPROACH, distance - CRANE_HOLD, riderDistance)
+    * (1 - smooth(distance + CRANE_HOLD, distance + CRANE_RETURN, riderDistance));
+}
+
+/** Crane position along the road: parked at the first pass, rolling to the second after the first clears. */
+export function craneDistance(event: NonNullable<Course['crane']>, riderDistance: number) {
+  const [first, second] = event.passes;
+  return first.distance + (second.distance - first.distance)
+    * smooth(first.distance + CRANE_RETURN, second.distance - CRANE_APPROACH, riderDistance);
+}
+
+/** Ball center for a pass, with the boom tip (`pivot`) that keeps the cable at a fixed length. */
+export function cranePose(event: NonNullable<Course['crane']>, passIndex: number, riderDistance: number) {
+  const pass = event.passes[passIndex];
+  const swing = craneSwing(pass, riderDistance);
+  const parked = event.side * CRANE_REST;
+  const offset = parked + (pass.side * CRANE_REACH - parked) * swing;
+  // Lift early in the swing, so the ball is above head height wherever it crosses the center line.
+  const height = CRANE_LOW + (CRANE_HIGH - CRANE_LOW) * smooth(0, 1, (1 - swing) * 2.2);
+  const across = Math.min(Math.abs(offset - event.pivot), event.cable);
+  return {
+    distance: craneDistance(event, riderDistance), offset, height, swing,
+    pivot: { offset: event.pivot, height: height + Math.sqrt(event.cable ** 2 - across ** 2) },
+  };
+}
+
+/** The pass the ball is on: the first until it has returned, then the second. */
+export function craneBall(event: NonNullable<Course['crane']>, riderDistance: number) {
+  const index = riderDistance < event.passes[0].distance + CRANE_RETURN ? 0 : 1;
+  return { index, ...cranePose(event, index, riderDistance) };
+}
+
 export function eventTarget(course: Course, distance: number): { offset: number; jump: boolean } | undefined {
   return megaTarget(course, distance) ?? squeezeTarget(course, distance);
 }
@@ -408,6 +480,11 @@ function megaTarget(course: Course, distance: number): { offset: number; jump: b
     : distance < bridge.landing ? { offset: 0, jump: true } : undefined;
   const flood = course.flood;
   if (flood) return distance < flood.scaffold.end ? { offset: flood.scaffold.offset, jump: false } : undefined;
+  const crane = course.crane;
+  if (crane) {
+    const next = crane.passes.find(pass => distance < pass.distance + crane.radius + 0.75);
+    return next ? { offset: -next.side * CRANE_LANE, jump: false } : undefined;
+  }
   const heli = course.helicopter;
   if (heli) {
     const next = heli.swings.find(swing => distance < swing.distance + heli.halfDepth + 0.75);
@@ -924,7 +1001,8 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   const flood = event === 'flood' ? makeFlood(section, seed) : undefined;
   const helicopter = event === 'helicopter' ? makeHelicopter(section, seed) : undefined;
   const bridge = event === 'bridge' ? makeBridge(section, seed) : undefined;
-  const openingClear = Boolean(collapse || flood || helicopter || bridge);
+  const crane = event === 'wreckingBall' ? makeCrane(section, seed) : undefined;
+  const openingClear = Boolean(collapse || flood || helicopter || bridge || crane);
   const streetPizzaRoll = random();
   const streetPizzaSide = streetPizzaRoll < 0.25 ? -1 : streetPizzaRoll < 0.5 ? 1 : 0;
   const earlyFork = streetFork({ ...ramps[1], lip: sections.opening === 'uphill-switchback' ? 158 : 184 }, streetPizzaSide);
@@ -938,7 +1016,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   const delivery = sections.finish === 'bay-jump' ? { ...deliveryRamp, offset: deliveryRamp.offset * side } : undefined;
   const rampForks = [...(openingClear ? [] : [earlyFork]), ...(marketFork ? [marketFork] : [])];
   const courseRamps = [
-    ...(collapse ? [collapse.ramp] : bridge ? [bridge.ramp] : flood || helicopter ? [] : [sections.opening === 'uphill-switchback' ? ramps[0] : { ...ramps[0], lip: 65 }]),
+    ...(collapse ? [collapse.ramp] : bridge ? [bridge.ramp] : flood || helicopter || crane ? [] : [sections.opening === 'uphill-switchback' ? ramps[0] : { ...ramps[0], lip: 65 }]),
     ...(truck ? [truck.ramp] : []),
     ...rampForks.flat(),
     ...(sections.approach === 'traffic-street' ? [ramps[2]] : []),
@@ -965,6 +1043,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     : collapse ? { start: 40, end: collapse.ramp.lip + 36 }
     : bridge ? { start: 30, end: bridge.gap.recover + 12 }
     : helicopter ? { start: 50, end: helicopter.crash.distance + 12 }
+    : crane ? { start: 40, end: crane.recover + 12 }
     : truck ? { start: truck.ramp.lip - TRUCK_LEAD, end: truck.ramp.lip + 60 } : undefined;
   const kerbBlocked = [...blocked.filter(span => span.start > 0), ...(megaSpan ? [megaSpan] : [])];
   const layout = market ? marketLayout(section, seed, kerbBlocked, rampSpans) : undefined;
@@ -1018,7 +1097,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     }));
   return {
     district: district.name, districtId, freight, kerbs, sand: beachSet?.sand ?? [],
-    section, seed, sections, event, truck, collapse, flood, helicopter, bridge, deliveryOffset, features, approach, finish, alley,
+    section, seed, sections, event, truck, collapse, flood, helicopter, bridge, crane, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     center,
     elevation,
