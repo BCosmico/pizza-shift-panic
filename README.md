@@ -239,5 +239,4 @@ Build the stage with chunky geometry, flat lighting, high-contrast road markings
 
 The first slice is a single-player browser game with keyboard, gamepad, and touch controls. The generated stretches rotate between four districts. Vehicles, campaign progression, multiplayer, and advanced retro shaders are deferred.
 
-- [Proposed tech stack](TECH_STACK.md)
-- [Pending tasks and playtest targets](TASKS.md)
+- [Proposed tech stack](TECH_STACK.md)

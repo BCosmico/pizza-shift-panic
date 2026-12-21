@@ -82,7 +82,7 @@ Read the persistent meter from the final simulation state. Keep transient award 
 - [x] Check the fixed +300 flood and helicopter expectations in [browser.spec.ts](../tests/browser.spec.ts). Keep a cold clear case and add a multiplied clear with a known prior count. Assert the displayed delta against that award, even when another event follows in the same frame.
 - [x] Run `npm test`, `npm run build` and `npx playwright test --workers=1` on Node 24. Add manual-clock browser coverage for tier changes, expiry, warning priority, banking and reset. Inspect portrait and landscape in Sharp and Retro, muted and reduced-motion modes.
 - [ ] Record seed, delivery, inputs, score breakdown and frame timings for a successful streak and an interrupted one. Compare mobile frame times against baseline. Reduce particles first if performance drops.
-- [ ] During the five-player test in `TASKS.md`, ask what built and broke the streak after play. Aim for four of five to explain it and retain the existing target of four finishing by attempt three without coaching.
+- [ ] During the five-player test (roadmap C1), ask what built and broke the streak after play. Aim for four of five to explain it and retain the existing target of four finishing by attempt three without coaching.
 
 ### Balance evidence
 
@@ -113,4 +113,4 @@ Real-time measurements used Chromium with a 390 × 844 touch viewport in Sharp m
 
 ## Handoff
 
-Implementation and automated checks are local. The [playtest checklist](../TASKS.md) covers the remaining five-player and device checks. Keep G1 open. No new services, external assets or save migration are required. To roll back, revert the scoring and presentation changes together, preserving player profiles.
+Implementation and automated checks are local. Roadmap C1 covers the remaining five-player test. Keep G1 open. No new services, external assets or save migration are required. To roll back, revert the scoring and presentation changes together, preserving player profiles.
