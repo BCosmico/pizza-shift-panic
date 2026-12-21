@@ -19,6 +19,10 @@
  *     --from start       start the clip 4 s before the delivery's course begins (connector, then the whole course)
  *                        instead of 5 s before the delivery triggers
  *     --squeezeHit       on a Neon Night Market course, steer into the first stall-squeeze awning
+ *     --bus <clear|hit>  on a Beach Boulevard course, take the tour bus's open lane (default) or hold the bus side
+ *     --ball <hit|under> on a Beach Boulevard course, steer onto the next beach ball's path while it is low (hit)
+ *                        or high (under), otherwise leave balls alone
+ *     --sand <cross|avoid> on a Beach Boulevard course, ride through each sand drift or steer around it
  *     --overshoot        deliberately miss the bay (stay in the middle of the road past it) and record through the
  *                        overshoot hint and the miss reset, instead of delivering
  *
@@ -51,6 +55,9 @@ const overshoot = flag('overshoot');
 const lineUpAt = Number(opt('lineUpAt', '0'));
 const fromStart = opt('from', '') === 'start';
 const squeezeHit = flag('squeezeHit');
+const busMode = opt('bus', 'clear');
+const ballMode = opt('ball', '');
+const sandMode = opt('sand', '');
 const sizes = { landscape: { width: 1280, height: 720 }, portrait: { width: 390, height: 844 } };
 let viewport = sizes[viewportName];
 if (!viewport) {
@@ -98,7 +105,34 @@ await page.waitForTimeout(500);
 // the browser through ?manualClock reproduces it exactly. The autopilot follows the course targets the way the
 // unit tests do (collapse, truck ramp, then the bay) and the plan stops a few seconds after control returns.
 const { createRun, step } = await import('../src/game.ts');
-const { clamp, collapseTarget } = await import('../src/stage.ts');
+const { clamp, collapseTarget, hazardOffset, beachBallHeight } = await import('../src/stage.ts');
+// Beach Boulevard steering for the clips: the bus lane, a ball to meet low or high, and the sand drifts.
+function beachTarget(run) {
+  const course = run.course;
+  if (course.districtId !== 'beach-boulevard' || run.deliveries > run.section) return;
+  const d = run.distance;
+  const bus = course.freight?.kind === 'pullout' ? course.freight : undefined;
+  if (bus && d > bus.warning - 20 && d < bus.distance + 8) return busMode === 'hit' ? bus.panels[0].side * 4.5 : bus.target;
+  if (ballMode) {
+    const index = course.hazards.findIndex((h, i) => h.kind === 'beachball' && h.distance > d + 1 && h.distance < d + 45 && !run.passedHazards.has(i));
+    if (index >= 0 && run.hazardAges[index] >= 0) {
+      const ball = course.hazards[index];
+      const age = run.hazardAges[index] + (ball.distance - d) / Math.max(run.speed, 10);
+      const height = beachBallHeight(age);
+      if (ballMode === 'hit' ? height < 0.95 : height > 1.6) return clamp(hazardOffset(ball, age), -5.5, 5.5);
+    }
+  }
+  if (sandMode) {
+    const patch = course.sand.find(p => p.end > d && p.start < d + 30);
+    if (patch) {
+      const middle = (patch.from + patch.to) / 2;
+      if (sandMode === 'cross') return middle;
+      // Patches lie against one curb: ride the middle of the clear side.
+      const edge = course.roadWidth(d) - 1.2;
+      return patch.to > 0 && patch.from > -edge + 1 ? (patch.from - edge) / 2 : (patch.to + edge) / 2;
+    }
+  }
+}
 // Thread the roadworks barricades and the underpass piers as tests/order-driver.ts does.
 function featureTarget(run) {
   const feature = run.course.approach;
@@ -121,7 +155,7 @@ function plan() {
     // --overshoot also chases the boost pads: a plain run reaches the miss line too late for the 6 s penalty to leave any clock.
     const padAhead = overshoot ? run.course.pads.find((p, i) => p.distance > run.distance - 5 && p.distance < run.distance + 80 && !run.usedPads.has(i)) : undefined;
     const target = run.distance > 900 ? (overshoot || (lineUpAt && run.distance < lineUpAt) ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
-      : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? featureTarget(run) ?? padAhead?.offset ?? 0;
+      : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
     const squeeze = squeezeHit && run.section === delivery - 1 && run.course.freight?.kind === 'squeeze' ? run.course.freight : undefined;
     const aim = squeeze && run.distance > squeeze.warning + 40 && run.distance < squeeze.panels[0].distance + 2 ? -squeeze.lanes[0].offset : target;
     const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((aim - run.offset) * 1.4, -1, 1) : 0;

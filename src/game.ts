@@ -576,7 +576,8 @@ function updateBall(run: Run, index: number, gap: number, offset: number, height
     }
   } else if (gap < -hazard.width - 0.75) {
     run.passedHazards.add(index);
-    if (run.hazardGaps[index] < 1.8 && run.speed > 12) {
+    // A ball resting on the pavement is not a close call.
+    if (run.hazardGaps[index] < 1.8 && run.speed > 12 && Math.abs(offset) < run.course.roadWidth(hazard.distance)) {
       run.closeCalls++;
       run.charge = Math.min(100, run.charge + 22);
       run.nearMiss = { seq: run.closeCalls, time: run.totalTime, side: run.hazardSides[index] ?? 0 };
@@ -853,6 +854,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.collapseOutcome = undefined;
     run.freightOutcome = undefined;
     run.ballPush = 0;
+    run.ballBump = undefined;
     run.sand = undefined;
   } else if (!continuing && deliverySecondsLeft(run) === 0) {
     breakCombo(run);

@@ -779,10 +779,18 @@ function beachLayout(section: number, seed: number, widthAt: (distance: number) 
     if (shared.some(hazard => !hazard.crossing && Math.abs(hazard.distance - distance) < 10)) continue;
     candidates.push(distance);
   }
+  // Walk every candidate in a seeded order, so a course gets its two or three balls whenever the gaps allow.
+  const shuffle = <T>(items: T[]) => {
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    return items;
+  };
   const wanted = 2 + Math.floor(random() * 2);
   const balls: Hazard[] = [];
-  for (let attempt = 0; attempt < 60 && balls.length < wanted && candidates.length; attempt++) {
-    const distance = candidates[Math.floor(random() * candidates.length)];
+  for (const distance of shuffle(candidates)) {
+    if (balls.length >= wanted) break;
     if (balls.some(ball => Math.abs(ball.distance - distance) < BALL_SPACING)) continue;
     const side = random() < 0.5 ? -1 : 1;
     // From pavement to pavement, so a ball at rest lies off the road.
@@ -794,10 +802,10 @@ function beachLayout(section: number, seed: number, widthAt: (distance: number) 
   const landings = rampSpans.map(span => ({ start: span.start, end: span.end + 45 }));
   const sand: SandDrift[] = [];
   const wantedSand = 2 + Math.floor(random() * 2);
-  for (let attempt = 0; attempt < 60 && sand.length < wantedSand; attempt++) {
-    const length = 14 + random() * 12;
-    const start = 236 + random() * (850 - 236 - length);
-    const end = start + length;
+  const starts = shuffle(Array.from({ length: (850 - 26 - 236) / 2 + 1 }, (_, i) => 236 + i * 2));
+  for (const start of starts) {
+    if (sand.length >= wantedSand) break;
+    const end = start + Math.round(14 + random() * 12);
     if (overlaps(start - 6, end + 6, [...blocked, ...landings, ...sand])) continue;
     // Straights only: the centre line bends less than a metre across the patch.
     const mid = (start + end) / 2;

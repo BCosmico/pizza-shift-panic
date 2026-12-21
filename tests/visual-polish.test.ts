@@ -9,9 +9,10 @@ import { replay } from './support/replay.ts';
 // Recorded on v0.28.0 (4392e60) before any visual polish. Presentation records must never change the simulation.
 // Seeds 2, 3, 42 and 1234 were re-recorded when the Neon Night Market joined the district rotation: each of their
 // replays reaches a market course. Seeds 3, 42 and 1234 were re-recorded again when Beach Boulevard joined: their
-// replays reach a beach course. Seeds 1 and 7 still keep their v0.28.0 values.
+// replays reach a beach course (and again for the beach's final ball and sand placement). Seeds 1 and 7 still keep
+// their v0.28.0 values.
 const BASELINE: Record<number, string> = {
-  1: '588fc796c3d82a53', 2: 'b416fc88860461b0', 3: '5dd4c29f823c6801', 7: 'fa438a8c0e665dd2', 42: '8be1827bb8508ca6', 1234: '9698effec5eee3c4',
+  1: '588fc796c3d82a53', 2: 'b416fc88860461b0', 3: 'eef023d737ae3c1e', 7: 'fa438a8c0e665dd2', 42: '7a08448057202a66', 1234: 'f48c6dc3d732f582',
 };
 const fingerprint = (seed: number) => {
   const result = replay(seed);

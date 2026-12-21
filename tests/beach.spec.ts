@@ -6,7 +6,7 @@ import { districtFor, freightPose, hazardOffset, makeCourse, roadHeading } from 
 import { drive } from './order-driver.ts';
 
 // Delivery 1 is a Street Collapse in the Neon Night Market, delivery 2 Beach Boulevard with a flood, two beach balls
-// (242 and 488 m), a sand drift and the tour bus at 420 m. The order driver delivers both without a wipeout.
+// (492 and 682 m), two sand drifts and the tour bus at 420 m. The order driver delivers both without a wipeout.
 const SEED = 1002;
 
 type Stats = {
@@ -78,7 +78,7 @@ test('the tour bus and beach balls are drawn where the simulation has them, and 
     && s.deliveries === section && s.distance >= distance);
   // Last step of the connector, still in delivery 1's section after the beat.
   const connector = states.findLastIndex(s => s.section === 0 && s.deliveries === 1 && s.phase === 'run');
-  const checkpoints = [connector, at(1, 236), at(1, 380), at(1, 415)];
+  const checkpoints = [connector, at(1, 380), at(1, 415), at(1, 486)];
   expect(checkpoints.every(index => index > 0)).toBe(true);
 
   const errors: string[] = [];
@@ -109,21 +109,11 @@ test('the tour bus and beach balls are drawn where the simulation has them, and 
     { message: 'delivery 2 stretch is built and shown by the connector' }).toBe(1);
   expect(await pulloutPanels(page)).toEqual([expect.objectContaining({ parent: 'stretch-1', own: false, shown: false, rootShown: true })]);
 
-  // A ball on its way across, at the simulated offset.
-  state = await play(page, steers, connector + 1, checkpoints[1] + 1);
-  const ballRun = states[checkpoints[1]];
-  expect(state.section).toBe(1);
-  expect(state.distance).toBeCloseTo(ballRun.distance, 6);
-  const ballIndex = beach.hazards.findIndex(h => h.kind === 'beachball' && h.distance === 242);
-  expect(ballRun.hazardAges[ballIndex]).toBeGreaterThan(0);
-  const balls = (await stats(page)).beachballs.filter(ball => ball.enabled && Math.abs(ball.z - 242) < 0.01);
-  expect(balls).toHaveLength(1);
-  expect(balls[0].x).toBeCloseTo(beach.center(242) + hazardOffset(beach.hazards[ballIndex], ballRun.hazardAges[ballIndex]), 2);
-
-  // Mid pull-out: the bus is out of the hotel bay, turning, with its indicator blinking.
-  for (const [index, label] of [[checkpoints[2], 'pulling out'], [checkpoints[3], 'settled']] as const) {
-    const previous = index === checkpoints[2] ? checkpoints[1] + 1 : checkpoints[2] + 1;
+  // The pull-out: mid-swing out of the hotel bay, then settled across its half.
+  for (const [index, label] of [[checkpoints[1], 'pulling out'], [checkpoints[2], 'settled']] as const) {
+    const previous = index === checkpoints[1] ? connector + 1 : checkpoints[1] + 1;
     state = await play(page, steers, previous, index + 1);
+    expect(state.section).toBe(1);
     const pose = freightPose(event, state.distance)[0];
     const [bus] = (await stats(page)).pullout.filter(node => node.enabled);
     expect(bus, label).toBeTruthy();
@@ -132,6 +122,17 @@ test('the tour bus and beach balls are drawn where the simulation has them, and 
     expect(bus.yaw, label).toBeCloseTo(roadHeading(beach.center, pose.distance) + pose.yaw, 3);
     if (label === 'settled') expect(Math.abs(pose.yaw)).toBeGreaterThan(0.45);
   }
+
+  // A ball on its way across, at the simulated offset.
+  state = await play(page, steers, checkpoints[2] + 1, checkpoints[3] + 1);
+  const ballRun = states[checkpoints[3]];
+  expect(state.distance).toBeCloseTo(ballRun.distance, 6);
+  const ballIndex = beach.hazards.findIndex(h => h.kind === 'beachball' && h.distance === 492);
+  expect(ballRun.hazardAges[ballIndex]).toBeGreaterThan(0);
+  const balls = (await stats(page)).beachballs.filter(ball => ball.enabled && Math.abs(ball.z - 492) < 0.01);
+  expect(balls).toHaveLength(1);
+  expect(balls[0].x).toBeCloseTo(beach.center(492) + hazardOffset(beach.hazards[ballIndex], ballRun.hazardAges[ballIndex]), 2);
+
   // The order driver keeps to the open lane: the bus is cleared, as in the Node run.
   state = await play(page, steers, checkpoints[3] + 1, steers.length);
   expect(state.phase).toBe('delivery');

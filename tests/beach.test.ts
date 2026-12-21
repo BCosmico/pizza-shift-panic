@@ -152,6 +152,19 @@ test('a ball well to the side is neither a bump nor a close call', () => {
   assert.deepEqual(cues, []);
 });
 
+test('a ball resting on the pavement gives no close call to a rider hugging the curb', () => {
+  const run = ballRun([ball(500)], 480, 0);
+  const edge = run.course.roadWidth(500) - 0.6;
+  // Crossed from the left pavement to the right one long ago.
+  run.hazardAges[0] = 10;
+  run.offset = edge;
+  run.speed = 20;
+  const cues: Cue[] = [];
+  while (run.distance < 510) step(run, { steer: 1 }, cue => cues.push(cue));
+  assert.equal(run.closeCalls, 0);
+  assert.ok(!cues.includes('near'));
+});
+
 test('the ball shove never pushes the rider into the road edge', () => {
   const run = ballRun([ball(500, 1)], 0, 0);
   const edge = run.course.roadWidth(500) - 0.55;
@@ -238,6 +251,7 @@ test('balls and sand keep clear of ramps, landings, pads, the bay, crossings, th
       }
     }
   }
+  // Two or three wherever the gaps between crossings allow; about one course in ten has room for one.
   assert.ok(enough / courses > 0.85, `courses with two or three balls: ${enough}/${courses}`);
   assert.ok(balls / courses >= 2 && balls / courses <= 3, String(balls / courses));
   assert.ok(drifts / courses >= 1.5, String(drifts / courses));
@@ -418,6 +432,8 @@ test('early and later beach deliveries are completed under two seeds and reset t
     assert.equal(run.ballPush, 0);
     assert.equal(run.sand, undefined);
     assert.equal(run.freightOutcome, undefined);
+    // A bump record from the last course would otherwise match a ball with the same index in a later one.
+    assert.equal(run.ballBump, undefined);
   }
   assert.equal(seeds.size, 2);
 });
