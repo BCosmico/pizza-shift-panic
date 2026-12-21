@@ -262,10 +262,10 @@ kbd + kbd { margin-left: 2px; }
 }
 .tips-plate .tips-label { font: 400 calc(var(--ps) * 18.667)/1 'Pizza Pixel 10'; text-transform: uppercase; color: var(--mint); }
 .tips-plate strong { font: 400 calc(var(--p) * 15)/1 'Pizza Pixel 20'; color: var(--gold); justify-self: end; min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
-/* The coin icon is the coin sprite from the effects atlas (cell 29: column 5, row 3 of 8 x 4). */
+/* The coin icon is the coin sprite from the effects atlas (cell 29: column 5, row 3 of 8 x 6). */
 .tips-coin {
   --size: calc(var(--p) * 11); --k: calc(var(--size) / 24); display: block; width: var(--size); height: var(--size);
-  background: url('./assets/effects.png') calc(var(--k) * -164) calc(var(--k) * -100) / calc(var(--k) * 256) calc(var(--k) * 128) no-repeat;
+  background: url('./assets/effects.png') calc(var(--k) * -164) calc(var(--k) * -100) / calc(var(--k) * 256) calc(var(--k) * 192) no-repeat;
   image-rendering: pixelated;
 }
 /* One canvas draws every coin; the label is one node. Neither takes input. */

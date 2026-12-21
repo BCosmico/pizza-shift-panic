@@ -8,10 +8,10 @@ Make the in-run HUD read like a late-1990s arcade cabinet: chunky framed readout
 
 ## Current state
 
-- Markup: `#hud` in [index.html](index.html) (`.hud-top` Time left / messages / Score, `.hud-bottom` speed + two `<progress>` gauges, `#delivery-tally`).
-- Styles: HUD block in [src/style.css](src/style.css) (about lines 187 to 235). Plain text on the 3D view, thin-border `<progress>` bars.
-- Updates: [src/main.ts](src/main.ts) writes ids `clock`, `score`, `speed`, `progress`, `remaining`, `boost`, `boost-state`, `callout`, `route`, `coach`, `milestone`. The `.shade` outline is kept in sync by a MutationObserver there.
-- Pixel scale tokens `--p`, `--ps`, `--pb` and the `Pizza Pixel` fonts are documented in [art/effects/README.md](art/effects/README.md).
+- Markup: `#hud` in [index.html](../index.html) (`.hud-top` Time left / messages / Score, `.hud-bottom` speed + two `<progress>` gauges, `#delivery-tally`).
+- Styles: HUD block in [src/style.css](../src/style.css) (about lines 187 to 235). Plain text on the 3D view, thin-border `<progress>` bars.
+- Updates: [src/main.ts](../src/main.ts) writes ids `clock`, `score`, `speed`, `progress`, `remaining`, `boost`, `boost-state`, `callout`, `route`, `coach`, `milestone`. The `.shade` outline is kept in sync by a MutationObserver there.
+- Pixel scale tokens `--p`, `--ps`, `--pb` and the `Pizza Pixel` fonts are documented in [art/effects/README.md](../art/effects/README.md).
 
 ## Design direction
 
@@ -27,19 +27,19 @@ Keep the HUD out of the road: top plates under about 14% of height and bottom cl
 
 ## Workflow (existing graphic pipeline)
 
-Follow the HUD, menus or icons row of [art/README.md](art/README.md#2-choose-the-simplest-authoring-path): HTML and CSS for layout, raster only where an icon needs it.
+Follow the HUD, menus or icons row of [art/README.md](../art/README.md#2-choose-the-simplest-authoring-path): HTML and CSS for layout, raster only where an icon needs it.
 
-1. **Concept options (ComfyUI, required).** Use the [ComfyUI quick start](art/comfyui.md) (saved Z-Image-Turbo text-only graph, 8 steps, CFG 1) to explore five HUD directions internally (A to E below), then show the owner only the **two strongest as concept options** to choose between. Each option is shown as a gameplay-style mock frame (landscape 16:9 and a portrait crop) beside a screenshot of the current HUD. Inspiration is arcade and PSX-era racers; take cues from them and design original art, no copied logos, fonts or layouts:
+1. **Concept options (ComfyUI, required).** Use the [ComfyUI quick start](../art/comfyui.md) (saved Z-Image-Turbo text-only graph, 8 steps, CFG 1) to explore five HUD directions internally (A to E below), then show the owner only the **two strongest as concept options** to choose between. Each option is shown as a gameplay-style mock frame (landscape 16:9 and a portrait crop) beside a screenshot of the current HUD. Inspiration is arcade and PSX-era racers; take cues from them and design original art, no copied logos, fonts or layouts:
    - **A · Crash Team Racing:** chunky rounded plates, saturated cartoon colors, bold outlined numerals, item-slot style boost box.
    - **B · Mario Kart:** playful bubbly numerals, lap-style progress strip, bright primary colors, pop-in stamped callouts.
    - **C · Crazy Taxi:** big countdown timer top-center in loud yellow/orange with the fare/score as a large dollar-style counter, arrow-forward guidance, minimal frames over the road.
    - **D · Moto Racer:** sporty cabinet instrument cluster, bottom-left speedometer dial with rev-style arc, sharp angled plates, cool blue/orange.
    - **E · Blend:** the strongest elements of the above in the game's own palette (`--ink`, `--gold`, `--heat`, `--mint`, `--cream`) and Pizza Pixel lettering.
-   Prompt for HUD purpose, layout slots (time, score, speed, delivery progress, boost), view and the details that must read at 480 px wide. Use fixed seeds and generate 2 to 3 variants per direction, then shortlist one image per direction. Save the shortlisted PNGs, API graphs, prompts, seeds and settings in a new `art/hud/concepts/` (naming `hud-<direction>-<seed>.png`) with a README index, next to the `fx-*` and `lettering-*` concepts in [art/city/concepts](art/city/concepts). Curate the shortlist to two and build a single comparison sheet (`art/hud/concepts/options.png`, two options side by side) to show the owner; keep the rest under `all/`. Concepts are reference only; all numerals and labels are set in the game font by hand. **Approval gate:** the owner picks a direction (or a mix) before any HUD markup or CSS changes.
-2. **Icons and fonts.** Add any new icons to [art/effects/build_effects.py](art/effects/build_effects.py) and rebuild `effects-atlas.png`, then copy to `src/assets/effects.png`. If new glyphs are needed (for example a segment block), extend [build_font.py](art/effects/build_font.py) and rebuild the woff2 files. Check the result in [motion-preview.html](art/effects/motion-preview.html).
+   Prompt for HUD purpose, layout slots (time, score, speed, delivery progress, boost), view and the details that must read at 480 px wide. Use fixed seeds and generate 2 to 3 variants per direction, then shortlist one image per direction. Save the shortlisted PNGs, API graphs, prompts, seeds and settings in a new `art/hud/concepts/` (naming `hud-<direction>-<seed>.png`) with a README index, next to the `fx-*` and `lettering-*` concepts in [art/city/concepts](../art/city/concepts). Curate the shortlist to two and build a single comparison sheet (`art/hud/concepts/options.png`, two options side by side) to show the owner; keep the rest under `all/`. Concepts are reference only; all numerals and labels are set in the game font by hand. **Approval gate:** the owner picks a direction (or a mix) before any HUD markup or CSS changes.
+2. **Icons and fonts.** Add any new icons to [art/effects/build_effects.py](../art/effects/build_effects.py) and rebuild `effects-atlas.png`, then copy to `src/assets/effects.png`. If new glyphs are needed (for example a segment block), extend [build_font.py](../art/effects/build_font.py) and rebuild the woff2 files. Check the result in [motion-preview.html](../art/effects/motion-preview.html).
 3. **Markup and CSS.** Edit `#hud` in `index.html` and the HUD block in `style.css`. Keep every existing element id and the `.shade` convention. Size in `--p` units so it scales with the pixel grid.
 4. **Wiring.** In `main.ts` add only presentation hooks: a `data-low` attribute on the clock when under 10 s, a `data-full` attribute on boost, and segment fill via a CSS custom property set next to the existing `progress.value` writes. No simulation reads change.
-5. **Rights.** Generated art that ships goes through [RIGHTS.md](RIGHTS.md); record any new asset and font change.
+5. **Rights.** Generated art that ships goes through [RIGHTS.md](../RIGHTS.md); record any new asset and font change.
 
 ## Work breakdown
 

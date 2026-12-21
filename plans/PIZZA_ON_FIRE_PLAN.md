@@ -29,7 +29,7 @@ The thresholds and four-second window follow the original pitch. The banking amo
 
 ## Scoring contract
 
-Keep the existing order in [step](src/game.ts). Decrement a live timer once at the start of each active riding tick, before any award. Clear the count when it reaches zero. A new action sets it back to 240. Two actions on the same tick see no time pass between them. The count can exceed ten, but the multiplier and bank stay capped.
+Keep the existing order in [step](../src/game.ts). Decrement a live timer once at the start of each active riding tick, before any award. Clear the count when it reaches zero. A new action sets it back to 240. Two actions on the same tick see no time pass between them. The count can exceed ten, but the multiplier and bank stay capped.
 
 | Award site, in simulation order | Base points | What consumes one action |
 | --- | ---: | --- |
@@ -49,7 +49,7 @@ Keep the existing rounding of height points. Round the multiplied group only onc
 
 ### Presentation contract
 
-Post the full award before emitting its cue so [records](src/records.ts) and [daily progress](src/progression.ts) see the peak even if a later hit reduces it. Pass an optional award alongside the existing cue to the synchronous callback. Capture base points, paid points, count and previous and new tier at the award site. Keep cue names and submission to progression and session tracking unchanged. A zero-point clear can cross a tier without printing “+0”. A base-only award during recovery cannot trigger a tier accent.
+Post the full award before emitting its cue so [records](../src/records.ts) and [daily progress](../src/progression.ts) see the peak even if a later hit reduces it. Pass an optional award alongside the existing cue to the synchronous callback. Capture base points, paid points, count and previous and new tier at the award site. Keep cue names and submission to progression and session tracking unchanged. A zero-point clear can cross a tier without printing “+0”. A base-only award during recovery cannot trigger a tier accent.
 
 Read the persistent meter from the final simulation state. Keep transient award text separate from warnings. If several awards compete, display the last eligible award and retain all points in the score. Give warnings priority over celebrations for their full display duration. Impacts also take priority over celebrations. Drop suppressed accents and callouts instead of replaying them later. Clear pending feedback on a break. At ×5, trigger Inferno on entry only, including after a fresh climb. Use a static meter and numbers under reduced motion.
 
@@ -67,7 +67,7 @@ Read the persistent meter from the final simulation state. Keep transient award 
 | Setup | Expected result |
 | --- | --- |
 | First close call at tick 0, crate at tick 239 or 240 in separate runs | Totals 315 or 260 respectively. Pausing between actions consumes no ticks. |
-| Both crate halves, either order, repeated contact | Update the paired-crate test in [game.test.ts](tests/game.test.ts) from 220 to 275. Still exactly two smash cues and zero hits. |
+| Both crate halves, either order, repeated contact | Update the paired-crate test in [game.test.ts](../tests/game.test.ts) from 220 to 275. Still exactly two smash cues and zero hits. |
 | Count one, truck clear then 3 m ordinary landing | Clear pays zero at ×1.5. Landing pays 203 at action three. |
 | 3.03 m ordinary landing at action two | Round 136.35 to 136 base points, then pay 204. Multiplying the raw height points first would give 205. |
 | Four-action example, five whole seconds left, no other points | 760 + 100 + 500 + 125 = 1,485. Tally starts at 1,360 and finishes at 1,485 even when skipped. |
@@ -79,7 +79,7 @@ Read the persistent meter from the final simulation state. Keep transient award 
 - [x] Node and browser tests cover every threshold, ×5 cap, odd-point rounding, the 760-point example, timer boundaries, pause, multiple events in one tick, duplicate contacts, rooftop and collapse grouping, truck clear and unsuccessful events.
 - [x] Test wipeout, fall, miss with recovery, fatal miss, timeout, retry, connector and next delivery. Verify a last-tick landing, tally skip and catch cannot duplicate the bonus. Assert unchanged tips, base penalties and record handling.
 - [x] Verify peak and daily scores after an award followed by a same-tick hit, immediately after banking and after reload. Test warnings before and after a tier crossing in one tick and on subsequent ticks while the warning is active. The meter stays current throughout.
-- [x] Check the fixed +300 flood and helicopter expectations in [browser.spec.ts](tests/browser.spec.ts). Keep a cold clear case and add a multiplied clear with a known prior count. Assert the displayed delta against that award, even when another event follows in the same frame.
+- [x] Check the fixed +300 flood and helicopter expectations in [browser.spec.ts](../tests/browser.spec.ts). Keep a cold clear case and add a multiplied clear with a known prior count. Assert the displayed delta against that award, even when another event follows in the same frame.
 - [x] Run `npm test`, `npm run build` and `npx playwright test --workers=1` on Node 24. Add manual-clock browser coverage for tier changes, expiry, warning priority, banking and reset. Inspect portrait and landscape in Sharp and Retro, muted and reduced-motion modes.
 - [ ] Record seed, delivery, inputs, score breakdown and frame timings for a successful streak and an interrupted one. Compare mobile frame times against baseline. Reduce particles first if performance drops.
 - [ ] During the five-player test in `TASKS.md`, ask what built and broke the streak after play. Aim for four of five to explain it and retain the existing target of four finishing by attempt three without coaching.
@@ -88,13 +88,13 @@ Read the persistent meter from the final simulation state. Keep transient award 
 
 Replay the same seed and per-tick steering against the baseline and candidate. Verify identical movement, hits, clocks and delivery outcomes. Report the extra action points and bank separately. Compare the number of positive banks to successful deliveries and record the gap from last action to bay in ticks. Include at least one unmodified course trace reaching ×5 and one banking a bonus. If either is missing, leave balance open and report where streaks ended before changing thresholds or course data.
 
-Measure frame times in real time on the same device, quality and route. Compare slow frames and any automatic resolution drops using [session.ts](src/session.ts). Keep manual-clock captures for state verification only.
+Measure frame times in real time on the same device, quality and route. Compare slow frames and any automatic resolution drops using [session.ts](../src/session.ts). Keep manual-clock captures for state verification only.
 
 ### Local results
 
 On 2026-12-20, Node 24.15 passed 227 tests and the production build. Serial Playwright passed 52 with 24 configured skips. The combo-specific browser cases run in Chromium.
 
-Run `node scripts/combo-balance.mjs <baseline-checkout>` with a checkout at `7b5ab48`. The [trace script](scripts/combo-balance.mjs) records the inputs and prints the gaps between actions. All eight replays matched movement, hits, time, phase and delivery count on every tick. Delivery four starts with a fresh rider on section three to isolate course difficulty.
+Run `node scripts/combo-balance.mjs <baseline-checkout>` with a checkout at `7b5ab48`. The [trace script](../scripts/combo-balance.mjs) records the inputs and prints the gaps between actions. All eight replays matched movement, hits, time, phase and delivery count on every tick. Delivery four starts with a fresh rider on section three to isolate course difficulty.
 
 | Seed / delivery | Steering | Event | Peak actions | Original score | Extra action points | Bank | Final score | Last action to bay (ticks) |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -113,4 +113,4 @@ Real-time measurements used Chromium with a 390 × 844 touch viewport in Sharp m
 
 ## Handoff
 
-Implementation and automated checks are local. The [playtest checklist](TASKS.md) covers the remaining five-player and device checks. Keep G1 open. No new services, external assets or save migration are required. To roll back, revert the scoring and presentation changes together, preserving player profiles.
+Implementation and automated checks are local. The [playtest checklist](../TASKS.md) covers the remaining five-player and device checks. Keep G1 open. No new services, external assets or save migration are required. To roll back, revert the scoring and presentation changes together, preserving player profiles.
