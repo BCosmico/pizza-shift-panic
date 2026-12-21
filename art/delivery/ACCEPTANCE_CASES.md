@@ -1,6 +1,6 @@
 # Delivery overhaul: acceptance cases
 
-Prepared from the frozen interface in [DELIVERY_OVERHAUL_PLAN.md](../../DELIVERY_OVERHAUL_PLAN.md) before the implementation merged. Cases that import the new exports (`BAY_*`, `BEAT_*`, `deliveryVariants`) fail to load until the merge. That is expected.
+Prepared from the frozen interface in [DELIVERY_OVERHAUL_PLAN.md](../../plans/DELIVERY_OVERHAUL_PLAN.md) before the implementation merged. Cases that import the new exports (`BAY_*`, `BEAT_*`, `deliveryVariants`) fail to load until the merge. That is expected.
 
 Files: [tests/delivery-overhaul.test.ts](../../tests/delivery-overhaul.test.ts) (Node), [tests/delivery-overhaul.spec.ts](../../tests/delivery-overhaul.spec.ts) (Playwright, Chromium, `?manualClock`), [tests/tips-no-double-pay.test.ts](../../tests/tips-no-double-pay.test.ts) (Node, passes today), [scripts/layout-matrix.mjs](../../scripts/layout-matrix.mjs), [scripts/perf-burst.mjs](../../scripts/perf-burst.mjs).
 

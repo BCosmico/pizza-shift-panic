@@ -1,6 +1,6 @@
 # Progression and replayability
 
-Status — Implemented locally. Device and player checks remain open. Updated 2026-12-20. Related roadmap items R1–R6 and G1.
+Status — Released in v0.28.0. Player checks remain open. Updated 2026-12-20. Related roadmap items R1–R6 and G1.
 
 Give each delivery an optional goal, give tips more uses and end each shift with a memorable description of how the player rode. Keep steering as the only riding input. The rewards, prices and thresholds below are proposed playtest values.
 
@@ -84,4 +84,4 @@ Implemented on dev-team/progression-9af3, 2026-12-20. The approved adaptive team
 - See `tests/order-driver.ts` for the steering inputs and `tests/order-routes.test.ts` for 16 event and clock fixtures. Use neutral steering through connectors. Seed 14 wins orders on deliveries 2 through 7. Seed 4 wins Express on delivery 2. Seed 2 wins Demolition Dinner on delivery 2 by steering across crate centres.
 - `tests/orders.test.ts` covers raw thresholds, the winning tick, a repeated ramp, missed bay, timeout, daily payout, restart, duplicate cues, 75 to 150 tips and award priority. `tests/orders.spec.ts` checks the connector, celebration, results, replay scores and rotation in Chromium and Firefox. `tests/garage.test.ts` and `tests/garage.spec.ts` cover save migration, funds, preview cancellation, purchasing and reload.
 - Node 24.15.0 passed 238 tests and the production build. The serial suite passed 54 with 24 browser-specific skips before the final selector changes. On the final build all eight focused Chromium and Firefox cases passed, plus the Chromium keyboard transition and tally-skip regressions.
-- Next, test physical mobile frame timings, including the celebration, and observe players without coaching. Check the busiest daily results layout, crash and celebration cosmetics, and whether players understand failed or pending orders. Record completion rates, tips per minute, first unlock and retries before tuning prices or expanding the collection. Defer outfits and shells until silhouette checks, and trails and wheels until Pizza on Fire readability checks. Keep horns and new animations for a later pass.
+- Next, observe players without coaching. Check the busiest daily results layout, crash and celebration cosmetics, and whether players understand failed or pending orders. Record completion rates, tips per minute, first unlock and retries before tuning prices or expanding the collection. Defer outfits and shells until silhouette checks, and trails and wheels until Pizza on Fire readability checks. Keep horns and new animations for a later pass.

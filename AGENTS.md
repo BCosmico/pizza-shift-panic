@@ -8,6 +8,8 @@ Read the [game syntax guide](GAME_SYNTAX.md) for the variant IDs, coordinate con
 
 For work toward the first commercial release, use the [v1.0 checklist and implementation notes](V1_ROADMAP.md). Update the relevant task IDs with verification evidence as work lands.
 
+Feature plans and their status are indexed in [plans/README.md](plans/README.md). Check it before starting a feature and update its row when a plan's status changes.
+
 | Change | Entry point |
 | --- | --- |
 | Handling, jump and landing boost, collisions, scoring, delivery and retry | [src/game.ts](src/game.ts) owns the mutable `Run` and the browser-independent `createRun` / `step` API. |

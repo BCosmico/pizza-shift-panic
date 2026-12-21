@@ -1,0 +1,31 @@
+# Plans index
+
+One row per plan. Each plan file holds its own status line, evidence and deviations. Roadmap task IDs refer to [V1_ROADMAP.md](../V1_ROADMAP.md), which holds the evidence log. This index is maintained by hand. Update the row when a plan's status line changes.
+
+## Released
+
+| Plan | Release | Roadmap | Still open |
+| --- | --- | --- | --- |
+| [Delivery overhaul](DELIVERY_OVERHAUL_PLAN.md) | v0.26.0 (fixes in v0.26.1, v0.26.2) | P7, G1, G5, R2 | Nothing recorded |
+| [HUD redesign](HUD_REDESIGN_PLAN.md) | v0.25.0 | P6 | Nothing recorded |
+| [Pizza on Fire](PIZZA_ON_FIRE_PLAN.md) | v0.27.0 | G1, P6, P7, R1 | Five-player playtest |
+| [Progression and replayability](PROGRESSION_REPLAYABILITY_PLAN.md) | v0.28.0 | R1–R6, G1 | Player observation |
+| [Visual polish](VISUAL_POLISH_PLAN.md) | v0.29.0, v0.29.1 | Gameplay suggestions, section 3 | Audio by ear, player preference |
+| [Neon Night Market](NIGHT_MARKET_PLAN.md) | v0.30.0 | G3 | Listening check of the new cues |
+| [Beach Boulevard](BEACH_BOULEVARD_PLAN.md) | v0.31.0 | G3 | Frame budget, listening check, ball shadow playtest |
+| [Bridge Opening](BRIDGE_OPENING_PLAN.md) | v0.32.0 | G2 | Custom audio. Also owns the shared integration work and release checks for all eight events |
+| [Garage free camera](GARAGE_FREE_CAMERA_PLAN.md) | v0.33.0 | P2 | Gamepad re-drive |
+
+## Planned mega events
+
+Each depends on the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Rollout numbers are suggestions. Bridge Opening is number 1. Concept choices (three ComfyUI concepts per visual item) wait on the owner.
+
+| Plan | Event ID | Rollout | Status |
+| --- | --- | --- | --- |
+| [Wrecking Ball](WRECKING_BALL_PLAN.md) | `wreckingBall` | 2 of 8 | Planned |
+| [Runaway Train](RUNAWAY_TRAIN_PLAN.md) | `train` | 3 of 8 | Planned |
+| [Fire Brigade](FIRE_BRIGADE_PLAN.md) | `fireBrigade` | 4 of 8 | Planned |
+| [Emergency Landing](EMERGENCY_LANDING_PLAN.md) | `plane` | 5 of 8 | Planned |
+| [Tornado Trouble](TORNADO_TROUBLE_PLAN.md) | `tornado` | 6 of 8 | Planned |
+| [Building Demolition](BUILDING_DEMOLITION_PLAN.md) | `demolition` | 7 of 8 | Planned |
+| [Monster Mayhem](MONSTER_MAYHEM_PLAN.md) | `monster` | 8 of 8 | Planned |

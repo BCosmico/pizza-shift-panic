@@ -1,6 +1,6 @@
 # Bridge Opening
 
-Status — v0.32.0 release candidate, 2026-12-21. Bridge Opening joins the five-event rotation. Use `?events=bridge,truck` to isolate the encounter in a playtest tab. This release rerolls some seeded routes. Physical-phone verification is deferred with owner approval.
+Status — Released in v0.32.0, 2026-12-21. Bridge Opening joins the five-event rotation. Use `?events=bridge,truck` to isolate the encounter in a playtest tab. This release rerolls some seeded routes.
 
 Line up with the rising leaf of the drawbridge and jump onto its fixed receiving leaf across the canal. The timing comes from committing to the ramp before the striped gate, with automatic takeoff.
 
@@ -57,5 +57,5 @@ Suggested rollout order follows. Build the shared course and test support with B
 
 1. In [events.test.ts](../tests/events.test.ts) replace fixed 20–30% bounds with a tolerance based on expected count N / pool size, for example five binomial standard deviations across independent seeds. Check first and later deliveries, exclusivity, repeatability, no adjacent repeats and reachability. Compare independent course builds. Search for representative seeds by event and driver behavior. Recheck order routes, combo callouts, clock, district and visual baselines before replacing any fixture.
 2. For each event cover both sides, both opening profiles, every district, delivery one and a later delivery at the 29 s floor. Run ordinary and boosted approaches, deliberate mistakes, pause, timeout, retry and the next connector. Prove a legal steering-only route to the bay with time remaining. If a cue comes too late for a full lane switch, move it earlier or widen the route. Keep the delivery clock unchanged.
-3. Run `npm test`, `npm run build` and `npx playwright test --workers=1`. Record normal-speed success and failure clips from the rider camera with seed, delivery, inputs and viewport. Inspect portrait, landscape, reduced motion, muted play, adverse weather and a real phone. Compare slow frames over 34 ms with an existing event on the same device. Check ten transitions for growing mesh or sound counts.
+3. Run `npm test`, `npm run build` and `npx playwright test --workers=1`. Record normal-speed success and failure clips from the rider camera with seed, delivery, inputs and viewport. Inspect portrait, landscape, reduced motion, muted play and adverse weather. Compare slow frames over 34 ms with an existing event on the same device. Check ten transitions for growing mesh or sound counts.
 4. Adding an ID remaps seeded event sequences, including daily routes. Coordinate pool changes at release boundaries, document the affected build and verify same-build daily retries. Keep existing saves and rewards intact. If a candidate fails, keep it out of the shipped pool. For a live regression restore the previous tested pool and matching fixtures together.

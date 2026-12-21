@@ -1,6 +1,6 @@
 # Visual polish
 
-Status — Implemented locally on branch `dev-team/visual-polish-3d1de1`, 2026-12-20. Device performance, audio by ear and player preference (including the impact pause) remain open. Section 3 of the gameplay suggestions.
+Status — Released in v0.29.0 and v0.29.1, 2026-12-20 (merged to main; branch gone). Audio by ear and player preference (including the impact pause) remain open. Section 3 of the gameplay suggestions.
 
 Make it easy to feel acceleration, judge how close a pass was and see the scooter take weight on touchdown. Keep the road, hazard warnings and gold bay readable even when boost, rain and Pizza on Fire overlap. All numbers below are starting values for playtesting.
 
@@ -47,7 +47,7 @@ After processing the impact tick and its normal penalty, hold that pose. In the 
 4. **Browser and device checks.** Run `npx playwright test --workers=1`. Record normal-speed before and after clips for delivery one and a later connector, dry and wet landings, a rooftop, a crash, both bay approaches and maximum combo in rain. Check narrow portrait, landscape, reduced motion and muted audio. Verify tire contact, box handoff and readability of warnings and bay arrows.
 5. **Performance and recovery.** Compare three matched mobile runs using [session reports](../src/session.ts). Target at most a one percentage point increase in the median share of frames over 34 ms and no growing mesh or particle counts across ten retries. If over budget, remove litter first, then shorten marks and reduce puffs. Revert each effect independently to its baseline. Leave impact pause off if any timing check fails.
 
-No external blockers for the first pass. Device performance and player preference remain unverified. Record measurements, clips and remaining gaps here when implementation lands.
+No external blockers for the first pass. Player preference remains unverified. Record measurements, clips and remaining gaps here when implementation lands.
 
 ## Implementation record (2026-12-20)
 

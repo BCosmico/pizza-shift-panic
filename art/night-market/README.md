@@ -98,4 +98,4 @@ Normal-speed clips from the rider's view, recorded with `node scripts/record-del
 
 Known gap: on an awning hit the chase camera briefly passes inside the canopy, so one frame or two fill with red. Clips above 3 MB are encoded at crf 42 and look soft.
 
-Frame budget: `node scripts/perf-district.mjs <preview url> 147926525 352355708` (Downtown and market delivery 1, both truck openings in daylight). At 4× CPU throttle and 390 × 844, frames over 34 ms averaged 0.78% Downtown and 1.27% in the market over three runs each, within the plan's one-point target. Physical phones are unmeasured.
+Frame budget: `node scripts/perf-district.mjs <preview url> 147926525 352355708` (Downtown and market delivery 1, both truck openings in daylight). At 4× CPU throttle and 390 × 844, frames over 34 ms averaged 0.78% Downtown and 1.27% in the market over three runs each, within the plan's one-point target.

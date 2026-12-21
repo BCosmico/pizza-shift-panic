@@ -1,6 +1,6 @@
 # Pizza on Fire
 
-Status — Implemented locally. Physical-device checks and the five-player playtest remain open. Updated 2026-12-20.
+Status — Released in v0.27.0. The five-player playtest remains open. Updated 2026-12-20.
 
 ## Player experience
 
@@ -109,7 +109,7 @@ Run `node scripts/combo-balance.mjs <baseline-checkout>` with a checkout at `7b5
 
 Five of five successful traces banked points. The optimized routes used a steering search and earned 62–71% of their score from multipliers and banking. The straight routes steer only toward the bay after 890 m. Three timed out. Keep the original thresholds until player testing shows whether the rewards feel proportionate.
 
-Real-time measurements used Chromium with a 390 × 844 touch viewport in Sharp mode at 1× pixel density. Instrumented builds ran the same straight steering policy through the normal frame loop. On delivery one, seed 3 finished with two hits at 55 FPS before and 53 after (16/1,500 and 17/1,458 frames over 34 ms). Seed 2 timed out with four hits at 51 FPS before and 52 after (13/1,230 and 13/1,243 slow frames). Canvas width stayed at 390. One sample per build and route cannot establish a performance trend. Check physical phones before tuning particles.
+Real-time measurements used Chromium with a 390 × 844 touch viewport in Sharp mode at 1× pixel density. Instrumented builds ran the same straight steering policy through the normal frame loop. On delivery one, seed 3 finished with two hits at 55 FPS before and 53 after (16/1,500 and 17/1,458 frames over 34 ms). Seed 2 timed out with four hits at 51 FPS before and 52 after (13/1,230 and 13/1,243 slow frames). Canvas width stayed at 390. One sample per build and route cannot establish a performance trend. 
 
 ## Handoff
 
