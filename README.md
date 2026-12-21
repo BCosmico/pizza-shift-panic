@@ -66,14 +66,17 @@ See [LICENSE](LICENSE) for permissions and [audio credits](art/audio/README.md#s
 
 ## Districts and freight
 
-Each delivery takes you through one of three districts, chosen at random from the shift seed and never the same twice in a row: Downtown, Port Electric with container stacks, low warehouses and orange cranes, or the Neon Night Market with striped stall awnings, lanterns and steaming food carts. Every delivery also opens with one randomly chosen mega event (see below), never the same one twice in a row. From delivery two, look for a second warning at 350 m. Follow the mint lane through the district's freight obstacle.
+Each delivery takes you through one of four districts, chosen at random from the shift seed and never the same twice in a row: Downtown, Port Electric with container stacks, low warehouses and orange cranes, the Neon Night Market with striped stall awnings, lanterns and steaming food carts, or Beach Boulevard between seafront hotels and the sand. Every delivery also opens with one randomly chosen mega event (see below), never the same one twice in a row. From delivery two, look for a second warning at 350 m. Follow the mint lane through the district's freight obstacle.
 
 - **Closing gates** Downtown. Line up down the middle before the gates close at 420 m.
 - **Cargo drop** in Port Electric. Steer away from the descending container to the marked side.
 - **Stall squeeze** in the Neon Night Market. Two awnings fold down from opposite sides at 410 and 434 m. The HUD names the open side first (`SQUEEZE · LEFT THEN RIGHT` or the mirror). Slalom from one side to the other between them.
+- **Tour bus pull-out** on Beach Boulevard. A long open-top tour bus signals and pulls out of a hotel bay, settling angled across one half of the road. The HUD reads `BUS PULLING OUT · KEEP LEFT` or the mirror. Pass on the open side.
 - The market alley, when present, stays open as a bypass. Clearing any freight obstacle earns 300 points. A hit costs the usual two seconds and you keep steering.
 
 The Neon Night Market also has its own obstacles. Runaway food carts ring a handbell and roll from curb to curb at the top of a downhill grade. Hold your line and it passes just ahead. Lean into its path for a close call, but steer too far toward the side it is rolling to and you hit it. A full jump clears it. Stall fronts narrow the road by 1.5 m on each side along some stretches, marked by a bright painted curb.
+
+Beach Boulevard has its own obstacles too. Beach balls bounce across the road; watch the shadow. A low ball knocks you about 1.5 m sideways and ends your Pizza on Fire streak, but it is not a wipeout and costs no time. Ride under a high one for a close call. Sand blown onto the road slows the scooter to about 80% while you are in it, and there is always a clean line around it.
 
 ## Mega events
 
@@ -231,7 +234,7 @@ Steering is the only control. Lean into the bends, thread the gaps, and let the 
 
 Build the stage with chunky geometry, flat lighting, high-contrast road markings, low-resolution textures, and a few bright shop signs. Keep the timer and route cues crisp. Lower the music during warnings and delivery jingles so players can hear them over the scooter.
 
-The first slice is a single-player browser game with keyboard, gamepad, and touch controls. The generated stretches rotate between three districts. Vehicles, campaign progression, multiplayer, and advanced retro shaders are deferred.
+The first slice is a single-player browser game with keyboard, gamepad, and touch controls. The generated stretches rotate between four districts. Vehicles, campaign progression, multiplayer, and advanced retro shaders are deferred.
 
 - [Proposed tech stack](TECH_STACK.md)
 - [Pending tasks and playtest targets](TASKS.md)
