@@ -505,9 +505,12 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const customerNode = new TransformNode('customer', scene);
   customerNode.parent = root;
   const customerRig = mountPedestrian(CUSTOMER_MODEL[deliveryVariants(course.seed, course.section + 1).customer], customerNode);
+  // Hands sit at chest height, scaled with the pedestrian rig so the box stays in them.
+  const customerHandY = 1.25 * customerRig.scale.height;
+  const customerHandZ = 0.4 * customerRig.scale.width;
   const customerHandNode = new TransformNode('customer hands', scene);
   customerHandNode.parent = customerNode;
-  customerHandNode.position.set(0, 1.25, 0.4);
+  customerHandNode.position.set(0, customerHandY, customerHandZ);
   const heldBox = new TransformNode('held pizza box', scene);
   heldBox.parent = customerHandNode;
   boxMesh(scene, lid, 0.68, 0.12, 0.47, 0, 0, 0, heldBox);
@@ -518,7 +521,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   let customerAt = customerApproach(0, 0);
   let customerClock = 0;
   let customerSpeed = 0;
-  const CUSTOMER_ARM = 1;
+  // Customer arm calibration: rotation.x negative swings the hanging arm forward (+Z), toward the rider.
+  const CUSTOMER_ARM = -1;
   function updateCustomer(run: Run, reducedMotion: boolean) {
     const delivered = run.deliveries > run.section;
     const now = customerTime(run);
@@ -553,7 +557,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     customerRig.rightArm.rotation.z = state.armR.spread;
     customerRig.model.position.y += state.hop;
     // The held box follows the hop and the pose (overhead for the arms-up cheer).
-    customerHandNode.position.set(0, 1.25 + customerRig.model.position.y + state.box.y, 0.4 + state.box.z);
+    customerHandNode.position.set(0, customerHandY + customerRig.model.position.y + state.box.y, customerHandZ + state.box.z);
     heldBox.setEnabled(state.holding);
   }
   updateCustomer({ deliveries: 0, section: course.section, phase: 'run', deliveryTime: 0, totalTime: 0, distance: 0, speed: 0 } as Run, false);

@@ -295,8 +295,12 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
 
     // Shadows on the road: the helicopter's drifts ahead; the container's marks its lane and tightens as it drops.
     const lowness = 1 - clamp(height / 7, 0, 1) * 0.35;
-    heliShadow.position.set(heli.position.x, elevation(heliZ - 2) + 0.055, heliZ - 2);
-    heliShadow.setEnabled(true);
+    // The aircraft's shadow sits under it and shrinks as it climbs away on arrival and departure, so it never pops off.
+    const shadowGround = elevation(heliZ - 2) + 0.055;
+    const reach = clamp(1 - (heli.position.y - shadowGround - HELI_HEIGHT - 1) / 22, 0, 1);
+    heliShadow.position.set(heli.position.x, shadowGround, heliZ - 2);
+    heliShadow.scaling.set(reach, 1, 1.4 * reach);
+    heliShadow.setEnabled(reach > 0.001);
     containerShadow.position.set(baseX, elevation(z) + 0.06, z);
     containerShadow.scaling.set(6.4 * lowness, 1, 3 * lowness);
     containerShadow.setEnabled(distance < BREAK && Math.abs(x) < roadWidth(z) + 3);

@@ -405,6 +405,47 @@ test.describe('painted pad', () => {
   });
 });
 
+test.describe('customer faces the road and reaches forward', () => {
+  test('the pedestrian faces the bay side and both arms reach toward the rider', async ({ page }) => {
+    await page.addInitScript(captureScene);
+    await toDelivery(page, 'no-preference');
+    // 0.6 s into the beat: the reach pose is extended before the catch at 0.9 s.
+    await run(page, 36, 0, 60);
+    const pose = await page.evaluate(() => {
+      const scene = (window as Window & { babylonScene?: import('@babylonjs/core/scene.js').Scene }).babylonScene;
+      if (!scene) return undefined;
+      const customer = scene.getTransformNodeByName('customer');
+      if (!customer) return undefined;
+      const parts = customer.getChildMeshes();
+      const model = parts.find(mesh => mesh.name === 'pedestrian model');
+      const armL = parts.find(mesh => mesh.name === 'Arm.L');
+      const armR = parts.find(mesh => mesh.name === 'Arm.R');
+      if (!model || !armL || !armR) return undefined;
+      const V = customer.getAbsolutePosition().constructor as typeof import('@babylonjs/core/Maths/math.vector.js').Vector3;
+      const cPos = customer.getAbsolutePosition();
+      const forward = V.TransformNormal(new V(0, 0, 1), model.getWorldMatrix());
+      const handX = (arm: typeof armL) => V.TransformCoordinates(new V(0, -0.5, 0), arm.getWorldMatrix()).x - cPos.x;
+      return {
+        modelQuaternion: model.rotationQuaternion !== null,
+        modelRotation: [model.rotation.x, model.rotation.y, model.rotation.z],
+        forward: forward.asArray(),
+        armRotations: [armL.rotation.x, armR.rotation.x],
+        handX: [handX(armL), handX(armR)],
+      };
+    });
+    expect(pose, 'the customer rig is in the scene').toBeDefined();
+    // The glTF loader rotates imported roots 180 degrees. Clearing it aligns the figure with the customer node, whose
+    // forward (+Z) points across the sidewalk toward the road (-X) on the positive bay side.
+    expect(pose!.modelQuaternion).toBe(false);
+    expect(pose!.modelRotation).toEqual([0, 0, 0]);
+    expect(pose!.forward[0]).toBeLessThan(-0.99);
+    expect(pose!.armRotations[0]).toBeLessThan(-0.5);
+    expect(pose!.armRotations[1]).toBeLessThan(-0.5);
+    expect(pose!.handX[0]).toBeLessThan(-0.2);
+    expect(pose!.handX[1]).toBeLessThan(-0.2);
+  });
+});
+
 test.describe('rider stays level during the delivery beat', () => {
   type RigWindow = Window & { riderRig?: { time: number; phase: string; riderX: number; riderY: number; riderZ: number; scooterY: number } };
   const rig = (page: Page) => page.evaluate(() => (window as unknown as RigWindow).riderRig!);
