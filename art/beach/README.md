@@ -76,3 +76,20 @@ Seeds used for section 1 (the bus appears from section 1): day 774553834, dusk 1
 - The bus is drawn at `center(at)+offset`, `elevation(at)`, `at`, with `rotation.y = atan2(center(at+1)-center(at-1), 2) + yaw`. `screens/bus-topdown-settled.png` shows the footprint reaching from the bay to the centre line. On strongly bent roads the world-rotated bus does not exactly match the collision rectangle measured in road coordinates, because collision does not compensate for the bend.
 - A `sand` case in `tests/landing-fx.test.ts` would be worth adding, since `landingStyle` now returns `'sand'`.
 - `?manualClock` / `?debug` gained `window.setCamera({eye, aim, fov, absolute})` and the `pullout` and `beachballs` fields in `window.sceneStats()`.
+
+## Recordings
+
+Normal-speed clips from the rider's view, recorded with `node scripts/record-delivery.mjs --delivery 2 --from start` (the connector, then the whole beach course to the bay). No audio track. The sky is the one each seed draws for delivery 2. `--bus`, `--ball` and `--sand` steer the autopilot through the beach obstacles.
+
+| Clip | Seed | Flags | Shows |
+| --- | --- | --- | --- |
+| [beach-d2-dusk-landscape.mp4](clips/beach-d2-dusk-landscape.mp4) | 683129967 | `--ball under --sand cross` | Dusk. Connector into the beach, sand drifts crossed, balls ridden under, bus cleared (+300) |
+| [beach-d2-dusk-portrait.mp4](clips/beach-d2-dusk-portrait.mp4) | 683129967 | `--ball under` | The same course at 390 × 844 with touch controls |
+| [beach-d2-night-landscape.mp4](clips/beach-d2-night-landscape.mp4) | 1309757276 | | Night. Lit hotels and pier lamps, bus cleared |
+| [beach-d2-night-portrait.mp4](clips/beach-d2-night-portrait.mp4) | 1309757276 | | The same run in portrait |
+| [beach-d2-rain-landscape.mp4](clips/beach-d2-rain-landscape.mp4) | 3668339987 | `--sand avoid` | Rain. Closed parasols, darker sea, sand drifts steered around |
+| [beach-d2-dusk-hits.mp4](clips/beach-d2-dusk-hits.mp4) | 408858366 | `--bus hit --ball hit` | The rider holds the bus side and hits it (−2 s), then a low ball shoves them aside (`BOING!`, streak ends, no time lost) |
+
+Known gap: at gameplay size the ball reads clearly, but its shadow is faint from the chase camera once the ball is high (see `screens/ball-shadow-closeup.png` for the close view). Whether players use it as the timing tell needs a playtest; a darker or larger shadow cell is the first thing to try.
+
+Frame budget: `node scripts/perf-district.mjs <preview url> 147926525 352355708` (Downtown and Beach delivery 1, both truck openings in daylight). At 4× CPU throttle and 390 × 844 on SwiftShader, frames over 34 ms averaged 2.65% Downtown and 4.73% Beach over three runs each. After halving palms, cutting parasols (60/50% to 40/30%) and the animated range (125 to 90 m) they averaged 2.41% and 4.26%: 1.85 points, still above the plan's one-point target. A CPU profile shows identical JavaScript time in both districts; the difference is in the software rasteriser, so this desktop number may not carry over to phones. Physical phones are unmeasured. Under reduced motion the gap is 0.82 points (0.64% and 1.46%). The baseline on this machine was higher than for the Night Market measurement (0.78% Downtown), so compare within a run only.

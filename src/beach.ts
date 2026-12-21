@@ -37,7 +37,8 @@ const SEA_LEVEL = -0.28;
 const SWAY = 0.035;
 const CANOPY_COLOURS = [['#ff7f6b', '#fbf6ea'], ['#57cfc8', '#fbf6ea'], ['#ffa35a', '#f1d9a6']] as const;
 /** The nearest this many metres of road ahead keep animated palms, parasols and foam. */
-const NEAR = 125;
+// Cut from 125 m with the palm and parasol density to keep the phone frame budget (plan verification 4).
+const NEAR = 90;
 const MAX_HALOS = 14;
 const MAX_FOAM = 14;
 
@@ -371,7 +372,7 @@ const hotelLot = (kit: SceneryKit, lot: Lot) => {
   const seaward = stateOf(kit).seaward;
   if (sign === seaward) return seaLot(kit, lot);
   hotel(kit, lot, mod(block, 2) === 0);
-  if (mod(block, 2) === 0) palmAt(kit, wall - sign * 1.55, y + 0.03, z + 1.2, ((block * 37) % 11) / 11);
+  if (mod(block, 4) === 0) palmAt(kit, wall - sign * 1.55, y + 0.03, z + 1.2, ((block * 37) % 11) / 11);
 };
 
 function seaLot(kit: SceneryKit, lot: Lot) {
@@ -381,13 +382,13 @@ function seaLot(kit: SceneryKit, lot: Lot) {
   const wx = wall + sign * 0.35;
   facade(WHITE, 0.5, 0.9, depth + 0.4, wx, y + 0.45, z);
   facade(CORAL, 0.68, 0.12, depth + 0.5, wx, y + 0.95, z);
-  if (mod(block, 2) === 1) palmAt(kit, wall - sign * 1.45, y + 0.03, z - 1.4, ((block * 53) % 13) / 13);
+  if (mod(block, 4) === 2) palmAt(kit, wall - sign * 1.45, y + 0.03, z - 1.4, ((block * 53) % 13) / 13);
   // Parasols in clusters, a lifeguard hut every sixth lot, lamp posts along the promenade.
   const out = wall + sign * (3 + random() * 6);
   if (mod(block, 6) === 3) lifeguardHut(kit, sign, wall + sign * 5.5, y, z);
-  else if (random() < 0.6) {
+  else if (random() < 0.4) {
     parasolAt(kit, out, y, z - 1.2, mod(block, 3));
-    if (random() < 0.5) parasolAt(kit, out + sign * 3, y, z + 1.6, mod(block + 1, 3));
+    if (random() < 0.3) parasolAt(kit, out + sign * 3, y, z + 1.6, mod(block + 1, 3));
   }
   if (s % 3 === 0 && Math.floor(s / 9) % 4 === 0) {
     const pole = wall - sign * 2.4;
