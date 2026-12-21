@@ -209,9 +209,16 @@ export const CANDIDATE_EVENTS = ['bridge'] as const;
 export type MegaEvent = (typeof MEGA_EVENTS)[number] | (typeof CANDIDATE_EVENTS)[number];
 
 let eventPool: readonly MegaEvent[] = MEGA_EVENTS;
-/** Swap the pool that `megaEvent` draws from, for playtests such as `?events=bridge,truck`. */
+function playableEventPool(pool: readonly MegaEvent[]) {
+  if (pool === MEGA_EVENTS) return MEGA_EVENTS;
+  const distinct = [...new Set(pool)];
+  return distinct.length >= 2 ? distinct : MEGA_EVENTS;
+}
+
+/** Use a playtest pool with at least two unique events, or restore the shipped pool. */
 export function setEventPool(pool: readonly MegaEvent[] = MEGA_EVENTS) {
-  eventPool = pool;
+  eventPool = playableEventPool(pool);
+  return eventPool !== MEGA_EVENTS;
 }
 
 export const BRIDGE_HINGE = 100;
@@ -223,7 +230,7 @@ export const BRIDGE_RECOVERY = 178;
  * road. A real far-bank touchdown (at or past `gap.end`) clears. A fall returns the rider to dry road at `recovery`.
  */
 function makeBridge(section: number, seed: number) {
-  const random = makeRandom(mixSeed(seed, section + 0x1b873593));
+  const random = makeRandom(mixSeed(seed, section + 0x62726467));
   random();
   const side: -1 | 1 = random() < 0.5 ? -1 : 1;
   const ramp: Ramp = {
@@ -251,12 +258,13 @@ function mixSeed(seed: number, salt: number) {
 
 // Deterministic chain from delivery one. Every pick is uniform over the pool
 // minus the previous pick, so no two consecutive deliveries share an event.
-export function megaEvent(section: number, seed: number, events: readonly MegaEvent[] = eventPool): MegaEvent {
+export function megaEvent(section: number, seed: number, events?: readonly MegaEvent[]): MegaEvent {
+  const kinds = events ? playableEventPool(events) : eventPool;
   let previous: MegaEvent | undefined;
   for (let index = 0; index <= section; index++) {
     const random = makeRandom(mixSeed(seed, index + 0x7f4a7c15));
     random();
-    const pool = events.filter(kind => kind !== previous);
+    const pool = kinds.filter(kind => kind !== previous);
     previous = pool[Math.floor(random() * pool.length)];
   }
   return previous!;

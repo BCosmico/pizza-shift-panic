@@ -307,9 +307,29 @@ test('riding down the middle of the street is struck by every swing exactly once
 const bridgeRoutes = [
   { section: 0, seed: 3, side: -1 },
   { section: 0, seed: 66, side: 1 },
-  { section: 3, seed: 27, side: -1 },
-  { section: 3, seed: 60, side: 1 },
+  { section: 3, seed: 27, side: 1 },
+  { section: 3, seed: 60, side: -1 },
 ];
+
+test('playtest pools skip duplicate entries and need two distinct events', (context) => {
+  context.after(() => setEventPool());
+  const seed = 1002;
+  assert.equal(setEventPool(['bridge', 'bridge']), false);
+  assert.equal(megaEvent(1, seed), megaEvent(1, seed, MEGA_EVENTS));
+  assert.equal(setEventPool(['bridge', 'bridge', 'truck']), true);
+  assert.equal(megaEvent(0, seed), 'bridge');
+  assert.equal(megaEvent(1, seed), 'truck');
+  assert.equal(megaEvent(2, seed), 'bridge');
+});
+
+test('Bridge Opening does not reuse the helicopter lane sequence', () => {
+  const matches = Array.from({ length: 32 }, (_, seed) => {
+    const bridge = makeCourse(0, seed, undefined, 'bridge').bridge!;
+    const helicopter = makeCourse(0, seed, undefined, 'helicopter').helicopter!;
+    return bridge.side === helicopter.swings[0]!.side;
+  });
+  assert.ok(matches.includes(true) && matches.includes(false));
+});
 
 for (const speed of SPEEDS) {
   test(`Bridge Opening clears on either side at speed ${speed} and leaves time to deliver`, (context) => {

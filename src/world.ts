@@ -185,11 +185,15 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const collapse = course.collapse && buildCollapse(scene, root, course, course.collapse, vehicles, sprites, strip, box);
   const flood = course.flood && buildFlood(scene, root, course, course.flood, vehicles, sprites, strip, box, material);
   const helicopter = course.helicopter && buildHelicopter(scene, root, course, course.helicopter, vehicles, sprites, material);
-  for (const sign of [-1, 1]) {
-    strip('curb', from, TRACK_END, (s) => sign * roadWidth(s) - 0.22, (s) => sign * roadWidth(s) + 0.22, '#e48776', 0.06);
-    strip('sidewalk', from, TRACK_END,
-      (s) => sign * roadWidth(s) + (sign < 0 ? -3.2 : 0.2),
-      (s) => sign * roadWidth(s) + (sign < 0 ? -0.2 : 3.2), '#62526e', 0.03);
+  const canal = course.bridge?.gap;
+  const sidewalkSpans = canal ? [[from, canal.start], [canal.end, TRACK_END]] : [[from, TRACK_END]];
+  for (const [start, end] of sidewalkSpans) {
+    for (const sign of [-1, 1]) {
+      strip('curb', start, end, (s) => sign * roadWidth(s) - 0.22, (s) => sign * roadWidth(s) + 0.22, '#e48776', 0.06);
+      strip('sidewalk', start, end,
+        (s) => sign * roadWidth(s) + (sign < 0 ? -3.2 : 0.2),
+        (s) => sign * roadWidth(s) + (sign < 0 ? -0.2 : 3.2), '#62526e', 0.03);
+    }
   }
   if (course.alley) {
     strip('fast lane', ALLEY_START, ALLEY_END, ALLEY_EDGE, s => roadWidth(s) - 0.22,

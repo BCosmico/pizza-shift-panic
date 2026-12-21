@@ -73,10 +73,11 @@ export function buildBridge(scene: Scene, root: TransformNode, course: Course,
       elevation(warningPost) + 1.2, warningPost, root);
   }
 
-  const angle = Math.atan2(rise, length);
+  const grade = elevation(lip) - elevation(hinge);
+  const angle = Math.atan2(grade + rise, length) - Math.atan2(grade, length);
   return (distance: number) => {
     const lift = bridgeLeaf(event, distance);
     // Presentation only. Rotation about X lowers the lip end when the leaf is not yet up.
-    foot.rotation.x = angle * (1 - lift) * 0.8;
+    foot.rotation.x = angle * (1 - lift);
   };
 }

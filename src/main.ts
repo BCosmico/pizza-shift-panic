@@ -122,10 +122,9 @@ async function boot() {
   const canvas = element<HTMLCanvasElement>('road');
   const newSeed = () => Math.floor(Math.random() * 2 ** 32);
   // Playtest hook: ?events=bridge,truck draws from that pool. Candidate events stay out of the shipped pool otherwise.
-  const requested = new Set((new URLSearchParams(location.search).get('events') ?? '').split(',')
-    .filter((id): id is MegaEvent => [...MEGA_EVENTS, ...CANDIDATE_EVENTS].includes(id as MegaEvent)));
-  const playtest = requested.size > 1;
-  if (playtest) setEventPool([...requested]);
+  const requested = (new URLSearchParams(location.search).get('events') ?? '').split(',')
+    .filter((id): id is MegaEvent => [...MEGA_EVENTS, ...CANDIDATE_EVENTS].includes(id as MegaEvent));
+  const playtest = setEventPool(requested);
   let run = createRun('menu', newSeed());
   const progression = createProgression(playtest ? () => window.sessionStorage : undefined);
   // HUD tips plate. The burst model only displays gains read from the progression snapshot.
@@ -447,7 +446,8 @@ async function boot() {
       celebrationUntil = performance.now() + 1800;
       if (run.phase !== 'timeout' || !(current.tips.achievements || current.tips.daily)) audio.celebrate();
     }
-    if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture' || cue === 'heliSwing' || cue === 'heliCrash') return;
+    if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture'
+      || cue === 'heliSwing' || cue === 'heliCrash' || cue === 'bridgeLift') return;
     const label = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!`
       : cue === 'fall' && run.course.bridge ? `IN THE CANAL! −${WIPEOUT_PENALTY} SEC` : messages[cue];
     feedback.show(run.elapsed, cue, label, impact, award);
