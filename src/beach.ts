@@ -465,7 +465,10 @@ function beachStreet(kit: SceneryKit) {
   }
 
   // A pier into the sea with lamp posts: lit at night through the fixture colours and halo sprites.
-  const pierZ = 190 + mod(course.seed + course.section * 97, 380);
+  const seeded = 190 + mod(course.seed + course.section * 97, 380);
+  // The pier never stands across the Runaway Train's rails.
+  const rails = course.train;
+  const pierZ = rails && seeded > rails.tunnel - 20 && seeded < rails.crossing + 30 ? rails.crossing + 60 : seeded;
   const pierX = center(pierZ) + shore(pierZ);
   const pierY = kit.roadHeight(pierZ);
   box('#c9a36d', 54, 0.22, 3.4, pierX + seaward * 27, pierY + 0.6, pierZ).isPickable = false;

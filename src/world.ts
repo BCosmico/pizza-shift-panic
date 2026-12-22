@@ -6,6 +6,7 @@ import { buildBridge, FALL_DROP } from './bridge.ts';
 import { buildFlood } from './flood.ts';
 import { buildHelicopter } from './helicopter.ts';
 import { buildCrane } from './crane.ts';
+import { buildTrain, trainClears, trainFraming } from './train.ts';
 import { loadProps, roadPanels, surface, tiles } from './city.ts';
 import type { RoadPanel, Tile } from './city.ts';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
@@ -47,7 +48,7 @@ import { customerTime, customerApproach, customerFollow, customerGoal, customerO
 import { confettiPiece, deliveryBox, riderLean, riderPoseState, throwArc } from './rider-poses.ts';
 import { createSprites, FX } from './effects.ts';
 import { loadMarket, AWNING_STOWED } from './market.ts';
-import { BEACH_GROUND, loadBeach } from './beach.ts';
+import { BEACH_GROUND, loadBeach, seawardSide } from './beach.ts';
 import type { BeachAssets } from './beach.ts';
 import type { CartRig, MarketAssets } from './market.ts';
 import { SCENERY } from './scenery.ts';
@@ -284,7 +285,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     const base = roof && ramp === roof.ramp ? roof.height : 0;
     const upperRoad = feature?.kind === 'underpass' && ramp === feature.ramp;
     const panel = ramp.truckJump ? 'escape' : ramp.tossesPizza ? 'pizza'
-      : ramp.landing !== undefined ? 'delivery' : upperRoad || base > 0 ? 'elevated' : 'jump';
+      : ramp === course.train?.ramp ? 'jump' : ramp.landing !== undefined ? 'delivery' : upperRoad || base > 0 ? 'elevated' : 'jump';
     const start = ramp.lip - ramp.length;
     const guideLength = ramp.truckJump ? 24 : ramp.tossesPizza || ramp === roof?.ramp ? 16 : 8;
     const left = ramp.offset - ramp.halfWidth;
@@ -423,7 +424,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     for (const sign of [-1, 1] as const) {
       const z = s + random() * 2;
       const y = elevation(z);
-      const gap = hazards.some((hazard) => hazard.crossing && Math.abs(hazard.distance - z) < 10)
+      // 8 m is the deepest lot.
+      const gap = (course.train !== undefined && trainClears(course.train, sign, z, 8)) || hazards.some((hazard) => hazard.crossing && Math.abs(hazard.distance - z) < 10)
         || district.reserved?.(course, sign, z, 8) === true
         || (course.crane !== undefined && sign === course.crane.side && z > course.crane.site.start && z < course.crane.site.end);
       if (gap || (sign === baySide && z > BAY_SCORE_START - 14 && z < BAY_SCORE_END + 14)) continue;
@@ -441,6 +443,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     if (Math.floor(s / 9) % 5 === 0) yield;
   }
 
+  // The beach's seaward side stays open: no back row on the sand.
+  const train = course.train && buildTrain(scene, root, course, course.train, box, strip, roadHeight, facades,
+    course.districtId === 'beach-boulevard' ? seawardSide(course) : undefined);
   const updateScenery = district.street?.(kit);
   for (const { mat, positions, normals, uvs, indices } of facadesByBlock.values()) {
     const mesh = new Mesh('facades', scene);
@@ -834,6 +839,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       flood?.update(distance, run.totalTime, reducedMotion);
       helicopter?.update(distance, run.totalTime, reducedMotion);
       crane?.update(distance, run.totalTime, reducedMotion);
+      train?.(run, distance, reducedMotion);
       if (event && panels) {
         const visible = Math.abs(event.distance - distance) < 165;
         for (const panel of panels) panel.setEnabled(visible);
@@ -1612,8 +1618,13 @@ const WEATHER_DEPTH = 46;
     thumpApplied = 0;
     const behind = x + focusX - (center(distance + 4) - center(distance)) * 0.65;
     const orbit = sweep * (1.7 - gapOrbit * 1.1) * -Math.sign(offset || run.skid || 1);
-    const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * (celebrating ? (portrait ? 0 : 0.4) : 3.2) + gapReach;
-    camera.position.x += (behind + Math.sin(orbit) * reach - camera.position.x) * blend;
+    // Runaway Train: while the locomotive runs alongside, look toward its side and open the lens so it stays in frame.
+    const trainEvent = active.course.train;
+    const alongside = trainEvent ? trainFraming(trainEvent, distance) : 0;
+    const trainShift = alongside * (trainEvent?.side ?? 0);
+    const reach = (run.airHeight > 0 ? 11 : portrait ? 8.8 : 9.4) - sweep * (celebrating ? (portrait ? 0 : 0.4) : 3.2) + gapReach
+      + alongside * (portrait ? 2.6 : 1);
+    camera.position.x += (behind + trainShift * (portrait ? 2 : 1) + Math.sin(orbit) * reach - camera.position.x) * blend;
     const cameraGround = active.origin.y + elevation(distance - Math.cos(orbit) * reach);
     const desiredY = y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * (celebrating ? 1.1 : 2.3);
     camera.position.y += (Math.max(desiredY, cameraGround + 1.75) - camera.position.y) * blend;
@@ -1628,7 +1639,7 @@ const WEATHER_DEPTH = 46;
     const flight = active.course.helicopter;
     const framing = flight && !portrait
       ? Math.max(0, Math.min(1, (distance - flight.start) / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
-    target.set(x + focusX + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
+    target.set(x + focusX + trainShift * (portrait ? 5.5 : 3.2) + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
       y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
     if (active.course.bridge && run.falling !== undefined && !reducedMotion.matches) {
       target.y -= 1.15 * ease(run.falling / 0.23);
@@ -1641,7 +1652,7 @@ const WEATHER_DEPTH = 46;
     const normalFov = cruiseFov(portrait, run.speed, reducedMotion.matches);
     // Landscape opens the lens a little through the beat so the braking rider is not clipped by the frame edge.
     const beatFov = celebrating && !portrait && !reducedMotion.matches ? 0.11 * pairFraming : 0;
-    lensBase += (normalFov + framing * 0.19 + beatFov - sweep * (celebrating ? 0 : 0.19) - lensBase) * blend;
+    lensBase += (normalFov + framing * 0.19 + alongside * (portrait ? 0.3 : 0.08) + beatFov - sweep * (celebrating ? 0 : 0.19) - lensBase) * blend;
     // Boost widens the lens on its own faster curve, at most BOOST_FOV above cruising, and never during the beat.
     widening = boostWidening(widening, run.boost > 0 && !cutting && !reducedMotion.matches, step);
     camera.fov = lensBase + widening * BOOST_FOV;

@@ -315,6 +315,8 @@ function stringGaps(kit: SceneryKit) {
     { start: BAY_SCORE_START - 45, end: 1000 }, { start: -50, end: 28 }, { start: 326, end: 346 },
   ];
   const { flood, collapse, helicopter, truck, rooftop, bridge } = course;
+  // No poles to hang from beside the rail corridor.
+  if (course.train) gaps.push({ start: course.train.tunnel - 20, end: course.train.crossing + 30 });
   if (flood) gaps.push({ start: flood.start + 30, end: flood.scaffold.end + 12 });
   if (collapse) gaps.push({ start: collapse.start + 34, end: collapse.ramp.lip + 40 });
   if (bridge) gaps.push({ start: bridge.start + 30, end: bridge.gap.recover + 14 });
