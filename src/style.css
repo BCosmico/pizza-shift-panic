@@ -550,6 +550,10 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
 [data-phase="menu"] .controls { order: 4; font-size: .91em; margin: .7em 0; gap: .12em; }
 [data-phase="menu"] #graphics { order: 3; margin: .85em 0 0; }
 [data-phase="menu"] .play { justify-content: space-between; min-height: 48px; }
+/* Keep the start button on one line on narrow phones, so the graphics choice stays on the first screen. */
+@media (max-width: 359px) {
+  [data-phase="menu"] .play { gap: 8px; padding-inline: .5em; font: 400 calc(var(--ps) * 27)/1 'Pizza Pixel 15'; white-space: nowrap; }
+}
 #menu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .45em; margin-top: .8em; }
 :is(#menu-actions, #history, #shop) button, #home-button, .feedback {
   min-height: 44px; padding: .38em .7em; color: var(--cream); border: 1px solid #87627b;
