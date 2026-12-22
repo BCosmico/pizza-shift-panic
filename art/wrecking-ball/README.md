@@ -18,3 +18,18 @@ The shipped `generate.py` holds the final prompts. `crane`, `ball-cable`, `lane-
 | HUD warning icon | **None.** Dropped, since no other event has one. | A red triangle with ball, B yellow diamond sign, C red and white badge (weakest) |
 
 Choices recorded 2026-12-22 by the owner. The crushed car is still open (see its row).
+
+## Models and footage (plan S9)
+
+Built by [build_models.py](build_models.py) with Blender 5.3 (`blender -b --python-exit-code 1 --python art/wrecking-ball/build_models.py`), previews by [render_models.py](render_models.py) in [models/](models/). Each GLB is in `src/assets/`.
+
+| GLB | Triangles | Notes |
+| --- | ---: | --- |
+| `wrecking-crane.glb` | 692 | Nodes `Crawler base`, `Mast` (1 m, stretched in Y), `Boom` and `Cable` (1 m along +Z, stretched in Z), `Wrecking ball` (origin at the centre, radius 2) |
+| `breakaway-facade.glb` | 696 | Front looks +Z. `Piece 01` to `Piece 12` break away, `Shell` stays, `Debris top` falls first |
+| `rubble-pile.glb` | 348 | 4 x 1.1 x 2.9 |
+| `crushed-taxi.glb` | 284 | Built to the real taxi's footprint (3.7 x 5.5, 0.97 high) |
+
+Runtime: [crane.ts](../../src/crane.ts). Imported parts live in the loader's mirrored root frame, so `crane.ts` maps scene points through the model root before it places or aims a part.
+
+Footage at normal speed, seed 2, delivery 1, 960 x 540: [clear](footage/final-clear.mp4) and [hit](footage/final-hit.mp4). The `greybox-*` clips show the earlier placeholder.

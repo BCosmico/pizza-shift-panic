@@ -22,7 +22,7 @@ Each depends on the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-inte
 
 | Plan | Event ID | Rollout | Status |
 | --- | --- | --- | --- |
-| [Wrecking Ball](WRECKING_BALL_PLAN.md) | `wreckingBall` | 2 of 8 | In progress: gameplay and greybox done, concept art next |
+| [Wrecking Ball](WRECKING_BALL_PLAN.md) | `wreckingBall` | 2 of 8 | In progress: gameplay, final art and own sounds done, awaiting owner review, then release checks |
 | [Runaway Train](RUNAWAY_TRAIN_PLAN.md) | `train` | 3 of 8 | Planned |
 | [Fire Brigade](FIRE_BRIGADE_PLAN.md) | `fireBrigade` | 4 of 8 | Planned |
 | [Emergency Landing](EMERGENCY_LANDING_PLAN.md) | `plane` | 5 of 8 | Planned |
