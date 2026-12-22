@@ -1,36 +1,55 @@
-// Greybox for internal testing; final art replaces this (plan S9).
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
-import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
-import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import { clamp, craneBall } from './stage.ts';
+import { FX } from './effects.ts';
+import type { Sprites } from './effects.ts';
+import { clamp, CRANE_REST, craneBall } from './stage.ts';
 import type { Course } from './stage.ts';
+import type { loadVehicles } from './vehicles.ts';
 
 type Material = (color: string) => StandardMaterial;
 
-/** Wrecking Ball: a crane beside the road swings a ball across one half of the street per pass. */
+const smooth = (from: number, to: number, value: number) => {
+  const t = clamp((value - from) / (to - from), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+/** The crane base stands this far past the road edge, behind the facade, on the cleared demolition lot. */
+const BASE_OUT = 14;
+/** The facade front stands just past the sidewalk, where the building line would be. */
+const FACADE_OUT = 3.4;
+/** The ball lunges into the facade this far ahead of each pass, as the strike. The swing starts 22 m before the pass. */
+const BREAK_AHEAD = 26;
+const BREAK_LENGTH = 9;
+const DEBRIS_FRAMES = [FX.plank, FX.glint, FX.scrap];
+/** Crawler base height at which the mast starts (the top of the body). */
+const MAST_START = 1.6;
+
+/**
+ * Wrecking Ball: a crawler crane on the demolition lot swings its ball across one half of the street per pass. Before each
+ * pass the ball lunges into a pastel facade on the lot, which breaks away over a parked taxi. The lunge, facade and car are
+ * scenery: the simulation only knows the ball pose from `craneBall`.
+ */
 export function buildCrane(scene: Scene, root: TransformNode, course: Course,
-  event: NonNullable<Course['crane']>, material: Material) {
+  event: NonNullable<Course['crane']>, vehicles: Awaited<ReturnType<typeof loadVehicles>>, sprites: Sprites,
+  material: Material) {
   const { center, elevation, roadWidth } = course;
   const { side, warning, passes, radius, recover } = event;
   const owned: StandardMaterial[] = [];
-  root.onDisposeObservable.addOnce(() => owned.forEach(mat => mat.dispose()));
-  const group = new TransformNode('wrecking ball', scene);
-  group.parent = root;
-  group.setEnabled(false);
-
-  function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent: TransformNode) {
-    const mesh = CreateBox('crane part', { width, height, depth }, scene);
-    mesh.material = material(color);
-    mesh.position.set(x, y, z);
-    mesh.parent = parent;
-    mesh.isPickable = false;
-    return mesh;
+  const textures: DynamicTexture[] = [];
+  root.onDisposeObservable.addOnce(() => {
+    owned.forEach(mat => mat.dispose());
+    textures.forEach(texture => texture.dispose());
+  });
+  function node(name: string, parent: TransformNode = root) {
+    const group = new TransformNode(name, scene);
+    group.parent = parent;
+    return group;
   }
   function paint(name: string, color: string, alpha: number) {
     const mat = new StandardMaterial(name, scene);
@@ -41,89 +60,209 @@ export function buildCrane(scene: Scene, root: TransformNode, course: Course,
     owned.push(mat);
     return mat;
   }
-
-  // --- Rolling base, mast and boom. The base node moves along the road; the boom is re-aimed each frame. ---
-  const base = new TransformNode('crane base', scene);
-  base.parent = group;
-  box('#8a8a90', 3, 1.2, 5, 0, 1.0, 0, base);
-  for (const x of [-1.6, 1.6]) for (const z of [-1.8, 1.8]) {
-    const wheel = CreateCylinder('crane wheel', { diameter: 1, height: 0.5, tessellation: 10 }, scene);
-    wheel.material = material('#2a2a2e');
-    wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(x, 0.5, z);
-    wheel.parent = base;
-    wheel.isPickable = false;
+  function bar(mat: StandardMaterial, width: number, depth: number, x: number, z: number, parent: TransformNode) {
+    const mesh: Mesh = CreateBox('crane marking', { width, height: 0.04, depth }, scene);
+    mesh.material = mat;
+    mesh.position.set(x, 0, z);
+    mesh.parent = parent;
+    mesh.isPickable = false;
+    return mesh;
   }
-  const mast = box('#a0a0a6', 0.8, 1, 0.8, 0, 0, 0, base);
-  const boom = box('#c9c9cf', 0.5, 0.5, 1, 0, 0, 0, group);
-  const cable = CreateBox('wrecking cable', { width: 0.16, height: 0.16, depth: 1 }, scene);
-  cable.material = material('#3a3a40');
-  cable.parent = group;
-  cable.isPickable = false;
-  const ball = CreateSphere('wrecking ball body', { diameter: radius * 2, segments: 10 }, scene);
-  ball.material = material('#4a4a52');
-  ball.parent = group;
-  ball.isPickable = false;
-
-  // --- Swing shadow and lane markers. ---
-  const shadow = CreateCylinder('wrecking shadow', { diameter: 1, height: 0.01, tessellation: 14 }, scene);
-  shadow.material = paint('wrecking shadow', '#000000', 0.4);
-  shadow.parent = group;
-  shadow.isPickable = false;
-  const redMat = paint('crane danger', '#ff3927', 0.55);
-  const greenMat = paint('crane safe', '#4cd964', 0.55);
-  const markers = passes.map(pass => {
-    const node = new TransformNode('crane markers', scene);
-    node.parent = group;
-    node.setEnabled(false);
-    const strip = (mat: StandardMaterial, half: number, width: number, middle: number) => {
-      const mesh: Mesh = CreateBox('crane lane', { width, height: 0.04, depth: 16 }, scene);
-      mesh.material = mat;
-      mesh.position.set(center(pass.distance - 2) + half * middle, elevation(pass.distance - 2) + 0.07, pass.distance - 2);
-      mesh.rotation.x = -Math.atan((elevation(pass.distance - 1) - elevation(pass.distance - 3)) / 2);
-      mesh.parent = node;
-      mesh.isPickable = false;
+  /**
+   * Imported GLB parts live in the model root's own frame (the loader mirrors it). Map a point or direction given in
+   * `space` (a node of ours) into that frame, so parts can be placed and aimed by plain scene coordinates.
+   */
+  function frame(space: TransformNode, model: TransformNode) {
+    const toModel = new Matrix();
+    const refresh = () => {
+      space.computeWorldMatrix(true);
+      model.computeWorldMatrix(true);
+      space.getWorldMatrix().multiplyToRef(model.getWorldMatrix().clone().invert(), toModel);
     };
-    // The red strip is the ball's real reach: from just past the center line to the far edge of the swing.
-    strip(redMat, pass.side, 4.4, 2.1);
-    strip(greenMat, -pass.side, 5.5, 3.25);
-    return node;
-  });
+    return {
+      refresh,
+      point: (v: Vector3) => Vector3.TransformCoordinates(v, toModel),
+      direction: (v: Vector3) => Vector3.TransformNormal(v, toModel),
+    };
+  }
 
+  // --- The crawler crane: base, mast, boom and cable are stretched and re-aimed each frame; the ball hangs from the cable. ---
+  const group = node('wrecking ball');
+  group.setEnabled(false);
+  const rig = vehicles.mountCrane(group);
+  const toRig = frame(group, rig.model);
+  const standAt = new Vector3();
+  const mastTop = new Vector3();
   const tip = new Vector3();
   const centre = new Vector3();
-  /** Stretch a unit-depth box from a to b. */
-  function span(mesh: Mesh, a: Vector3, b: Vector3) {
-    mesh.position.copyFrom(a).addInPlace(b).scaleInPlace(0.5);
-    mesh.scaling.z = Vector3.Distance(a, b);
-    mesh.lookAt(b);
+  const hang = new Vector3();
+  /** Stretch a unit-length part from a to b (given in group space). */
+  function span(part: TransformNode, a: Vector3, b: Vector3) {
+    const local = toRig.point(a);
+    part.position.copyFrom(local);
+    part.scaling.z = Vector3.Distance(a, b);
+    part.lookAt(toRig.point(b));
   }
 
-  function update(distance: number) {
-    const visible = distance > warning - 20 && distance < recover + 30;
+  // --- Swing shadow (a soft disc) and the same lane markers as the helicopter's landing zone. ---
+  const shadowTexture = new DynamicTexture('crane shadow', 64, scene, false);
+  textures.push(shadowTexture);
+  {
+    const ctx = shadowTexture.getContext();
+    const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
+    gradient.addColorStop(0, 'rgba(0,0,0,1)');
+    gradient.addColorStop(0.55, 'rgba(0,0,0,0.75)');
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+    shadowTexture.hasAlpha = true;
+    shadowTexture.update();
+  }
+  const shadowMat = new StandardMaterial('crane shadow', scene);
+  shadowMat.diffuseTexture = shadowTexture;
+  shadowMat.useAlphaFromDiffuseTexture = true;
+  shadowMat.diffuseColor = Color3.Black();
+  shadowMat.emissiveColor = Color3.Black();
+  shadowMat.specularColor = Color3.Black();
+  shadowMat.backFaceCulling = false;
+  owned.push(shadowMat);
+  const shadow = CreateGround('wrecking shadow', { width: 1, height: 1 }, scene);
+  shadow.material = shadowMat;
+  shadow.parent = group;
+  shadow.isPickable = false;
+
+  const red = paint('crane danger', '#ff3927', 1);
+  const white = paint('crane cross', '#fff2d6', 1);
+  const markers = passes.map(pass => {
+    const marker = node('crane landing zone', group);
+    marker.setEnabled(false);
+    // The red outline is the ball's real reach, from just past the center line to the far edge of the swing; the
+    // white X sits in the middle, as on the helicopter's landing zone.
+    const halfWidth = 2.2;
+    const halfDepth = 8;
+    const middle = pass.side * 2.1;
+    const z = pass.distance - 2;
+    marker.position.set(center(z) + middle, elevation(z) + 0.09, z);
+    marker.rotation.x = -Math.atan((elevation(z + 1) - elevation(z - 1)) / 2);
+    for (const sign of [-1, 1]) {
+      bar(red, halfWidth * 2, 0.32, 0, sign * halfDepth, marker);
+      bar(red, 0.28, halfDepth * 2, sign * halfWidth, 0, marker);
+      bar(white, 5.4, 0.36, 0, 0, marker).rotation.y = sign * 0.78;
+    }
+    return marker;
+  });
+
+  // --- Demolition: one facade per pass, with a parked taxi it falls on. ---
+  type Wreck = (distance: number, time: number, reduced: boolean) => void;
+  const demolitions = passes.map((pass, index) => {
+    const z = pass.distance;
+    const frontX = center(z) + side * (roadWidth(z) + FACADE_OUT);
+    const wreckY = elevation(z);
+    const strike = z - BREAK_AHEAD;
+    const base = node(`demolition ${index}`);
+    base.setEnabled(false);
+    const front = node('facade', base);
+    front.position.set(frontX, wreckY, z);
+    // The model's front looks toward +Z; turn it to face the road.
+    front.rotation.y = -side * Math.PI / 2;
+    const { model, pieces, top } = vehicles.mountFacade(front);
+    const toFacade = frame(base, model);
+    const rest = [...pieces, top].map(part => part.position.clone());
+    const rubble = node('demolition rubble', base);
+    rubble.position.set(frontX - side * 1.9, wreckY, z);
+    rubble.rotation.y = -side * Math.PI / 2 + 0.2;
+    vehicles.mountRubble(rubble);
+    const intact = node('parked taxi', base);
+    intact.position.set(center(z) + side * (roadWidth(z) + 1.75), wreckY, z + 0.4);
+    intact.rotation.y = side * 0.04;
+    vehicles.mountHazard({ kind: 'taxi', width: 1.45, length: 2.72, offset: 0, distance: 0 }, intact);
+    const crushed = node('crushed taxi', base);
+    crushed.position.copyFrom(intact.position);
+    crushed.rotation.y = intact.rotation.y;
+    vehicles.mountCrushedTaxi(crushed);
+    const progress = (distance: number) => clamp((distance - strike) / BREAK_LENGTH, 0, 1.4);
+    const velocity = (k: number) => new Vector3(-side * (3 + k % 4 * 1.2), 5 + (k * 7) % 5 * 0.9, ((k % 4) - 1.5) * 2.4);
+    const spin = Quaternion.Identity();
+    const toward = new Vector3();
+    const wreck: Wreck = (distance, time, reduced) => {
+      const near = z - distance < 170 && z - distance > -30;
+      base.setEnabled(near);
+      if (!near) return;
+      const p = progress(distance);
+      toFacade.refresh();
+      [...pieces, top].forEach((part, k) => {
+        const u = reduced ? Math.min(p, 0.35) * 1.4 : p * 2.2;
+        const v = velocity(k);
+        toward.set(v.x * u * 0.6, Math.max(0, v.y * u - 6 * u * u), v.z * u * 0.6);
+        const local = toFacade.direction(toward);
+        part.position.set(rest[k].x + local.x, rest[k].y + local.y, rest[k].z + local.z);
+        Quaternion.RotationYawPitchRollToRef(u * 3 * (k % 2 ? 1 : -1), u * (k % 3 + 1), u * 4, spin);
+        part.rotationQuaternion = reduced ? Quaternion.Identity() : spin.clone();
+        part.setEnabled(p < 1.1);
+      });
+      top.setEnabled(p < 0.3);
+      rubble.setEnabled(p > 0.25);
+      intact.setEnabled(p < 0.3);
+      crushed.setEnabled(p >= 0.3);
+      if (p > 0 && p < 1.2 && !reduced) {
+        for (let k = 0; k < 6; k++) {
+          const age = clamp(p - k * 0.04, 0, 1.2);
+          if (age <= 0) continue;
+          const spread = age * (3 + k % 3 * 2);
+          sprites.add(FX.dust + Math.min(2, Math.floor(age * 3)), root.position.x + frontX - side * spread * 0.6,
+            root.position.y + wreckY + 1.2 + age * (2.5 + k % 3), root.position.z + z + Math.cos(k * 2.1) * spread,
+            2.4 + age * 4, 0.9 * (1 - age / 1.2));
+          if (k < 3) sprites.add(DEBRIS_FRAMES[k], root.position.x + frontX - side * spread * 0.9,
+            root.position.y + wreckY + 2 + age * 6 - age * age * 9, root.position.z + z + age * (3 + k * 2), 0.9, 1 - age / 1.2, age * 9);
+        }
+      }
+      void time;
+    };
+    // How far the ball must lunge past its parked position to meet the facade front.
+    const frontOffset = side * (roadWidth(z) + FACADE_OUT);
+    const lunge = Math.max(0, (Math.abs(frontOffset) - radius + 0.8) - CRANE_REST);
+    return { wreck, strike, lunge };
+  });
+
+  const lunges = (distance: number) => demolitions.reduce((extra, { strike, lunge }) =>
+    Math.max(extra, lunge * smooth(strike - BREAK_AHEAD * 0.35, strike, distance) * (1 - smooth(strike, strike + 4, distance))), 0);
+
+  function update(distance: number, time = 0, reduced = false) {
+    for (const { wreck } of demolitions) wreck(distance, time, reduced);
+    const visible = distance > passes[0].distance - 170 && distance < recover + 30;
     group.setEnabled(visible);
     if (!visible) return;
     const pose = craneBall(event, distance);
     const z = pose.distance;
-    // On the demolition lot: past the sidewalk and the building line, which the lot leaves open.
-    const standX = center(z) + side * (roadWidth(z) + 7);
-    base.position.set(standX, elevation(z), z);
-    mast.scaling.y = pose.pivot.height - 1;
-    mast.position.set(0, 1.6 + (pose.pivot.height - 1) / 2, 0);
+    const lunge = reduced ? 0 : lunges(distance);
+    const offset = pose.offset + side * lunge;
+    const across = Math.min(Math.abs(offset - event.pivot), event.cable);
+    const pivotHeight = pose.height + Math.sqrt(event.cable ** 2 - across ** 2);
+    toRig.refresh();
+    // The base stands on the cleared lot behind the facade, rolling with the ball between passes.
+    const standX = center(z) + side * (roadWidth(z) + BASE_OUT);
+    standAt.set(standX, elevation(z), z);
+    rig.base.position.copyFrom(toRig.point(standAt));
+    mastTop.set(standX, elevation(z) + pivotHeight, z);
+    rig.mast.position.copyFrom(toRig.point(standAt.add(new Vector3(0, MAST_START, 0))));
+    rig.mast.scaling.y = pivotHeight - MAST_START;
     const bz = pose.distance;
-    const ballY = elevation(bz) + pose.height;
-    centre.set(center(bz) + pose.offset, ballY, bz);
-    tip.set(center(bz) + pose.pivot.offset, elevation(bz) + pose.pivot.height, bz);
-    ball.position.copyFrom(centre);
-    span(boom, new Vector3(standX, elevation(z) + pose.pivot.height, z), tip);
-    span(cable, tip, centre);
+    centre.set(center(bz) + offset, elevation(bz) + pose.height, bz);
+    tip.set(center(bz) + event.pivot, elevation(bz) + pivotHeight, bz);
+    rig.ball.position.copyFrom(toRig.point(centre));
+    span(rig.boom, mastTop, tip);
+    hang.copyFrom(centre);
+    hang.y += radius + 0.5;
+    span(rig.cable, tip, hang);
+    // The shadow stays under the ball, tighter and darker the lower it swings.
     const low = 1 - clamp((pose.height - radius) / 5, 0, 1);
     shadow.setEnabled(low > 0.001);
     shadow.position.set(centre.x, elevation(bz) + 0.06, bz);
-    shadow.scaling.set(radius * 2 * (0.6 + 0.8 * low), 1, radius * 2 * (0.6 + 0.8 * low));
-    (shadow.material as StandardMaterial).alpha = 0.15 + 0.35 * low;
+    const size = radius * 2.2 * (0.7 + 0.8 * low);
+    shadow.scaling.set(size, 1, size);
+    shadowMat.alpha = 0.15 + 0.5 * low;
     const showMarkers = distance >= warning && distance < recover;
-    markers.forEach((node, i) => node.setEnabled(showMarkers && i === pose.index));
+    markers.forEach((marker, i) => marker.setEnabled(showMarkers && i === pose.index));
   }
   update(-1000);
   return { update };

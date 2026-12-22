@@ -16,6 +16,10 @@ import containerUrl from './assets/shipping-container.glb?url';
 import dumpsterUrl from './assets/dumpster.glb?url';
 import stallUrl from './assets/market-stall.glb?url';
 import tourBusUrl from './assets/tour-bus.glb?url';
+import craneUrl from './assets/wrecking-crane.glb?url';
+import facadeUrl from './assets/breakaway-facade.glb?url';
+import rubbleUrl from './assets/rubble-pile.glb?url';
+import crushedTaxiUrl from './assets/crushed-taxi.glb?url';
 import type { Hazard } from './stage.ts';
 
 // Exported half-extents and lamp positions in model units.
@@ -30,7 +34,7 @@ const paintVariants = new Map([
   ['#52d3b9', { ...shapes.hatch, url: tealHatchUrl }], ['#ef72a1', { ...shapes.hatch, url: pinkHatchUrl }],
   ['#ffbc57', { ...shapes.hatch, url: goldHatchUrl }],
 ]);
-const urls = [busUrl, taxiUrl, vanUrl, cartUrl, truckUrl, helicopterUrl, containerUrl, dumpsterUrl, stallUrl, tourBusUrl, ...Array.from(paintVariants.values(), ({ url }) => url)];
+const urls = [busUrl, taxiUrl, vanUrl, cartUrl, truckUrl, helicopterUrl, containerUrl, dumpsterUrl, stallUrl, tourBusUrl, craneUrl, facadeUrl, rubbleUrl, crushedTaxiUrl, ...Array.from(paintVariants.values(), ({ url }) => url)];
 
 export async function loadVehicles(scene: Scene) {
   const templates = new Map(await Promise.all(urls.map(async (url) => {
@@ -79,6 +83,25 @@ export async function loadVehicles(scene: Scene) {
     mountTourBus(parent: TransformNode) {
       const model = mount(tourBusUrl, parent);
       return { model, left: part(model, 'Indicator.L'), right: part(model, 'Indicator.R') };
+    },
+    /** Wrecking Ball crawler crane (art/wrecking-ball/build_models.py). Unit-size `Mast` (1 m tall), `Boom` and `Cable`
+     * (1 m along +Z) are stretched by the caller; `Wrecking ball` has its origin at the ball centre (radius 2). */
+    mountCrane(parent: TransformNode) {
+      const model = mount(craneUrl, parent);
+      return { model, base: part(model, 'Crawler base'), mast: part(model, 'Mast'), boom: part(model, 'Boom'),
+        cable: part(model, 'Cable'), ball: part(model, 'Wrecking ball') };
+    },
+    /** Origin at the ground centre of the front face (looks toward +Z). `Piece 01` to `Piece 12` break away from it. */
+    mountFacade(parent: TransformNode) {
+      const model = mount(facadeUrl, parent);
+      const pieces = Array.from({ length: 12 }, (_, i) => part(model, `Piece ${String(i + 1).padStart(2, '0')}`));
+      return { model, pieces, top: part(model, 'Debris top') };
+    },
+    mountRubble(parent: TransformNode) {
+      mount(rubbleUrl, parent);
+    },
+    mountCrushedTaxi(parent: TransformNode) {
+      mount(crushedTaxiUrl, parent);
     },
     mountTruck(parent: TransformNode) {
       mount(truckUrl, parent);

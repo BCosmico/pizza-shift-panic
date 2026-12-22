@@ -189,7 +189,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const collapse = course.collapse && buildCollapse(scene, root, course, course.collapse, vehicles, sprites, strip, box);
   const flood = course.flood && buildFlood(scene, root, course, course.flood, vehicles, sprites, strip, box, material);
   const helicopter = course.helicopter && buildHelicopter(scene, root, course, course.helicopter, vehicles, sprites, material);
-  const crane = course.crane && buildCrane(scene, root, course, course.crane, material);
+  const crane = course.crane && buildCrane(scene, root, course, course.crane, vehicles, sprites, material);
   const canal = course.bridge?.gap;
   const sidewalkSpans = canal && receivingDeck ? [[from, canal.start], [receivingDeck.end, TRACK_END]] : [[from, TRACK_END]];
   for (const [start, end] of sidewalkSpans) {
@@ -833,7 +833,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       bridge?.(distance, run, reducedMotion);
       flood?.update(distance, run.totalTime, reducedMotion);
       helicopter?.update(distance, run.totalTime, reducedMotion);
-      crane?.update(distance);
+      crane?.update(distance, run.totalTime, reducedMotion);
       if (event && panels) {
         const visible = Math.abs(event.distance - distance) < 165;
         for (const panel of panels) panel.setEnabled(visible);
