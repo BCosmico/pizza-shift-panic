@@ -48,9 +48,9 @@ function* probe(course: Course, section: number, takeAlley: boolean, smash = fal
     if (++ticks % 40 === 0) yield;
     const d = run.distance;
     const { approach, flood, helicopter, truck } = course;
-    const swing = helicopter?.swings.find(s => s.distance + 3 > d);
+    const swing = helicopter && d >= helicopter.start ? helicopter.swings.find(s => s.distance + 3 > d) : undefined;
     let target = collapseTarget(course, d)?.offset ?? 0;
-    if (flood && d < flood.scaffold.end) target = flood.scaffold.offset;
+    if (flood && d >= flood.start && d < flood.scaffold.end) target = flood.scaffold.offset;
     if (swing) target = -3 * swing.side;
     if (truck && d > truck.ramp.lip - 50 && d < truck.ramp.lip) target = truck.ramp.offset;
     if (approach?.kind === 'roadworks' && d > approach.start && d < approach.barricades[1].distance + 4)

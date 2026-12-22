@@ -1,6 +1,12 @@
 import type { Cue, Run } from './game.ts';
 import { BAY_MISS_DISTANCE } from './stage.ts';
 
+// Where the course's mega event begins. Its opening segment is labelled with the event, wherever the event sits.
+function eventOrigin(course: Run['course']) {
+  return course.collapse?.start ?? course.bridge?.start ?? course.flood?.start ?? course.helicopter?.start
+    ?? course.crane?.start ?? course.truck?.start ?? 0;
+}
+
 export type Device = 'keyboard' | 'touch' | 'gamepad' | 'pointer' | 'unknown';
 const signals = new Set<Cue>(['truckClear', 'truckHit', 'escape', 'perfect', 'fall', 'freightHit',
   'floodHit', 'floodClear', 'heliHit', 'heliClear', 'craneHit', 'craneClear', 'bridgeClear', 'freightClear', 'rooftop', 'recovery', 'deliver', 'timeout', 'hit', 'traffic']);
@@ -47,7 +53,8 @@ export function createSession(build: string, test: boolean, now = performance.no
     frame(run: Run, steer: number, ms: number) {
       if (run.phase !== 'run') return;
       if (ms > 0) {
-        const segment = run.deliveries > run.section ? 'connector' : run.distance < 220
+        const origin = eventOrigin(run.course);
+        const segment = run.deliveries > run.section ? 'connector' : run.distance >= origin && run.distance < origin + 220
           ? run.course.event
           : run.course.freight && run.distance >= run.course.freight.warning && run.distance <= run.course.freight.distance + 20 ? run.course.freight.kind : run.course.district;
         const bucket = segments[segment] ??= { frames: 0, slow: 0, ms: 0 };

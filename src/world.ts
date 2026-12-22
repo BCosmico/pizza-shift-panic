@@ -1627,7 +1627,7 @@ const WEATHER_DEPTH = 46;
     // Ease the aircraft into the landscape frame while keeping the rider and road in view.
     const flight = active.course.helicopter;
     const framing = flight && !portrait
-      ? Math.max(0, Math.min(1, distance / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
+      ? Math.max(0, Math.min(1, (distance - flight.start) / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
     target.set(x + focusX + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
       y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
     if (active.course.bridge && run.falling !== undefined && !reducedMotion.matches) {

@@ -314,7 +314,7 @@ function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | '
   run.loosePizza = undefined;
   run.speed *= 0.65;
   run.boost = 0;
-  if (run.course.collapse && (run.collapseJump || run.distance <= run.course.collapse.ramp.lip) && !run.collapseOutcome) {
+  if (run.course.collapse && (run.collapseJump || (run.distance >= run.course.collapse.start && run.distance <= run.course.collapse.ramp.lip)) && !run.collapseOutcome) {
     run.collapseOutcome = 'miss';
   }
   run.hits++;
@@ -780,7 +780,7 @@ export function step(run: Run, input: Input, emit: Emit) {
 
   const collapse = run.course.collapse;
   if (collapse) {
-    if (previousDistance < 5 && run.distance >= 5) emit('collapseWarning');
+    if (previousDistance < collapse.start + 5 && run.distance >= collapse.start + 5) emit('collapseWarning');
     for (const gap of collapse.breaks) {
       const remaining = gap.start - run.distance;
       if (previousDistance < gap.start - TREMOR_LEAD && remaining <= TREMOR_LEAD) emit('tremor');
