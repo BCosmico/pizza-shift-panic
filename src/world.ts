@@ -7,6 +7,7 @@ import { buildFlood } from './flood.ts';
 import { buildHelicopter } from './helicopter.ts';
 import { buildCrane } from './crane.ts';
 import { buildTrain, trainClears, trainFraming } from './train.ts';
+import { loadTrain } from './train-assets.ts';
 import { loadProps, roadPanels, surface, tiles } from './city.ts';
 import type { RoadPanel, Tile } from './city.ts';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
@@ -281,11 +282,12 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const scooterBeam = createLightPatch(root, headlight, 'scooter', scooterSurface);
   scooterBeam.mesh.name = 'scooter headlight beam';
   for (const ramp of [...ramps, ...rooftopRamps]) {
-    if (ramp === course.collapse?.ramp || ramp === course.bridge?.ramp) continue;
+    // The Runaway Train's loading ramp is drawn with the rest of its scene (train.ts).
+    if (ramp === course.collapse?.ramp || ramp === course.bridge?.ramp || ramp === course.train?.ramp) continue;
     const base = roof && ramp === roof.ramp ? roof.height : 0;
     const upperRoad = feature?.kind === 'underpass' && ramp === feature.ramp;
     const panel = ramp.truckJump ? 'escape' : ramp.tossesPizza ? 'pizza'
-      : ramp === course.train?.ramp ? 'jump' : ramp.landing !== undefined ? 'delivery' : upperRoad || base > 0 ? 'elevated' : 'jump';
+      : ramp.landing !== undefined ? 'delivery' : upperRoad || base > 0 ? 'elevated' : 'jump';
     const start = ramp.lip - ramp.length;
     const guideLength = ramp.truckJump ? 24 : ramp.tossesPizza || ramp === roof?.ramp ? 16 : 8;
     const left = ramp.offset - ramp.halfWidth;
@@ -444,8 +446,10 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   }
 
   // The beach's seaward side stays open: no back row on the sand.
-  const train = course.train && buildTrain(scene, root, course, course.train, box, strip, roadHeight, facades,
-    course.districtId === 'beach-boulevard' ? seawardSide(course) : undefined);
+  const train = course.train && buildTrain(scene, root, course, course.train, {
+    material, roadHeight, facades, headlight, staticMeshes,
+    openSide: course.districtId === 'beach-boulevard' ? seawardSide(course) : undefined,
+  });
   const updateScenery = district.street?.(kit);
   for (const { mat, positions, normals, uvs, indices } of facadesByBlock.values()) {
     const mesh = new Mesh('facades', scene);
@@ -839,7 +843,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       flood?.update(distance, run.totalTime, reducedMotion);
       helicopter?.update(distance, run.totalTime, reducedMotion);
       crane?.update(distance, run.totalTime, reducedMotion);
-      train?.(run, distance, reducedMotion);
+      train?.(run, distance, night, reducedMotion);
       if (event && panels) {
         const visible = Math.abs(event.distance - distance) < 165;
         for (const panel of panels) panel.setEnabled(visible);
@@ -1271,6 +1275,8 @@ const WEATHER_DEPTH = 46;
     return result.value;
   }
 
+  // The train's models load up front only when the first street needs them.
+  if (firstCourse.train) await loadTrain(scene);
   let active = finish(prepare(firstCourse, Vector3.Zero()).work);
   let outgoing: Stretch | undefined;
   let upcoming: Stretch | undefined;
