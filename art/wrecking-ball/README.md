@@ -8,13 +8,13 @@ The shipped `generate.py` holds the final prompts. `crane`, `ball-cable`, `lane-
 
 | Item | Choice | Notes |
 | --- | --- | --- |
-| Crane | pending | A crawler, B orange mobile crane, C blue and yellow truck crane |
-| Ball and cable | pending | A plain iron ball, B rusty ball with hazard band, C black ball with orange band and chain |
+| Crane | **A** (`crane-a.png`) | A crawler, B orange mobile crane, C blue and yellow truck crane |
+| Ball and cable | **B** (`ball-cable-b.png`) | A plain iron ball, B rusty ball with hazard band, C black ball with orange band and chain |
 | Crushed car | pending | Not usable yet: ComfyUI keeps drawing intact cars. Proposal: model it in Blender by squashing the existing car mesh |
-| Breakaway facade | pending | A red brick shop, B pastel apartment block, C stucco shop with awning |
-| Rubble | pending | A concrete and orange brick, B angular slabs, C mixed planks, pipes and bricks |
-| Swing shadow | pending | A soft disc, B stretched oval with white outline, C disc with red warning ring |
-| Lane markers | pending | A red hatching and green chevron arrow, B orange hazard stripes and green tint, C red X panel and green arrow panel |
-| HUD warning icon | pending | A red triangle with ball, B yellow diamond sign, C red and white badge (weakest) |
+| Breakaway facade | **B** (`facade-b.png`) | A red brick shop, B pastel apartment block, C stucco shop with awning |
+| Rubble | **C** (`rubble-c.png`) | A concrete and orange brick, B angular slabs, C mixed planks, pipes and bricks |
+| Swing shadow | **A** (`swing-shadow-a.png`) | A soft disc, B stretched oval with white outline, C disc with red warning ring |
+| Lane markers | **Reuse the helicopter event's markers**, no new concept. | A red hatching and green chevron arrow, B orange hazard stripes and green tint, C red X panel and green arrow panel |
+| HUD warning icon | **None.** Dropped, since no other event has one. | A red triangle with ball, B yellow diamond sign, C red and white badge (weakest) |
 
-Record the choice here with the image filename when the owner picks.
+Choices recorded 2026-12-22 by the owner. The crushed car is still open (see its row).

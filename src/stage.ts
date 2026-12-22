@@ -394,14 +394,14 @@ export function helicopterFlight(event: NonNullable<Course['helicopter']>, dista
   };
 }
 
-export const CRANE_RADIUS = 1.1;
+export const CRANE_RADIUS = 2;
 export const CRANE_CABLE = 13;
 /** Ball center height at the bottom of the swing. The ball just touches the road. */
-export const CRANE_LOW = 1.1;
+export const CRANE_LOW = 2;
 /** Ball center height while parked or returning, with the crane luffed up. */
 export const CRANE_HIGH = 7;
 /** Lateral reach of the low swing into the marked half, and where the ball waits beside the road. */
-export const CRANE_REACH = 3.4;
+export const CRANE_REACH = 2;
 export const CRANE_REST = 9.5;
 export const CRANE_LANE = 3.6;
 /** Top of the rider and scooter above the road. */
@@ -426,7 +426,9 @@ function makeCrane(section: number, seed: number) {
     { distance: 165, side: -side as -1 | 1 },
   ];
   return {
-    side, warning: 20, passes, pivot: side * 8.5, cable: CRANE_CABLE, radius: CRANE_RADIUS, rimClearance: 0.35,
+    side, warning: 20, passes, pivot: side * 8.5,
+    // Demolition lot: no buildings on the crane side here, so the crane base and the later facade fall have room.
+    site: { start: 40, end: passes[1].distance + CRANE_RETURN + 30 }, cable: CRANE_CABLE, radius: CRANE_RADIUS, rimClearance: 0.35,
     recover: passes[1].distance + CRANE_RETURN + 14,
   };
 }
@@ -452,7 +454,7 @@ export function cranePose(event: NonNullable<Course['crane']>, passIndex: number
   const parked = event.side * CRANE_REST;
   const offset = parked + (pass.side * CRANE_REACH - parked) * swing;
   // Lift early in the swing, so the ball is above head height wherever it crosses the center line.
-  const height = CRANE_LOW + (CRANE_HIGH - CRANE_LOW) * smooth(0, 1, (1 - swing) * 2.2);
+  const height = CRANE_LOW + (CRANE_HIGH - CRANE_LOW) * smooth(0, 1, (1 - swing) * 3.5);
   const across = Math.min(Math.abs(offset - event.pivot), event.cable);
   return {
     distance: craneDistance(event, riderDistance), offset, height, swing,

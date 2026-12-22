@@ -424,7 +424,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       const z = s + random() * 2;
       const y = elevation(z);
       const gap = hazards.some((hazard) => hazard.crossing && Math.abs(hazard.distance - z) < 10)
-        || district.reserved?.(course, sign, z, 8) === true;
+        || district.reserved?.(course, sign, z, 8) === true
+        || (course.crane !== undefined && sign === course.crane.side && z > course.crane.site.start && z < course.crane.site.end);
       if (gap || (sign === baySide && z > BAY_SCORE_START - 14 && z < BAY_SCORE_END + 14)) continue;
       const depth = 6 + random() * 2;
       const width = 5 + random() * 5;

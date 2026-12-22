@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createRun, step, TOP_SPEED } from '../src/game.ts';
 import type { Award, Cue, Run } from '../src/game.ts';
 import {
-  CRANE_REACH, CRANE_RADIUS, CRANE_RIDER_HALF, clamp, craneBall, eventTarget, makeCourse, megaEvent, setEventPool,
+  CRANE_LANE, CRANE_REACH, CRANE_RADIUS, CRANE_RIDER_HALF, clamp, craneBall, eventTarget, makeCourse, megaEvent, setEventPool,
 } from '../src/stage.ts';
 
 const POOL = ['wreckingBall', 'truck'] as const;
@@ -144,32 +144,37 @@ function strikesAtOffset(seed: number, offset: number) {
 }
 
 for (const side of SIDES) {
-  test(`the ball's rim on crane side ${side} sits at a measured offset from the road center`, (context) => {
+  test(`the ball's strike zone on crane side ${side} spans the center line out to a measured outer rim`, (context) => {
     setEventPool(POOL);
     context.after(() => setEventPool());
     const seed = CRANE_SEEDS.get(side)!;
-    // Bisect between a rider on the road center (survives) and one 3 m out on the pass side (always struck).
-    let low = 0;
-    let high = 3;
-    assert.equal(strikesAtOffset(seed, low), false);
-    assert.equal(strikesAtOffset(seed, high), true);
+    // The center line is inside the zone: riding straight down the middle no longer clears the event.
+    assert.equal(strikesAtOffset(seed, 0), true);
+    assert.equal(strikesAtOffset(seed, 2), true);
+    // Bisect between a rider 3 m out on the pass side (struck) and one 6 m out (clear).
+    let low = 3;
+    let high = 6;
+    assert.equal(strikesAtOffset(seed, low), true);
+    assert.equal(strikesAtOffset(seed, high), false);
     for (let step = 0; step < 30; step++) {
       const mid = (low + high) / 2;
-      if (strikesAtOffset(seed, mid)) high = mid;
-      else low = mid;
+      if (strikesAtOffset(seed, mid)) low = mid;
+      else high = mid;
     }
-    // Measured: the boundary is CRANE_REACH - (CRANE_RADIUS + CRANE_RIDER_HALF - 0.35) = 2.13 m from center.
+    // Measured: the outer rim is CRANE_REACH + (CRANE_RADIUS + CRANE_RIDER_HALF - 0.35) = 4.17 m from center.
     const threshold = (low + high) / 2;
-    assert.ok(threshold >= 1.0 && threshold <= 2.6, `rim threshold ${threshold.toFixed(3)} m`);
-    assert.ok(Math.abs(threshold - (CRANE_REACH - (CRANE_RADIUS + CRANE_RIDER_HALF - 0.35))) < 0.01);
-    assert.equal(strikesAtOffset(seed, threshold - 0.05), false);
-    assert.equal(strikesAtOffset(seed, threshold + 0.05), true);
+    assert.ok(threshold >= 3.9 && threshold <= 4.5, `outer rim ${threshold.toFixed(3)} m`);
+    assert.ok(Math.abs(threshold - (CRANE_REACH + (CRANE_RADIUS + CRANE_RIDER_HALF - 0.35))) < 0.01);
+    assert.equal(strikesAtOffset(seed, threshold - 0.05), true);
+    assert.equal(strikesAtOffset(seed, threshold + 0.05), false);
   });
 
-  test(`a rider 1.73 m from center on crane side ${side} grazes past the rim without a hit`, (context) => {
+  test(`the safe lane opposite the marked half on crane side ${side} is clear of the ball by a wide margin`, (context) => {
     setEventPool(POOL);
     context.after(() => setEventPool());
-    // The brief's 1.73 m (CRANE_REACH - 1.1 - 0.52 - 0.05) is inside the rim: it survives, it is not struck.
-    assert.equal(strikesAtOffset(CRANE_SEEDS.get(side)!, CRANE_REACH - CRANE_RADIUS - CRANE_RIDER_HALF - 0.05), false);
+    const seed = CRANE_SEEDS.get(side)!;
+    // The guidance lane (-side * CRANE_LANE) is 5.6 m from the ball's low point, far outside the zone.
+    assert.equal(strikesAtOffset(seed, -CRANE_LANE), false);
+    assert.equal(strikesAtOffset(seed, -1), false);
   });
 }

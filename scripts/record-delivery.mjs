@@ -23,6 +23,11 @@
  *     --ball <hit|under> on a Beach Boulevard course, steer onto the next beach ball's path while it is low (hit)
  *                        or high (under), otherwise leave balls alone
  *     --sand <cross|avoid> on a Beach Boulevard course, ride through each sand drift or steer around it
+ *     --events <a,b>     limit the opening draw to these events (prototype events such as wreckingBall included); the same pool
+ *                        is applied to the planner and to the page (?events=)
+ *     --crane <clear|hit|center>  on a Wrecking Ball course, follow the guidance (clear, default), steer into the first
+ *                        marked half (hit) or hold the road centre (center)
+ *     --until <m>        end the clip once the rider passes this course distance (delivery is not completed)
  *     --overshoot        deliberately miss the bay (stay in the middle of the road past it) and record through the
  *                        overshoot hint and the miss reset, instead of delivering
  *
@@ -58,6 +63,9 @@ const squeezeHit = flag('squeezeHit');
 const busMode = opt('bus', 'clear');
 const ballMode = opt('ball', '');
 const sandMode = opt('sand', '');
+const eventsOpt = opt('events', '');
+const craneMode = opt('crane', 'clear');
+const until = Number(opt('until', '0'));
 const sizes = { landscape: { width: 1280, height: 720 }, portrait: { width: 390, height: 844 } };
 let viewport = sizes[viewportName];
 if (!viewport) {
@@ -97,7 +105,7 @@ const t0 = Date.now();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 await page.addInitScript((s) => { Math.random = () => s / 2 ** 32; }, seed);
-await page.goto(`${url}/?manualClock`);
+await page.goto(`${url}/?manualClock${eventsOpt ? `&events=${eventsOpt}` : ''}`);
 await page.getByRole('radio', { name: 'Retro' }).check().catch(() => {});
 await page.waitForTimeout(500);
 
@@ -105,7 +113,8 @@ await page.waitForTimeout(500);
 // the browser through ?manualClock reproduces it exactly. The autopilot follows the course targets the way the
 // unit tests do (collapse, truck ramp, then the bay) and the plan stops a few seconds after control returns.
 const { createRun, step } = await import('../src/game.ts');
-const { clamp, collapseTarget, hazardOffset, beachBallHeight } = await import('../src/stage.ts');
+const { clamp, collapseTarget, hazardOffset, beachBallHeight, setEventPool } = await import('../src/stage.ts');
+if (eventsOpt) setEventPool(eventsOpt.split(','));
 // Beach Boulevard steering for the clips: the bus lane, a ball to meet low or high, and the sand drifts.
 function beachTarget(run) {
   const course = run.course;
@@ -133,6 +142,13 @@ function beachTarget(run) {
     }
   }
 }
+// Wrecking Ball: hit steers into pass 1's marked half, center holds the middle line, clear follows the guidance.
+function craneTarget(run) {
+  const crane = run.course.crane;
+  if (!crane || craneMode === 'clear' || run.deliveries > run.section) return;
+  if (craneMode === 'center') return 0;
+  if (craneMode === 'hit' && run.distance < crane.passes[0].distance + 8) return crane.passes[0].side * 3.4;
+}
 // Thread the roadworks barricades and the underpass piers as tests/order-driver.ts does.
 function featureTarget(run) {
   const feature = run.course.approach;
@@ -155,7 +171,7 @@ function plan() {
     // --overshoot also chases the boost pads: a plain run reaches the miss line too late for the 6 s penalty to leave any clock.
     const padAhead = overshoot ? run.course.pads.find((p, i) => p.distance > run.distance - 5 && p.distance < run.distance + 80 && !run.usedPads.has(i)) : undefined;
     const target = run.distance > 900 ? (overshoot || (lineUpAt && run.distance < lineUpAt) ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
-      : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
+      : craneTarget(run) ?? collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
     const squeeze = squeezeHit && run.section === delivery - 1 && run.course.freight?.kind === 'squeeze' ? run.course.freight : undefined;
     const aim = squeeze && run.distance > squeeze.warning + 40 && run.distance < squeeze.panels[0].distance + 2 ? -squeeze.lanes[0].offset : target;
     const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((aim - run.offset) * 1.4, -1, 1) : 0;
@@ -169,6 +185,7 @@ function plan() {
       if (steers.length - overshootAt >= tail * 60) return { steers, sectionStart, trig: overshootAt };
       continue;
     }
+    if (until && run.section === delivery - 1 && run.distance >= until) return { steers, sectionStart, trig: 0 };
     if (run.phase === 'timeout') throw new Error(`seed ${seed}: timed out in delivery ${run.section + 1} (autopilot failed)`);
     if (run.section > before && run.section === delivery - 1) sectionStart = steers.length;
     if (run.section === delivery - 1 && run.deliveries > d0 && trig < 0) trig = steers.length;
@@ -204,7 +221,7 @@ const replay = (from, to, paced) => page.evaluate(async ([steers, from, to, pace
 }, [steers, from, to, paced]);
 const fsx = await import('node:fs');
 fsx.mkdirSync(tmp, { recursive: true });
-const from = fromStart ? Math.max(0, sectionStart - 4 * 60) : Math.max(sectionStart, trig - 5 * 60), to = steers.length;
+const from = fromStart || until ? Math.max(0, sectionStart - (until ? 0 : 4 * 60)) : Math.max(sectionStart, trig - 5 * 60), to = steers.length;
 await replay(0, from, false);
 await page.waitForTimeout(300);
 let n = 0, done = from;
@@ -235,4 +252,4 @@ console.log(JSON.stringify({
   maxLagSeconds: +(result.maxLag / 1000).toFixed(2), finalPhase: result.state.phase, section: result.state.section, finalState: result.state,
   pageErrors: errors,
 }));
-if (!overshoot && result.state.section !== delivery) { console.error('Replay did not reach the next course (browser diverged from the plan).'); process.exitCode = 1; }
+if (!overshoot && !until && result.state.section !== delivery) { console.error('Replay did not reach the next course (browser diverged from the plan).'); process.exitCode = 1; }
