@@ -22,7 +22,7 @@ Each depends on the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-inte
 
 | Plan | Event ID | Rollout | Status |
 | --- | --- | --- | --- |
-| [Wrecking Ball](WRECKING_BALL_PLAN.md) | `wreckingBall` | 2 of 8 | In progress: in the pool on the branch (unpushed), awaiting owner listening check and the remaining release checks |
+| [Wrecking Ball](WRECKING_BALL_PLAN.md) | `wreckingBall` | 2 of 8 | Released as v0.34.0; plan stays open for the owner listening check and the remaining release checks |
 | [Runaway Train](RUNAWAY_TRAIN_PLAN.md) | `train` | 3 of 8 | Planned |
 | [Fire Brigade](FIRE_BRIGADE_PLAN.md) | `fireBrigade` | 4 of 8 | Planned |
 | [Emergency Landing](EMERGENCY_LANDING_PLAN.md) | `plane` | 5 of 8 | Planned |
