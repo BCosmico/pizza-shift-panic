@@ -1126,11 +1126,11 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
 
   const freight = freightEvent(section, seed, district.freight);
   // Everything above and below is built without knowing the event. The event is laid over it at the end,
-  // clear of the structures that cannot lose their ramps or barriers.
+  // clear of the structures that cannot lose their ramps or barriers. The freight obstacle is not one of them: an
+  // event that reaches it takes its place.
   const event = forcedEvent ?? megaEvent(section, seed);
   const structures: Spans = [
     ...features.map(feature => ({ start: feature.start, end: feature.end + 8 })),
-    ...(freight ? [{ start: freight.warning - 8, end: freight.distance + 32 }] : []),
     ...(alley ? [{ start: ALLEY_START - 20, end: ALLEY_END + 20 }] : []),
     ...(sections.late === 'rooftop-chain' ? [{ start: rooftop.launch - 15, end: rooftop.end + 6 }] : []),
   ];
@@ -1214,8 +1214,12 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   const placedRamps = [...courseRamps.filter(ramp => !cleared(ramp)), ...(eventRamp ? [eventRamp] : [])]
     .sort((a, b) => a.lip - b.lip);
   const rampForks = baseForks.filter(fork => !fork.some(rampUnderEvent));
+  // A truck is measured from its warning, so the two alerts never share the road.
+  const warnedFrom = truck ? truck.ramp.lip - TRUCK_LEAD : eventSpan.start;
+  const freightReplaced = freight !== undefined
+    && freight.distance + 32 >= warnedFrom && freight.warning - 8 <= eventSpan.end;
   return {
-    district: district.name, districtId, freight, kerbs, sand: (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end)),
+    district: district.name, districtId, freight: freightReplaced ? undefined : freight, kerbs, sand: (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end)),
     eventSpan, section, seed, sections, openingGrade, event, truck, collapse, flood, helicopter, bridge, crane, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     center,

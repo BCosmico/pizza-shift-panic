@@ -40,7 +40,7 @@ test('clean alley deliveries are achievable across mega events, clock tiers and 
 // Neutral steering throughout the celebration and connector preserves normal carry-in speed.
 test('connector previews survive the boundary and steering alone wins every enabled order', () => {
   const wins = new Set<string>();
-  for (const [seed, deliveries] of [[26, 3], [37, 4], [28, 4]]) {
+  for (const [seed, deliveries] of [[26, 3], [970, 4], [28, 4]]) {
     const run = createRun('run', seed);
     assert.equal(run.order, undefined);
     assert.equal(selectOrder(run.course, 0), undefined);

@@ -35,3 +35,18 @@ test('an opening truck still follows the opening ramp', () => {
     assert.ok(truck!.ramp.lip >= 119);
   }
 });
+
+test('events start mid-course on later deliveries, replacing the freight obstacle they reach', () => {
+  let mid = 0, replaced = 0;
+  for (let index = 0; index < 600; index++) {
+    const seed = Math.imul(index + 1, 0x9e3779b1) >>> 0;
+    const course = makeCourse(1 + index % 3, seed, undefined, MEGA_EVENTS[index % MEGA_EVENTS.length]);
+    const { start, end } = course.eventSpan;
+    if (start >= 150 && start < 450) mid++;
+    if (!course.freight) replaced++;
+    else assert.ok(end < course.freight.warning - 8 || start > course.freight.distance + 32, `seed ${seed}`);
+  }
+  console.log(`later deliveries: ${mid} of 600 start mid-course, ${replaced} replace the freight obstacle`);
+  assert.ok(mid > 60);
+  assert.ok(replaced > 0 && replaced < 600);
+});

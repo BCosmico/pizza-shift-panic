@@ -1,6 +1,6 @@
 # Mega event placement
 
-Status — Implemented and verified on branch `dev-team/event-placement-k7q2`, 2026-12-22, version 0.35.0. Not pushed or released. Waiting on the owner: the clips, release, and [the freight gap](#open-owner-decision). Comes before [Runaway Train](RUNAWAY_TRAIN_PLAN.md) and the other planned mega events.
+Status — Released as v0.35.1, 2026-12-22 (v0.35.0, then the freight change below). Comes before [Runaway Train](RUNAWAY_TRAIN_PLAN.md) and the other planned mega events.
 
 The course and the mega event are separate. The course (climbs, descents, bends, sections, obstacles and freight events) is generated from the seed without knowing the mega event. The event is then placed on top of it, at a seeded point anywhere from the start to just before the golden bay.
 
@@ -23,7 +23,7 @@ The course and the mega event are separate. The course (climbs, descents, bends,
 - **Order:** build the whole course first, then apply the event as a filter over its window. The event never changes the course's random draws.
 - **Window:** from the event's first cue or object to the end of its recovery, today about 30 to 215 m after `start`. It ends by 870 m, leaving room to line up with the bay.
 - **Clearing:** inside its window the event removes ordinary ramps, hazards, pads, kerbs, sand and litter. Bends, climbs and descents stay.
-- **Blocked spots (default, owner may change):** the window does not overlap the underpass, the rooftop chain, the court finish or the freight event (342–452 m from delivery two). Events may also declare their own needs, such as a gentle grade for flood or canal water.
+- **Blocked spots (default, owner may change):** the window does not overlap the underpass, the rooftop chain, the court finish or (until v0.35.1) the freight event. Events may also declare their own needs, such as a gentle grade for flood or canal water.
 - **Choice:** pick uniformly among legal starts, from its own stream mixed from seed and section. `game.ts` and `world.ts` call `makeCourse` separately, so both must get the same result. `start = 0` must always be legal, as the fallback.
 - **Terrain:** draw the opening's grade separately from its bends, from a new stream: current climb, flat or descent. Other picks stay unchanged.
 - **Testing aid:** `makeCourse` accepts a forced event start, and the page accepts `?eventAt=` next to `?events=`.
@@ -73,9 +73,9 @@ Balanced setup, per the project-plans routing guide. The planner keeps placement
 - Start spread over 2,400 courses (early under 150 m / mid 150-450 m / late): truck 704 / 363 / 1333; other events about 1135 / 136 / 1129.
 - 18 normal-speed clips in `art/delivery/event-placement/` (untracked): each event early, mid-course and late, with climb, flat and descent rotated so each event is seen on all three. Seed and start are in the file name; all are delivery 1. Not all 54 event, position and grade combinations were watched; the route sweep in tests/placement-routes.test.ts covers more. The clips were recorded from a build that still showed v0.34.0.
 
-## Open owner decision
+## Freight obstacle (owner decision, v0.35.1)
 
-From delivery two the freight event (342-452 m) and the 222 m stretch leave no room in the middle: events start early (about 0-119 m) or late (about 453 m on). This falls short of "any time". Options: let an event replace the freight event, shorten event stretches, or accept it.
+v0.35.0 kept events off the freight window, so from delivery two they could only start early or late. The owner chose to let the event replace the freight obstacle when they overlap. This supersedes the freight entry under blocked spots. Events start mid-course (150-450 m) on 21% of 2,400 sampled courses, up from 6% for events other than the truck. About one later delivery in four loses its freight obstacle. Underpasses, roadworks, drainage jumps and the side alley still block parts of the middle.
 
 ## Effect on planned events
 

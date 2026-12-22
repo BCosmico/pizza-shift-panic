@@ -5,7 +5,7 @@ import { drive } from './order-driver.ts';
 
 // Seed 25 wins the Alley order on a Beach Boulevard delivery 2. Seed 35 used to, but its delivery 2 order is now Air
 // Mail (20 tips) after placement, so it no longer checks the Alley reward.
-for (const [seed, equipped] of [[25, false], [25, true], [2, true]] as const)
+for (const [seed, equipped] of [[25, false], [25, true], [36, true]] as const)
 test(`order and award survive rotation, seed ${seed}, gear ${equipped}`, async ({ page }) => {
   const run = createRun('run', seed);
   const approach: number[] = [];
@@ -19,7 +19,7 @@ test(`order and award survive rotation, seed ${seed}, gear ${equipped}`, async (
     step(run, { steer: 0 }, () => {});
     delivery.push(0);
   }
-  drive(run, seed !== 2, delivery, seed === 2);
+  drive(run, seed !== 36, delivery, seed === 36);
   if (equipped) await page.addInitScript(key => {
     localStorage.setItem(key, JSON.stringify({ gear: {
       helmet: { owned: ['checker'], equipped: 'checker' },
@@ -55,5 +55,5 @@ test(`order and award survive rotation, seed ${seed}, gear ${equipped}`, async (
     await expect(page.locator('#play')).toBeInViewport({ ratio: 1 });
   }
   await page.locator('#tip-breakdown summary').click();
-  await expect(page.locator('#tip-breakdown')).toContainText(seed === 2 ? 'Special orders25' : 'Special orders10');
+  await expect(page.locator('#tip-breakdown')).toContainText(seed === 36 ? 'Special orders25' : 'Special orders10');
 });

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createRun, step } from '../src/game.ts';
 import type { Run } from '../src/game.ts';
-import { districtFor, freightPose, hazardOffset, makeCourse, roadHeading, setEventPool } from '../src/stage.ts';
+import { districtFor, freightPose, hazardOffset, makeCourse, roadHeading, setEventPool, setEventStart } from '../src/stage.ts';
 import { drive } from './order-driver.ts';
 import { LEGACY_EVENTS, LEGACY_EVENT_QUERY } from './seeds.ts';
 
@@ -71,6 +71,8 @@ function pulloutPanels(page: Page) {
 
 test('the tour bus and beach balls are drawn where the simulation has them, and the connector hides the bus', async ({ page }) => {
   setEventPool(LEGACY_EVENTS);
+  // The event is pinned to the opening (?eventAt=0), so it does not take the bus's place.
+  setEventStart(0);
   test.setTimeout(240_000);
   expect(districtFor(1, SEED)).toBe('beach-boulevard');
   const beach = makeCourse(1, SEED);
@@ -81,6 +83,7 @@ test('the tour bus and beach balls are drawn where the simulation has them, and 
     route = plan();
   } finally {
     setEventPool();
+    setEventStart();
   }
   const { steers, states } = route;
   const at = (section: number, distance: number) => states.findIndex(s => s.section === section && s.phase === 'run'
@@ -105,7 +108,7 @@ test('the tour bus and beach balls are drawn where the simulation has them, and 
     };
   });
   await page.addInitScript(seed => { Math.random = () => seed / 2 ** 32; }, SEED);
-  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}`);
+  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}&eventAt=0`);
   await page.getByRole('radio', { name: 'Retro' }).check();
   await page.getByRole('button', { name: 'Start delivery' }).click();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-seed', String(SEED));

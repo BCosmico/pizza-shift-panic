@@ -36,7 +36,6 @@ const SEEDS = seedsByGrade();
 function structuresOf(course: Course) {
   return [
     ...course.features.map(feature => ({ start: feature.start, end: feature.end + 8 })),
-    ...(course.freight ? [{ start: course.freight.warning - 8, end: course.freight.distance + 32 }] : []),
     ...(course.alley ? [{ start: ALLEY_START - 20, end: ALLEY_END + 20 }] : []),
     ...(course.rooftop ? [{ start: course.rooftop.launch - 15, end: course.rooftop.end + 6 }] : []),
   ];

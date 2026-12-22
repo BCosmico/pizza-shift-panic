@@ -20,7 +20,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 
 | Plan | Status | Why first |
 | --- | --- | --- |
-| [Mega event placement](EVENT_PLACEMENT_PLAN.md) | Implemented as 0.35.0 on a branch; waiting on owner review and release | Separates course from mega events and places events anywhere before the bay. Planned events build on it |
+| [Mega event placement](EVENT_PLACEMENT_PLAN.md) | Released as v0.35.1 | Separates course from mega events and places events anywhere before the bay. Planned events build on it |
 
 ## Planned mega events
 
