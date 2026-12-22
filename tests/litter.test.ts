@@ -5,8 +5,11 @@ import { createLitter, createLitterField, inRange, litterClusters, litterPose, l
   scatterProgress, SCATTER_DURATION, TRIGGER_RANGE, CLUSTER_PIECES, LITTER_END, LITTER_VIEW_AHEAD,
   LITTER_VIEW_BEHIND } from '../src/litter.ts';
 import type { LitterCluster } from '../src/litter.ts';
-import { makeCourse, STEP } from '../src/stage.ts';
+import { makeCourse, setEventStart, STEP } from '../src/stage.ts';
 import type { Run } from '../src/game.ts';
+
+// Hand-picked seeds assume the event sits in the opening; pin it there for this file.
+setEventStart(0);
 
 // The world passes FX.scrap, FX.plank, FX.flake (22, 20, 28): paper, cardboard and leaf, no pickup gold or cyan.
 const FRAMES = [22, 20, 28];

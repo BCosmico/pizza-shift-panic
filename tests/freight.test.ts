@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRun as startRun, retryRun, step, TOP_SPEED, WIPEOUT_PENALTY, type Cue } from '../src/game.ts';
-import { DISTRICTS, districtFor, freightPose, FREIGHT_SETTLE, makeCourse, MEGA_EVENTS, TRACK_END } from '../src/stage.ts';
+import { DISTRICTS, districtFor, freightPose, FREIGHT_SETTLE, makeCourse, MEGA_EVENTS, TRACK_END, setEventStart } from '../src/stage.ts';
 import { createSession, frameBudget } from '../src/session.ts';
 import { CLASSIC_SEED, eventsOf } from './seeds.ts';
+
+// Hand-picked seeds assume the event sits in the opening; pin it there for this file.
+setEventStart(0);
 
 // Unseeded runs use the classic truck opening so the scenarios below see the same course.
 const createRun = (phase: Parameters<typeof startRun>[0] = 'menu', seed = CLASSIC_SEED) => startRun(phase, seed);

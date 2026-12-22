@@ -19,10 +19,10 @@ function replay(seed: number, section: number, takeAlley: boolean) {
 // Zero-based section, shift seed, mega event. Each row uses the steering trace above.
 // Sections 3 and 6 both run at the minimum limit, on opposite sides of the street.
 const cleanRoutes = [
-  [1, 3, 'truck'], [1, 35, 'collapse'], [1, 172, 'helicopter'], [1, 37, 'flood'], [1, 41, 'bridge'], [1, 5, 'wreckingBall'],
-  [2, 13, 'truck'], [2, 41, 'collapse'], [2, 129, 'helicopter'], [2, 86, 'flood'], [2, 3, 'bridge'], [2, 211, 'wreckingBall'],
-  [3, 27, 'truck'], [3, 40, 'collapse'], [3, 157, 'helicopter'], [3, 76, 'flood'], [3, 14, 'bridge'], [3, 189, 'wreckingBall'],
-  [6, 80, 'truck'], [6, 83, 'collapse'], [6, 16, 'helicopter'], [6, 400, 'flood'], [6, 31, 'bridge'], [6, 48, 'wreckingBall'],
+  [1, 3, 'truck'], [1, 0, 'collapse'], [1, 187, 'helicopter'], [1, 37, 'flood'], [1, 41, 'bridge'], [1, 5, 'wreckingBall'],
+  [2, 13, 'truck'], [2, 41, 'collapse'], [2, 129, 'helicopter'], [2, 86, 'flood'], [2, 38, 'bridge'], [2, 230, 'wreckingBall'],
+  [3, 27, 'truck'], [3, 40, 'collapse'], [3, 315, 'helicopter'], [3, 108, 'flood'], [3, 14, 'bridge'], [3, 625, 'wreckingBall'],
+  [6, 251, 'truck'], [6, 438, 'collapse'], [6, 168, 'helicopter'], [6, 426, 'flood'], [6, 31, 'bridge'], [6, 48, 'wreckingBall'],
 ] as const;
 
 test('clean alley deliveries are achievable across mega events, clock tiers and bay sides', () => {
@@ -40,7 +40,7 @@ test('clean alley deliveries are achievable across mega events, clock tiers and 
 // Neutral steering throughout the celebration and connector preserves normal carry-in speed.
 test('connector previews survive the boundary and steering alone wins every enabled order', () => {
   const wins = new Set<string>();
-  for (const [seed, deliveries] of [[26, 3], [27, 4], [14, 4]]) {
+  for (const [seed, deliveries] of [[26, 3], [37, 4], [25, 4]]) {
     const run = createRun('run', seed);
     assert.equal(run.order, undefined);
     assert.equal(selectOrder(run.course, 0), undefined);

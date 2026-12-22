@@ -3,10 +3,13 @@ import test from 'node:test';
 import { BRIDGE_CLEAR_POINTS, createRun, deliverySecondsLeft, retryRun, riderHeight, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Run } from '../src/game.ts';
 import {
-  BAY_SCORE_END, clamp, collapseTarget, eventTarget, FLOOD_SPEED, floodDeck, helicopterFlight, helicopterPose, HELI_DROP, HELI_LAND, makeCourse, MEGA_EVENTS, megaEvent, roadWidth, setEventPool, STEP, TRACK_END,
+  BAY_SCORE_END, clamp, collapseTarget, eventTarget, FLOOD_SPEED, floodDeck, helicopterFlight, helicopterPose, HELI_DROP, HELI_LAND, makeCourse, MEGA_EVENTS, megaEvent, roadWidth, setEventPool, setEventStart, STEP, TRACK_END,
 } from '../src/stage.ts';
 import type { MegaEvent } from '../src/stage.ts';
 import { eventsOf, seedForPlan, seedWithEvent } from './seeds.ts';
+
+// Hand-picked seeds assume the event sits in the opening; pin it there for this file.
+setEventStart(0);
 
 const SEEDS = Array.from({ length: 300 }, (_, seed) => seed);
 const SPEEDS = [TOP_SPEED, 56];

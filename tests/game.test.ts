@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BEAT_TALLY_END, BEAT_TALLY_START, createRun as startRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
-import { ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, clamp, collapseTarget, hazardOffset, hazards, makeCourse as buildCourse, MEGA_EVENTS, PAD_HALF_LENGTH, ramps, roadWidth, setEventPool, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
+import { ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, clamp, collapseTarget, hazardOffset, hazards, makeCourse as buildCourse, MEGA_EVENTS, PAD_HALF_LENGTH, ramps, roadWidth, setEventPool, setEventStart, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
 import type { Course } from '../src/stage.ts';
 import { CLASSIC_SEED, eventsOf, LEGACY_EVENTS, seedForPlan, seedWithEvent } from './seeds.ts';
+
+// Hand-picked seeds assume the event sits in the opening; pin it there for this file.
+setEventStart(0);
 
 // Unseeded fixtures keep the classic truck/collapse alternation these scenarios were written for.
 const createRun = (phase: Parameters<typeof startRun>[0] = 'menu', seed = CLASSIC_SEED) => startRun(phase, seed);
@@ -80,9 +83,10 @@ test('countdown holds bike and timer, then starts the shift', () => {
 });
 
 test('successive courses shorten the clock and the alley can deliver at the minimum limit', () => {
-  // The six deliveries exercise the six mega events as the clock reaches its floor.
-  const run = createRun('run', 0);
-  assert.deepEqual(new Set([0, 1, 2, 3, 4, 5].map((section) => makeCourse(section, 0).event)), new Set(MEGA_EVENTS));
+  // The six deliveries exercise the six mega events as the clock reaches its floor. Seed 15 replaces seed 0: on seed 0
+  // the sixth course (Wrecking Ball) now has a van where the rider lands from the 721 m ramp, so the clock runs out.
+  const run = createRun('run', 15);
+  assert.deepEqual(new Set([0, 1, 2, 3, 4, 5].map((section) => makeCourse(section, 15).event)), new Set(MEGA_EVENTS));
   for (const limit of [32, 31, 30, 29, 29, 29]) {
     assert.equal(deliveryLimit(run.section), limit);
     drive(true, run);
@@ -321,7 +325,8 @@ test('acceleration is automatic and steering is the only control', () => {
 });
 
 test('hills vary across courses and leave a flat, matching connector', () => {
-  const first = fixture(0, { opening: 'uphill-switchback' });
+  // The climb shape only applies to a seeded climb; flat and descent openings keep the same bends.
+  const first = fixture(0, { opening: 'uphill-switchback' }, course => course.openingGrade === 'climb');
   const next = fixture(1, { approach: 'drainage' });
   assert.ok(first.elevation(156) - first.elevation(72) > 17);
   assert.ok(first.elevation(152) - first.elevation(220) > 17);
@@ -474,6 +479,9 @@ test('generated courses repeat by seed and delivery number and vary ramp count, 
 });
 
 test('each fork launches only the chosen lane and pizza assignments vary by delivery', (context) => {
+  // Real placement: the street fork survives only when the event's window does not clear it.
+  setEventStart();
+  context.after(() => setEventStart(0));
   setEventPool(LEGACY_EVENTS);
   context.after(() => setEventPool());
   const marketPizzaSides = new Set<number>();
@@ -483,9 +491,15 @@ test('each fork launches only the chosen lane and pizza assignments vary by deli
     const seed = CLASSIC_SEED + Math.floor(index / 12);
     const course = makeCourse(section, seed);
     assert.deepEqual(course.rampForks, makeCourse(section, seed).rampForks);
-    assert.equal(course.rampForks.length, Number(course.event === 'truck') + Number(course.sections.junction === 'pizza-fork'));
-    const marketFork = course.sections.junction === 'pizza-fork' ? course.rampForks.at(-1) : undefined;
-    if (course.event === 'truck') streetPizzaCounts.add(course.rampForks[0].filter((ramp) => ramp.tossesPizza).length);
+    const marketFork = course.rampForks.find((fork) => fork.some((ramp) => ramp.lip === ramps[4].lip));
+    const streetFork = course.rampForks.find((fork) => fork !== marketFork);
+    assert.equal(course.rampForks.length, Number(Boolean(streetFork)) + Number(Boolean(marketFork)));
+    for (const fork of course.rampForks) {
+      for (const ramp of fork) {
+        assert.ok(ramp.lip - ramp.length > course.eventSpan.end || (ramp.landing ?? ramp.lip) < course.eventSpan.start);
+      }
+    }
+    if (streetFork) streetPizzaCounts.add(streetFork.filter((ramp) => ramp.tossesPizza).length);
     const marketPizza = marketFork?.filter((ramp) => ramp.tossesPizza) ?? [];
     assert.equal(marketPizza.length, marketFork ? 1 : 0);
     if (marketPizza[0]) marketPizzaSides.add(Math.sign(marketPizza[0].offset));
@@ -644,7 +658,8 @@ test('riding straight down the middle misses the bay and costs time', () => {
 });
 
 test('a hands-off shift runs out of time at the first missed bay', () => {
-  const run = createRun('run', 5);
+  // Seed 5 now hits the underpass piers and a van on the way (three wipeouts), so the clock runs out before the bay.
+  const run = createRun('run', 0);
   advance(run, LIMIT, straight);
   assert.equal(run.phase, 'timeout');
   assert.equal(run.deliveries, 0);
@@ -747,9 +762,14 @@ test('a jump above the cab still hits the taller cargo roof', () => {
   assert.equal(run.truckOutcome, 'hit');
 });
 
-test('ramps launch once and higher jumps give faster and longer automatic landing boosts', () => {
+test('ramps launch once and higher jumps give faster and longer automatic landing boosts', (context) => {
+  // Real placement: a truck window at the start would clear the opening ramp, so this fixture needs both ramps kept.
+  setEventStart();
+  context.after(() => setEventStart(0));
+  const keeps = (course: Course, ramp: typeof ramps[number]) => course.ramps.some((kept) => kept.lip === ramp.lip && kept.offset === ramp.offset);
   function land(ramp: typeof ramps[number]) {
-    const run = fixtureRun({ opening: 'uphill-switchback', late: 'rooftop-chain' }, 0, (course) => course.event === 'truck');
+    const run = fixtureRun({ opening: 'uphill-switchback', late: 'rooftop-chain' }, 0, (course) => course.event === 'truck'
+      && course.openingGrade === 'climb' && keeps(course, ramps[0]) && keeps(course, ramps[6]));
     run.distance = ramp.lip - 0.3;
     run.offset = ramp.offset;
     run.speed = TOP_SPEED;

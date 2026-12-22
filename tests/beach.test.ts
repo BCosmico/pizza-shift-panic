@@ -5,10 +5,13 @@ import type { Cue, Run } from '../src/game.ts';
 import {
   BALL_BOUNCES, BALL_CONTACT_HEIGHT, BALL_CROSSING, BALL_LEAD, BALL_PUSH, BALL_RADIUS, BAY_SCORE_START, BUS_HALF_ACROSS,
   BUS_REACH, busContact, roadHeading, clamp, districtFor, FREIGHT_SETTLE, freightContact, freightPose, hazardOffset, beachBallHeight, makeCourse,
-  PAD_HALF_LENGTH, SAND_SLOW, SAND_SPEED_SCALE, STEP, surfaceAt, TRACK_END,
+  PAD_HALF_LENGTH, SAND_SLOW, SAND_SPEED_SCALE, STEP, surfaceAt, setEventStart, TRACK_END,
 } from '../src/stage.ts';
 import type { Course, Hazard } from '../src/stage.ts';
 import { drive } from './order-driver.ts';
+
+// Hand-picked seeds assume the event sits in the opening; pin it there for this file.
+setEventStart(0);
 
 const SEEDS = Array.from({ length: 300 }, (_, seed) => seed);
 // The freight side is the first draw of a seed-XOR stream, so neighbouring small seeds share it. Shift seeds are

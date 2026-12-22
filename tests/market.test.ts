@@ -6,11 +6,14 @@ import type { Cue, Run } from '../src/game.ts';
 import {
   clamp, DISTRICT_POOL, DISTRICTS, districtFor, eventTarget, FOODCART_TOP, FREIGHT_SETTLE, freightPose, hazardOffset,
   FOODCART_TOP_SPEED, KERB_NARROWING, makeCourse, megaEvent, PAD_HALF_LENGTH, SQUEEZE_AWNINGS, SQUEEZE_OVERLAP, TRACK_END,
-  BAY_SCORE_START,
+  BAY_SCORE_START, setEventStart,
 } from '../src/stage.ts';
 import type { Course, DistrictId } from '../src/stage.ts';
 import { drive } from './order-driver.ts';
 import { LEGACY_EVENTS } from './seeds.ts';
+
+// Hand-picked seeds assume the event sits in the opening; pin it there for this file.
+setEventStart(0);
 
 const SEEDS = Array.from({ length: 400 }, (_, seed) => seed);
 
@@ -232,7 +235,8 @@ test('the squeeze slalom clears once at street and boosted speed, and each awnin
 
 test('the squeeze resets through the connector into the next delivery', () => {
   // Delivery two is a market course and the driver still makes the bay after the awning hit.
-  const seed = 5;
+  // Seed 14: seed 5 now crashes a van on delivery one, so no boost carries into delivery two and the awning hit times out.
+  const seed = 14;
   assert.equal(districtFor(1, seed), 'night-market');
   assert.notEqual(megaEvent(1, seed), 'collapse');
   const run = createRun('run', seed);
@@ -269,32 +273,33 @@ test('the food cart timing uses the game top speed', () => {
   assert.equal(FOODCART_TOP_SPEED, TOP_SPEED);
 });
 
-// Hashes of Downtown and Port Electric layouts. When the district registry landed, the entries whose district matched
-// the old parity rule were checked equal to v0.28.0, comparing the shared freight fields.
-// A change here means a shared course changed for every district.
+// Layout hashes for Downtown and Port Electric, with the event pinned to start 0 as this file does. They were
+// regenerated when mega event placement landed: the previous values matched the pre-placement course, and sections
+// and freight still match it. Opening grades and each event's window now shape the shared layout, and the course no
+// longer depends on which event was chosen. A change here means a shared course changed for every district.
 const GOLDEN: Record<string, string> = {
-  "1/1/downtown":"b618bcfcc7f97b91",
-  "1/1/port-electric":"aa9742a5b37959cb",
-  "1/2/downtown":"902b7fece49d0575",
-  "1/2/port-electric":"0983e7313a61ab96",
-  "1/5/downtown":"356733cbc878bc6f",
-  "1/5/port-electric":"22d8deb45ce23a20",
-  "18/1/downtown":"5a03d8894f2520ad",
-  "18/1/port-electric":"9907651fe3f11443",
+  "1/1/downtown":"5709a355feeb6fb0",
+  "1/1/port-electric":"90315e9f6e4fcee9",
+  "1/2/downtown":"ba951170b33d5270",
+  "1/2/port-electric":"979725fe04e761dc",
+  "1/5/downtown":"1458f1291dd9231c",
+  "1/5/port-electric":"f4c8579bfdaf6088",
+  "18/1/downtown":"e474467b3238e5b9",
+  "18/1/port-electric":"398cbf0a310caca0",
   "18/2/downtown":"4a04f100c7feaa90",
   "18/2/port-electric":"fd6a6bcbfaf998c3",
-  "18/5/downtown":"37e6711b6118a14c",
-  "18/5/port-electric":"579d965e1a707594",
-  "1250/1/downtown":"5c94815000939d8d",
-  "1250/1/port-electric":"86adc374ccf8056c",
+  "18/5/downtown":"f0e5004716d8b57b",
+  "18/5/port-electric":"7e28935bbe1c53c2",
+  "1250/1/downtown":"ebe106d2cb9fa711",
+  "1250/1/port-electric":"d0b846423cada244",
   "1250/2/downtown":"c19a23d697785aa9",
   "1250/2/port-electric":"685e24fd56fa4635",
   "1250/5/downtown":"30c279b6f958398c",
   "1250/5/port-electric":"f58f7f0e4c716773",
-  "448778/1/downtown":"cf98317c752ccb29",
-  "448778/1/port-electric":"41e3540e617ebc0a",
-  "448778/2/downtown":"e16ce826355a1942",
-  "448778/2/port-electric":"0bed33567593eb12",
+  "448778/1/downtown":"99b963c20acaebfe",
+  "448778/1/port-electric":"ccb0154e06c36787",
+  "448778/2/downtown":"0122a9809b9e2c3c",
+  "448778/2/port-electric":"13feee49dcb63981",
   "448778/5/downtown":"5874386f65401328",
   "448778/5/port-electric":"074384a9890085ef",
 };

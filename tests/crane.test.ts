@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  CRANE_LANE, CRANE_RADIUS, CRANE_REACH, CRANE_RIDER_TOP, craneBall, eventTarget, makeCourse,
+  CRANE_LANE, CRANE_RADIUS, CRANE_REACH, CRANE_RIDER_TOP, craneBall, eventTarget, makeCourse, setEventStart,
 } from '../src/stage.ts';
+
+// Hand-picked seeds assume the event sits in the opening; pin it there for this file.
+setEventStart(0);
 
 const craneCourse = (section: number, seed: number) => makeCourse(section, seed, undefined, 'wreckingBall');
 

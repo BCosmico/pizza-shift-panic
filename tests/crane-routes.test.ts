@@ -5,7 +5,11 @@ import { drive } from './order-driver.ts';
 import type { Award, Cue, Run } from '../src/game.ts';
 import {
   CRANE_LANE, CRANE_REACH, CRANE_RADIUS, CRANE_RIDER_HALF, clamp, craneBall, eventTarget, makeCourse, megaEvent, setEventPool,
+  setEventStart,
 } from '../src/stage.ts';
+
+// Hand-picked seeds assume the event sits in the opening; pin it there for this file.
+setEventStart(0);
 
 const POOL = ['wreckingBall', 'truck'] as const;
 
@@ -185,15 +189,15 @@ for (const side of SIDES) {
 const SWEEP: readonly (readonly [string, number, number, boolean])[] = [
   ['downtown', 0, 4, true],
   ['downtown', 0, 13, true],
-  ['downtown', 0, 392, true],
+  ['downtown', 0, 402, true],
   ['downtown', 0, 394, true],
   ['downtown', 6, 2, true],
-  ['downtown', 6, 7, true],
+  ['downtown', 6, 16, true],
   ['downtown', 6, 278, true],
   ['downtown', 6, 288, false],
   ['port-electric', 0, 4, true],
   ['port-electric', 0, 13, true],
-  ['port-electric', 0, 392, true],
+  ['port-electric', 0, 402, true],
   ['port-electric', 0, 394, true],
   ['port-electric', 6, 16, true],
   ['port-electric', 6, 31, true],
@@ -201,10 +205,10 @@ const SWEEP: readonly (readonly [string, number, number, boolean])[] = [
   ['port-electric', 6, 293, true],
   ['night-market', 0, 4, true],
   ['night-market', 0, 13, true],
-  ['night-market', 0, 392, true],
+  ['night-market', 0, 402, true],
   ['night-market', 0, 394, true],
   ['night-market', 6, 2, true],
-  ['night-market', 6, 7, true],
+  ['night-market', 6, 16, true],
   ['night-market', 6, 278, true],
   ['night-market', 6, 290, true],
   ['beach-boulevard', 0, 4, true],
