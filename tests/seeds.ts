@@ -6,7 +6,7 @@ export const LEGACY_EVENTS = ['truck', 'collapse', 'flood', 'helicopter'] as con
 export const LEGACY_EVENT_QUERY = `events=${LEGACY_EVENTS.join(',')}`;
 
 // First seed whose deliveries follow the plan, where undefined entries accept any event.
-export function seedForPlan(plan: EventPlan, from = 0, pool: readonly MegaEvent[] = MEGA_EVENTS) {
+export function seedForPlan(plan: EventPlan, from = 0, pool?: readonly MegaEvent[]) {
   for (let seed = from; seed < from + 200000; seed++) {
     if (plan.every((event, section) => !event || megaEvent(section, seed, pool) === event)) return seed;
   }

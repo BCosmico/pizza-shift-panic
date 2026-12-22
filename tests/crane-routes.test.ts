@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRun, step, TOP_SPEED } from '../src/game.ts';
+import { drive } from './order-driver.ts';
 import type { Award, Cue, Run } from '../src/game.ts';
 import {
   CRANE_LANE, CRANE_REACH, CRANE_RADIUS, CRANE_RIDER_HALF, clamp, craneBall, eventTarget, makeCourse, megaEvent, setEventPool,
@@ -178,3 +179,78 @@ for (const side of SIDES) {
     assert.equal(strikesAtOffset(seed, -1), false);
   });
 }
+
+// Release sweep: every district at delivery 1 and at the 29 s floor (delivery 7), both crane sides and both opening
+// profiles. Each row is a seed whose course has a clean steering-only route to the bay with time to spare.
+const SWEEP: readonly (readonly [string, number, number, boolean])[] = [
+  ['downtown', 0, 4, true],
+  ['downtown', 0, 13, true],
+  ['downtown', 0, 392, true],
+  ['downtown', 0, 394, true],
+  ['downtown', 6, 2, true],
+  ['downtown', 6, 7, true],
+  ['downtown', 6, 278, true],
+  ['downtown', 6, 288, false],
+  ['port-electric', 0, 4, true],
+  ['port-electric', 0, 13, true],
+  ['port-electric', 0, 392, true],
+  ['port-electric', 0, 394, true],
+  ['port-electric', 6, 16, true],
+  ['port-electric', 6, 31, true],
+  ['port-electric', 6, 281, true],
+  ['port-electric', 6, 293, true],
+  ['night-market', 0, 4, true],
+  ['night-market', 0, 13, true],
+  ['night-market', 0, 392, true],
+  ['night-market', 0, 394, true],
+  ['night-market', 6, 2, true],
+  ['night-market', 6, 7, true],
+  ['night-market', 6, 278, true],
+  ['night-market', 6, 290, true],
+  ['beach-boulevard', 0, 4, true],
+  ['beach-boulevard', 0, 13, true],
+  ['beach-boulevard', 0, 392, true],
+  ['beach-boulevard', 0, 394, true],
+  ['beach-boulevard', 6, 16, true],
+  ['beach-boulevard', 6, 31, true],
+  ['beach-boulevard', 6, 281, true],
+  ['beach-boulevard', 6, 293, true],
+];
+
+test('every district, side and opening profile has a steering-only clear of both passes and a bay delivery with time left', () => {
+  const covered = new Set<string>();
+  for (const [districtId, section, seed, alley] of SWEEP) {
+    const course = makeCourse(section, seed, districtId, 'wreckingBall');
+    const trace = `${districtId}, delivery ${section + 1}, seed ${seed}`;
+    covered.add([districtId, section, course.crane!.side, course.sections.opening].join('|'));
+    const run = createRun('run', seed);
+    Object.assign(run, {
+      section, course, deliveries: section, hazardAges: course.hazards.map(() => -1),
+      hazardGaps: course.hazards.map(() => Infinity),
+    });
+    const { left } = drive(run, alley);
+    assert.equal(run.craneOutcome, 'clear', trace);
+    assert.equal(run.phase, 'delivery', trace);
+    assert.equal(run.hits, 0, trace);
+    assert.ok(left > 0, trace);
+  }
+  assert.equal(covered.size, 32);
+});
+
+test('the crane result is cleared by the next course and never awarded twice across the connector', () => {
+  const [districtId, section, seed, alley] = SWEEP[0];
+  const course = makeCourse(section, seed, districtId, 'wreckingBall');
+  const run = createRun('run', seed);
+  Object.assign(run, {
+    section, course, deliveries: section, hazardAges: course.hazards.map(() => -1),
+    hazardGaps: course.hazards.map(() => Infinity),
+  });
+  drive(run, alley);
+  assert.equal(run.craneOutcome, 'clear');
+  const cues: Cue[] = [];
+  while (run.phase === 'delivery') step(run, { steer: 0 }, cue => cues.push(cue));
+  for (let frame = 0; frame < 600 && run.section === section; frame++) step(run, { steer: 0 }, cue => cues.push(cue));
+  assert.equal(run.section, section + 1);
+  assert.equal(run.craneOutcome, undefined);
+  assert.equal(cues.filter(cue => cue === 'craneClear').length, 0);
+});
