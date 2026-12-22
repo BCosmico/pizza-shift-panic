@@ -188,19 +188,19 @@ export function tremorStrength(remaining: number) {
     * (1 - smooth(FRACTURE_LEAD, TREMOR_LEAD, remaining));
 }
 
-function makeCollapse(section: number, seed: number) {
+function makeCollapse(section: number, seed: number, start = 0) {
   const random = makeRandom(seed ^ Math.imul(section + 1, 0x517cc1b7));
   const side = random() < 0.5 ? -1 : 1;
   const ramp: Ramp = {
-    lip: 168, offset: side * (2.8 + random() * 1.4), halfWidth: 2.15, length: 11, rise: 2.4, kick: 15,
+    lip: start + 168, offset: side * (2.8 + random() * 1.4), halfWidth: 2.15, length: 11, rise: 2.4, kick: 15,
   };
   // Safe side is zero at the full-width break, where only the jump clears it.
   const breaks = [
-    { start: 52, end: 64, safe: side },
-    { start: 108, end: 120, safe: -side },
+    { start: start + 52, end: start + 64, safe: side },
+    { start: start + 108, end: start + 120, safe: -side },
     { start: ramp.lip, end: ramp.lip + 28, safe: 0 },
   ];
-  return { ramp, breaks };
+  return { start, ramp, breaks };
 }
 
 export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge', 'wreckingBall'] as const;
@@ -229,17 +229,18 @@ export const BRIDGE_RECOVERY = 178;
  * locks before the hinge. `ramp` runs from the hinge to the lip and launches over the canal `gap`, which has no
  * road. Touch down on the far leaf to clear. A fall returns the rider to dry road at `gap.recover`.
  */
-function makeBridge(section: number, seed: number) {
+function makeBridge(section: number, seed: number, start = 0) {
   const random = makeRandom(mixSeed(seed, section + 0x62726467));
   random();
   const side: -1 | 1 = random() < 0.5 ? -1 : 1;
   const ramp: Ramp = {
-    lip: 125, offset: side * 3.2, halfWidth: 2.3, length: 25, rise: 3, kick: 12, landing: 170,
+    lip: start + 125, offset: side * 3.2, halfWidth: 2.3, length: 25, rise: 3, kick: 12, landing: start + 170,
   };
-  const gap = { start: ramp.lip, end: 165, safe: 0, recover: BRIDGE_RECOVERY };
+  const gap = { start: ramp.lip, end: start + 165, safe: 0, recover: start + BRIDGE_RECOVERY };
   return {
-    side, warning: 18, lift: { start: 45, end: 90 }, hinge: BRIDGE_HINGE, ramp, gap, landing: 170,
-    receivingDeck: { start: gap.end, end: BRIDGE_RECOVERY, halfWidth: 4.5 },
+    start, side, warning: start + 18, lift: { start: start + 45, end: start + 90 }, hinge: start + BRIDGE_HINGE,
+    ramp, gap, landing: start + 170,
+    receivingDeck: { start: gap.end, end: start + BRIDGE_RECOVERY, halfWidth: 4.5 },
     // The unraised leaf is a soft barrier: it ends at the water like the rest of the road.
     barrier: { distance: ramp.lip - 3, offset: -side * 3.2, halfWidth: 2.3 },
   };
@@ -284,19 +285,20 @@ export const FLOOD_SCAFFOLD_HEIGHT = 4.4;
 export const FLOOD_SPEED = 24;
 export const FLOOD_DEPTH_CLEARANCE = 0.8;
 
-function makeFlood(section: number, seed: number) {
+function makeFlood(section: number, seed: number, start = 0) {
   const random = makeRandom(mixSeed(seed, section + 0x3c6ef372));
   random();
   const side: -1 | 1 = random() < 0.5 ? -1 : 1;
   const jetCount = 4 + Math.floor(random() * 3);
   const jets = Array.from({ length: jetCount }, (_, index) => ({
-    distance: 42 + (index + random() * 0.8) * (52 / jetCount),
+    distance: start + 42 + (index + random() * 0.8) * (52 / jetCount),
     offset: (random() * 2 - 1) * 5.8,
   }));
   const scaffold = {
-    start: 96, top: 112, descent: 192, end: 206, offset: side * 4.3, halfWidth: 2.3, height: FLOOD_SCAFFOLD_HEIGHT,
+    start: start + 96, top: start + 112, descent: start + 192, end: start + 206,
+    offset: side * 4.3, halfWidth: 2.3, height: FLOOD_SCAFFOLD_HEIGHT,
   };
-  const water = { start: 104, end: 200, depth: 1.1 };
+  const water = { start: start + 104, end: start + 200, depth: 1.1 };
   const kinds = ['car', 'dumpster', 'stall'] as const;
   const paints = ['#52d3b9', '#ef72a1', '#ffbc57', '#8fb8ff', '#f97756'];
   const debris = Array.from({ length: 9 }, (_, index) => {
@@ -307,7 +309,7 @@ function makeFlood(section: number, seed: number) {
       spin: (random() * 2 - 1) * 1.6,
     };
   });
-  return { side, warning: 20, jets, surge: 70, scaffold, water, debris };
+  return { start, side, warning: start + 20, jets, surge: start + 70, scaffold, water, debris };
 }
 
 export function floodDeck(course: Course, distance: number, offset: number) {
@@ -327,21 +329,21 @@ export const HELI_LANE = 3.6;
 export const HELI_HALF_DEPTH = 1.3;
 export const HELI_HALF_WIDTH = 3;
 
-function makeHelicopter(section: number, seed: number) {
+function makeHelicopter(section: number, seed: number, start = 0) {
   const random = makeRandom(mixSeed(seed, section + 0x1b873593));
   random();
   const first: -1 | 1 = random() < 0.5 ? -1 : 1;
   const sides: (-1 | 1)[] = [first];
   for (let index = 1; index < 3; index++) sides.push(random() < 0.7 ? -sides[index - 1] as -1 | 1 : sides[index - 1]);
   if (sides.every(side => side === first)) sides[1] = -first as -1 | 1;
-  const swings = sides.map((side, index) => ({ distance: 85 + index * 45 + (random() * 2 - 1) * 2, side }));
+  const swings = sides.map((side, index) => ({ distance: start + 85 + index * 45 + (random() * 2 - 1) * 2, side }));
   const kinds = ['storefront', 'streetlight', 'parked'] as const;
   const wreck = swings.map(swing => ({
     distance: swing.distance, side: swing.side, kind: kinds[Math.floor(random() * kinds.length)],
   }));
   const last = swings[swings.length - 1];
   return {
-    warning: 20, swings, halfWidth: HELI_HALF_WIDTH, halfDepth: HELI_HALF_DEPTH, bottom: 0.3, top: 3.2, wreck,
+    start, warning: start + 20, swings, halfWidth: HELI_HALF_WIDTH, halfDepth: HELI_HALF_DEPTH, bottom: 0.3, top: 3.2, wreck,
     crash: { distance: last.distance + 20, side: -last.side as -1 | 1 },
   };
 }
@@ -417,18 +419,18 @@ export const CRANE_RIDER_HALF = 0.52;
  * street (`passes`, rider distance from the course start). The first marked half is the site side. Between passes
  * the ball is parked above head height outside the road, so only the marked half is ever dangerous.
  */
-function makeCrane(section: number, seed: number) {
+function makeCrane(section: number, seed: number, start = 0) {
   const random = makeRandom(mixSeed(seed, section + 0x63726e65));
   random();
   const side: -1 | 1 = random() < 0.5 ? -1 : 1;
   const passes = [
-    { distance: 90, side },
-    { distance: 165, side: -side as -1 | 1 },
+    { distance: start + 90, side },
+    { distance: start + 165, side: -side as -1 | 1 },
   ];
   return {
-    side, warning: 20, passes, pivot: side * 8.5,
+    start, side, warning: start + 20, passes, pivot: side * 8.5,
     // Demolition lot: no buildings on the crane side here, so the crane base and the later facade fall have room.
-    site: { start: 40, end: passes[1].distance + CRANE_RETURN + 30 }, cable: CRANE_CABLE, radius: CRANE_RADIUS, rimClearance: 0.35,
+    site: { start: start + 40, end: passes[1].distance + CRANE_RETURN + 30 }, cable: CRANE_CABLE, radius: CRANE_RADIUS, rimClearance: 0.35,
     recover: passes[1].distance + CRANE_RETURN + 14,
   };
 }
@@ -505,17 +507,28 @@ function squeezeTarget(course: Course, distance: number) {
 }
 export const collapseTarget = eventTarget;
 
-function makeTruckEvent(section: number, seed: number) {
+function makeTruckEvent(section: number, seed: number, start = 0) {
   const random = makeRandom(seed ^ Math.imul(section + 1, 0x9e3779b1));
   const ramp: Ramp = {
-    lip: 119 + random() * 10, offset: (random() * 2 - 1) * 5.7,
+    lip: start + 119 + random() * 10, offset: (random() * 2 - 1) * 5.7,
     halfWidth: 1.3, length: 8, rise: 2.45, kick: 34, truckJump: true,
   };
   const cars: Hazard[] = ['#52d3b9', '#ef72a1', '#ffbc57'].map((paint, index) => ({
     kind: 'taxi', distance: ramp.lip + 31 + index * 8.5, offset: index % 2 === 0 ? -3.2 : 3.2,
     width: 1.5, length: 2.8, paint,
   }));
-  return { ramp, cars };
+  return { start, ramp, cars };
+}
+
+export function eventPayload(event: MegaEvent, section: number, seed: number, start = 0) {
+  switch (event) {
+    case 'truck': return makeTruckEvent(section, seed, start);
+    case 'collapse': return makeCollapse(section, seed, start);
+    case 'flood': return makeFlood(section, seed, start);
+    case 'helicopter': return makeHelicopter(section, seed, start);
+    case 'bridge': return makeBridge(section, seed, start);
+    case 'wreckingBall': return makeCrane(section, seed, start);
+  }
 }
 
 export function truckDistance(ramp: Ramp, riderDistance: number) {
@@ -1043,11 +1056,11 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     { start: 0, end: 230 }, { start: 860, end: TRACK_END },
   ];
   // Keep kerbs out of the mega event's stretch: its lanes and debris use the full road.
-  const megaSpan = flood ? { start: 36, end: flood.scaffold.end + 8 }
-    : collapse ? { start: 40, end: collapse.ramp.lip + 36 }
-    : bridge ? { start: 30, end: bridge.gap.recover + 12 }
-    : helicopter ? { start: 50, end: helicopter.crash.distance + 12 }
-    : crane ? { start: 40, end: crane.recover + 12 }
+  const megaSpan = flood ? { start: flood.start + 36, end: flood.scaffold.end + 8 }
+    : collapse ? { start: collapse.start + 40, end: collapse.ramp.lip + 36 }
+    : bridge ? { start: bridge.start + 30, end: bridge.gap.recover + 12 }
+    : helicopter ? { start: helicopter.start + 50, end: helicopter.crash.distance + 12 }
+    : crane ? { start: crane.start + 40, end: crane.recover + 12 }
     : truck ? { start: truck.ramp.lip - TRUCK_LEAD, end: truck.ramp.lip + 60 } : undefined;
   const kerbBlocked = [...blocked.filter(span => span.start > 0), ...(megaSpan ? [megaSpan] : [])];
   const layout = market ? marketLayout(section, seed, kerbBlocked, rampSpans) : undefined;
