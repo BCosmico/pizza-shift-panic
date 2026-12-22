@@ -538,22 +538,34 @@ export const EVENT_END = 870;
  * opening counts as clear of structures. */
 export function legalEventStarts(event: MegaEvent, section: number, seed: number, structures: Spans,
   elevation: (distance: number) => number) {
-  const span = eventSpanOf(event === 'truck' ? makeTruckEvent(section, seed) : undefined, 0);
-  const starts = [0];
-  for (let start = 1; start + span.end <= EVENT_END; start++) {
-    if (structures.every(other => start + span.end < other.start || start + span.start > other.end)) starts.push(start);
-  }
+  const starts = structureStarts(event, section, seed, structures);
   if (event !== 'truck') return starts;
   const clear = starts.filter(start => truckClears(makeTruckEvent(section, seed, start).ramp, elevation));
   return clear.length ? clear : starts;
 }
 
+function structureStarts(event: MegaEvent, section: number, seed: number, structures: Spans) {
+  const span = eventSpanOf(event === 'truck' ? makeTruckEvent(section, seed) : undefined, 0);
+  const starts = [0];
+  for (let start = 1; start + span.end <= EVENT_END; start++) {
+    if (structures.every(other => start + span.end < other.start || start + span.start > other.end)) starts.push(start);
+  }
+  return starts;
+}
+
 function placeEvent(event: MegaEvent, section: number, seed: number, structures: Spans,
   elevation: (distance: number) => number) {
-  const starts = legalEventStarts(event, section, seed, structures, elevation);
+  const starts = structureStarts(event, section, seed, structures);
   const random = makeRandom(mixSeed(seed, section + 0x706c6163));
   random();
-  return starts[Math.floor(random() * starts.length)];
+  // Redraw until the hill lets the truck be jumped. This is as uniform as filtering first, and flies far fewer jumps:
+  // makeCourse runs during play.
+  for (;;) {
+    const index = Math.floor(random() * starts.length);
+    const start = starts[index];
+    if (event !== 'truck' || starts.length === 1 || truckClears(makeTruckEvent(section, seed, start).ramp, elevation)) return start;
+    starts.splice(index, 1);
+  }
 }
 
 let forcedEventStart: number | undefined;
@@ -1144,8 +1156,11 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     const sign = random() < 0.5 ? -1 : 1;
     return clamp(offset * sign + (random() - 0.5) * 2, -widthAt(distance) + 1.5, widthAt(distance) - 1.5);
   };
+  const vans = split ? vanPair(split.lip, side) : [];
+  // The twin-van ramp and both vans stay or go together.
+  const vansCleared = split !== undefined && overEvent(split.lip - split.length, split.lip + 47);
   const courseHazards = hazards.flatMap((hazard) => {
-    if (hazard.distance === 622 && split) return vanPair(split.lip, side);
+    if (hazard.distance === 622 && split) return vans;
     const distance = hazard.distance === 514 && marketFork ? marketRamp.lip + 22 : hazard.distance + (random() - 0.5) * 12;
     if (features.some((feature) => {
       const lead = feature.kind === 'drainage' ? feature.ramp.length + 5 : 9;
@@ -1187,8 +1202,9 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     }));
   // Lay the event over the finished course: clear its stretch, then add its own ramp and cars.
   kerbs = kerbs.filter(kerb => !overEvent(kerb.start, kerb.end));
+  const cleared = (ramp: Ramp) => rampUnderEvent(ramp) || (ramp === split && vansCleared);
   const eventRamp = collapse?.ramp ?? bridge?.ramp ?? truck?.ramp;
-  const placedRamps = [...courseRamps.filter(ramp => !rampUnderEvent(ramp)), ...(eventRamp ? [eventRamp] : [])]
+  const placedRamps = [...courseRamps.filter(ramp => !cleared(ramp)), ...(eventRamp ? [eventRamp] : [])]
     .sort((a, b) => a.lip - b.lip);
   const rampForks = baseForks.filter(fork => !fork.some(rampUnderEvent));
   return {
@@ -1197,12 +1213,12 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     roadWidth: widthAt,
     center,
     elevation,
-    hazards: [...traffic.filter(h => !overEvent(h.distance)), ...(truck?.cars ?? [])],
+    hazards: [...traffic.filter(h => !overEvent(h.distance) && !(vansCleared && (vans as readonly unknown[]).includes(h))), ...(truck?.cars ?? [])],
     ramps: placedRamps,
     rampForks,
     pads: coursePads.filter(pad => !overEvent(pad.distance - PAD_HALF_LENGTH, pad.distance + PAD_HALF_LENGTH)),
     rooftop: roofDeck,
-    jumps: { vans: split && !rampUnderEvent(split) ? split.lip : undefined,
+    jumps: { vans: split && !cleared(split) ? split.lip : undefined,
       delivery: delivery && !rampUnderEvent(delivery) ? delivery : undefined },
   };
 }
