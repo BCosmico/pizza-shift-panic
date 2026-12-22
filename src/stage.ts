@@ -637,6 +637,10 @@ const roadProfiles: Record<SectionVariant, { turns: Profile; grades: Profile }> 
   'street-bay': { turns: [[884, 950, -23]], grades: [[881, 916, -5]] },
 };
 
+/** Seeded shape of the opening hill. Other sections keep the profile their variant chooses. */
+export const OPENING_GRADES = ['climb', 'flat', 'descent'] as const;
+export type OpeningGrade = (typeof OPENING_GRADES)[number];
+
 function sampleProfile(profile: Profile, distance: number) {
   return profile.reduce((value, [start, end, change]) => value + change * smooth(start, end, distance), 0);
 }
@@ -1001,9 +1005,19 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     late: pick(sectionVariants.late),
     finish: pick(sectionVariants.finish),
   };
+  // The opening grade draws from its own seeded stream, so the shared picks and their order are unchanged.
+  const openingRandom = makeRandom(mixSeed(seed, section + 0x67726164));
+  openingRandom();
+  const openingGrade = OPENING_GRADES[Math.floor(openingRandom() * OPENING_GRADES.length)];
   const profiles = Object.values(sections).map((variant) => roadProfiles[variant]);
   const turns = profiles.flatMap((profile) => profile.turns);
-  const grades = profiles.flatMap((profile) => profile.grades);
+  const openingShape = profiles[0].grades;
+  const grades: Profile = [
+    ...(openingGrade === 'flat' ? []
+      : openingGrade === 'descent' ? openingShape.map(([start, end, change]) => [start, end, -change] as const)
+      : openingShape),
+    ...profiles.slice(1).flatMap((profile) => profile.grades),
+  ];
   const bendScale = 0.88 + random() * 0.24;
   const gradeScale = 0.86 + random() * 0.24;
   const approach = roadFeature(sections.approach, side);
@@ -1121,7 +1135,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   const rampForks = baseForks.filter(fork => !fork.some(rampUnderEvent));
   return {
     district: district.name, districtId, freight, kerbs, sand: (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end)),
-    eventSpan, section, seed, sections, event, truck, collapse, flood, helicopter, bridge, crane, deliveryOffset, features, approach, finish, alley,
+    eventSpan, section, seed, sections, openingGrade, event, truck, collapse, flood, helicopter, bridge, crane, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     center,
     elevation,

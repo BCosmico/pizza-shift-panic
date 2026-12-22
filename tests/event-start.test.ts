@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eventPayload, makeCourse, MEGA_EVENTS } from '../src/stage.ts';
+import { eventPayload, makeCourse, MEGA_EVENTS, OPENING_GRADES } from '../src/stage.ts';
+import type { OpeningGrade } from '../src/stage.ts';
 
 // Every field below is a distance along the course, so it must move with `start`.
 // Everything else (offsets, heights, lengths, sides) must not change.
@@ -70,3 +71,42 @@ test('the course outside the event stretch does not depend on the event or where
     }
   }
 });
+
+test('the opening hill is a seeded climb, flat or descent', () => {
+  const seen = new Set<OpeningGrade>();
+  for (let seed = 1; seed <= 300; seed++) {
+    const course = makeCourse(seed % 3, seed);
+    seen.add(course.openingGrade);
+    const rise = course.elevation(150) - course.elevation(0);
+    if (course.openingGrade === 'flat') assert.equal(rise, 0, `seed ${seed} flat`);
+    else if (course.openingGrade === 'climb') assert.ok(rise > 0, `seed ${seed} climb`);
+    else assert.ok(rise < 0, `seed ${seed} descent`);
+  }
+  assert.deepEqual([...seen].sort(), [...OPENING_GRADES].sort());
+});
+
+// The section choices come from the shared course stream. These were recorded before the opening grade got
+// its own draw, so they also prove the new stream left the existing picks and their order alone.
+const RECORDED_SECTIONS: [number, ReturnType<typeof makeCourse>['sections']][] = [
+  [1, { opening: 'uphill-switchback', approach: 'drainage', market: 'market-street', junction: 'pizza-fork',
+    crossing: 'narrow-street', late: 'rooftop-chain', finish: 'court' }],
+  [2, { opening: 'uphill-switchback', approach: 'roadworks', market: 'market-alley', junction: 'pizza-fork',
+    crossing: 'narrow-street', late: 'rooftop-chain', finish: 'bay-jump' }],
+  [3, { opening: 'uphill-switchback', approach: 'drainage', market: 'market-alley', junction: 'pizza-fork',
+    crossing: 'twin-vans', late: 'rolling-street', finish: 'street-bay' }],
+  [7, { opening: 'uphill-switchback', approach: 'underpass', market: 'market-street', junction: 'pizza-fork',
+    crossing: 'narrow-street', late: 'rolling-street', finish: 'street-bay' }],
+  [18, { opening: 'uphill-switchback', approach: 'underpass', market: 'market-street', junction: 'crosswalk',
+    crossing: 'narrow-street', late: 'rooftop-chain', finish: 'court' }],
+  [1250, { opening: 'boulevard', approach: 'roadworks', market: 'market-alley', junction: 'pizza-fork',
+    crossing: 'narrow-street', late: 'rooftop-chain', finish: 'court' }],
+  [448778, { opening: 'boulevard', approach: 'traffic-street', market: 'market-alley', junction: 'crosswalk',
+    crossing: 'twin-vans', late: 'rooftop-chain', finish: 'street-bay' }],
+];
+
+test('the opening grade leaves every other course choice as it was', () => {
+  for (const [seed, sections] of RECORDED_SECTIONS) {
+    assert.deepEqual(makeCourse(seed % 3, seed).sections, sections, `seed ${seed}`);
+  }
+});
+
