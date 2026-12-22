@@ -27,6 +27,8 @@
  *                        is applied to the planner and to the page (?events=)
  *     --crane <clear|hit|center>  on a Wrecking Ball course, follow the guidance (clear, default), steer into the first
  *                        marked half (hit) or hold the road centre (center)
+ *     --eventAt <m>      start every mega event this far down the course (planner and page, ?eventAt=)
+ *     --after <m>        with --until, start the clip when the rider passes this course distance
  *     --until <m>        end the clip once the rider passes this course distance (delivery is not completed)
  *     --overshoot        deliberately miss the bay (stay in the middle of the road past it) and record through the
  *                        overshoot hint and the miss reset, instead of delivering
@@ -66,6 +68,8 @@ const sandMode = opt('sand', '');
 const eventsOpt = opt('events', '');
 const craneMode = opt('crane', 'clear');
 const until = Number(opt('until', '0'));
+const eventAt = opt('eventAt', '');
+const after = Number(opt('after', '0'));
 const sizes = { landscape: { width: 1280, height: 720 }, portrait: { width: 390, height: 844 } };
 let viewport = sizes[viewportName];
 if (!viewport) {
@@ -105,7 +109,7 @@ const t0 = Date.now();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 await page.addInitScript((s) => { Math.random = () => s / 2 ** 32; }, seed);
-await page.goto(`${url}/?manualClock${eventsOpt ? `&events=${eventsOpt}` : ''}`);
+await page.goto(`${url}/?manualClock${eventsOpt ? `&events=${eventsOpt}` : ''}${eventAt ? `&eventAt=${eventAt}` : ''}`);
 await page.getByRole('radio', { name: 'Retro' }).check().catch(() => {});
 await page.waitForTimeout(500);
 
@@ -113,7 +117,8 @@ await page.waitForTimeout(500);
 // the browser through ?manualClock reproduces it exactly. The autopilot follows the course targets the way the
 // unit tests do (collapse, truck ramp, then the bay) and the plan stops a few seconds after control returns.
 const { createRun, step } = await import('../src/game.ts');
-const { clamp, collapseTarget, hazardOffset, beachBallHeight, setEventPool } = await import('../src/stage.ts');
+const { clamp, eventTarget, hazardOffset, beachBallHeight, setEventPool, setEventStart } = await import('../src/stage.ts');
+if (eventAt) setEventStart(Number(eventAt));
 if (eventsOpt) setEventPool(eventsOpt.split(','));
 // Beach Boulevard steering for the clips: the bus lane, a ball to meet low or high, and the sand drifts.
 function beachTarget(run) {
@@ -164,6 +169,7 @@ function plan() {
   let controlAt = -1;
   let trig = -1;
   let sectionStart = 0;
+  let afterAt = -1;
   for (let n = 0; n < 60 * 60 * (delivery + 1); n++) {
     const ramp = run.course.truck?.ramp;
     const rampTarget = ramp && run.distance > ramp.lip - 50 && run.distance < ramp.lip ? ramp.offset : undefined;
@@ -171,7 +177,7 @@ function plan() {
     // --overshoot also chases the boost pads: a plain run reaches the miss line too late for the 6 s penalty to leave any clock.
     const padAhead = overshoot ? run.course.pads.find((p, i) => p.distance > run.distance - 5 && p.distance < run.distance + 80 && !run.usedPads.has(i)) : undefined;
     const target = run.distance > 900 ? (overshoot || (lineUpAt && run.distance < lineUpAt) ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
-      : craneTarget(run) ?? collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
+      : craneTarget(run) ?? rampTarget ?? eventTarget(run.course, run.distance)?.offset ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
     const squeeze = squeezeHit && run.section === delivery - 1 && run.course.freight?.kind === 'squeeze' ? run.course.freight : undefined;
     const aim = squeeze && run.distance > squeeze.warning + 40 && run.distance < squeeze.panels[0].distance + 2 ? -squeeze.lanes[0].offset : target;
     const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((aim - run.offset) * 1.4, -1, 1) : 0;
@@ -180,12 +186,13 @@ function plan() {
     const d0 = run.deliveries;
     let missed = false;
     step(run, { steer }, (cue) => { if (cue === 'recovery') missed = true; });
+    if (after && afterAt < 0 && run.section === delivery - 1 && run.distance >= after) afterAt = steers.length;
     if (overshoot && missed) overshootAt = steers.length;
     if (overshoot && overshootAt >= 0) {
       if (steers.length - overshootAt >= tail * 60) return { steers, sectionStart, trig: overshootAt };
       continue;
     }
-    if (until && run.section === delivery - 1 && run.distance >= until) return { steers, sectionStart, trig: 0 };
+    if (until && run.section === delivery - 1 && run.distance >= until) return { steers, sectionStart, trig: 0, afterAt };
     if (run.phase === 'timeout') throw new Error(`seed ${seed}: timed out in delivery ${run.section + 1} (autopilot failed)`);
     if (run.section > before && run.section === delivery - 1) sectionStart = steers.length;
     if (run.section === delivery - 1 && run.deliveries > d0 && trig < 0) trig = steers.length;
@@ -194,7 +201,7 @@ function plan() {
   }
   throw new Error(`seed ${seed}: no delivery ${delivery} within the plan limit`);
 }
-const { steers, sectionStart, trig } = plan();
+const { steers, sectionStart, trig, afterAt } = plan();
 
 await page.getByRole('button', { name: 'Start delivery' }).click();
 // Earlier deliveries run unpaced and unrecorded; the clip starts when the target course begins.
@@ -221,7 +228,7 @@ const replay = (from, to, paced) => page.evaluate(async ([steers, from, to, pace
 }, [steers, from, to, paced]);
 const fsx = await import('node:fs');
 fsx.mkdirSync(tmp, { recursive: true });
-const from = fromStart || until ? Math.max(0, sectionStart - (until ? 0 : 4 * 60)) : Math.max(sectionStart, trig - 5 * 60), to = steers.length;
+const from = afterAt >= 0 ? afterAt : fromStart || until ? Math.max(0, sectionStart - (until ? 0 : 4 * 60)) : Math.max(sectionStart, trig - 5 * 60), to = steers.length;
 await replay(0, from, false);
 await page.waitForTimeout(300);
 let n = 0, done = from;
