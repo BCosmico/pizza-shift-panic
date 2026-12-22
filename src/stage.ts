@@ -529,6 +529,26 @@ function eventSpanOf(truck: ReturnType<typeof makeTruckEvent> | undefined, start
   return truck ? { start: truck.ramp.lip - TRUCK_LEAD, end: truck.ramp.lip + 64 } : { start, end: start + EVENT_LENGTH };
 }
 
+/** An event's stretch ends by here, leaving room to line up with the bay. */
+export const EVENT_END = 870;
+
+/** Every whole metre where the event's stretch misses the structures. The opening is always legal. */
+export function legalEventStarts(event: MegaEvent, section: number, seed: number, structures: Spans) {
+  const span = eventSpanOf(event === 'truck' ? makeTruckEvent(section, seed) : undefined, 0);
+  const starts = [0];
+  for (let start = 1; start + span.end <= EVENT_END; start++) {
+    if (structures.every(other => start + span.end < other.start || start + span.start > other.end)) starts.push(start);
+  }
+  return starts;
+}
+
+function placeEvent(event: MegaEvent, section: number, seed: number, structures: Spans) {
+  const starts = legalEventStarts(event, section, seed, structures);
+  const random = makeRandom(mixSeed(seed, section + 0x706c6163));
+  random();
+  return starts[Math.floor(random() * starts.length)];
+}
+
 let forcedEventStart: number | undefined;
 /** Testing aid for `?eventAt=`: place every mega event this far down the course. Call with nothing to restore. */
 export function setEventStart(start?: number) {
@@ -1031,18 +1051,6 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
       return width + extra * (smooth(feature.start, feature.start + 17, distance) - smooth(feature.end - 18, feature.end, distance));
     }, 0);
 
-  // The course below is built without knowing the event. The event is laid over it at the end.
-  const event = forcedEvent ?? megaEvent(section, seed);
-  const start = forcedStart ?? 0;
-  const truck = event === 'truck' ? makeTruckEvent(section, seed, start) : undefined;
-  const collapse = event === 'collapse' ? makeCollapse(section, seed, start) : undefined;
-  const flood = event === 'flood' ? makeFlood(section, seed, start) : undefined;
-  const helicopter = event === 'helicopter' ? makeHelicopter(section, seed, start) : undefined;
-  const bridge = event === 'bridge' ? makeBridge(section, seed, start) : undefined;
-  const crane = event === 'wreckingBall' ? makeCrane(section, seed, start) : undefined;
-  const eventSpan = eventSpanOf(truck, start);
-  const overEvent = (from: number, to = from) => to >= eventSpan.start && from <= eventSpan.end;
-  const rampUnderEvent = (ramp: Ramp) => overEvent(ramp.lip - ramp.length, ramp.landing ?? ramp.lip);
   const streetPizzaRoll = random();
   const streetPizzaSide = streetPizzaRoll < 0.25 ? -1 : streetPizzaRoll < 0.5 ? 1 : 0;
   const earlyFork = streetFork({ ...ramps[1], lip: sections.opening === 'uphill-switchback' ? 158 : 184 }, streetPizzaSide);
@@ -1067,6 +1075,25 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   ].sort((a, b) => a.lip - b.lip);
 
   const freight = freightEvent(section, seed, district.freight);
+  // Everything above and below is built without knowing the event. The event is laid over it at the end,
+  // clear of the structures that cannot lose their ramps or barriers.
+  const event = forcedEvent ?? megaEvent(section, seed);
+  const structures: Spans = [
+    ...features.map(feature => ({ start: feature.start, end: feature.end + 8 })),
+    ...(freight ? [{ start: freight.warning - 8, end: freight.distance + 32 }] : []),
+    ...(alley ? [{ start: ALLEY_START - 20, end: ALLEY_END + 20 }] : []),
+    ...(sections.late === 'rooftop-chain' ? [{ start: rooftop.launch - 15, end: rooftop.end + 6 }] : []),
+  ];
+  const start = forcedStart ?? placeEvent(event, section, seed, structures);
+  const truck = event === 'truck' ? makeTruckEvent(section, seed, start) : undefined;
+  const collapse = event === 'collapse' ? makeCollapse(section, seed, start) : undefined;
+  const flood = event === 'flood' ? makeFlood(section, seed, start) : undefined;
+  const helicopter = event === 'helicopter' ? makeHelicopter(section, seed, start) : undefined;
+  const bridge = event === 'bridge' ? makeBridge(section, seed, start) : undefined;
+  const crane = event === 'wreckingBall' ? makeCrane(section, seed, start) : undefined;
+  const eventSpan = eventSpanOf(truck, start);
+  const overEvent = (from: number, to = from) => to >= eventSpan.start && from <= eventSpan.end;
+  const rampUnderEvent = (ramp: Ramp) => overEvent(ramp.lip - ramp.length, ramp.landing ?? ramp.lip);
   const rampSpans = courseRamps.map(ramp => ({ start: ramp.lip - ramp.length - 10, end: (ramp.landing ?? ramp.lip) + 6 }));
   const roof = sections.late === 'rooftop-chain' ? { start: rooftop.launch - 15, end: rooftop.end + 6 } : undefined;
   const blocked: Spans = [
