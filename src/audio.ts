@@ -12,14 +12,18 @@ type Track = 'menu' | 'drive';
 const CHEER_AFTER = .14;
 const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarning', 'collapseWarning', 'floodWarning',
   'floodSurge', 'heliWarning', 'bridgeWarning', 'craneWarning', 'deliver', 'timeout']);
-// Bridge Opening and Wrecking Ball borrow existing clips until they get their own sounds (plan S10 for the crane).
+// Bridge Opening borrows existing clips until it gets its own sounds. Wrecking Ball has its own warning, swing and
+// hit clips; its clear jingle still reuses the helicopter's success tune.
 const clipFor: Partial<Record<Sound, keyof typeof clips.effects>> = {
   bridgeWarning: 'floodWarning', bridgeLift: 'tremor', bridgeClear: 'floodClear',
-  craneWarning: 'heliWarning', craneSwing: 'heliSwing', craneHit: 'truckHit', craneClear: 'heliClear',
+  craneClear: 'heliClear',
 };
 const levels: Partial<Record<Sound, number>> = {
   warning: .17, cartBell: .2, awning: .3, truckWarning: .38, near: .22, tremor: .22,
   floodWarning: .4, floodSurge: .42, heliWarning: .4, heliSwing: .3, heliCrash: .4,
+  // The crane beeps are a full-scale square pulse, so they sit well below the helicopter warning's level.
+  // The swing and hit match the RMS of the helicopter swing and the truck crash.
+  craneWarning: .14, craneSwing: .3, craneHit: .4,
   // The bus layer sits between the car honk (.17) and the truck blast (.38), under the shared warning.
   busPullout: .26, ballBoing: .22, sand: .45,
 };

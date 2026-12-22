@@ -168,6 +168,59 @@ const rushLoop = water(1.2, .22, 2.5);
 // Slow surf for the beach: soft hiss with a long swell, three swells in six seconds.
 const surfLoop = water(6, .06, .5);
 
+// Wrecking Ball: a reversing-crane style beep-beep, two square notes with a gap. The square wave is softened
+// by a low-pass so it stays a clear pulse rather than a harsh buzz.
+function craneBeep(hz, length) {
+  const n = Math.round(length * rate);
+  const out = new Float32Array(n);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    phase += 2 * Math.PI * hz / rate;
+    const env = Math.min(1, t / .006) * Math.min(1, (length - t) / .006);
+    out[i] = Math.sign(Math.sin(phase)) * env;
+  }
+  return lowpass(out, .45);
+}
+function craneWarning() {
+  return mix([0, craneBeep(1240, .2)], [.27, craneBeep(1046, .22), 1.1]);
+}
+
+// The iron ball on its cable: a low hum that rises as the ball closes and falls once it has passed, over
+// a dark wind rush. The helicopter's swish is bright and high, so this stays low-mid and slow.
+function craneSwing(length = .86) {
+  const n = Math.round(length * rate);
+  const out = new Float32Array(n);
+  const raw = noiseSource(length, 37);
+  // Band-limited wind: the 0.2 low-pass minus the 0.02 low-pass keeps roughly 70 to 700 Hz.
+  const rush = lowpass(raw, .2);
+  const rumble = lowpass(raw, .02);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    const hump = Math.sin(Math.PI * t / length);
+    const hz = 135 + 150 * hump;
+    phase += 2 * Math.PI * hz / rate;
+    const env = Math.min(1, t / .06) * hump ** .6;
+    out[i] = ((Math.sin(phase) + .35 * Math.sin(2 * phase)) * .55 + (rush[i] - rumble[i]) * 1.6) * env;
+  }
+  return out;
+}
+
+// A heavy ball striking brick: an iron clang with inharmonic partials, a dull thump, then masonry and
+// debris tumbling for half a second. The clang is ringing metal, unlike the wreck crunch of the truck.
+function craneHit() {
+  const f = 190;
+  const clang = mix([0, synth(f, .56, { curve: .8 }), .5], [0, synth(f * 2.76, .34), .42],
+    [0, synth(f * 5.4, .14), .24], [0, crunch(1900, .025), .45]);
+  const debris = lowpass(noiseSource(.6, 43), .035).map((x, i) => {
+    const t = i / rate;
+    return x * 4 * (1 - Math.exp(-t * 60)) * Math.exp(-t * 5.5);
+  });
+  return mix([0, clang], [0, thump(92, .34), .8], [.12, debris, .9],
+    [.2, crunch(1100, .05), .3], [.37, crunch(760, .06), .26], [.52, crunch(1400, .04), .18]);
+}
+
 // Keep the D minor palette for the arcade jingles.
 export const sounds = {
   count: mix([0, bell(74, .11)], [0, thump(195, .085), .7]),
@@ -215,6 +268,9 @@ export const sounds = {
   cartBell: mix(...[0, .075, .15, .225, .3].map((t, i) => [t, handbell(i % 2 ? 77 : 79), 1 - i * .1]),
     [0, crunch(520, .42), .18]),
   awning: awningFold(),
+  craneWarning: craneWarning(),
+  craneSwing: craneSwing(),
+  craneHit: craneHit(),
   // Beach Boulevard: rubbery ball bump, sand spray and the gull call for the ambience bed.
   ballBoing: boing(),
   sand: sandHiss(),
