@@ -475,6 +475,7 @@ export function eventTarget(course: Course, distance: number): { offset: number;
 }
 
 function megaTarget(course: Course, distance: number): { offset: number; jump: boolean } | undefined {
+  if (distance < (course.collapse ?? course.bridge ?? course.flood ?? course.crane ?? course.helicopter)?.start!) return;
   const collapse = course.collapse;
   if (collapse) {
     if (distance >= collapse.ramp.lip) return;
@@ -520,6 +521,20 @@ function makeTruckEvent(section: number, seed: number, start = 0) {
   return { start, ramp, cars };
 }
 
+/** Road an opening-sized event keeps to itself, measured from its `start`. */
+const EVENT_LENGTH = 222;
+
+/** The stretch an event clears of ordinary ramps, hazards, pads, kerbs, sand and litter. */
+function eventSpanOf(truck: ReturnType<typeof makeTruckEvent> | undefined, start: number) {
+  return truck ? { start: truck.ramp.lip - TRUCK_LEAD, end: truck.ramp.lip + 64 } : { start, end: start + EVENT_LENGTH };
+}
+
+let forcedEventStart: number | undefined;
+/** Testing aid for `?eventAt=`: place every mega event this far down the course. Call with nothing to restore. */
+export function setEventStart(start?: number) {
+  forcedEventStart = start !== undefined && Number.isFinite(start) ? clamp(start, 0, TRACK_END) : undefined;
+}
+
 export function eventPayload(event: MegaEvent, section: number, seed: number, start = 0) {
   switch (event) {
     case 'truck': return makeTruckEvent(section, seed, start);
@@ -537,16 +552,6 @@ export function truckDistance(ramp: Ramp, riderDistance: number) {
 
 export function truckPitch(elevation: (distance: number) => number, distance: number) {
   return -Math.atan((elevation(distance + 1) - elevation(distance - 1)) / 2);
-}
-
-function truckHazards(hazards: Hazard[], event: ReturnType<typeof makeTruckEvent> | undefined) {
-  if (!event) return hazards;
-  const { ramp, cars } = event;
-  return [...hazards.map((hazard) => {
-    const gap = hazard.distance - ramp.lip;
-    if (hazard.crossing || gap < -37 || gap > 15 || Math.abs(hazard.offset - ramp.offset) > 4) return hazard;
-    return { ...hazard, offset: ramp.offset < 0 ? 5.6 : -5.6 };
-  }), ...cars];
 }
 
 function rampFork(main: Ramp, otherSide: Ramp, pizzaSide: number): readonly [Ramp, Ramp] {
@@ -979,7 +984,7 @@ export function kerbNarrowing(kerbs: Spans, distance: number) {
     width + KERB_NARROWING * (smooth(kerb.start, kerb.start + KERB_TAPER, distance) - smooth(kerb.end - KERB_TAPER, kerb.end, distance)), 0);
 }
 
-export function makeCourse(section: number, seed = 0, districtId: DistrictId = districtFor(section, seed), forcedEvent?: MegaEvent) {
+export function makeCourse(section: number, seed = 0, districtId: DistrictId = districtFor(section, seed), forcedEvent?: MegaEvent, forcedStart = forcedEventStart) {
   const district = districtById(districtId);
   const market = districtId === 'night-market';
   const beach = districtId === 'beach-boulevard';
@@ -1012,14 +1017,18 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
       return width + extra * (smooth(feature.start, feature.start + 17, distance) - smooth(feature.end - 18, feature.end, distance));
     }, 0);
 
+  // The course below is built without knowing the event. The event is laid over it at the end.
   const event = forcedEvent ?? megaEvent(section, seed);
-  const truck = event === 'truck' ? makeTruckEvent(section, seed) : undefined;
-  const collapse = event === 'collapse' ? makeCollapse(section, seed) : undefined;
-  const flood = event === 'flood' ? makeFlood(section, seed) : undefined;
-  const helicopter = event === 'helicopter' ? makeHelicopter(section, seed) : undefined;
-  const bridge = event === 'bridge' ? makeBridge(section, seed) : undefined;
-  const crane = event === 'wreckingBall' ? makeCrane(section, seed) : undefined;
-  const openingClear = Boolean(collapse || flood || helicopter || bridge || crane);
+  const start = forcedStart ?? 0;
+  const truck = event === 'truck' ? makeTruckEvent(section, seed, start) : undefined;
+  const collapse = event === 'collapse' ? makeCollapse(section, seed, start) : undefined;
+  const flood = event === 'flood' ? makeFlood(section, seed, start) : undefined;
+  const helicopter = event === 'helicopter' ? makeHelicopter(section, seed, start) : undefined;
+  const bridge = event === 'bridge' ? makeBridge(section, seed, start) : undefined;
+  const crane = event === 'wreckingBall' ? makeCrane(section, seed, start) : undefined;
+  const eventSpan = eventSpanOf(truck, start);
+  const overEvent = (from: number, to = from) => to >= eventSpan.start && from <= eventSpan.end;
+  const rampUnderEvent = (ramp: Ramp) => overEvent(ramp.lip - ramp.length, ramp.landing ?? ramp.lip);
   const streetPizzaRoll = random();
   const streetPizzaSide = streetPizzaRoll < 0.25 ? -1 : streetPizzaRoll < 0.5 ? 1 : 0;
   const earlyFork = streetFork({ ...ramps[1], lip: sections.opening === 'uphill-switchback' ? 158 : 184 }, streetPizzaSide);
@@ -1031,11 +1040,10 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   const roofDeck = sections.late === 'rooftop-chain' ? { ...rooftop, offset: rooftop.offset * side,
     ramp: { ...rooftop.ramp, offset: rooftop.ramp.offset * side } } : undefined;
   const delivery = sections.finish === 'bay-jump' ? { ...deliveryRamp, offset: deliveryRamp.offset * side } : undefined;
-  const rampForks = [...(openingClear ? [] : [earlyFork]), ...(marketFork ? [marketFork] : [])];
+  const baseForks = [earlyFork, ...(marketFork ? [marketFork] : [])];
   const courseRamps = [
-    ...(collapse ? [collapse.ramp] : bridge ? [bridge.ramp] : flood || helicopter || crane ? [] : [sections.opening === 'uphill-switchback' ? ramps[0] : { ...ramps[0], lip: 65 }]),
-    ...(truck ? [truck.ramp] : []),
-    ...rampForks.flat(),
+    sections.opening === 'uphill-switchback' ? ramps[0] : { ...ramps[0], lip: 65 },
+    ...baseForks.flat(),
     ...(sections.approach === 'traffic-street' ? [ramps[2]] : []),
     ...(approach?.kind === 'drainage' || approach?.kind === 'underpass' ? [approach.ramp] : []),
     ...(alley ? [ramps[3]] : []),
@@ -1055,14 +1063,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     ...(roof ? [roof] : []),
     { start: 0, end: 230 }, { start: 860, end: TRACK_END },
   ];
-  // Keep kerbs out of the mega event's stretch: its lanes and debris use the full road.
-  const megaSpan = flood ? { start: flood.start + 36, end: flood.scaffold.end + 8 }
-    : collapse ? { start: collapse.start + 40, end: collapse.ramp.lip + 36 }
-    : bridge ? { start: bridge.start + 30, end: bridge.gap.recover + 12 }
-    : helicopter ? { start: helicopter.start + 50, end: helicopter.crash.distance + 12 }
-    : crane ? { start: crane.start + 40, end: crane.recover + 12 }
-    : truck ? { start: truck.ramp.lip - TRUCK_LEAD, end: truck.ramp.lip + 60 } : undefined;
-  const kerbBlocked = [...blocked.filter(span => span.start > 0), ...(megaSpan ? [megaSpan] : [])];
+  const kerbBlocked = blocked.filter(span => span.start > 0);
   const layout = market ? marketLayout(section, seed, kerbBlocked, rampSpans) : undefined;
   kerbs = layout?.kerbs ?? [];
 
@@ -1102,7 +1103,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   const center = (distance: number) => bendScale * sampleProfile(turns, distance);
   // The beach keeps every shared hazard and adds balls in the gaps between crossings.
   const beachSet = beach ? beachLayout(section, seed, widthAt, center,
-    [...blocked, ...(megaSpan ? [megaSpan] : [])], rampSpans, courseHazards.filter(h => h.distance > (openingClear ? 222 : 0))) : undefined;
+    blocked, rampSpans, courseHazards) : undefined;
   if (beachSet) courseHazards.push(...beachSet.balls);
   const traffic = freight ? courseHazards.filter(h => h.distance < freight.warning - 8 || h.distance > freight.distance + 32) : courseHazards;
   const coursePads = pads.filter((pad) => pad.offset < 8 || alley)
@@ -1112,18 +1113,25 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
       offset: pad.offset > 8 ? pad.offset
         : pad.distance === 587 && split ? Math.abs(pad.offset) * side : lane(pad.distance, pad.offset),
     }));
+  // Lay the event over the finished course: clear its stretch, then add its own ramp and cars.
+  kerbs = kerbs.filter(kerb => !overEvent(kerb.start, kerb.end));
+  const eventRamp = collapse?.ramp ?? bridge?.ramp ?? truck?.ramp;
+  const placedRamps = [...courseRamps.filter(ramp => !rampUnderEvent(ramp)), ...(eventRamp ? [eventRamp] : [])]
+    .sort((a, b) => a.lip - b.lip);
+  const rampForks = baseForks.filter(fork => !fork.some(rampUnderEvent));
   return {
-    district: district.name, districtId, freight, kerbs, sand: beachSet?.sand ?? [],
-    section, seed, sections, event, truck, collapse, flood, helicopter, bridge, crane, deliveryOffset, features, approach, finish, alley,
+    district: district.name, districtId, freight, kerbs, sand: (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end)),
+    eventSpan, section, seed, sections, event, truck, collapse, flood, helicopter, bridge, crane, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     center,
     elevation,
-    hazards: openingClear ? traffic.filter(h => h.distance > 222) : truckHazards(traffic, truck),
-    ramps: courseRamps,
+    hazards: [...traffic.filter(h => !overEvent(h.distance)), ...(truck?.cars ?? [])],
+    ramps: placedRamps,
     rampForks,
-    pads: coursePads,
+    pads: coursePads.filter(pad => !overEvent(pad.distance - PAD_HALF_LENGTH, pad.distance + PAD_HALF_LENGTH)),
     rooftop: roofDeck,
-    jumps: { vans: split?.lip, delivery },
+    jumps: { vans: split && !rampUnderEvent(split) ? split.lip : undefined,
+      delivery: delivery && !rampUnderEvent(delivery) ? delivery : undefined },
   };
 }
 

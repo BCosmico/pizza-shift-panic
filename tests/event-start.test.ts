@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eventPayload, MEGA_EVENTS } from '../src/stage.ts';
+import { eventPayload, makeCourse, MEGA_EVENTS } from '../src/stage.ts';
 
 // Every field below is a distance along the course, so it must move with `start`.
 // Everything else (offsets, heights, lengths, sides) must not change.
@@ -39,3 +39,34 @@ for (const event of MEGA_EVENTS) {
     }
   });
 }
+
+test('the course outside the event stretch does not depend on the event or where it sits', () => {
+  for (let index = 0; index < 120; index++) {
+    const seed = Math.imul(index + 1, 0x9e3779b1) >>> 0;
+    const section = index % 3;
+    for (const district of [undefined, 'night-market', 'beach-boulevard'] as const) {
+      const variants = MEGA_EVENTS.flatMap(event => [0, 500].map(start => makeCourse(section, seed, district, event, start)));
+      for (const a of variants) {
+        const b = variants[0];
+        const outside = (from: number, to = from) =>
+          [a.eventSpan, b.eventSpan].every(span => to < span.start || from > span.end);
+        const view = (course: typeof a) => ({
+          sections: course.sections,
+          road: Array.from({ length: 101 }, (_, i) => [course.center(i * 10), course.elevation(i * 10)]),
+          hazards: course.hazards.filter(h => outside(h.distance) && !course.truck?.cars.includes(h)),
+          ramps: course.ramps.filter(r => outside(r.lip - r.length, r.landing ?? r.lip)
+            && r !== (course.collapse ?? course.bridge ?? course.truck)?.ramp),
+          pads: course.pads.filter(p => outside(p.distance - 6, p.distance + 6)),
+          kerbs: course.kerbs.filter(k => outside(k.start, k.end)),
+          sand: course.sand.filter(k => outside(k.start, k.end)),
+        });
+        assert.deepEqual(view(a), view(b), `seed ${seed} section ${section} ${district} ${a.event} ${a.eventSpan.start}`);
+      }
+      for (const course of variants) {
+        const own = new Set(course.truck?.cars ?? []);
+        const { start, end } = course.eventSpan;
+        assert.ok(course.hazards.every(h => own.has(h) || h.distance < start || h.distance > end));
+      }
+    }
+  }
+});
