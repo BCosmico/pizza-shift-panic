@@ -1,4 +1,4 @@
-# Pizza Panic Shift
+# Turbo Slice
 
 Single-player browser arcade game. The scooter drives automatically and the player steers. Each delivery stitches together road sections drawn from the shift seed and delivery number, starting with delivery one. Each delivery has exactly one mega event (truck, Street Collapse, Flash Flood, Helicopter Disaster or Bridge Opening), chosen at random from the shift seed and never the same kind as the previous delivery. The event sits at a seeded point between the start and the golden bay, and the course under it is built without knowing the event. Each course has a fresh clock and a running score. The clock starts at 32 seconds and drops by one second per course to a minimum of 29 seconds. Wipeouts cost time. The narrow gold bay alternates sides. Lining up triggers automatic braking, while missing it costs time and resets the approach if time remains.
 

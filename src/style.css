@@ -533,6 +533,20 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
 /* Dispatch desk and paint preview */
 [data-phase="menu"] #home { display: flex; flex-direction: column; align-items: stretch; max-width: 29em; }
 [data-phase="menu"] #headline { margin-bottom: 0; }
+[data-phase="menu"] #eyebrow { display: none; }
+.logo { display: block; width: min(100%, 46dvh); height: auto; filter: drop-shadow(0 6px 0 #0008); }
+@media (orientation: portrait) { .logo { width: min(100%, 48dvh); margin-inline: auto; } }
+/* Tighter desktop menu so the logo still leaves the actions on screen at 720p. */
+@media (orientation: landscape) and (min-height: 601px) {
+  [data-phase="menu"] .overlay { padding-block: 14px; }
+  [data-phase="menu"] #summary { max-width: none; margin: .5em 0 .7em; text-shadow: 2px 2px #160f1e; }
+  [data-phase="menu"] .play { min-height: 44px; padding-block: .3em; }
+  [data-phase="menu"] #menu-actions { grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+  [data-phase="menu"] #menu-actions #daily { grid-column: span 3; }
+  [data-phase="menu"] #menu-actions :is(button, .feedback) { padding-block: 5px; }
+  [data-phase="menu"] #menu-actions .feedback { grid-column: auto; align-content: center; }
+  [data-phase="menu"] #graphics { margin-top: 10px; }
+}
 [data-phase="menu"] .controls { order: 4; font-size: .91em; margin: .7em 0; gap: .12em; }
 [data-phase="menu"] #graphics { order: 3; margin: .85em 0 0; }
 [data-phase="menu"] .play { justify-content: space-between; min-height: 48px; }

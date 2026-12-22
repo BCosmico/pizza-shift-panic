@@ -1,4 +1,4 @@
-# Pizza Panic Shift game syntax
+# Turbo Slice game syntax
 
 Use the identifiers in this guide when describing routes, filing bugs, or changing the game.
 
