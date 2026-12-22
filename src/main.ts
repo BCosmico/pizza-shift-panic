@@ -531,11 +531,13 @@ async function boot() {
     const leftRoof = roof && roof.offset < 0;
     const rooftopHint = roof && run.distance > roof.launch - 36
       && (run.distance < roof.launch || (run.airHeight > 0.5 && run.distance < roof.ramp.lip));
-    const target = eventTarget(run.course, run.distance);
+    // A struck train ends its guidance: the ramp is behind a broken gate.
+    const trainOver = run.trainOutcome && run.course.train && run.distance < run.course.train.landing;
+    const target = trainOver ? undefined : eventTarget(run.course, run.distance);
     const gap = target ? target.offset - run.offset : 0;
     const bridge = run.course.bridge;
     const label = bridge ? (run.distance < bridge.ramp.lip ? 'BRIDGE RAMP' : 'LAND ON DECK')
-      : run.course.flood ? 'SCAFFOLD' : run.course.crane ? 'SAFE LANE' : run.course.train ? 'TRAIN RAMP' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
+      : run.course.flood ? 'SCAFFOLD' : run.course.crane ? 'SAFE LANE' : run.course.train && !run.trainOutcome ? 'TRAIN RAMP' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
     const truckRamp = run.course.truck?.ramp;
     const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;

@@ -1,6 +1,6 @@
 # Runaway Train
 
-Status — Planned, 2026-12-21. Proposed event ID `train`. Suggested rollout 3 of 8. Depends on the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md): every distance below counts from the event's `start`, not the course start, and the road shape comes from wherever it is placed. No dependency on other event assets.
+Status — In progress, 2026-12-22, waiting on the owner's concept picks. On branch `dev-team/runaway-train` (not merged or pushed): payload and rail path, simulation and route tests, HUD text with borrowed sounds, greybox scene and corridor, and three concepts per item in `art/runaway-train/concepts/`. The event is a prototype (`?events=train,truck`), outside the live pool. Proposed event ID `train`. Suggested rollout 3 of 8. Depends on the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md): every distance below counts from the event's `start`, not the course start, and the road shape comes from wherever it is placed. No dependency on other event assets.
 
 Race a locomotive on a parallel track, then jump its wagons where the rails cut across the avenue.
 
@@ -47,4 +47,11 @@ Use the greybox only for internal testing. Deliver the complete playable event w
 
 Start with a playable greybox and a steering-only driver in both directions. Check arc clearance over the tallest reachable car at both speed extremes. Test gaps between cars, both approaches and a missed jump. Confirm the engine stays visible alongside before crossing and no car clips the landing.
 
-Apply the [shared release checks](BRIDGE_OPENING_PLAN.md#release-checks) before enabling this event. Record the final dimensions, successful and failed routes and any remaining issues here. No implementation, measured timings or playtest evidence yet.
+Apply the [shared release checks](BRIDGE_OPENING_PLAN.md#release-checks) before enabling this event. Record the final dimensions, successful and failed routes and any remaining issues here.
+
+## Progress (2026-12-22)
+
+- Built: ramp lip 122 m, gate 139 m, crossing 145 m, recovery 156 m, landing 176 m from `start`. A hit holds the rider for 0.6 s short of the rails, then recovers.
+- Portrait visibility: widening the camera while the train is alongside was enough. No viaduct or narrower road.
+- Remaining: concept picks, final art, own sounds, browser test, watching it at normal speed, independent review, release checks, joining the live pool.
+- Open: the speedometer keeps its reading during the hit hold. A tunnel or corridor at a forced `?eventAt=` can cross structures that normal placement avoids.

@@ -35,6 +35,8 @@ export const ROOFTOP_POINTS = 250;
 export const PIZZA_CATCH_POINTS = 200;
 export const BRIDGE_CLEAR_POINTS = 300;
 export const TRAIN_CLEAR_POINTS = 300;
+/** Seconds a train hit holds the rider short of the rails, so the gate, the crash and the train are seen. */
+export const TRAIN_BEAT = 0.6;
 const GRAVITY = 20;
 const DELIVERY_POINTS = 500;
 const POINTS_PER_SECOND = 25;
@@ -224,6 +226,8 @@ export interface Run {
   bridgeOutcome?: 'miss' | 'clear';
   /** Runaway Train: the gate or a car ends the event as 'hit'; 'clear' on a landing past the crossing. */
   trainOutcome?: 'hit' | 'clear';
+  /** Seconds since a train hit, while the rider waits short of the rails before the recovery. */
+  trainBeat?: number;
   heliHits: Set<number>;
   /** Side of each hazard relative to the rider at its smallest clearance (presentation only). */
   hazardSides: number[];
@@ -666,9 +670,10 @@ function updateTrain(run: Run, previousDistance: number, previousOffset: number,
   if (!struck) return;
   run.trainOutcome = 'hit';
   hit(run, -train.side, emit, 'trainHit', 'train');
-  // The crash pieces stay at the impact (run.crash); the rider resumes clear of the last rail.
-  run.distance = Math.max(run.distance, train.recover);
-  run.offset = run.lateral = run.skid = 0;
+  // The crash pieces start at the impact (run.crash). The rider waits there, short of the rails, for TRAIN_BEAT.
+  run.trainBeat = 0;
+  run.distance = Math.min(run.distance, train.gate);
+  run.lateral = run.skid = run.ballPush = 0;
   run.airHeight = run.airVelocity = run.peakHeight = 0;
   run.collapseJump = run.truckJump = run.onRooftop = run.countingJump = false;
   run.loosePizza = undefined;
@@ -789,6 +794,20 @@ export function step(run: Run, input: Input, emit: Emit) {
       run.offset = gap.safe * 2;
       run.lateral = 0;
       run.falling = undefined;
+    }
+    return;
+  }
+  if (run.trainBeat !== undefined) {
+    run.trainBeat += STEP;
+    if (deliverySecondsLeft(run) === 0) {
+      breakCombo(run);
+      run.order = undefined;
+      run.phase = 'timeout';
+      emit('timeout');
+    } else if (run.trainBeat >= TRAIN_BEAT) {
+      run.distance = run.course.train!.recover;
+      run.offset = 0;
+      run.trainBeat = undefined;
     }
     return;
   }
@@ -1002,6 +1021,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.collapseOutcome = undefined;
     run.bridgeOutcome = undefined;
     run.trainOutcome = undefined;
+    run.trainBeat = undefined;
     run.freightOutcome = undefined;
     run.ballPush = 0;
     run.ballBump = undefined;

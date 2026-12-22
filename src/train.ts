@@ -5,6 +5,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { Run } from './game.ts';
+import { TRAIN_BEAT } from './game.ts';
 import { clamp, TRAIN_BEND, TRAIN_CARS, TRAIN_TRACK, trainCars, trainPath, trainProgress } from './stage.ts';
 import type { Course } from './stage.ts';
 
@@ -218,11 +219,14 @@ export function buildTrain(scene: Scene, root: TransformNode, course: Course, ev
 
   let hitAt: number | undefined;
   return (run: Run, distance: number, reducedMotion: boolean) => {
-    trainCars(event, distance).forEach((car, i) => {
+    // The cars follow rider distance. While a hit holds the rider, they are drawn rolling on to the recovery pose.
+    const rolled = run.section === course.section && run.trainBeat !== undefined
+      ? distance + (event.recover - distance) * Math.min(1, run.trainBeat / TRAIN_BEAT) : distance;
+    trainCars(event, rolled).forEach((car, i) => {
       const node = cars[i];
       node.setEnabled(car.out);
       if (!car.out) return;
-      const s = trainProgress(event, distance) + car.at;
+      const s = trainProgress(event, rolled) + car.at;
       const a = rail(s - car.length * 0.35), b = rail(s + car.length * 0.35), mid = rail(s);
       const flat = Math.hypot(b.x - a.x, b.z - a.z);
       const yaw = Math.atan2(b.x - a.x, b.z - a.z);

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, deliveryLimit, step, TOP_SPEED, TRAIN_CLEAR_POINTS, WIPEOUT_PENALTY } from '../src/game.ts';
+import { createRun, deliveryLimit, step, TOP_SPEED, TRAIN_BEAT, TRAIN_CLEAR_POINTS, WIPEOUT_PENALTY } from '../src/game.ts';
 import { drive } from './order-driver.ts';
 import type { Award, Cue, Run } from '../src/game.ts';
-import { clamp, eventTarget, makeCourse } from '../src/stage.ts';
+import { clamp, eventTarget, makeCourse, STEP } from '../src/stage.ts';
 
 const trainCourse = (section: number, seed: number, start = 0) => makeCourse(section, seed, undefined, 'train', start);
 
@@ -79,7 +79,20 @@ for (const side of [1, -1] as const) {
     for (const offset of [0, side * 3.6, side * 6, -side * 1]) {
       const run = trainRun(0, seed);
       const before = run.elapsed;
-      const { cues, events } = ride(run, () => offset, train(run).gate + 0.1);
+      const { cues } = ride(run, () => offset, train(run).gate - 1);
+      while (!run.trainOutcome) cues.push(...ride(run, () => offset, run.distance).cues);
+      // The hit plays in view: the rider waits short of the rails while the clock keeps running.
+      assert.equal(run.trainBeat, 0);
+      const held = { distance: run.distance, offset: run.offset, elapsed: run.elapsed };
+      assert.ok(held.distance <= train(run).gate, `held at ${held.distance}`);
+      let ticks = 0;
+      while (run.trainBeat !== undefined) {
+        assert.deepEqual([run.distance, run.offset], [held.distance, held.offset]);
+        step(run, { steer: 1 }, cue => cues.push(cue));
+        ticks++;
+      }
+      assert.ok(Math.abs(ticks * STEP - TRAIN_BEAT) <= STEP, `beat of ${ticks} ticks`);
+      assert.ok(Math.abs(run.elapsed - held.elapsed - ticks * STEP) < 1e-9);
       assert.equal(run.trainOutcome, 'hit', `offset ${offset}`);
       assert.equal(run.hits, 1);
       assert.equal(run.contact, 'train');
@@ -87,7 +100,7 @@ for (const side of [1, -1] as const) {
       assert.ok(run.elapsed - before > WIPEOUT_PENALTY);
       assert.ok(run.distance >= train(run).recover);
       assert.deepEqual([run.offset, run.lateral, run.airHeight], [0, 0, 0]);
-      assert.equal(events.filter(event => event.cue === 'trainHit').length, 1);
+      assert.equal(cues.filter(cue => cue === 'trainHit').length, 1);
       const after = ride(run, () => 0, train(run).landing + 30);
       assert.equal(run.hits, 1);
       assert.deepEqual(trainCues([...cues, ...after.cues]), ['trainWarning', 'trainHorn', 'trainHit']);
@@ -119,6 +132,18 @@ for (const side of [1, -1] as const) {
     }
   });
 }
+
+test('time running out during the hit beat ends the run where it waits', () => {
+  const run = trainRun(0, 1);
+  ride(run, () => 0, train(run).gate - 1);
+  while (!run.trainOutcome) ride(run, () => 0, run.distance);
+  run.elapsed = deliveryLimit(run.section);
+  const cues: Cue[] = [];
+  step(run, { steer: 0 }, cue => cues.push(cue));
+  assert.equal(run.phase, 'timeout');
+  assert.ok(run.distance <= train(run).gate);
+  assert.deepEqual(cues, ['timeout']);
+});
 
 test('time running out in the air ends the run without a train result', () => {
   const run = trainRun(0, 1);
