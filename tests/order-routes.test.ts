@@ -20,7 +20,7 @@ function replay(seed: number, section: number, takeAlley: boolean) {
 // Sections 3 and 6 both run at the minimum limit, on opposite sides of the street.
 const cleanRoutes = [
   [1, 101, 'truck'], [1, 0, 'collapse'], [1, 187, 'helicopter'], [1, 37, 'flood'], [1, 41, 'bridge'], [1, 5, 'wreckingBall'],
-  [2, 13, 'truck'], [2, 41, 'collapse'], [2, 129, 'helicopter'], [2, 86, 'flood'], [2, 38, 'bridge'], [2, 230, 'wreckingBall'],
+  [2, 119, 'truck'], [2, 41, 'collapse'], [2, 129, 'helicopter'], [2, 86, 'flood'], [2, 38, 'bridge'], [2, 230, 'wreckingBall'],
   [3, 27, 'truck'], [3, 40, 'collapse'], [3, 315, 'helicopter'], [3, 108, 'flood'], [3, 14, 'bridge'], [3, 625, 'wreckingBall'],
   [6, 251, 'truck'], [6, 438, 'collapse'], [6, 168, 'helicopter'], [6, 426, 'flood'], [6, 31, 'bridge'], [6, 48, 'wreckingBall'],
 ] as const;
