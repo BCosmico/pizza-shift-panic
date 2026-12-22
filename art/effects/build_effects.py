@@ -1,7 +1,7 @@
 """Procedural PSX-style effect atlas and lettering textures. Run: python art/effects/build_effects.py"""
 import math, random
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 OUT = Path(__file__).parent
 C = 32
@@ -209,9 +209,18 @@ def gantry(text, face, edge, glow, w=96):
     im.paste(t, ((w - t.width) // 2, (h - t.height) // 2), t)
     return im
 
+def title_sign(w=63):
+    """The title logo at gantry texel density: box downscale, 32 colours, hard alpha."""
+    src = Image.open(Path(__file__).parents[1] / 'logo-concepts' / 'turbo-slice-logo.png').convert('RGBA')
+    im = src.resize((w, round(src.height * w / src.width)), Image.Resampling.BOX)
+    alpha = im.getchannel('A').point(lambda v: 255 if v >= 128 else 0)
+    rgb = ImageEnhance.Sharpness(im.convert('RGB')).enhance(1.6).quantize(32, dither=Image.Dither.NONE).convert('RGBA')
+    rgb.putalpha(alpha)
+    return rgb
+
 DEL = (((255, 250, 205), (255, 208, 92), (255, 154, 46)), (120, 60, 20, 255), (255, 220, 100, 255))
 signs = {
- 'sign-pizza': gantry('PIZZA', ((255, 245, 215), (250, 190, 150), (245, 120, 100)), (150, 30, 50, 255), (255, 120, 110, 255)),
+ 'sign-logo': title_sign(),
  'sign-alley': gantry('ALLEY', ((210, 255, 232), (130, 235, 185), (70, 200, 140)), (20, 90, 70, 255), (120, 255, 190, 255)),
  'sign-delivery': gantry('DELIVERY', *DEL, w=128),
 }
@@ -258,7 +267,7 @@ pd.text((20, 375), 'Crash debris, rain, splashes, snow', font=lab, fill=(255, 22
 for k, i in enumerate(range(20, 29)): put(cells[i], 20 + k * 100, 400, 3)
 pd.text((20, 505), 'Gantry signs and HUD callouts', font=lab, fill=(255, 220, 140))
 x = 20
-for n in ['sign-pizza', 'sign-alley']:
+for n in ['sign-logo', 'sign-alley']:
     im = signs[n]; put(im, x, 535, 3); x += im.width * 3 + 20
 ar = arrow(); ar_l = ar.transpose(Image.FLIP_LEFT_RIGHT)
 dsign = signs['sign-delivery'].copy(); dr = dsign.copy(); dl = dsign.copy()
