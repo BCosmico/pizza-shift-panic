@@ -2,7 +2,7 @@ import { prepareOrder, meetsOrder, type OrderId } from './orders.ts';
 import {
   freightPose, freightContact, freightReach, busContact, FOODCART_TOP, clamp, beachBallHeight, BALL_CONTACT_HEIGHT, BALL_PUSH,
   SAND_SLOW, SAND_SPEED_SCALE, surfaceAt, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
-  FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD,
+  FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, TOP_SPEED, TRUCK_JUMP_GRAVITY,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE, onBridgeDeck, overBridgeWater,
   craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP,
 } from './stage.ts';
@@ -10,7 +10,7 @@ import type { Course, Ramp } from './stage.ts';
 
 export const LIMIT = 32;
 const MIN_LIMIT = 29;
-export const TOP_SPEED = 32;
+export { TOP_SPEED };
 export const PAD_SPEED = 44;
 // Delivery beat, in seconds since the delivery phase started (run.deliveryTime). The camera sweep, the tally, the
 // HUD, the atmosphere and the browser tests all read these. Timeline: brake to a stop by about 0.7 s, throw at
@@ -35,7 +35,6 @@ export const ROOFTOP_POINTS = 250;
 export const PIZZA_CATCH_POINTS = 200;
 export const BRIDGE_CLEAR_POINTS = 300;
 const GRAVITY = 20;
-const TRUCK_JUMP_GRAVITY = 50;
 const DELIVERY_POINTS = 500;
 const POINTS_PER_SECOND = 25;
 

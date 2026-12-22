@@ -19,6 +19,8 @@ export const TRACK_END = 1000;
 /** Furthest distance the scooter may brake to during the delivery beat (shared by game.ts and the customer). */
 export const DELIVERY_STOP_LIMIT = TRACK_END - 6;
 export const STEP = 1 / 60;
+export const TOP_SPEED = 32;
+export const TRUCK_JUMP_GRAVITY = 50;
 export const ALLEY_START = 357;
 export const ALLEY_END = 476;
 export const ALLEY_EDGE = 8.3;
@@ -532,18 +534,23 @@ function eventSpanOf(truck: ReturnType<typeof makeTruckEvent> | undefined, start
 /** An event's stretch ends by here, leaving room to line up with the bay. */
 export const EVENT_END = 870;
 
-/** Every whole metre where the event's stretch misses the structures. The opening is always legal. */
-export function legalEventStarts(event: MegaEvent, section: number, seed: number, structures: Spans) {
+/** Every whole metre where the event's stretch misses the structures and the hill lets the event be beaten. The
+ * opening counts as clear of structures. */
+export function legalEventStarts(event: MegaEvent, section: number, seed: number, structures: Spans,
+  elevation: (distance: number) => number) {
   const span = eventSpanOf(event === 'truck' ? makeTruckEvent(section, seed) : undefined, 0);
   const starts = [0];
   for (let start = 1; start + span.end <= EVENT_END; start++) {
     if (structures.every(other => start + span.end < other.start || start + span.start > other.end)) starts.push(start);
   }
-  return starts;
+  if (event !== 'truck') return starts;
+  const clear = starts.filter(start => truckClears(makeTruckEvent(section, seed, start).ramp, elevation));
+  return clear.length ? clear : starts;
 }
 
-function placeEvent(event: MegaEvent, section: number, seed: number, structures: Spans) {
-  const starts = legalEventStarts(event, section, seed, structures);
+function placeEvent(event: MegaEvent, section: number, seed: number, structures: Spans,
+  elevation: (distance: number) => number) {
+  const starts = legalEventStarts(event, section, seed, structures, elevation);
   const random = makeRandom(mixSeed(seed, section + 0x706c6163));
   random();
   return starts[Math.floor(random() * starts.length)];
@@ -572,6 +579,30 @@ export function truckDistance(ramp: Ramp, riderDistance: number) {
 
 export function truckPitch(elevation: (distance: number) => number, distance: number) {
   return -Math.atan((elevation(distance + 1) - elevation(distance - 1)) / 2);
+}
+
+/** Whether the truck jump gets over the truck on this stretch of hill, at ordinary and fully boosted speed. The jump
+ * and the truck both follow rider distance, so this flies the same arc as the simulation. */
+export function truckClears(ramp: Ramp, elevation: (distance: number) => number) {
+  return [TOP_SPEED, 56].every(speed => {
+    let distance = ramp.lip, height = ramp.rise, velocity = ramp.kick;
+    for (;;) {
+      distance += speed * STEP;
+      if (height > 0) {
+        const dt = speed * STEP / TOP_SPEED;
+        velocity -= TRUCK_JUMP_GRAVITY * dt;
+        height = Math.max(0, height + velocity * dt);
+      }
+      const truck = truckDistance(ramp, distance);
+      const forward = distance - truck;
+      const rise = height + elevation(distance) - elevation(truck);
+      const pitch = truckPitch(elevation, truck);
+      const localForward = forward * Math.cos(pitch) - rise * Math.sin(pitch);
+      if (Math.abs(localForward) <= TRUCK_HALF_LENGTH + 0.75 && rise * Math.cos(pitch) + forward * Math.sin(pitch)
+        < (localForward < TRUCK_CARGO_FRONT ? TRUCK_CAB_HEIGHT : TRUCK_HEIGHT)) return false;
+      if (forward > TRUCK_HALF_LENGTH + 0.75) return true;
+    }
+  });
 }
 
 function rampFork(main: Ramp, otherSide: Ramp, pizzaSide: number): readonly [Ramp, Ramp] {
@@ -1084,7 +1115,8 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     ...(alley ? [{ start: ALLEY_START - 20, end: ALLEY_END + 20 }] : []),
     ...(sections.late === 'rooftop-chain' ? [{ start: rooftop.launch - 15, end: rooftop.end + 6 }] : []),
   ];
-  const start = forcedStart ?? placeEvent(event, section, seed, structures);
+  const elevation = (distance: number) => gradeScale * sampleProfile(grades, distance);
+  const start = forcedStart ?? placeEvent(event, section, seed, structures, elevation);
   const truck = event === 'truck' ? makeTruckEvent(section, seed, start) : undefined;
   const collapse = event === 'collapse' ? makeCollapse(section, seed, start) : undefined;
   const flood = event === 'flood' ? makeFlood(section, seed, start) : undefined;
@@ -1135,7 +1167,6 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   if (approach?.kind === 'underpass') courseHazards.push(...approach.piers);
   if (finish?.kind === 'court') courseHazards.push(finish.island);
 
-  const elevation = (distance: number) => gradeScale * sampleProfile(grades, distance);
   if (layout) {
     const carts = foodcarts(layout.random, widthAt, elevation, [...blocked, ...rampSpans], courseHazards);
     const crowded = (hazard: Hazard) => hazard.kind === 'pedestrian' && carts.some(cart => Math.abs(cart.distance - hazard.distance) < 40);
