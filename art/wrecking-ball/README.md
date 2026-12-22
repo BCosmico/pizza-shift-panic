@@ -1,0 +1,20 @@
+# Wrecking Ball concepts (plan S8)
+
+Three ComfyUI concepts, A, B and C, for each visual item. One labeled sheet per item is in `concepts/sheet-<item>.png`, and each image has its own `<item>-<a|b|c>.png` and `<item>-<a|b|c>.api.json` (full prompt and seed). `generate.py` rebuilds them with the saved Z-Image-Turbo graph from `art/vehicle-concepts/truck-a.api.json` (640 x 640, 8 steps, CFG 1, `res_multistep`, simple scheduler, seeds in the JSON). Start ComfyUI as in [../comfyui.md](../comfyui.md), with port 8197.
+
+The shipped `generate.py` holds the final prompts. `crane`, `ball-cable`, `lane-markers` and `hud-warning` came from earlier runs with slightly different shared wording (a style line that said "arcade"). Their `.api.json` files hold the exact prompts used, so use those to regenerate them.
+
+## Items and choices
+
+| Item | Choice | Notes |
+| --- | --- | --- |
+| Crane | pending | A crawler, B orange mobile crane, C blue and yellow truck crane |
+| Ball and cable | pending | A plain iron ball, B rusty ball with hazard band, C black ball with orange band and chain |
+| Crushed car | pending | Not usable yet: ComfyUI keeps drawing intact cars. Proposal: model it in Blender by squashing the existing car mesh |
+| Breakaway facade | pending | A red brick shop, B pastel apartment block, C stucco shop with awning |
+| Rubble | pending | A concrete and orange brick, B angular slabs, C mixed planks, pipes and bricks |
+| Swing shadow | pending | A soft disc, B stretched oval with white outline, C disc with red warning ring |
+| Lane markers | pending | A red hatching and green chevron arrow, B orange hazard stripes and green tint, C red X panel and green arrow panel |
+| HUD warning icon | pending | A red triangle with ball, B yellow diamond sign, C red and white badge (weakest) |
+
+Record the choice here with the image filename when the owner picks.
