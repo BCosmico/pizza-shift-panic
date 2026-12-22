@@ -23,8 +23,13 @@ const smooth = (from: number, to: number, value: number) => {
 const BASE_OUT = 14;
 /** The facade front stands just past the sidewalk, where the building line would be. */
 const FACADE_OUT = 3.4;
-/** The ball lunges into the facade this far ahead of each pass, as the strike. The swing starts 22 m before the pass. */
-const BREAK_AHEAD = 26;
+/** The ball strikes the facade this far ahead of each pass, exactly when the real swing begins (`CRANE_APPROACH`). */
+const BREAK_AHEAD = 22;
+/** Before the strike the ball is hauled back over the road (`PULL` m from its parked spot, `LIFT` m higher), then released. */
+const WIND_UP = 30;
+const WIND_APEX = 12;
+const PULL = 6.5;
+const LIFT = 2.5;
 const BREAK_LENGTH = 9;
 const DEBRIS_FRAMES = [FX.plank, FX.glint, FX.scrap];
 /** Crawler base height at which the mast starts (the top of the body). */
@@ -32,7 +37,8 @@ const MAST_START = 1.6;
 
 /**
  * Wrecking Ball: a crawler crane on the demolition lot swings its ball across one half of the street per pass. Before each
- * pass the ball lunges into a pastel facade on the lot, which breaks away over a parked taxi. The lunge, facade and car are
+ * pass the ball is hauled back, swings out into a pastel facade on the lot, which breaks it away over a parked taxi, and then
+ * swings on across the lane. The wind-up, facade and car are
  * scenery: the simulation only knows the ball pose from `craneBall`.
  */
 export function buildCrane(scene: Scene, root: TransformNode, course: Course,
@@ -224,8 +230,18 @@ export function buildCrane(scene: Scene, root: TransformNode, course: Course,
     return { wreck, strike, lunge };
   });
 
-  const lunges = (distance: number) => demolitions.reduce((extra, { strike, lunge }) =>
-    Math.max(extra, lunge * smooth(strike - BREAK_AHEAD * 0.35, strike, distance) * (1 - smooth(strike, strike + 4, distance))), 0);
+  /**
+   * Scenery-only motion before each strike, in metres outward from the road: the ball is hauled back over the road, swings
+   * out into the facade and lodges in it for an instant, then the real swing carries it across the lane. Collisions never
+   * see this: the simulated ball stays parked beside the road until the strike.
+   */
+  const windUp = (distance: number) => demolitions.reduce((best, { strike, lunge }) => {
+    const apex = strike - WIND_APEX;
+    const release = clamp((distance - apex) / WIND_APEX, 0, 1);
+    const haul = smooth(strike - WIND_UP, apex, distance) * (1 - release * release);
+    const hit = lunge * smooth(strike - 3, strike, distance) * (1 - smooth(strike, strike + 4, distance));
+    return { out: best.out + hit - PULL * haul, lift: best.lift + LIFT * haul };
+  }, { out: 0, lift: 0 });
 
   function update(distance: number, time = 0, reduced = false) {
     for (const { wreck } of demolitions) wreck(distance, time, reduced);
@@ -234,10 +250,11 @@ export function buildCrane(scene: Scene, root: TransformNode, course: Course,
     if (!visible) return;
     const pose = craneBall(event, distance);
     const z = pose.distance;
-    const lunge = reduced ? 0 : lunges(distance);
-    const offset = pose.offset + side * lunge;
+    const swing = reduced ? { out: 0, lift: 0 } : windUp(distance);
+    const offset = pose.offset + side * swing.out;
+    const height = pose.height + swing.lift;
     const across = Math.min(Math.abs(offset - event.pivot), event.cable);
-    const pivotHeight = pose.height + Math.sqrt(event.cable ** 2 - across ** 2);
+    const pivotHeight = height + Math.sqrt(event.cable ** 2 - across ** 2);
     toRig.refresh();
     // The base stands on the cleared lot behind the facade, rolling with the ball between passes.
     const standX = center(z) + side * (roadWidth(z) + BASE_OUT);
@@ -247,7 +264,7 @@ export function buildCrane(scene: Scene, root: TransformNode, course: Course,
     rig.mast.position.copyFrom(toRig.point(standAt.add(new Vector3(0, MAST_START, 0))));
     rig.mast.scaling.y = pivotHeight - MAST_START;
     const bz = pose.distance;
-    centre.set(center(bz) + offset, elevation(bz) + pose.height, bz);
+    centre.set(center(bz) + offset, elevation(bz) + height, bz);
     tip.set(center(bz) + event.pivot, elevation(bz) + pivotHeight, bz);
     rig.ball.position.copyFrom(toRig.point(centre));
     span(rig.boom, mastTop, tip);
@@ -255,7 +272,7 @@ export function buildCrane(scene: Scene, root: TransformNode, course: Course,
     hang.y += radius + 0.5;
     span(rig.cable, tip, hang);
     // The shadow stays under the ball, tighter and darker the lower it swings.
-    const low = 1 - clamp((pose.height - radius) / 5, 0, 1);
+    const low = 1 - clamp((height - radius) / 5, 0, 1);
     shadow.setEnabled(low > 0.001);
     shadow.position.set(centre.x, elevation(bz) + 0.06, bz);
     const size = radius * 2.2 * (0.7 + 0.8 * low);
