@@ -90,6 +90,8 @@ const messages: Record<Cue, string> = {
   bridgeWarning: 'BRIDGE RISING!', bridgeLift: '', bridgeClear: 'ACROSS THE CANAL!',
   craneWarning: 'WRECKING BALL!', craneSwing: '', craneHit: `BALL HIT! −${WIPEOUT_PENALTY} SEC`,
   craneClear: 'BALL DODGED!',
+  trainWarning: 'TRAIN CROSSING!', trainHorn: '', trainHit: `TRAIN HIT! −${WIPEOUT_PENALTY} SEC`,
+  trainClear: 'TRAIN JUMPED!',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
 
@@ -432,13 +434,14 @@ async function boot() {
     const current = progression.snapshot();
     tipsBurst.earn(previous.tips, current.tips, run.phase);
     const impact = cue === 'traffic' || cue === 'truckHit' || cue === 'hit' || cue === 'fall' || cue === 'freightHit'
-      || cue === 'floodHit' || cue === 'heliHit' || cue === 'craneHit';
+      || cue === 'floodHit' || cue === 'heliHit' || cue === 'craneHit' || cue === 'trainHit';
     if (impact) {
       if (announcedHits === run.hits || run.deliveries > run.section) return;
       announcedHits = run.hits;
       if (impactPause && MAJOR_IMPACTS.has(cue) && run.phase === 'run' && !reducedMotion.matches) hold.trigger();
     }
-    audio.play(cue);
+    // The train's warning and horn sound from its side of the road.
+    audio.play(cue, cue === 'trainWarning' || cue === 'trainHorn' ? run.course.train?.side ?? 0 : 0);
     if (cue === 'near') {
       const side = run.nearMiss?.seq === run.closeCalls ? run.nearMiss.side : 0;
       audio.nearMiss(side);
@@ -452,7 +455,8 @@ async function boot() {
       if (run.phase !== 'timeout' || !(current.tips.achievements || current.tips.daily)) audio.celebrate();
     }
     if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture'
-      || cue === 'heliSwing' || cue === 'heliCrash' || cue === 'bridgeLift' || cue === 'craneSwing') return;
+      || cue === 'heliSwing' || cue === 'heliCrash' || cue === 'bridgeLift' || cue === 'craneSwing'
+      || cue === 'trainHorn') return;
     const label = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!`
       : cue === 'fall' && run.course.bridge ? `IN THE CANAL! −${WIPEOUT_PENALTY} SEC` : messages[cue];
     feedback.show(run.elapsed, cue, label, impact, award);
@@ -531,7 +535,7 @@ async function boot() {
     const gap = target ? target.offset - run.offset : 0;
     const bridge = run.course.bridge;
     const label = bridge ? (run.distance < bridge.ramp.lip ? 'BRIDGE RAMP' : 'LAND ON DECK')
-      : run.course.flood ? 'SCAFFOLD' : run.course.crane ? 'SAFE LANE' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
+      : run.course.flood ? 'SCAFFOLD' : run.course.crane ? 'SAFE LANE' : run.course.train ? 'TRAIN RAMP' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
     const truckRamp = run.course.truck?.ramp;
     const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;
@@ -578,7 +582,7 @@ async function boot() {
     const dailyStatus = !daily || continuing ? ''
       : progression.snapshot().profile.daily[daily.key]?.won ? 'Daily complete'
       : run.hits ? 'Daily · Crash · Retry for bonus' : 'Daily · ' + run.deliveries + '/' + dailyGoal + ' pizzas';
-    const contact = run.impact > 0 && run.contact && !['truckHit', 'fall', 'floodHit', 'heliHit', 'craneHit', 'flood', 'container', 'wrecking ball'].includes(run.contact)
+    const contact = run.impact > 0 && run.contact && !['truckHit', 'fall', 'floodHit', 'heliHit', 'craneHit', 'trainHit', 'flood', 'container', 'wrecking ball', 'train'].includes(run.contact)
       ? (contactNames[run.contact] ?? run.contact.toUpperCase()) + ' · Keep steering' : '';
     const district = run.phase === 'countdown' || (run.section && run.distance < 30) ? run.course.district : '';
     const optional = orderHint(run);

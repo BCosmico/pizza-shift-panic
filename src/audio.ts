@@ -11,12 +11,14 @@ type Track = 'menu' | 'drive';
 // The customer cheers just after the catch lands.
 const CHEER_AFTER = .14;
 const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarning', 'collapseWarning', 'floodWarning',
-  'floodSurge', 'heliWarning', 'bridgeWarning', 'craneWarning', 'deliver', 'timeout']);
+  'floodSurge', 'heliWarning', 'bridgeWarning', 'craneWarning', 'trainWarning', 'deliver', 'timeout']);
 // Bridge Opening borrows existing clips until it gets its own sounds. Wrecking Ball has its own warning, swing and
-// hit clips; its clear jingle still reuses the helicopter's success tune.
+// hit clips; its clear jingle still reuses the helicopter's success tune. Runaway Train borrows the truck blast
+// for its warning, the car honk for its horn, and the truck wipeout and clear jingle.
 const clipFor: Partial<Record<Sound, keyof typeof clips.effects>> = {
   bridgeWarning: 'floodWarning', bridgeLift: 'tremor', bridgeClear: 'floodClear',
   craneClear: 'heliClear',
+  trainWarning: 'truckWarning', trainHorn: 'warning', trainHit: 'truckHit', trainClear: 'truckClear',
 };
 const levels: Partial<Record<Sound, number>> = {
   warning: .17, cartBell: .2, awning: .3, truckWarning: .38, near: .22, tremor: .22,
@@ -24,6 +26,8 @@ const levels: Partial<Record<Sound, number>> = {
   // The crane beeps are a full-scale square pulse, so they sit well below the helicopter warning's level.
   // The swing and hit match the RMS of the helicopter swing and the truck crash.
   craneWarning: .14, craneSwing: .3, craneHit: .4,
+  // The horn borrows the quieter car honk, so it is raised to sit with the train's warning blast.
+  trainWarning: .38, trainHorn: .3,
   // The bus layer sits between the car honk (.17) and the truck blast (.38), under the shared warning.
   busPullout: .26, ballBoing: .22, sand: .45,
 };
@@ -251,7 +255,8 @@ function mixer(context: AudioContext, muted: boolean) {
     voice(accent, now + .18);
   }
 
-  function play(cue: Sound) {
+  // pan runs from -1 (left) to 1 (right). Browsers without a stereo panner play the cue centred.
+  function play(cue: Sound, pan = 0) {
     if (muted) return;
     const now = context.currentTime;
     if (now - (last.get(cue) ?? -1) < (minGap[cue] ?? .07)) return;
@@ -266,7 +271,14 @@ function mixer(context: AudioContext, muted: boolean) {
       const bump = cue === 'ballBoing' ? currentRun?.ballBump : undefined;
       if (bump) sample.playbackRate.value = .88 + .5 * ramp(bump.speed / 56);
       const gain = levels[cue] ?? (priority.has(cue) ? .44 : .32);
-      sample.connect(bus(master, gain));
+      let output: AudioNode = master;
+      if (pan && context.createStereoPanner) {
+        const panner = context.createStereoPanner();
+        panner.pan.value = Math.max(-1, Math.min(1, pan));
+        panner.connect(master);
+        output = panner;
+      }
+      sample.connect(bus(output, gain));
       sample.start(now, offset, duration);
       source = sample;
     } else {
@@ -469,6 +481,6 @@ export function createAudio() {
   }
 
   return { unlock, combo: (tier: number) => { if (!hidden) mix?.combo(tier); },
-    celebrate: () => mix?.celebrate(), nearMiss: (side: number) => { if (!hidden) mix?.airRush(side); }, coinTick: () => { if (!hidden) mix?.coinTick(); }, play: (cue: Cue) => mix?.play(cue === 'freightWarning' ? 'warning'
-    : cue === 'freightHit' ? 'hit' : cue === 'freightClear' ? 'truckClear' : cue), update, toggle };
+    celebrate: () => mix?.celebrate(), nearMiss: (side: number) => { if (!hidden) mix?.airRush(side); }, coinTick: () => { if (!hidden) mix?.coinTick(); }, play: (cue: Cue, pan = 0) => mix?.play(cue === 'freightWarning' ? 'warning'
+    : cue === 'freightHit' ? 'hit' : cue === 'freightClear' ? 'truckClear' : cue, pan), update, toggle };
 }
