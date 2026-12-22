@@ -315,10 +315,10 @@ function stringGaps(kit: SceneryKit) {
     { start: BAY_SCORE_START - 45, end: 1000 }, { start: -50, end: 28 }, { start: 326, end: 346 },
   ];
   const { flood, collapse, helicopter, truck, rooftop, bridge } = course;
-  if (flood) gaps.push({ start: 30, end: flood.scaffold.end + 12 });
-  if (collapse) gaps.push({ start: 34, end: collapse.ramp.lip + 40 });
-  if (bridge) gaps.push({ start: 30, end: bridge.gap.recover + 14 });
-  if (helicopter) gaps.push({ start: 44, end: helicopter.crash.distance + 16 });
+  if (flood) gaps.push({ start: flood.start + 30, end: flood.scaffold.end + 12 });
+  if (collapse) gaps.push({ start: collapse.start + 34, end: collapse.ramp.lip + 40 });
+  if (bridge) gaps.push({ start: bridge.start + 30, end: bridge.gap.recover + 14 });
+  if (helicopter) gaps.push({ start: helicopter.start + 44, end: helicopter.crash.distance + 16 });
   if (truck) gaps.push({ start: truck.ramp.lip - TRUCK_LEAD - 6, end: truck.ramp.lip + 64 });
   if (rooftop) gaps.push({ start: rooftop.start - 18, end: rooftop.end + 10 });
   for (const feature of course.features) gaps.push({ start: feature.start - 12, end: feature.end + 12 });

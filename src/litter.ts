@@ -88,7 +88,7 @@ function clearOfRoute(course: Course, distance: number) {
   if (course.pads.some((pad) => Math.abs(pad.distance - distance) < 7)) return false;
   if (course.hazards.some((hazard) => Math.abs(hazard.distance - distance) < 9)) return false;
   if (course.collapse?.breaks.some((gap) => distance >= gap.start - 4 && distance <= gap.end + 4)) return false;
-  if (course.bridge && distance >= 30 && distance <= course.bridge.gap.recover + 6) return false;
+  if (course.bridge && distance >= course.bridge.start + 30 && distance <= course.bridge.gap.recover + 6) return false;
   const water = course.flood?.water;
   if (water && distance >= water.start - 4 && distance <= water.end + 4) return false;
   if (course.freight && distance >= course.freight.warning - 8 && distance <= course.freight.distance + 32) return false;
