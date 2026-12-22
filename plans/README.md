@@ -16,9 +16,15 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | [Bridge Opening](BRIDGE_OPENING_PLAN.md) | v0.32.0 | G2 | Custom audio. Also owns the shared integration work and release checks for all eight events |
 | [Garage free camera](GARAGE_FREE_CAMERA_PLAN.md) | v0.33.0 | P2 | Gamepad re-drive |
 
+## Next up
+
+| Plan | Status | Why first |
+| --- | --- | --- |
+| [Mega event placement](EVENT_PLACEMENT_PLAN.md) | Planned | Separates course from mega events and places events anywhere before the bay. Planned events build on it |
+
 ## Planned mega events
 
-Each depends on the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Rollout numbers are suggestions. Bridge Opening is number 1. Concept choices (three ComfyUI concepts per visual item) wait on the owner.
+Each depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Rollout numbers are suggestions. Bridge Opening is number 1. Concept choices (three ComfyUI concepts per visual item) wait on the owner.
 
 | Plan | Event ID | Rollout | Status |
 | --- | --- | --- | --- |
