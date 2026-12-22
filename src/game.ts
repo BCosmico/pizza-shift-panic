@@ -4,7 +4,7 @@ import {
   SAND_SLOW, SAND_SPEED_SCALE, surfaceAt, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, TOP_SPEED, TRUCK_JUMP_GRAVITY,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE, onBridgeDeck, overBridgeWater,
-  craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP,
+  craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP, trainCars,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -34,6 +34,7 @@ export const WIPEOUT_PENALTY = 2;
 export const ROOFTOP_POINTS = 250;
 export const PIZZA_CATCH_POINTS = 200;
 export const BRIDGE_CLEAR_POINTS = 300;
+export const TRAIN_CLEAR_POINTS = 300;
 const GRAVITY = 20;
 const DELIVERY_POINTS = 500;
 const POINTS_PER_SECOND = 25;
@@ -65,7 +66,8 @@ export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | '
   | 'floodWarning' | 'floodSurge' | 'floodHit' | 'floodClear'
   | 'heliWarning' | 'heliSwing' | 'heliHit' | 'heliClear' | 'heliCrash'
   | 'bridgeWarning' | 'bridgeLift' | 'bridgeClear'
-  | 'craneWarning' | 'craneSwing' | 'craneHit' | 'craneClear';
+  | 'craneWarning' | 'craneSwing' | 'craneHit' | 'craneClear'
+  | 'trainWarning' | 'trainHorn' | 'trainHit' | 'trainClear';
 
 export interface Input {
   steer: number;
@@ -220,6 +222,8 @@ export interface Run {
   craneOutcome?: 'hit' | 'clear';
   /** Bridge Opening: 'miss' after the first fall, 'clear' on a far-bank touchdown. */
   bridgeOutcome?: 'miss' | 'clear';
+  /** Runaway Train: the gate or a car ends the event as 'hit'; 'clear' on a landing past the crossing. */
+  trainOutcome?: 'hit' | 'clear';
   heliHits: Set<number>;
   /** Side of each hazard relative to the rider at its smallest clearance (presentation only). */
   hazardSides: number[];
@@ -298,7 +302,7 @@ function award(run: Run, emit: Emit, cue: Cue, base: number) {
   emit(cue, { base, points, count: run.comboCount, previousTier, tier });
 }
 
-function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' | 'floodHit' | 'heliHit' | 'craneHit' = 'hit', contact: string = cue) {
+function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' | 'floodHit' | 'heliHit' | 'craneHit' | 'trainHit' = 'hit', contact: string = cue) {
   if (run.impact > 0) {
     if (cue !== 'hit' && cue !== 'fall') emit(cue);
     return;
@@ -341,7 +345,9 @@ function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
   run.truckJump = !!ramp.truckJump;
   run.airVelocity = run.truckJump ? kick : kick * clamp(run.speed / TOP_SPEED, 0.35, 1.22);
   const bridgeJump = ramp === run.course.bridge?.ramp;
-  run.collapseJump = ramp === run.course.collapse?.ramp || bridgeJump;
+  // The loading ramp flies like the bridge ramp: a fixed arc over rider distance, whatever the speed.
+  const fixedArc = bridgeJump || ramp === run.course.train?.ramp;
+  run.collapseJump = ramp === run.course.collapse?.ramp || fixedArc;
   if (run.collapseJump) run.airVelocity = ramp.kick;
   const truckRamp = run.course.truck?.ramp;
   if (truckRamp && ramp.lip < truckRamp.lip) {
@@ -350,7 +356,7 @@ function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
     const flight = (truckRamp.lip - ramp.lip - 6) / speed;
     run.airVelocity = Math.min(run.airVelocity, GRAVITY * (flight + STEP) / 2 - run.airHeight / flight);
   }
-  if (ramp.landing !== undefined && !bridgeJump) {
+  if (ramp.landing !== undefined && !fixedArc) {
     const flight = (ramp.landing - run.distance) / Math.max(run.speed, 24);
     run.airVelocity = GRAVITY * (flight + STEP) / 2 - run.airHeight / flight;
   }
@@ -418,7 +424,9 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
       base += ROOFTOP_POINTS;
     }
     const bridgeClear = bridge && crossingGap && onBridgeDeck(bridge, run.distance, run.offset) && !run.bridgeOutcome;
-    const kind = !bridge && crossingGap && run.collapseOutcome !== 'clear' ? (run.collapseOutcome ? 'escape' : 'perfect')
+    const train = run.course.train;
+    const trainClear = train && crossingGap && run.distance > train.crossing && !run.trainOutcome;
+    const kind = !bridge && !train && crossingGap && run.collapseOutcome !== 'clear' ? (run.collapseOutcome ? 'escape' : 'perfect')
       : run.onRooftop ? 'rooftop' : 'land';
     recordTouchdown(run, kind, impact, height);
     if (kind === 'escape' || kind === 'perfect') {
@@ -430,6 +438,11 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
       run.bridgeOutcome = 'clear';
       base += BRIDGE_CLEAR_POINTS;
       award(run, emit, 'bridgeClear', base);
+      return;
+    }
+    if (trainClear) {
+      run.trainOutcome = 'clear';
+      award(run, emit, 'trainClear', base + TRAIN_CLEAR_POINTS);
       return;
     }
     award(run, emit, kind, base);
@@ -612,6 +625,53 @@ function updateHelicopter(run: Run, previousDistance: number, height: number, em
     award(run, emit, 'heliClear', 300);
   }
   if (crossed(run, previousDistance, heli.crash.distance + 6)) emit('heliCrash');
+}
+
+const TRAIN_HORN_LEAD = 55;
+/** A grounded or barely airborne rider breaks the gate before the rails. */
+const TRAIN_GATE_HEIGHT = 1.5;
+const TRAIN_RIDER_HALF = 0.52;
+
+/** Whether a rider whose wheels are `height` above the road overlaps any car that has left the tunnel. */
+export function trainContact(train: NonNullable<Course['train']>, distance: number, offset: number, height: number) {
+  return trainCars(train, distance).some(car => {
+    if (!car.out || height >= car.height) return false;
+    const ahead = distance - car.distance;
+    const aside = offset - car.offset;
+    const cos = Math.cos(car.heading);
+    const sin = Math.sin(car.heading);
+    return Math.abs(ahead * cos + aside * sin) <= car.length / 2 + TRAIN_RIDER_HALF
+      && Math.abs(aside * cos - ahead * sin) <= car.width / 2 + TRAIN_RIDER_HALF;
+  });
+}
+
+/**
+ * Runaway Train. The cars' poses depend only on rider distance, so the path between two ticks is sampled like the
+ * wrecking ball's. One contact with the gate or a car ends the event and puts the rider back on the road past the rails.
+ */
+function updateTrain(run: Run, previousDistance: number, previousOffset: number, height: number, emit: Emit) {
+  const train = run.course.train;
+  if (!train) return;
+  if (crossed(run, previousDistance, train.warning)) emit('trainWarning');
+  if (crossed(run, previousDistance, train.start + TRAIN_HORN_LEAD)) emit('trainHorn');
+  if (run.trainOutcome) return;
+  let struck = height < TRAIN_GATE_HEIGHT && crossed(run, previousDistance, train.gate);
+  const travel = Math.hypot(run.distance - previousDistance, run.offset - previousOffset);
+  const samples = Math.max(1, Math.ceil(travel / 0.2));
+  for (let sample = 1; sample <= samples && !struck; sample++) {
+    const t = sample / samples;
+    struck = trainContact(train, previousDistance + (run.distance - previousDistance) * t,
+      previousOffset + (run.offset - previousOffset) * t, height);
+  }
+  if (!struck) return;
+  run.trainOutcome = 'hit';
+  hit(run, -train.side, emit, 'trainHit', 'train');
+  // The crash pieces stay at the impact (run.crash); the rider resumes clear of the last rail.
+  run.distance = Math.max(run.distance, train.recover);
+  run.offset = run.lateral = run.skid = 0;
+  run.airHeight = run.airVelocity = run.peakHeight = 0;
+  run.collapseJump = run.truckJump = run.onRooftop = run.countingJump = false;
+  run.loosePizza = undefined;
 }
 
 // Sand drifts ease the scooter toward SAND_SPEED_SCALE of its entry speed over SAND_SLOW seconds and hold it there
@@ -800,6 +860,7 @@ export function step(run: Run, input: Input, emit: Emit) {
   updateFlood(run, previousDistance, height, emit);
   updateHelicopter(run, previousDistance, height, emit);
   updateCrane(run, previousDistance, previousOffset, emit);
+  updateTrain(run, previousDistance, previousOffset, height, emit);
   const freight = run.course.freight;
   if (freight && !run.freightOutcome && run.distance >= freight.warning) {
     if (previousDistance < freight.warning) {
@@ -940,6 +1001,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.heliHits.clear();
     run.collapseOutcome = undefined;
     run.bridgeOutcome = undefined;
+    run.trainOutcome = undefined;
     run.freightOutcome = undefined;
     run.ballPush = 0;
     run.ballBump = undefined;

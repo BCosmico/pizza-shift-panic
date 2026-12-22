@@ -4,12 +4,12 @@ import { BAY_MISS_DISTANCE } from './stage.ts';
 // Where the course's mega event begins. Its opening segment is labelled with the event, wherever the event sits.
 function eventOrigin(course: Run['course']) {
   return course.collapse?.start ?? course.bridge?.start ?? course.flood?.start ?? course.helicopter?.start
-    ?? course.crane?.start ?? course.truck?.start ?? 0;
+    ?? course.crane?.start ?? course.train?.start ?? course.truck?.start ?? 0;
 }
 
 export type Device = 'keyboard' | 'touch' | 'gamepad' | 'pointer' | 'unknown';
 const signals = new Set<Cue>(['truckClear', 'truckHit', 'escape', 'perfect', 'fall', 'freightHit',
-  'floodHit', 'floodClear', 'heliHit', 'heliClear', 'craneHit', 'craneClear', 'bridgeClear', 'freightClear', 'rooftop', 'recovery', 'deliver', 'timeout', 'hit', 'traffic']);
+  'floodHit', 'floodClear', 'heliHit', 'heliClear', 'craneHit', 'craneClear', 'trainHit', 'trainClear', 'bridgeClear', 'freightClear', 'rooftop', 'recovery', 'deliver', 'timeout', 'hit', 'traffic']);
 
 // One in-memory report per page. No identifiers, storage writes or network transport.
 export function createSession(build: string, test: boolean, now = performance.now.bind(performance)) {
