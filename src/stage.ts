@@ -207,7 +207,7 @@ function makeCollapse(section: number, seed: number, start = 0) {
 
 export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge', 'wreckingBall'] as const;
 /** Playable only through `?events=` and `makeCourse(..., forcedEvent)` until their plan's release slice. */
-export const PROTOTYPE_EVENTS = [] as const;
+export const PROTOTYPE_EVENTS = ['train'] as const;
 export type MegaEvent = (typeof MEGA_EVENTS)[number] | (typeof PROTOTYPE_EVENTS)[number];
 
 let eventPool: readonly MegaEvent[] = MEGA_EVENTS;
@@ -477,7 +477,7 @@ export function eventTarget(course: Course, distance: number): { offset: number;
 }
 
 function megaTarget(course: Course, distance: number): { offset: number; jump: boolean } | undefined {
-  if (distance < (course.collapse ?? course.bridge ?? course.flood ?? course.crane ?? course.helicopter)?.start!) return;
+  if (distance < (course.collapse ?? course.bridge ?? course.flood ?? course.crane ?? course.helicopter ?? course.train)?.start!) return;
   const collapse = course.collapse;
   if (collapse) {
     if (distance >= collapse.ramp.lip) return;
@@ -489,6 +489,8 @@ function megaTarget(course: Course, distance: number): { offset: number; jump: b
     : distance < bridge.landing ? { offset: 0, jump: true } : undefined;
   const flood = course.flood;
   if (flood) return distance < flood.scaffold.end ? { offset: flood.scaffold.offset, jump: false } : undefined;
+  const train = course.train;
+  if (train) return distance < train.landing ? { offset: train.ramp.offset, jump: true } : undefined;
   const crane = course.crane;
   if (crane) {
     const next = crane.passes.find(pass => distance < pass.distance + crane.radius + 0.75);
@@ -509,6 +511,93 @@ function squeezeTarget(course: Course, distance: number) {
   return { offset: squeeze.lanes[distance < first.distance + first.depth / 2 + .75 ? 0 : 1].offset, jump: false };
 }
 export const collapseTarget = eventTarget;
+
+/** Runaway Train. Every distance below counts from the event `start`. */
+export const TRAIN_WARNING = 15;
+export const TRAIN_TUNNEL = 25;
+export const TRAIN_LIP = 122;
+export const TRAIN_GATE = 139;
+export const TRAIN_CROSSING = 145;
+export const TRAIN_RECOVER = 156;
+export const TRAIN_LANDING = 176;
+/** Track centre from the road centre on the parallel run, and the radius of the bend into the crossing. */
+export const TRAIN_TRACK = 14;
+export const TRAIN_BEND = 14;
+/** Takeoff velocity of the loading ramp. The flight follows rider distance, like the bridge. */
+export const TRAIN_KICK = 15.45;
+
+/** Cars in arc metres ahead (+) or behind (-) of the flatbed centre. `height` is the roof or deck above the road. */
+export const TRAIN_CARS = [
+  { kind: 'engine', at: 31, length: 10, width: 3.2, height: 3.8 },
+  { kind: 'box', at: 20.5, length: 8, width: 3, height: 3.2 },
+  { kind: 'box', at: 11.5, length: 8, width: 3, height: 3.2 },
+  { kind: 'flat', at: 0, length: 13, width: 3, height: 1.2 },
+  { kind: 'box', at: -11.5, length: 8, width: 3, height: 3.2 },
+  { kind: 'box', at: -20.5, length: 8, width: 3, height: 3.2 },
+] as const;
+
+function makeTrain(section: number, seed: number, start = 0) {
+  const random = makeRandom(mixSeed(seed, section + 0x7261696c));
+  random();
+  const side: -1 | 1 = random() < 0.5 ? -1 : 1;
+  // The loading ramp is on the side away from the train.
+  const ramp: Ramp = {
+    lip: start + TRAIN_LIP, offset: -side * 3.6, halfWidth: 2.3, length: 14, rise: 2.4, kick: TRAIN_KICK,
+    landing: start + TRAIN_LANDING,
+  };
+  return {
+    start, side, warning: start + TRAIN_WARNING, tunnel: start + TRAIN_TUNNEL, gate: start + TRAIN_GATE,
+    crossing: start + TRAIN_CROSSING, recover: start + TRAIN_RECOVER, landing: start + TRAIN_LANDING, ramp,
+  };
+}
+
+type TrainEvent = ReturnType<typeof makeTrain>;
+
+/**
+ * The rail at arc position `s` (equal to course distance along the parallel run): straight beside the road, a
+ * quarter bend, then straight across it. `heading` is in radians from the +distance axis toward +offset.
+ */
+export function trainPath(event: TrainEvent, s: number) {
+  const { side, crossing } = event;
+  const bendStart = crossing - TRAIN_BEND;
+  const arc = TRAIN_BEND * Math.PI / 2;
+  if (s <= bendStart) return { distance: s, offset: side * TRAIN_TRACK, heading: 0 };
+  if (s <= bendStart + arc) {
+    const angle = (s - bendStart) / TRAIN_BEND;
+    return {
+      distance: bendStart + TRAIN_BEND * Math.sin(angle),
+      offset: side * (TRAIN_TRACK - TRAIN_BEND * (1 - Math.cos(angle))), heading: -side * angle,
+    };
+  }
+  return {
+    distance: crossing, offset: side * (TRAIN_TRACK - TRAIN_BEND - (s - bendStart - arc)),
+    heading: -side * Math.PI / 2,
+  };
+}
+
+/** Arc position of the flatbed centre. Bound to rider distance, so it spans the ramp lane at the crossing. */
+export function trainProgress(event: TrainEvent, riderDistance: number) {
+  const { start, side, crossing, ramp } = event;
+  // On the straight across, where the flatbed centre sits in the ramp lane.
+  const meet = crossing - TRAIN_BEND + TRAIN_BEND * Math.PI / 2 + (TRAIN_TRACK - TRAIN_BEND - side * ramp.offset);
+  const lead = TRAIN_CARS[0].at;
+  // [rider metres from start, engine metres from start]: emerges behind, pulls alongside, then races ahead.
+  const knots = [[0, -10], [35, 25], [55, 58], [95, 104], [TRAIN_CROSSING, meet - start + lead], [222, meet - start + lead + 60]];
+  const gap = riderDistance - start;
+  let index = 1;
+  while (index < knots.length - 1 && gap > knots[index][0]) index++;
+  const [[fromGap, from], [toGap, to]] = [knots[index - 1], knots[index]];
+  return start + from + (to - from) * clamp((gap - fromGap) / (toGap - fromGap), 0, 1) - lead;
+}
+
+/** Every car's pose for a rider at `riderDistance`. A car still inside the tunnel is not `out`. */
+export function trainCars(event: TrainEvent, riderDistance: number) {
+  const progress = trainProgress(event, riderDistance);
+  return TRAIN_CARS.map(car => {
+    const s = progress + car.at;
+    return { ...car, ...trainPath(event, s), out: s >= event.tunnel };
+  });
+}
 
 function makeTruckEvent(section: number, seed: number, start = 0) {
   const random = makeRandom(seed ^ Math.imul(section + 1, 0x9e3779b1));
@@ -589,6 +678,7 @@ export function eventPayload(event: MegaEvent, section: number, seed: number, st
     case 'helicopter': return makeHelicopter(section, seed, start);
     case 'bridge': return makeBridge(section, seed, start);
     case 'wreckingBall': return makeCrane(section, seed, start);
+    case 'train': return makeTrain(section, seed, start);
   }
 }
 
@@ -1142,6 +1232,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   const helicopter = event === 'helicopter' ? makeHelicopter(section, seed, start) : undefined;
   const bridge = event === 'bridge' ? makeBridge(section, seed, start) : undefined;
   const crane = event === 'wreckingBall' ? makeCrane(section, seed, start) : undefined;
+  const train = event === 'train' ? makeTrain(section, seed, start) : undefined;
   const eventSpan = eventSpanOf(truck, start);
   const overEvent = (from: number, to = from) => to >= eventSpan.start && from <= eventSpan.end;
   const rampUnderEvent = (ramp: Ramp) => overEvent(ramp.lip - ramp.length, ramp.landing ?? ramp.lip);
@@ -1210,7 +1301,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   // Lay the event over the finished course: clear its stretch, then add its own ramp and cars.
   kerbs = kerbs.filter(kerb => !overEvent(kerb.start, kerb.end));
   const cleared = (ramp: Ramp) => rampUnderEvent(ramp) || (ramp === split && vansCleared);
-  const eventRamp = collapse?.ramp ?? bridge?.ramp ?? truck?.ramp;
+  const eventRamp = collapse?.ramp ?? bridge?.ramp ?? truck?.ramp ?? train?.ramp;
   const placedRamps = [...courseRamps.filter(ramp => !cleared(ramp)), ...(eventRamp ? [eventRamp] : [])]
     .sort((a, b) => a.lip - b.lip);
   const rampForks = baseForks.filter(fork => !fork.some(rampUnderEvent));
@@ -1220,7 +1311,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     && freight.distance + 32 >= warnedFrom && freight.warning - 8 <= eventSpan.end;
   return {
     district: district.name, districtId, freight: freightReplaced ? undefined : freight, kerbs, sand: (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end)),
-    eventSpan, section, seed, sections, openingGrade, event, truck, collapse, flood, helicopter, bridge, crane, deliveryOffset, features, approach, finish, alley,
+    eventSpan, section, seed, sections, openingGrade, event, truck, collapse, flood, helicopter, bridge, crane, train, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     center,
     elevation,
