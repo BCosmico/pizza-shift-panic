@@ -3,7 +3,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { Page } from '@playwright/test';
 import { BEAT_TALLY_END, BEAT_TALLY_START, DELIVERY_CUT, LIMIT, WIPEOUT_PENALTY } from '../src/game.ts';
 import clips from '../src/assets/audio/clips.json' with { type: 'json' };
-import { eventTarget, makeCourse, megaEvent, PAD_HALF_LENGTH } from '../src/stage.ts';
+import { eventTarget, makeCourse, megaEvent, PAD_HALF_LENGTH, setEventStart } from '../src/stage.ts';
 import { LEGACY_EVENTS, LEGACY_EVENT_QUERY, seedWithEvent } from './seeds.ts';
 
 // Delivery 1 is a truck in Port Electric, delivery 2 a Flash Flood on Beach Boulevard (the Neon Night Market before the
@@ -416,7 +416,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   expect([0, 1].map(section => megaEvent(section, TRUCK_THEN_FLOOD, LEGACY_EVENTS))).toEqual(['truck', 'flood']);
   await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, TRUCK_THEN_FLOOD);
   // ?manualClock: the simulation moves only through the steps this test asks for.
-  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}`);
+  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}&eventAt=0`);
   // Retro draws about a fifth as many pixels as Sharp, which keeps frames quick on software WebGL.
   await page.getByRole('radio', { name: 'Retro' }).check();
   const speedLines = page.locator('.speed-lines');
@@ -609,7 +609,8 @@ for (const { kind, nodes, warning, clear, clearAt } of eventSpecs) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(captureScene);
     await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, seed);
-    await page.goto('/');
+    // The event is pinned to the opening (?eventAt=0), where these scripted sightings and clears were written.
+    await page.goto('/?eventAt=0');
     await page.getByRole('button', { name: 'Start delivery' }).click();
     // Sample at the start line. By the time Playwright observes "run" the
     // scooter can already be past the helicopter's 4 m visibility threshold.
@@ -644,10 +645,13 @@ test('the helicopter guide arrow points at the lane the container is not in at c
   test.skip(browserName !== 'chromium', 'The real-time event run is covered in Chromium.');
   test.setTimeout(60_000);
   const seed = seedWithEvent('helicopter');
+  // Pinned to the opening, matching the page's ?eventAt=0.
+  setEventStart(0);
   const course = makeCourse(0, seed);
+  setEventStart();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, seed);
-  await page.goto('/');
+  await page.goto('/?eventAt=0');
   await page.getByRole('button', { name: 'Start delivery' }).click();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 10_000 });
   await steerByHint(page);

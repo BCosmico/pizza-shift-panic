@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { makeCourse } from '../src/stage.ts';
+import { makeCourse, setEventStart } from '../src/stage.ts';
 import { seedWithEvent } from './seeds.ts';
 
+// The bridge is pinned to the opening, matching the page's ?eventAt=0. Restored after the Node-side course is built.
+setEventStart(0);
 const seed = seedWithEvent('bridge');
 const bridge = makeCourse(0, seed).bridge!;
+setEventStart();
 type TestWindow = Window & {
   stepSimulation(steps: number, steer: number): { distance: number; offset: number; phase: string };
   bridgeScene?: { getMeshByName(name: string): { isEnabled(): boolean } | null };
@@ -27,7 +30,7 @@ for (const miss of [false, true]) {
         return push.apply(this, entries);
       };
     });
-    await page.goto('/?manualClock');
+    await page.goto('/?manualClock&eventAt=0');
     await page.getByRole('radio', { name: 'Retro' }).check();
     await page.getByRole('button', { name: 'Start delivery' }).click();
     const outcome = await page.evaluate(async ({ ramp, receivingDeck, miss }) => {

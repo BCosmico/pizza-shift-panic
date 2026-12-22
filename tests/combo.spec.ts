@@ -1,15 +1,16 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { makeCourse } from '../src/stage.ts';
+import { makeCourse, setEventStart } from '../src/stage.ts';
 import { COMBO_TICKS } from '../src/game.ts';
 import { LEGACY_EVENT_QUERY } from './seeds.ts';
 
 type Frame = { distance: number; offset: number; bayOffset: number; section: number; phase: string };
 type Clock = Window & { stepSimulation(steps: number, steer: number): Frame };
 
+// The scripted chains were written for the event in the opening, so these routes pin it there (?eventAt=0).
 async function start(page: Page, seed: number) {
   await page.addInitScript(seed => { Math.random = () => seed / 2 ** 32; }, seed);
-  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}`);
+  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}&eventAt=0`);
   await page.getByRole('button', { name: 'Start delivery' }).click();
 }
 
@@ -19,9 +20,9 @@ test.beforeEach(({ browserName }) => {
 
 test('a live chain expires exactly four riding seconds after the last close call', async ({ page }) => {
   await start(page, 2);
-  // Countdown consumes 151 ticks. The third near miss is riding tick 989.
+  // Countdown consumes 151 ticks. The third near miss is riding tick 999.
   const drive = (steps: number) => page.evaluate(n => (window as Clock).stepSimulation(n, 0), steps);
-  await drive(151 + 989);
+  await drive(151 + 999);
   await expect(page.locator('#combo-label')).toHaveText('3 chain');
   await expect(page.locator('#combo-tier')).toHaveText('×1.5');
   await drive(COMBO_TICKS - 1);
@@ -32,11 +33,13 @@ test('a live chain expires exactly four riding seconds after the last close call
 
 test('bank a seven-action chain, reset and multiply the next freight clear', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // Seed 14922 (seed 3 before Beach Boulevard joined the rotation): a ×3 chain banked at the first bay, then one
+  // Seed 36270 (picked again when mega event placement changed the opening): a ×3 chain banked at the first bay, then one
   // action in delivery 2 before its freight, so the clear pays at ×1.5.
-  await start(page, 14922);
+  await start(page, 36270);
   // Delivery 2's freight lane: the course's own district decides the obstacle.
-  const lane = makeCourse(1, 14922).freight!.target;
+  setEventStart(0);
+  const lane = makeCourse(1, 36270).freight!.target;
+  setEventStart();
   const driveTo = (section: number, distance: number) => page.evaluate(([section, distance, lane]) => {
     const { stepSimulation } = window as Clock;
     let state = stepSimulation(0, 0);
@@ -54,30 +57,30 @@ test('bank a seven-action chain, reset and multiply the next freight clear', asy
   await driveTo(0, 928);
   await expect(page.locator('#combo')).toBeHidden();
   await expect(page.locator('#combo-bonus')).toHaveText('+200');
-  await expect(page.locator('#delivery-total')).toHaveText('2774');
+  await expect(page.locator('#delivery-total')).toHaveText('2999');
   await driveTo(1, 10);
   await expect(page.locator('#combo')).toBeHidden();
   await expect(page.locator('#combo-bank')).toBeHidden();
   await driveTo(1, 390);
   await expect(page.locator('#combo-label')).toHaveText('1 / 2');
-  await expect(page.locator('#score')).toHaveText('2699');
+  await expect(page.locator('#score')).toHaveText('2999');
   await driveTo(1, 425);
   await expect(page.locator('#callout')).toHaveText('CLEAR! +450');
-  await expect(page.locator('#score')).toHaveText('3149');
+  await expect(page.locator('#score')).toHaveText('3449');
   await expect(page.locator('#combo-tier')).toHaveText('×1.5');
 });
 
 test('Inferno appears on entry, survives a pause and gives way to the next award', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await start(page, 2);
-  // Seed 2, one steering sample every 24 ticks. Close calls ten and eleven occur at 571 and 620.
+  // Seed 2, one steering sample every 24 ticks. Close calls ten and eleven occur at 599 and 680.
   const replay = (from: number, to: number) => page.evaluate(([from, to]) => {
     const { stepSimulation } = window as Clock;
     if (!from) stepSimulation(151, 0);
-    const inputs = '00022444200244110143140412';
+    const inputs = '00024421014004411231403012342';
     for (let i = from; i < to; i++) stepSimulation(1, [-1, -.4, 0, .4, 1][Number(inputs[Math.floor(i / 24)])]);
   }, [from, to]);
-  await replay(0, 571);
+  await replay(0, 599);
   await expect(page.locator('#combo-tier')).toHaveText('×5');
   await expect(page.locator('#callout')).toHaveText('PIZZA INFERNO! +750');
   const remaining = () => page.locator('#combo').evaluate(el => el.style.getPropertyValue('--life'));
@@ -87,14 +90,14 @@ test('Inferno appears on entry, survives a pause and gives way to the next award
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.locator('#callout')).toHaveText('PIZZA INFERNO! +750');
   expect(await remaining()).toBe(before);
-  await replay(571, 620);
+  await replay(599, 680);
   await expect(page.locator('#callout')).toHaveText('CLOSE CALL +750');
   await expect(page.locator('#combo-label')).toHaveText('11 chain');
 });
 
 test('real-time riding freezes the chain on blur and resumes its countdown on focus', async ({ page }) => {
   await page.addInitScript(() => { Math.random = () => 3 / 2 ** 32; });
-  await page.goto(`/?${LEGACY_EVENT_QUERY}`);
+  await page.goto(`/?${LEGACY_EVENT_QUERY}&eventAt=0`);
   await page.getByRole('button', { name: 'Start delivery' }).click();
   await page.waitForFunction(() => {
     const meter = document.querySelector<HTMLElement>('#combo')!;

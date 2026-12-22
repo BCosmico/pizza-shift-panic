@@ -523,12 +523,16 @@ function makeTruckEvent(section: number, seed: number, start = 0) {
   return { start, ramp, cars };
 }
 
+/** The truck keeps less road than its warning covers, so a ramp can still come before it: one ending here leaves
+ * room to land and line up. */
+const TRUCK_CLEAR_LEAD = 50;
+
 /** Road an opening-sized event keeps to itself, measured from its `start`. */
 const EVENT_LENGTH = 222;
 
 /** The stretch an event clears of ordinary ramps, hazards, pads, kerbs, sand and litter. */
 function eventSpanOf(truck: ReturnType<typeof makeTruckEvent> | undefined, start: number) {
-  return truck ? { start: truck.ramp.lip - TRUCK_LEAD, end: truck.ramp.lip + 64 } : { start, end: start + EVENT_LENGTH };
+  return truck ? { start: truck.ramp.lip - TRUCK_CLEAR_LEAD, end: truck.ramp.lip + 64 } : { start, end: start + EVENT_LENGTH };
 }
 
 /** An event's stretch ends by here, leaving room to line up with the bay. */
@@ -545,7 +549,10 @@ export function legalEventStarts(event: MegaEvent, section: number, seed: number
 }
 
 function structureStarts(event: MegaEvent, section: number, seed: number, structures: Spans) {
-  const span = eventSpanOf(event === 'truck' ? makeTruckEvent(section, seed) : undefined, 0);
+  const truck = event === 'truck' ? makeTruckEvent(section, seed) : undefined;
+  const span = eventSpanOf(truck, 0);
+  // Structures stay clear of the whole warned approach.
+  if (truck) span.start = truck.ramp.lip - TRUCK_LEAD;
   const starts = [0];
   for (let start = 1; start + span.end <= EVENT_END; start++) {
     if (structures.every(other => start + span.end < other.start || start + span.start > other.end)) starts.push(start);

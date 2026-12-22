@@ -27,3 +27,11 @@ test('events start anywhere that keeps their stretch off the course structures',
     for (const count of [early, mid, late]) assert.ok(count > total * 0.05, event);
   }
 });
+
+test('an opening truck still follows the opening ramp', () => {
+  for (let index = 0; index < 100; index++) {
+    const { ramps, truck } = makeCourse(index % 4, Math.imul(index + 1, 0x9e3779b1) >>> 0, undefined, 'truck', 0);
+    assert.ok(ramps.some(ramp => ramp.lip < 70 && !ramp.truckJump), `seed index ${index}`);
+    assert.ok(truck!.ramp.lip >= 119);
+  }
+});

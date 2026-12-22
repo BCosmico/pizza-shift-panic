@@ -1,12 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
-import { makeCourse, setEventPool } from '../src/stage.ts';
+import { makeCourse, setEventPool, setEventStart } from '../src/stage.ts';
 import { seedForPlan } from './seeds.ts';
 
 // Wrecking Ball is a prototype event, outside the shipped pool. Build the seed and course with its two-event pool,
-// then restore the shipped pool so other Node tests in this process are unaffected.
+// then restore the shipped pool so other Node tests in this process are unaffected. The crane is pinned to the
+// opening (the page gets ?eventAt=0), and the start is restored the same way.
 setEventPool(['wreckingBall', 'truck']);
+setEventStart(0);
 const seed = seedForPlan(['wreckingBall']);
 const crane = makeCourse(0, seed, undefined, 'wreckingBall').crane!;
+setEventStart();
 setEventPool();
 
 type TestWindow = Window & {
@@ -25,7 +28,7 @@ let successScore: number | undefined;
 async function startDelivery(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(value => { Math.random = () => value / 2 ** 32; }, seed);
-  await page.goto('/?manualClock&events=wreckingBall,truck');
+  await page.goto('/?manualClock&events=wreckingBall,truck&eventAt=0');
   await page.getByRole('radio', { name: 'Retro' }).check();
   await page.getByRole('button', { name: 'Start delivery' }).click();
 }

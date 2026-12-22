@@ -147,7 +147,7 @@ function avoid(run: Run, want: number): number {
 }
 
 /** A lane to hold on the approach to an ordinary obstacle the driver could not work out by itself. */
-interface Detour { at: number; lane: number }
+interface Detour { at: number; lane: number; lead: number }
 
 function aim(run: Run, mode: Mode, detours: readonly Detour[] = []): number {
   const { course } = run;
@@ -166,7 +166,7 @@ function aim(run: Run, mode: Mode, detours: readonly Detour[] = []): number {
   // An event's lane is the rider's job and wins over ordinary hazards. Other road is steered around them.
   const guided = rampWindow || mega !== undefined || d > 900;
   if (!guided) {
-    const detour = detours.find(({ at }) => run.distance > at - 45 && run.distance < at + 3);
+    const detour = detours.find(({ at, lead }) => run.distance > at - lead && run.distance < at + 3);
     want = detour ? detour.lane : avoid(run, want);
   }
   return clamp(want, -limitOf(run), limitOf(run));
@@ -206,12 +206,15 @@ function route(make: () => Run, mode: Mode) {
     const blocker = best.hits.find(hit => hit.distance < start || hit.distance > end);
     if (!blocker) break;
     let fixed: ReturnType<typeof drive> | undefined;
-    for (const lane of [0, -1, 1, -2, 2, -2.75, 2.75, -3.5, 3.5, -4.25, 4.25, -5, 5, -5.75, 5.75, -6.5, 6.5]) {
-      const retry = drive(make(), mode, [...detours, { at: blocker.distance, lane }]);
-      if (retry.hits.every(hit => Math.abs(hit.distance - blocker.distance) > 15) && retry.hits.length < best.hits.length) {
-        detours.push({ at: blocker.distance, lane });
-        fixed = retry;
-        break;
+    // A crossing vehicle can need the lane taken early, so a longer approach is tried after the short one.
+    search: for (const lead of [45, 90]) {
+      for (const lane of [0, -1, 1, -2, 2, -2.75, 2.75, -3.5, 3.5, -4.25, 4.25, -5, 5, -5.75, 5.75, -6.5, 6.5]) {
+        const retry = drive(make(), mode, [...detours, { at: blocker.distance, lane, lead }]);
+        if (retry.hits.every(hit => Math.abs(hit.distance - blocker.distance) > 15) && retry.hits.length < best.hits.length) {
+          detours.push({ at: blocker.distance, lane, lead });
+          fixed = retry;
+          break search;
+        }
       }
     }
     if (!fixed) break;

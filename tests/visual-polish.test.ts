@@ -17,7 +17,7 @@ setEventStart(0);
 // re-recorded when mega event placement landed: their opening grade or an event window that now clears the opening
 // ramp changes the course they drive. Seeds 1, 7 and 1234 are unchanged by mega event placement.
 const BASELINE: Record<number, string> = {
-  1: '588fc796c3d82a53', 2: '4eabdc5fc1744626', 3: '16a3bc363555e724', 7: 'fa438a8c0e665dd2', 42: 'b4c54cf2fe144602', 1234: 'f48c6dc3d732f582',
+  1: '588fc796c3d82a53', 2: '4eabdc5fc1744626', 3: '16a3bc363555e724', 7: 'fa438a8c0e665dd2', 42: '4bc5a8826a584cba', 1234: 'f48c6dc3d732f582',
 };
 const fingerprint = (seed: number) => {
   const result = replay(seed);

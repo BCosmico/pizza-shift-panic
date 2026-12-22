@@ -3,8 +3,9 @@ import { createRun, step } from '../src/game.ts';
 import { profileKey } from '../src/progression.ts';
 import { drive } from './order-driver.ts';
 
-// Seed 35 wins the Alley order on a Beach Boulevard delivery 2 with the five-event pool.
-for (const [seed, equipped] of [[35, false], [35, true], [2, true]] as const)
+// Seed 25 wins the Alley order on a Beach Boulevard delivery 2. Seed 35 used to, but its delivery 2 order is now Air
+// Mail (20 tips) after placement, so it no longer checks the Alley reward.
+for (const [seed, equipped] of [[25, false], [25, true], [2, true]] as const)
 test(`order and award survive rotation, seed ${seed}, gear ${equipped}`, async ({ page }) => {
   const run = createRun('run', seed);
   const approach: number[] = [];

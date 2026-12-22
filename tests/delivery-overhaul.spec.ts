@@ -25,9 +25,9 @@ test.beforeEach(async ({ page, browserName }) => {
   await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, SEED);
 });
 
-async function start(page: Page, reducedMotion: 'reduce' | 'no-preference') {
+async function start(page: Page, reducedMotion: 'reduce' | 'no-preference', extra = '') {
   await page.emulateMedia({ reducedMotion });
-  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}`);
+  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}${extra}`);
   await page.getByRole('radio', { name: 'Retro' }).check();
   await page.getByRole('button', { name: 'Start delivery' }).click();
 }
@@ -174,7 +174,8 @@ test.describe('tips plate and coin burst', () => {
   });
 
   test('driving gains send coins to the plate without a burst', async ({ page }) => {
-    await start(page, 'no-preference');
+    // The truck escape counted here is the opening truck, so this run pins the event there (?eventAt=0).
+    await start(page, 'no-preference', '&eventAt=0');
     const first = await page.evaluate(() => {
       const { stepSimulation } = window as unknown as SimWindow;
       let state = stepSimulation(0, 0);
