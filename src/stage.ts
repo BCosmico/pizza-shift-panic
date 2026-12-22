@@ -203,9 +203,9 @@ function makeCollapse(section: number, seed: number) {
   return { ramp, breaks };
 }
 
-export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge'] as const;
+export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge', 'wreckingBall'] as const;
 /** Playable only through `?events=` and `makeCourse(..., forcedEvent)` until their plan's release slice. */
-export const PROTOTYPE_EVENTS = ['wreckingBall'] as const;
+export const PROTOTYPE_EVENTS = [] as const;
 export type MegaEvent = (typeof MEGA_EVENTS)[number] | (typeof PROTOTYPE_EVENTS)[number];
 
 let eventPool: readonly MegaEvent[] = MEGA_EVENTS;

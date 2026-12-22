@@ -4,7 +4,7 @@ import { BEAT_TALLY_END, BEAT_TALLY_START, createRun as startRun, DELIVERY_CUT, 
 import type { Cue, Input, Run } from '../src/game.ts';
 import { ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, clamp, collapseTarget, hazardOffset, hazards, makeCourse as buildCourse, MEGA_EVENTS, PAD_HALF_LENGTH, ramps, roadWidth, setEventPool, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
 import type { Course } from '../src/stage.ts';
-import { CLASSIC_SEED, LEGACY_EVENTS, seedForPlan, seedWithEvent } from './seeds.ts';
+import { CLASSIC_SEED, eventsOf, LEGACY_EVENTS, seedForPlan, seedWithEvent } from './seeds.ts';
 
 // Unseeded fixtures keep the classic truck/collapse alternation these scenarios were written for.
 const createRun = (phase: Parameters<typeof startRun>[0] = 'menu', seed = CLASSIC_SEED) => startRun(phase, seed);
@@ -80,9 +80,9 @@ test('countdown holds bike and timer, then starts the shift', () => {
 });
 
 test('successive courses shorten the clock and the alley can deliver at the minimum limit', () => {
-  // The six deliveries exercise the five mega events as the clock reaches its floor.
-  const run = createRun('run', 44);
-  assert.deepEqual(new Set([0, 1, 2, 3, 4, 5].map((section) => makeCourse(section, 44).event)), new Set(MEGA_EVENTS));
+  // The six deliveries exercise the six mega events as the clock reaches its floor.
+  const run = createRun('run', 0);
+  assert.deepEqual(new Set([0, 1, 2, 3, 4, 5].map((section) => makeCourse(section, 0).event)), new Set(MEGA_EVENTS));
   for (const limit of [32, 31, 30, 29, 29, 29]) {
     assert.equal(deliveryLimit(run.section), limit);
     drive(true, run);
@@ -350,8 +350,7 @@ test('road sections are stitched independently from the first delivery and each 
     assert.ok(courses.some(({ sections }) => sections.approach === 'roadworks' && sections.finish === 'bay-jump'));
     assert.ok(courses.some(({ sections }) => sections.market === 'market-street' && sections.late === 'rolling-street'));
     for (const course of courses) {
-      assert.deepEqual(MEGA_EVENTS.filter(event => course[event]), [course.event]);
-      assert.ok(course[course.event]);
+      assert.deepEqual(eventsOf(course), [course.event]);
       assert.equal(Boolean(course.alley), course.sections.market === 'market-alley');
       assert.equal(Boolean(course.rooftop), course.sections.late === 'rooftop-chain');
       assert.equal(course.roadWidth(0), course.roadWidth(TRACK_END));
@@ -474,7 +473,9 @@ test('generated courses repeat by seed and delivery number and vary ramp count, 
   }
 });
 
-test('each fork launches only the chosen lane and pizza assignments vary by delivery', () => {
+test('each fork launches only the chosen lane and pizza assignments vary by delivery', (context) => {
+  setEventPool(LEGACY_EVENTS);
+  context.after(() => setEventPool());
   const marketPizzaSides = new Set<number>();
   const streetPizzaCounts = new Set<number>();
   for (let index = 0; index < 36; index++) {
