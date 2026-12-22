@@ -39,6 +39,14 @@ The following sources are the high-quality MP3 previews from Freesound. Each sou
 - Beach ambience is the `surfLoop` bed (6 s, three swells) plus the synthesized `gull` call. It runs on beach courses, and during the delivery beat it follows the incoming course so it crosses over at the connector. It is ducked to 35% under a warning. A gull call comes every 9 to 17 seconds from a fixed seed, never within half a second of a warning, and sits above 1 kHz where the horns do not.
 - This FFmpeg build rejects `-t .52` and `-ss .012` on the command line. Write a leading zero, or use `atrim=start=.012` inside a filter as the renderer does.
 
+### Runaway Train cues
+
+- `trainWarning` is a crossing bell: four struck iron strikes at 730 Hz with inharmonic partials, 0.3 s apart. The mixer plays it at 0.52.
+- `trainHorn` is a two-note locomotive horn: 311 Hz for 0.42 s, then 370 Hz for 0.6 s, from a detuned pair of harmonic tones. The mixer plays it at 0.22 and keeps the pan from the track side.
+- `trainHit` is a gate break: a low plank thump, a steel arm ring at 230 Hz and falling splinters. It plays at 0.365.
+- `trainClear` is a D minor bell run over an air rush. It plays at 0.36.
+- Levels match RMS, not peak. The replaced clips at their old gains had RMS 0.104 (truck blast at 0.38), 0.075 (car honk at 0.3), 0.080 (truck wreck at 0.32) and 0.095 (truck jingle at 0.32). The new clips give the same values at the gains above, with peaks of 0.39, 0.17, 0.28 and 0.28.
+
 ## Optional ACE-Step concept workflow
 
 Use [the Windows ComfyUI setup](../comfyui.md) for the install paths. Put [the all-in-one Turbo checkpoint](https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files/blob/371bb1680f8c88d8c1083f6ffb6330d3d55bff76/checkpoints/ace_step_1.5_turbo_aio.safetensors) in the shared `models/checkpoints` folder. This 10 GB file stays outside Git. Verify its SHA-256 with `Get-FileHash`.

@@ -221,6 +221,53 @@ function craneHit() {
     [.2, crunch(1100, .05), .3], [.37, crunch(760, .06), .26], [.52, crunch(1400, .04), .18]);
 }
 
+// Runaway Train: a crossing bell, a two-note locomotive horn, a gate break and a clear flourish, all synthesized.
+// The bell is a fast run of struck iron strikes, which keeps it apart from the crosswalk chime.
+function crossingBell() {
+  const strike = hz => mix([0, synth(hz, .34, { shape: 2, curve: .8 }), .55], [0, synth(hz * 2.4, .2), .42],
+    [0, synth(hz * 4.1, .1), .24], [0, crunch(3200, .012), .4]);
+  return mix([0, strike(730)], [.3, strike(730)], [.6, strike(730)], [.9, strike(730)]);
+}
+
+// One horn note: a detuned pair of sawtooth-like tones (odd and even harmonics up to 2.8 kHz) with a soft attack
+// and release. The beating between the pair gives the brassy air-horn roughness.
+function hornNote(hz, length) {
+  const n = Math.round(length * rate);
+  const out = new Float32Array(n);
+  const harmonics = [];
+  for (let k = 1; k * hz < 2800; k++) harmonics.push(k);
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    const env = Math.min(1, t / .04) * Math.min(1, (length - t) / .09);
+    let sum = 0;
+    for (const k of harmonics) {
+      sum += (Math.sin(2 * Math.PI * k * hz * .997 * t) + Math.sin(2 * Math.PI * k * hz * 1.003 * t)) / k;
+    }
+    out[i] = sum * env;
+  }
+  return out;
+}
+
+// Locomotive horn: two long notes a minor third apart (Eb then F#), mixed from the track side.
+function locoHorn() {
+  return mix([0, hornNote(311.13, .42)], [.47, hornNote(369.99, .6)]);
+}
+
+// Gate break: a plank cracking, the steel arm ringing as it snaps, then splinters falling. Heavier and lower than
+// the truck's wreck crunch, with the metal ring the wreck lacks.
+function gateBreak() {
+  const arm = mix([0, synth(230, .5, { shape: 2, curve: .8 }), .5], [0, synth(230 * 2.76, .3), .35],
+    [0, synth(230 * 5.4, .12), .2]);
+  return mix([0, thump(118, .32), .9], [0, crunch(1700, .07), .8], [0, arm, .55],
+    [.05, crunch(900, .12), .6], [.15, crunch(2300, .05), .35], [.24, crunch(640, .1), .4],
+    [.36, crunch(1400, .05), .25]);
+}
+
+// Clear flourish: a quick rising D minor run of bells over a short air rush.
+function clearFlourish() {
+  return mix([0, air, .35], [0, jingle(.06, 74, 77, 81, 86)]);
+}
+
 // Keep the D minor palette for the arcade jingles.
 export const sounds = {
   count: mix([0, bell(74, .11)], [0, thump(195, .085), .7]),
@@ -275,5 +322,10 @@ export const sounds = {
   ballBoing: boing(),
   sand: sandHiss(),
   gull: gull(),
+  // Runaway Train: its own crossing bell, locomotive horn, gate break and clear flourish.
+  trainWarning: crossingBell(),
+  trainHorn: locoHorn(),
+  trainHit: gateBreak(),
+  trainClear: clearFlourish(),
   rotorLoop, rushLoop, surfLoop,
 };

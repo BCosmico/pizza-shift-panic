@@ -13,12 +13,11 @@ const CHEER_AFTER = .14;
 const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarning', 'collapseWarning', 'floodWarning',
   'floodSurge', 'heliWarning', 'bridgeWarning', 'craneWarning', 'trainWarning', 'deliver', 'timeout']);
 // Bridge Opening borrows existing clips until it gets its own sounds. Wrecking Ball has its own warning, swing and
-// hit clips; its clear jingle still reuses the helicopter's success tune. Runaway Train borrows the truck blast
-// for its warning, the car honk for its horn, and the truck wipeout and clear jingle.
+// hit clips; its clear jingle still reuses the helicopter's success tune. Runaway Train has its own bell, horn,
+// gate break and clear flourish.
 const clipFor: Partial<Record<Sound, keyof typeof clips.effects>> = {
   bridgeWarning: 'floodWarning', bridgeLift: 'tremor', bridgeClear: 'floodClear',
   craneClear: 'heliClear',
-  trainWarning: 'truckWarning', trainHorn: 'warning', trainHit: 'truckHit', trainClear: 'truckClear',
 };
 const levels: Partial<Record<Sound, number>> = {
   warning: .17, cartBell: .2, awning: .3, truckWarning: .38, near: .22, tremor: .22,
@@ -26,8 +25,9 @@ const levels: Partial<Record<Sound, number>> = {
   // The crane beeps are a full-scale square pulse, so they sit well below the helicopter warning's level.
   // The swing and hit match the RMS of the helicopter swing and the truck crash.
   craneWarning: .14, craneSwing: .3, craneHit: .4,
-  // The horn borrows the quieter car honk, so it is raised to sit with the train's warning blast.
-  trainWarning: .38, trainHorn: .3,
+  // Runaway Train gains match the RMS of the clips they replaced: the truck blast at .38, the car honk at .3, and
+  // the truck wreck and jingle at .32. Each synthesized clip has its own crest factor, so its gain is set by RMS.
+  trainWarning: .52, trainHorn: .22, trainHit: .365, trainClear: .36,
   // The bus layer sits between the car honk (.17) and the truck blast (.38), under the shared warning.
   busPullout: .26, ballBoing: .22, sand: .45,
 };
