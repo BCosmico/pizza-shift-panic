@@ -1,6 +1,6 @@
 {
   "name": "pizza-shift-panic",
-  "version": "0.36.1",
+  "version": "0.36.2",
   "description": "PSX-style browser arcade pizza delivery game",
   "scripts": {
     "audio": "node art/audio/render.mjs",
@@ -8,6 +8,7 @@
     "dev": "vite --host localhost",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host localhost",
+    "test:golden": "node tests/update-golden.mjs",
     "test:e2e": "playwright test"
   },
   "type": "module",

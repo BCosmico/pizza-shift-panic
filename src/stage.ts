@@ -150,6 +150,11 @@ export function rampSurface(distance: number, offset: number, courseRamps = ramp
   return ramp ? ramp.rise * (distance - (ramp.lip - ramp.length)) / ramp.length : 0;
 }
 
+/** Road kept free of standing hazards before and after a dash pad's centre, across the lanes that can trigger it.
+ * The exit is longer because the rider leaves the pad boosted. */
+const PAD_CLEAR_LEAD = 20;
+const PAD_CLEAR_EXIT = 26;
+
 export const pads = [
   { distance: 289, offset: -4, width: 2.2 },
   { distance: alleyRamp.lip - alleyRamp.length - PAD_HALF_LENGTH - 1, offset: alleyRamp.offset, width: 1.8 },
@@ -1218,16 +1223,22 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   const warnedFrom = truck ? truck.ramp.lip - TRUCK_LEAD : eventSpan.start;
   const freightReplaced = freight !== undefined
     && freight.distance + 32 >= warnedFrom && freight.warning - 8 <= eventSpan.end;
+  const placedPads = coursePads.filter(pad => !overEvent(pad.distance - PAD_HALF_LENGTH, pad.distance + PAD_HALF_LENGTH));
+  // Only standing wipeouts can wall off a pad: moving hazards are warned and clear the lane, and crates smash.
+  const blocksPad = (hazard: Hazard) => !hazard.crossing && hazard.kind !== 'crates' && placedPads.some(pad =>
+    hazard.distance + hazard.length >= pad.distance - PAD_CLEAR_LEAD
+    && hazard.distance - hazard.length <= pad.distance + PAD_CLEAR_EXIT
+    && Math.abs(hazard.offset - pad.offset) < pad.width + hazard.width + 0.52);
   return {
     district: district.name, districtId, freight: freightReplaced ? undefined : freight, kerbs, sand: (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end)),
     eventSpan, section, seed, sections, openingGrade, event, truck, collapse, flood, helicopter, bridge, crane, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     center,
     elevation,
-    hazards: [...traffic.filter(h => !overEvent(h.distance) && !(vansCleared && (vans as readonly unknown[]).includes(h))), ...(truck?.cars ?? [])],
+    hazards: [...traffic.filter(h => !overEvent(h.distance) && !(vansCleared && (vans as readonly unknown[]).includes(h)) && !blocksPad(h)), ...(truck?.cars ?? [])],
     ramps: placedRamps,
     rampForks,
-    pads: coursePads.filter(pad => !overEvent(pad.distance - PAD_HALF_LENGTH, pad.distance + PAD_HALF_LENGTH)),
+    pads: placedPads,
     rooftop: roofDeck,
     jumps: { vans: split && !cleared(split) ? split.lip : undefined,
       delivery: delivery && !rampUnderEvent(delivery) ? delivery : undefined },

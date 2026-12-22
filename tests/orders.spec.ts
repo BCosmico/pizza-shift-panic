@@ -2,11 +2,10 @@ import { test, expect } from '@playwright/test';
 import { createRun, step } from '../src/game.ts';
 import { profileKey } from '../src/progression.ts';
 import { drive } from './order-driver.ts';
+import { findSeed } from './support/find-seed.ts';
 
-// Seed 25 wins the Alley order on a Beach Boulevard delivery 2. Seed 35 used to, but its delivery 2 order is now Air
-// Mail (20 tips) after placement, so it no longer checks the Alley reward.
-for (const [seed, equipped] of [[25, false], [25, true], [36, true]] as const)
-test(`order and award survive rotation, seed ${seed}, gear ${equipped}`, async ({ page }) => {
+// The shift through delivery 2 by steering alone: the inputs before, during and after the first delivery beat.
+function playTwo(seed: number) {
   const run = createRun('run', seed);
   const approach: number[] = [];
   drive(run, true, approach);
@@ -19,7 +18,23 @@ test(`order and award survive rotation, seed ${seed}, gear ${equipped}`, async (
     step(run, { steer: 0 }, () => {});
     delivery.push(0);
   }
-  drive(run, seed !== 36, delivery, seed === 36);
+  const smash = run.order === 'smash';
+  const order = run.order;
+  drive(run, !smash, delivery, smash);
+  return { run, approach, delivery, order };
+}
+
+// Seeds known to win each order on delivery 2. Another is searched for if a layout change breaks one.
+const seedFor = (wanted: 'alley' | 'smash', preferred: number) => findSeed(seed => {
+  const { run, order } = playTwo(seed);
+  return order === wanted && run.orderWon && run.phase === 'delivery';
+}, { preferred, tries: 2000 })!;
+const alley = seedFor('alley', 25);
+const smash = seedFor('smash', 37);
+
+for (const [seed, equipped] of [[alley, false], [alley, true], [smash, true]] as const)
+test(`order and award survive rotation, seed ${seed}, gear ${equipped}`, async ({ page }) => {
+  const { run, approach, delivery } = playTwo(seed);
   if (equipped) await page.addInitScript(key => {
     localStorage.setItem(key, JSON.stringify({ gear: {
       helmet: { owned: ['checker'], equipped: 'checker' },
@@ -55,5 +70,5 @@ test(`order and award survive rotation, seed ${seed}, gear ${equipped}`, async (
     await expect(page.locator('#play')).toBeInViewport({ ratio: 1 });
   }
   await page.locator('#tip-breakdown summary').click();
-  await expect(page.locator('#tip-breakdown')).toContainText(seed === 36 ? 'Special orders25' : 'Special orders10');
+  await expect(page.locator('#tip-breakdown')).toContainText(seed === smash ? 'Special orders25' : 'Special orders10');
 });

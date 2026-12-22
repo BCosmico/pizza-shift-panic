@@ -5,6 +5,7 @@ import { createRun, step } from '../src/game.ts';
 import type { Run } from '../src/game.ts';
 import { hazards, setEventPool, setEventStart } from '../src/stage.ts';
 import { LEGACY_EVENTS } from './seeds.ts';
+import { assertGolden } from './support/golden.ts';
 import { replay } from './support/replay.ts';
 
 // Hand-picked seeds assume the event sits in the opening; pin it there for this file.
@@ -16,9 +17,8 @@ setEventStart(0);
 // replays reach a beach course (and again for the beach's final ball and sand placement). Seeds 2, 3 and 42 were
 // re-recorded when mega event placement landed: their opening grade or an event window that now clears the opening
 // ramp changes the course they drive. Seeds 1, 7 and 1234 are unchanged by mega event placement.
-const BASELINE: Record<number, string> = {
-  1: '588fc796c3d82a53', 2: '4eabdc5fc1744626', 3: '16a3bc363555e724', 7: 'fa438a8c0e665dd2', 42: '4bc5a8826a584cba', 1234: 'f48c6dc3d732f582',
-};
+// Seed 42 was re-recorded when standing wipeouts were cleared from around dash pads.
+const REPLAY_SEEDS = [1, 2, 3, 7, 42, 1234];
 const fingerprint = (seed: number) => {
   const result = replay(seed);
   return createHash('sha256').update(result.cues + JSON.stringify(result.state)).digest('hex').slice(0, 16);
@@ -27,7 +27,7 @@ const fingerprint = (seed: number) => {
 test('seeded replays match the pre-polish simulation exactly at the original event pool', (context) => {
   setEventPool(LEGACY_EVENTS);
   context.after(() => setEventPool());
-  for (const [seed, expected] of Object.entries(BASELINE)) assert.equal(fingerprint(Number(seed)), expected, `seed ${seed}`);
+  assertGolden('replays', Object.fromEntries(REPLAY_SEEDS.map(seed => [seed, fingerprint(seed)])));
 });
 
 test('a touchdown record appears once per scored landing, on the tick that increments jumps', () => {
