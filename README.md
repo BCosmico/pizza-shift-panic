@@ -58,9 +58,9 @@ Three goals are always open on the main menu. Finish them in any order, in ordin
 | --- | --- | --- |
 | 1 | Deliver 1 pizza · 3 close calls in a shift · 3 jumps in a shift | Flame jacket print |
 | 2 | Beat 2 mega events in total · Reach ×2 fire · 15 close calls in total | Lightning bolt jacket print |
-| 3 | Deliver 3 pizzas in total · 15 jumps in total · Beat 5 mega events in total | Helmet |
+| 3 | Deliver 3 pizzas in total · 15 jumps in total · Beat 5 mega events in total | Hot Streak helmet |
 | 4 | One delivery without a crash · Reach ×3 fire · Complete 1 special order | Crown jacket print |
-| 5 | Deliver 3 pizzas in a shift · Score 6,000 in a shift · Collect 5 slices in total | Scooter paint |
+| 5 | Deliver 3 pizzas in a shift · Score 6,000 in a shift · Collect 5 slices in total | Riviera scooter paint |
 
 You can skip one ticket per rank from the main menu. A skipped ticket pays no tips of its own, but the rank bonus and the unlock still count. Ranks start at 0 for everyone, so earlier play is not counted. Jacket prints are in the garage's **Jacket** tab and replace the pizza slice on the rider's back.
 

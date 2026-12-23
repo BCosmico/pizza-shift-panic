@@ -1,9 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect as strict, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { profileKey } from '../src/progression.ts';
 import { LEGACY_EVENT_QUERY } from './seeds.ts';
 import { openRecorded } from './support/courses.ts';
+
+// One frame can take over 5 s while four cold browsers compile shaders, and the menu and HUD only change on a frame.
+const expect = strict.configure({ timeout: 20_000 });
 
 test.use({ hasTouch: true, viewport: { width: 360, height: 640 } });
 
@@ -16,7 +19,11 @@ async function seed(page: Page, profile: object) {
   }, { key: profileKey, value: JSON.stringify(profile) });
 }
 const saved = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getItem(key)!), profileKey);
-const values = (page: Page) => page.locator('#ticket-list .ticket-value').allTextContents();
+async function values(page: Page) {
+  // The menu draws after the world has loaded.
+  await page.locator('#ticket-list .ticket-value').first().waitFor();
+  return page.locator('#ticket-list .ticket-value').allTextContents();
+}
 const fits = (page: Page) => page.evaluate(() => {
   const overlay = document.getElementById('overlay')!;
   return overlay.scrollWidth <= overlay.clientWidth && document.documentElement.scrollWidth <= innerWidth;
@@ -206,6 +213,8 @@ const toTimeout = (page: Page) => page.evaluate(() => {
 
 async function startRoute(page: Page, query = '') {
   await openRecorded(page, 'truck-flood-placed');
+  // Start asks for fullscreen, which arrives late and blocks viewport resizing.
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { get: () => false }));
   // Recorded courses keep the profile in session storage, so seed that one.
   await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}${query}`);
   await page.getByRole('button', { name: 'Start delivery' }).click();
@@ -225,7 +234,7 @@ test.describe('on a delivery', () => {
     await startRoute(page);
     expect(await deliver(page)).toBe('delivery');
     await expect(page.locator('#milestone')).toHaveText('Ticket done · +30');
-    await expect(page.locator('#milestone')).toHaveText('', { timeout: 4000 });
+    await expect(page.locator('#milestone')).toHaveText('');
     await toTimeout(page);
     await expect(page.locator('#results')).toBeVisible();
     await expect(page.locator('#result-rank')).toHaveText('Courier rank 2');
@@ -250,10 +259,6 @@ test.describe('on a delivery', () => {
     await expect(page.locator('#result-rank')).toHaveText('Courier rank 1 reached');
     await expect(page.locator('#result-ticket-list .ticket-value')).toHaveText(['Done', 'Done', 'Done']);
     await expect(page.locator('#unlock-name')).toHaveText('Flame print unlocked');
-    // Fullscreen blocks viewport resizing.
-    await page.evaluate(async () => {
-      if (document.fullscreenElement) await document.exitFullscreen();
-    });
     for (const size of sizes) {
       await page.setViewportSize(size);
       expect(await fits(page)).toBe(true);
@@ -318,6 +323,8 @@ test.describe('on a delivery', () => {
     await startRoute(page, '&ads=sim');
     expect(await deliver(page)).toBe('delivery');
     await toTimeout(page);
+    // The results draw on a later frame than the last step.
+    await expect(page.locator('#results')).toBeVisible();
     const balance = Number(await page.locator('#tip-balance').textContent());
     expect(balance).toBeLessThan(250);
     await expect(page.locator('#open-garage')).toBeHidden();

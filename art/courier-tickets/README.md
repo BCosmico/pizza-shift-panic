@@ -10,6 +10,8 @@ Concepts for the five rank rewards, made with the saved [ComfyUI graph](../comfy
 | 4 | Crown jacket print | A, large gold crown |
 | 5 | Scooter paint | A, white and turquoise |
 
-The concepts are references only. The final prints and helmet are pixel art written by hand in [courier-atlas.ts](../../src/courier-atlas.ts), and names and colors live in [unlocks.ts](../../src/unlocks.ts).
+The concepts are references only. The final prints and helmet are original pixel art, stored as text rows in [courier-atlas.ts](../../src/courier-atlas.ts), and names and colors live in [unlocks.ts](../../src/unlocks.ts).
 
 `python generate.py [server] [name ...]` makes any missing concept, with its prompt and seed in the script. `python make_sheets.py` rebuilds the sheets.
+
+Normal-speed clips are in `footage/`, recorded with [record.mjs](record.mjs) on a recorded truck route with a seeded profile. `rank-up.mp4` cuts from the delivery to the results. `full.mp4` wears the crown, Hot Streak and Riviera together.

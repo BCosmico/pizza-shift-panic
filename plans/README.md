@@ -34,8 +34,8 @@ Reasons to return, chosen by the owner on 2026-12-23. Build Courier Tickets firs
 
 | Plan | Status | Waiting on |
 | --- | --- | --- |
-| [Courier Tickets](COURIER_TICKETS_PLAN.md) | In progress on `courier-tickets` | Owner choice of three jacket prints, a helmet and a paint |
-| [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | Planned | Courier Tickets T1, then owner choice of a helmet, medals and stamp card |
+| [Courier Tickets](COURIER_TICKETS_PLAN.md) | Complete on local branch `courier-tickets`, not released | Owner decision on push and release, then the five-player playtest |
+| [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | Planned | Courier Tickets release, then owner choice of a helmet, medals and stamp card |
 
 ## Planned mega events
 

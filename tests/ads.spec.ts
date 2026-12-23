@@ -48,7 +48,8 @@ test('a zero-tip shift hides the tip boost, and Play Again starts with no ad pan
   await page.goto(`/?ads=sim&${LEGACY_EVENT_QUERY}`);
   await expect(page.locator('#play')).toBeEnabled();
   await page.locator('#play').click();
-  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run');
+  // The first frame of a ride can take over 5 s in a cold browser while three others start.
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 20_000 });
   await driveIntoResults(page);
 
   // Nothing to double, so the rewarded button stays hidden and no ad can start.
@@ -70,7 +71,8 @@ test('a shift with tips offers one boost: Close keeps it, Finish doubles it once
   await page.getByRole('radio', { name: 'Retro' }).check();
   await expect(page.locator('#play')).toBeEnabled();
   await page.locator('#play').click();
-  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run');
+  // The first frame of a ride can take over 5 s in a cold browser while three others start.
+  await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 20_000 });
   // The same keyboard approach as browser.spec's complete delivery, up to the bay.
   const reach = (distance: number) => page.waitForFunction((meters) =>
     Number(document.querySelector<HTMLProgressElement>('#progress')?.value) >= meters, distance, { timeout: 120_000 });

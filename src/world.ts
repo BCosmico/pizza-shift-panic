@@ -1184,7 +1184,9 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
       return;
     }
     const base = Color3.FromHexString(item.color);
-    const shades = [base, Color3.Lerp(base, Color3.White(), .32), base.scale(.72), base.scale(.48)];
+    // A two-tone paint puts its trim on the two shaded chips: cowl flanks, tail cap, sill and fender edges.
+    const trim = item.trim ? Color3.FromHexString(item.trim) : undefined;
+    const shades = [base, Color3.Lerp(base, Color3.White(), .32), trim ?? base.scale(.72), trim?.scale(.66) ?? base.scale(.48)];
     const copy = pixels.slice();
     for (let i = 0; i < copy.length; i += 4) {
       const index = chips.indexOf(copy[i] << 16 | copy[i + 1] << 8 | copy[i + 2]);

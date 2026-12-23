@@ -1,6 +1,6 @@
 # Courier Tickets
 
-Status — In progress on local branch `courier-tickets`, 2026-12-23. T1, T3, T4, T6 and the T5 drawing code are built and reviewed, with placeholder art. The owner picked the reward art (T2). Next: final art (T5) and T7. Related: roadmap R3, R5, R6 and C1, and [Daily medals](DAILY_MEDALS_PLAN.md), which reuses the earned-item contract from T1.
+Status — Complete on local branch `courier-tickets`, 2026-12-23, not pushed or released. T1 to T7 are done. Still open: the five-player playtest (C1). Evidence: [Verification](#verification). Related: roadmap R3, R5, R6 and C1, and [Daily medals](DAILY_MEDALS_PLAN.md), which reuses the earned-item contract from T1.
 
 Three small goals stay in view and carry over between shifts. Finishing all three raises the courier rank, and every rank unlocks something visible on the rider or scooter.
 
@@ -131,24 +131,35 @@ Balanced setup, per the project-plans routing guide. One writer per file at a ti
 | T2 Concepts and owner choice | planner | art/courier-tickets/ (new) | Five items chosen | Choices recorded here | - | done |
 | T3 Ticket rules | mid | src/tickets.ts (new), tests/tickets.test.ts (new) | Rules and counting above as pure functions | One below, at and above every target; repeated cues; restart; skip; rank-up mid-shift | T1 | done |
 | T4 Saving, tips and session events | mid | src/progression.ts, src/tips.ts, src/session.ts, tests/tips.test.ts, tests/tips-no-double-pay.test.ts, tests/progression.test.ts | `tickets` tip amount, saved state, `ticket` and `rank` report events | Pays once across restart, reload and results; damaged state falls back to a valid one | T3 | done |
-| T5 Jacket and helmet drawing | mid | src/world.ts, src/garage-camera.ts, tests/garage-camera.test.ts | All combinations drawn in garage, riding, crash and celebration | Seen in the running game; helmet and print together; back to original | T1, T2 | code done, final art in progress |
+| T5 Jacket and helmet drawing | mid | src/world.ts, src/garage-camera.ts, tests/garage-camera.test.ts | All combinations drawn in garage, riding, crash and celebration | Seen in the running game; helmet and print together; back to original | T1, T2 | done |
 | T6 Menu, HUD, results and garage tab | mid | src/menu.ts, src/results.ts, src/main.ts, index.html, src/style.css, tests/results.test.ts, tests/tickets.spec.ts (new) | Screens above | Keyboard, touch and gamepad; 360 × 640, 640 × 320 and desktop | T4, T5 | done |
-| T7 Tuning, docs, footage and release checks | planner | tests, README.md, GAME_SYNTAX.md, V1_ROADMAP.md, plans/README.md | Ready for the owner | Full checks below, bot table rerun, clips shown | all | todo |
+| T7 Tuning, docs, footage and release checks | planner | tests, README.md, GAME_SYNTAX.md, V1_ROADMAP.md, plans/README.md | Ready for the owner | Full checks below, bot table rerun, clips shown | all | done |
 
 ## Acceptance
 
 - [ ] A new player sees three goals before the first shift and understands them without help.
-- [ ] Ticket progress, rank and unlocks agree on the menu, results, garage and saved profile after a restart, reload and timeout.
-- [ ] Nothing pays twice, and an existing v0.39 save keeps its tips, items, records and daily history.
-- [ ] Identical inputs give identical simulation results with every print, helmet and paint (roadmap R3).
-- [ ] Storage failure keeps the shift playable, with progress in memory.
-- [ ] Normal-speed clips of a finished ticket, a rank-up and each print from the gameplay camera are shown to the owner.
+- [x] Ticket progress, rank and unlocks agree on the menu, results, garage and saved profile after a restart, reload and timeout.
+- [x] Nothing pays twice, and an existing v0.39 save keeps its tips, items, records and daily history.
+- [x] Identical inputs give identical simulation results with every print, helmet and paint (roadmap R3).
+- [x] Storage failure keeps the shift playable, with progress in memory.
+- [x] Normal-speed clips of a finished ticket, a rank-up and each print from the gameplay camera are shown to the owner.
 
 ## Checks
 
 On Node 24: `npm test`, `npm run build`, `npm run test:e2e`. No golden files should change; if one does, the simulation was touched by mistake.
 
 **Playtest (C1):** after three shifts ask "What would you do next?" Aim for four of five players to name a ticket. Record shifts per rank, skips used, items equipped and unprompted retries.
+
+## Verification
+
+2026-12-23, Node 24, on `courier-tickets`.
+
+- **Unit tests:** 539 tests, 538 passed, 0 failed, 1 known todo in `clouds-routes-entry`. The build passes. `src/game.ts`, `src/stage.ts` and `tests/golden` are unchanged, so no item can change the simulation.
+- **Browser suite:** final run 88 passed, 5 skipped, 0 failed in Chromium and Firefox. Earlier runs each failed one test on timing: the first frame of a ride takes 3 to 6 s when four cold browsers start together, on v0.39.2 as well. `ads.spec.ts` and `tickets.spec.ts` now wait longer, and the ticket specs passed 55 of 55 repeats.
+- **Independent review:** no blocker or major finding. 960 random shifts with skips, boosts, purchases, restarts and reloads paid nothing twice and lost nothing. All seven minor findings were fixed with tests where behavior changed. The fixes and the final art came after that review and were checked by the manager only.
+- **Clips at normal speed:** [ticket](../art/courier-tickets/footage/ticket.mp4), [rank-up](../art/courier-tickets/footage/rank-up.mp4), [flame](../art/courier-tickets/footage/flame.mp4), [bolt](../art/courier-tickets/footage/bolt.mp4), [crown](../art/courier-tickets/footage/crown.mp4) and [everything together](../art/courier-tickets/footage/full.mp4).
+- **Deviations:** the goals are never collapsed on a first visit, because they fit. Riviera and Hot Streak are names chosen during the build. `nextAchievement` lost its caller in `src` and stays for its test.
+- **Not verified:** that new players understand the goals without help (first acceptance item), and how the celebration sounds by ear.
 
 ## Out of scope
 

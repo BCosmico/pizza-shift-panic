@@ -18,8 +18,7 @@ export const paints: CatalogItem[] = [
   { id: 'ice', name: 'Ice Pop', price: 3000, color: '#99edff' },
   { id: 'gold', name: 'Gold Rush', price: 5000, color: '#ffe06e' },
   { id: 'black', name: 'Midnight Special', price: 10000, color: '#434864' },
-  // Placeholder name and color until the owner picks the art (Courier Tickets T2). The id is stable.
-  { id: 'rank5', name: 'Courier Paint', price: 0, color: '#f4efe2', unlock: { rank: 5 } },
+  { id: 'rank5', name: 'Riviera', price: 0, color: '#f4efe2', trim: '#16b8b0', unlock: { rank: 5 } },
 ];
 
 export const catalog: {
@@ -33,8 +32,7 @@ export const catalog: {
     { id: 'plain', name: 'Original helmet', price: 0, color: '#318a90' },
     { id: 'checker', name: 'Checker Stripe', price: 350, color: '#ffcb44' },
     { id: 'hotrod', name: 'Hot Rod', price: 900, color: '#ef3935' },
-    // Placeholder name and color until the owner picks the art. The id is stable.
-    { id: 'rank3', name: 'Courier Helmet', price: 0, color: '#8f7cf0', unlock: { rank: 3 } },
+    { id: 'rank3', name: 'Hot Streak', price: 0, color: '#6a2bd9', unlock: { rank: 3 } },
   ],
   box: [
     { id: 'kraft', name: 'Original box', price: 0, color: '#ffe6a5', trim: '#e8bc78' },
@@ -43,9 +41,9 @@ export const catalog: {
   ],
   jacket: [
     { id: 'slice', name: 'Pizza Slice', price: 0, color: '#ffc247' },
-    { id: 'flame', name: 'Flame', price: 0, color: '#ff6a2b', unlock: { rank: 1 } },
-    { id: 'bolt', name: 'Lightning Bolt', price: 0, color: '#ffe14d', unlock: { rank: 2 } },
-    { id: 'crown', name: 'Crown', price: 0, color: '#ffd35c', unlock: { rank: 4 } },
+    { id: 'flame', name: 'Flame', price: 0, color: '#d7261e', unlock: { rank: 1 } },
+    { id: 'bolt', name: 'Lightning Bolt', price: 0, color: '#ffd93d', unlock: { rank: 2 } },
+    { id: 'crown', name: 'Crown', price: 0, color: '#ffc62e', unlock: { rank: 4 } },
   ],
 };
 

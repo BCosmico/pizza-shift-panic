@@ -119,6 +119,15 @@ test('a print removes the whole slice and leaves the wedge, hem and everything e
   }
 });
 
+test('Hot Streak flames sit low on the shell and turn the flat swatches purple', () => {
+  const atlas = composeAtlas(stock, helmet('rank3'), jacket('slice'));
+  const shell = helmet('rank3').color.slice(1);
+  assert.equal(hex(atlas, 75, 4), shell, 'the top of the shell is plain');
+  assert.equal(hex(atlas, 75, 57), 'ffd21f', 'flames reach the rim');
+  assert.equal(hex(atlas, 72, 96), shell, 'front and top use the shell color');
+  for (const { x, y } of changed(stock, atlas)) assert.ok(x >= 64 && (y < 64 || (x < 96 && y >= 88 && y < 104)), `${x},${y}`);
+});
+
 test('helmet and print combine without erasing each other', () => {
   for (const hat of ['checker', 'hotrod', 'rank3']) for (const id of Object.keys(prints)) {
     const both = composeAtlas(stock, helmet(hat), jacket(id));

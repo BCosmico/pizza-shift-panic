@@ -202,7 +202,7 @@ test('damaged saves fall back to a valid state', () => {
 test('after rank 5 nothing is left, and each rank names its unlock', () => {
   assert.equal(MAX_RANK, 5);
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(rank => nextUnlockName({ ...emptyTickets(), rank })),
-    ['Flame', 'Lightning Bolt', 'Courier Helmet', 'Crown', 'Courier Paint', undefined]);
+    ['Flame', 'Lightning Bolt', 'Hot Streak', 'Crown', 'Riviera', undefined]);
   const ride = shiftOf(4, { done: ['deliver-3-shift', 'slices-5'] });
   assert.equal(ride.send('pad', { score: 6000 }).rank, 5);
   assert.ok(allRanksEarned(ride.state));
