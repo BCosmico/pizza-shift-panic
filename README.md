@@ -87,7 +87,10 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Flash Flood.** Manhole geysers burst and a wall of water carries cars, dumpsters and market stalls down the street. Steer onto the construction scaffold and ride it above the flood. Staying dry earns 300 points. Touching the water is a wipeout and slows you to a crawl.
 - **Helicopter Disaster.** A helicopter carries a shipping container down the street and drops it three times. Watch for the white X inside a red outline and steer into the opposite lane. Dodging all three earns 300 points. A hit costs a wipeout, and the container finally crashes behind you.
 - **Bridge Opening.** Line up with the rising cyan leaf and steer onto the steel landing deck across the canal. A clean landing adds 300 base points to your jump award. Missing the deck costs two seconds.
+- **Runaway Train.** A locomotive runs alongside, then its rails cut across the street. Take the loading ramp on the far side and jump the flat wagon. Landing it adds 300 points. Hitting the gate or a wagon costs two seconds.
 - **Wrecking Ball.** A crane beside the road hauls its ball back, smashes a breakaway facade, then swings it across the street. Slip into the lane opposite the marked half and pass behind it. Clearing both passes adds 300 points. Touching the ball costs two seconds.
+
+**v0.37.0** adds Runaway Train to the rotation. The seven-event pool changes the opening sequence for some existing shift seeds, including daily routes. Retries within this build repeat the same route, and saved records and daily rewards carry forward. [Train jump](art/runaway-train/runaway-train-jump.mp4) · [Gate hit](art/runaway-train/runaway-train-gate-hit.mp4)
 
 **v0.34.0** adds Wrecking Ball to the rotation. The six-event pool changes the opening sequence for some existing shift seeds, including daily routes. Retries within this build repeat the same route, and saved records and daily rewards carry forward. [Wrecking Ball clear](art/wrecking-ball/footage/final-clear.mp4) · [Wrecking Ball hit](art/wrecking-ball/footage/final-hit.mp4)
 
