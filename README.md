@@ -90,6 +90,8 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Runaway Train.** A locomotive runs alongside, then its rails cut across the street. Take the loading ramp on the far side and jump the flat wagon. Landing it adds 300 points. Hitting the gate or a wagon costs two seconds.
 - **Wrecking Ball.** A crane beside the road hauls its ball back, smashes a breakaway facade, then swings it across the street. Slip into the lane opposite the marked half and pass behind it. Clearing both passes adds 300 points. Touching the ball costs two seconds.
 
+**v0.37.1** pays the usual 15-tip clean escape bonus for beating Wrecking Ball and Runaway Train. Both had been left out. Routes, scores and saved profiles are unchanged.
+
 **v0.37.0** adds Runaway Train to the rotation. The seven-event pool changes the opening sequence for some existing shift seeds, including daily routes. Retries within this build repeat the same route, and saved records and daily rewards carry forward. [Train jump](art/runaway-train/runaway-train-jump.mp4) · [Gate hit](art/runaway-train/runaway-train-gate-hit.mp4)
 
 **v0.34.0** adds Wrecking Ball to the rotation. The six-event pool changes the opening sequence for some existing shift seeds, including daily routes. Retries within this build repeat the same route, and saved records and daily rewards carry forward. [Wrecking Ball clear](art/wrecking-ball/footage/final-clear.mp4) · [Wrecking Ball hit](art/wrecking-ball/footage/final-hit.mp4)
