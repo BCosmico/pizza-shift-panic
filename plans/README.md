@@ -34,7 +34,7 @@ Reasons to return, chosen by the owner on 2026-12-23. Build Courier Tickets firs
 
 | Plan | Status | Waiting on |
 | --- | --- | --- |
-| [Courier Tickets](COURIER_TICKETS_PLAN.md) | Planned | Owner choice of three jacket prints, a helmet and a paint |
+| [Courier Tickets](COURIER_TICKETS_PLAN.md) | In progress on `courier-tickets` | Owner choice of three jacket prints, a helmet and a paint |
 | [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | Planned | Courier Tickets T1, then owner choice of a helmet, medals and stamp card |
 
 ## Planned mega events

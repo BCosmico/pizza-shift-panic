@@ -58,6 +58,8 @@ export interface TicketShift {
   eventSection?: number;
   sliceSection?: number;
   slices: number;
+  /** Course whose missed Cloud Hop landing was left out of the jumps. */
+  cloudSection?: number;
   /** The rank finished during this shift, as it stood. Once set, nothing more counts until the next shift. */
   finished?: TicketState;
 }
@@ -68,23 +70,27 @@ export const emptyShift = (): TicketShift => ({ gains: {}, seen: { pizzas: 0, ne
 // The success cues come from escapeTips, so a new mega event counts by itself.
 const eventCues = new Set<string>(Object.values(escapeTips).flatMap(cues => Object.keys(cues)));
 
-/** A valid state from whatever was saved. A damaged rank starts over; damaged details of a rank are dropped. */
+/**
+ * A valid state from whatever was saved. A damaged rank starts over and damaged details of a rank are dropped. A rank
+ * from a later version, with more ranks, counts as the last one here.
+ */
 export function readTickets(data: unknown): TicketState {
   const saved = data as Partial<TicketState> | null | undefined;
-  const rank = saved?.rank;
-  if (typeof rank !== 'number' || !Number.isInteger(rank) || rank < 0 || rank > MAX_RANK) return emptyTickets();
+  if (typeof saved?.rank !== 'number' || !Number.isInteger(saved.rank) || saved.rank < 0) return emptyTickets();
+  const rank = Math.min(saved.rank, MAX_RANK);
   const tickets = activeTickets(rank);
+  const skipped = tickets.find(t => t.id === saved.skipped)?.id;
+  const done = tickets.filter(({ id }) => id === skipped || (Array.isArray(saved.done) && saved.done.includes(id)))
+    .map(t => t.id);
   const progress: Record<string, number> = {};
   for (const { id, total, target } of tickets) {
-    const value = saved!.progress?.[id];
+    const value = saved.progress?.[id];
     if (total && typeof value === 'number' && Number.isFinite(value) && value >= 1) {
-      progress[id] = Math.min(target, Math.floor(value));
+      // An unfinished total at or past its target, as after a lowered target, stops one short. The next count
+      // finishes it and pays normally.
+      progress[id] = Math.min(done.includes(id) ? target : target - 1, Math.floor(value));
     }
   }
-  const skipped = tickets.find(t => t.id === saved!.skipped)?.id;
-  // A total already at its target counts as finished, or it could never finish.
-  const done = tickets.filter(({ id, target }) => id === skipped || progress[id] === target
-    || (Array.isArray(saved!.done) && saved!.done.includes(id))).map(t => t.id);
   // A finished rank is never saved with its tickets, so three done is damage: start the rank over, unpaid.
   if (tickets.length && done.length === tickets.length) return { rank, progress: {}, done: [] };
   return { rank, progress, done, ...(skipped && { skipped }) };
@@ -108,10 +114,13 @@ export function updateTickets(state: TicketState, shift: TicketShift, run: Run, 
   if (shift.finished || state.rank >= MAX_RANK) return { state, shift, finished: [] };
   const seen = { pizzas: run.deliveries, near: run.closeCalls, jumps: run.jumps, order: run.completedOrders };
   const next: TicketShift = { ...shift, seen };
+  // The road landing after a missed cloud raises run.jumps, but it is a wipeout and not a scored touchdown.
+  const missedCloud = run.cloudOutcome === 'miss' && !run.cloudFlight && shift.cloudSection !== run.section;
+  if (missedCloud) next.cloudSection = run.section;
   const added: Record<Exclude<Stat, 'fire' | 'score'>, number> = {
     pizzas: Math.max(0, seen.pizzas - shift.seen.pizzas),
     near: Math.max(0, seen.near - shift.seen.near),
-    jumps: Math.max(0, seen.jumps - shift.seen.jumps),
+    jumps: Math.max(0, seen.jumps - shift.seen.jumps - Number(missedCloud)),
     order: Math.max(0, seen.order - shift.seen.order),
     events: 0,
     clean: Number(event === 'deliver' && run.hits === run.startHits),

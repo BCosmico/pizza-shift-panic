@@ -177,13 +177,15 @@ test('one skip per rank, including as the third ticket', () => {
 
 test('damaged saves fall back to a valid state', () => {
   const empty = emptyTickets();
-  for (const data of [undefined, null, 4, 'x', {}, { rank: -1 }, { rank: 6 }, { rank: 1.5 }, { rank: '2' }]) {
+  for (const data of [undefined, null, 4, 'x', {}, { rank: -1 }, { rank: 1.5 }, { rank: '2' }]) {
     assert.deepEqual(readTickets(data), empty, JSON.stringify(data));
   }
   assert.deepEqual(readTickets({
     rank: 1, progress: { 'near-15': 99, 'events-2': -1, 'fire-2': 1, 'jumps-3': 2, junk: 4 },
     done: ['near-3', 'fire-2', 'fire-2'], skipped: 'jumps-3',
-  }), { rank: 1, progress: { 'near-15': 15 }, done: ['fire-2', 'near-15'] });
+  }), { rank: 1, progress: { 'near-15': 14 }, done: ['fire-2'] });
+  // Ranks added in a later version are not taken away by an older page.
+  assert.deepEqual(readTickets({ rank: 7, progress: { x: 1 }, done: ['x'] }), { rank: MAX_RANK, progress: {}, done: [] });
   for (const value of ['7', null, NaN, Infinity, 0]) {
     assert.deepEqual(readTickets({ rank: 1, progress: { 'near-15': value }, done: 'fire-2' }),
       { rank: 1, progress: {}, done: [] });
@@ -222,4 +224,25 @@ test('a real delivery cue finishes the first ticket', () => {
   let shift = emptyShift();
   step(run, { steer: 0 }, cue => ({ state, shift } = updateTickets(state, shift, run, cue)));
   assert.deepEqual(state.done, ['deliver-1']);
+});
+
+test('a target lowered below saved progress finishes and pays on the next count', () => {
+  const saved = readTickets({ rank: 1, progress: { 'near-15': 40 }, done: ['events-2', 'fire-2'] });
+  assert.deepEqual(saved, { rank: 1, progress: { 'near-15': 14 }, done: ['events-2', 'fire-2'] });
+  const result = updateTickets(saved, emptyShift(), Object.assign(createRun('run'), { closeCalls: 1 }), 'near');
+  assert.deepEqual(result.finished, ['near-15']);
+  assert.equal(result.rank, 2);
+});
+
+test('the landing after a missed cloud is not a jump, and jumps around it still count', () => {
+  const ride = shiftOf(0);
+  ride.send('land', { jumps: 1 });
+  ride.send('cloudMiss', { cloudOutcome: 'miss', cloudFlight: { cloud: 1, on: false } });
+  ride.send('near', { jumps: 2, cloudFlight: undefined, closeCalls: 1 });
+  assert.equal(ride.view('jumps-3').value, 1);
+  ride.send('near', { closeCalls: 2 });
+  ride.send('land', { jumps: 3 });
+  assert.equal(ride.view('jumps-3').value, 2);
+  // Both at once, on the next course.
+  assert.deepEqual(ride.send('land', { section: 1, jumps: 5 }).finished, ['jumps-3']);
 });

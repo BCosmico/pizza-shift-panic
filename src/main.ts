@@ -7,7 +7,7 @@ import { dailyGoal, type Challenge } from './unlocks.ts';
 import { milestones } from './records.ts';
 import { version } from '../package.json';
 import { createAudio } from './audio.ts';
-import { rankMessage, renderResults, renderTips } from './results.ts';
+import { rankMessage, renderGarageOffer, renderResults, renderTips } from './results.ts';
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
@@ -384,7 +384,10 @@ async function boot() {
         if (!overlay.hidden) (tipBoost.hidden ? play : tipBoost).focus({ preventScroll: true });
       },
       grant({ adId }) {
-        if (progression.grantTipBoost(adId)) renderTips(progression.snapshot(), true);
+        if (!progression.grantTipBoost(adId)) return;
+        renderTips(progression.snapshot(), true);
+        // The doubled tips may cover the next item.
+        renderGarageOffer(progression.snapshot());
       },
     },
   });
@@ -397,6 +400,7 @@ async function boot() {
     // An ad on screen owns the results overlay, so a restart waits until it settles.
     if (ads.isBusy()) return;
     const previous = run.phase;
+    menu.leave();
     progression.start(run, daily);
     tipsBurst.reset(shiftTips());
     ads.beginShift();

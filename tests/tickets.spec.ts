@@ -63,6 +63,9 @@ test('a new player sees three goals under Start delivery at every size', async (
   for (const row of await page.locator('#ticket-list li').all()) await expect(row).toBeInViewport({ ratio: 1 });
   await page.setViewportSize(sizes[0]);
   for (const row of await page.locator('#ticket-list li').all()) await expect(row).toBeInViewport({ ratio: 1 });
+  // On a desktop screen the graphics choice still shows without scrolling.
+  await page.setViewportSize(sizes[2]);
+  await expect(page.locator('#graphics')).toBeInViewport({ ratio: 1 });
 });
 
 test('skip asks first, can be cancelled, is used once and survives a reload', async ({ page }) => {
@@ -201,10 +204,10 @@ const toTimeout = (page: Page) => page.evaluate(() => {
   for (let n = 0; n < 8000 && stepSimulation(1, 0).phase !== 'timeout'; n++) { /* ride out the clock */ }
 });
 
-async function startRoute(page: Page) {
+async function startRoute(page: Page, query = '') {
   await openRecorded(page, 'truck-flood-placed');
   // Recorded courses keep the profile in session storage, so seed that one.
-  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}`);
+  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}${query}`);
   await page.getByRole('button', { name: 'Start delivery' }).click();
 }
 async function seedRoute(page: Page, profile: object) {
@@ -288,5 +291,41 @@ test.describe('on a delivery', () => {
     await expect(page.locator('#open-garage')).toBeHidden();
     await expect(page.locator('#play')).toBeFocused();
     await expect(page.locator('#tip-balance')).toHaveText(String(balance));
+  });
+
+  test('a skip question left open does not follow the rider into the shift', async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await seedRoute(page, { balance: 0, tickets: { rank: 0, progress: {}, done: ['near-3', 'jumps-3'] } });
+    await openRecorded(page, 'truck-flood-placed');
+    await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}`);
+    await page.getByRole('button', { name: 'Skip ticket: Deliver 1 pizza' }).tap();
+    await expect(page.getByRole('group', { name: 'Skip “Deliver 1 pizza”?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Start delivery' }).click();
+    await page.keyboard.press('Escape');
+    expect(await deliver(page)).toBe('delivery');
+    await page.keyboard.press('Escape');
+    await toTimeout(page);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#result-rank')).toHaveText('Courier rank 1 reached');
+    expect(errors).toEqual([]);
+  });
+
+  test('doubled tips that cover the next item bring up the garage button', async ({ page }) => {
+    test.setTimeout(90_000);
+    await seedRoute(page, { balance: 1, tickets: { rank: 1, progress: {}, done: [] } });
+    await startRoute(page, '&ads=sim');
+    expect(await deliver(page)).toBe('delivery');
+    await toTimeout(page);
+    const balance = Number(await page.locator('#tip-balance').textContent());
+    expect(balance).toBeLessThan(250);
+    await expect(page.locator('#open-garage')).toBeHidden();
+    await page.locator('#tip-boost').click();
+    await page.locator('#ad-complete').click();
+    await expect(page.locator('#tip-balance')).toHaveText(String(2 * balance - 1));
+    expect(2 * balance - 1).toBeGreaterThanOrEqual(250);
+    await expect(page.locator('#open-garage')).toBeVisible();
+    await expect(page.locator('#next-paint')).toHaveText('Garage · Fresh Mint · Ready to buy');
   });
 });

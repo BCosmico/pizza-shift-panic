@@ -80,10 +80,15 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
       if (confirming === id) {
         row.className = 'confirm';
         text.textContent = `Skip “${label}”? One per rank, no ticket tips.`;
+        text.id = 'skip-question';
         const actions = document.createElement('div');
+        actions.setAttribute('role', 'group');
+        actions.setAttribute('aria-labelledby', text.id);
         const keep = control('Keep', cancelSkip);
         keep.className = 'keep';
+        keep.setAttribute('aria-describedby', text.id);
         const yes = control('Yes, skip', () => skip(id));
+        yes.setAttribute('aria-describedby', text.id);
         yes.className = 'yes';
         actions.append(yes, keep);
         row.append(text, actions);
@@ -303,5 +308,11 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
       items[current < 0 ? 0 : (current + delta + items.length) % items.length]?.focus();
     }
   }
-  return { reset, navigate, inPanel: () => home.hidden };
+  // A shift can start with the skip question still open. It is not carried into the ride or the results.
+  function leave() {
+    if (!confirming) return;
+    confirming = undefined;
+    drawTickets();
+  }
+  return { reset, navigate, leave, inPanel: () => home.hidden };
 }
