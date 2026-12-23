@@ -11,7 +11,7 @@ type Track = 'menu' | 'drive';
 // The customer cheers just after the catch lands.
 const CHEER_AFTER = .14;
 const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarning', 'collapseWarning', 'floodWarning',
-  'floodSurge', 'heliWarning', 'bridgeWarning', 'craneWarning', 'trainWarning', 'deliver', 'timeout']);
+  'floodSurge', 'heliWarning', 'bridgeWarning', 'craneWarning', 'trainWarning', 'cloudWarning', 'deliver', 'timeout']);
 // Bridge Opening borrows existing clips until it gets its own sounds. Wrecking Ball has its own warning, swing and
 // hit clips; its clear jingle still reuses the helicopter's success tune. Runaway Train has its own bell, horn,
 // gate break and clear flourish.

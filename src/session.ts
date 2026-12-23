@@ -54,7 +54,7 @@ export function createSession(build: string, test: boolean, now = performance.no
       if (run.phase !== 'run') return;
       if (ms > 0) {
         const origin = eventOrigin(run.course);
-        const segment = run.deliveries > run.section ? 'connector' : run.distance >= origin && run.distance < origin + 220
+        const segment = run.deliveries > run.section ? 'connector' : run.distance >= origin && run.distance < (run.course.clouds ? run.course.eventSpan.end : origin + 220)
           ? run.course.event
           : run.course.freight && run.distance >= run.course.freight.warning && run.distance <= run.course.freight.distance + 20 ? run.course.freight.kind : run.course.district;
         const bucket = segments[segment] ??= { frames: 0, slow: 0, ms: 0 };

@@ -13,7 +13,7 @@ import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
 import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Award, Cue, Input, Phase } from './game.ts';
-import { eventTarget, setEventPool, setEventStart, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
+import { eventTarget, setEventPool, setEventStart, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 import { rampToward, speedLinesTarget } from './speed-feel.ts';
 import { createImpactHold, drainSteps, MAJOR_IMPACTS } from './impact-hold.ts';
@@ -545,8 +545,9 @@ async function boot() {
     const label = bridge ? (run.distance < bridge.ramp.lip ? 'BRIDGE RAMP' : 'LAND ON DECK')
       : run.course.flood ? 'SCAFFOLD' : run.course.crane ? 'SAFE LANE' : run.course.train && !run.trainOutcome ? 'TRAIN RAMP'
         : run.course.clouds ? 'CLOUD RAMP' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
-    // The last drop from the final cloud: the bay is shown early, while the rider is still in the air.
-    const cloudDrop = run.course.clouds !== undefined && run.cloudFlight?.cloud === run.course.clouds.clouds.length;
+    // The last drop from the final cloud shows the bay early, but only when it is close enough to be next.
+    const cloudDrop = run.course.clouds !== undefined && run.cloudFlight?.cloud === run.course.clouds.clouds.length
+      && run.course.clouds.landing > BAY_SCORE_START - 230;
     const truckRamp = run.course.truck?.ramp;
     const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;
