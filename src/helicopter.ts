@@ -9,6 +9,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { clamp, helicopterFlight, HELI_CONTACT, HELI_LAND } from './stage.ts';
 import type { Course } from './stage.ts';
+import { buildDangerZones } from './danger-zone.ts';
 import { FX } from './effects.ts';
 import type { Sprites } from './effects.ts';
 import type { loadVehicles } from './vehicles.ts';
@@ -82,6 +83,8 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
   const containerShadow = CreateCylinder('container shadow', { diameter: 1, height: 0.01, tessellation: 12 }, scene);
   for (const mesh of [heliShadow, containerShadow]) {
     mesh.material = shade;
+    // Under the danger zones, which would otherwise be darkened.
+    mesh.alphaIndex = 15;
     mesh.parent = group;
     mesh.isPickable = false;
   }
@@ -198,14 +201,11 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
   const impactPoint = (side: number, z: number) => center(z) + side * (roadWidth(z) + 2.6);
   const BREAK = crash.distance - 10;
   const breakPose = helicopterFlight(event, BREAK);
-  // A fixed outline distinguishes the impact footprint from the moving shadow.
-  const target = node('container landing zone', group);
-  const red = '#ff3927';
-  for (const sign of [-1, 1]) {
-    piece(red, event.halfWidth * 2, 0.04, 0.32, 0, 0, sign * event.halfDepth, target);
-    piece(red, 0.28, 0.04, event.halfDepth * 2, sign * event.halfWidth, 0, 0, target);
-    piece('#fff2d6', 3.4, 0.04, 0.36, 0, 0, 0, target).rotation.y = sign * 0.56;
-  }
+  // Fixed zones distinguish the impact footprints from the moving shadow.
+  const markZone = buildDangerZones(scene, group, course, swings.map(({ distance, side }) => ({
+    distance, offset: side * HELI_CONTACT, halfWidth: event.halfWidth, halfDepth: event.halfDepth,
+    safe: -side as -1 | 1, impact: distance + HELI_LAND,
+  })));
   const FLIGHT = 16;
   // Lands at the roadside between the camera and the rider, who is then FLIGHT metres past the break.
   const LAND = BREAK + FLIGHT - 5;
@@ -243,13 +243,9 @@ export function buildHelicopter(scene: Scene, root: TransformNode, course: Cours
     if (!visible) return;
 
     const { offset: x, height, cargoDistance: z, heliDistance } = helicopterFlight(event, distance);
-    const next = swings.find(swing => distance < swing.distance + event.halfDepth + 0.75);
-    target.setEnabled(!!next && distance >= warning && distance < next.distance + HELI_LAND);
-    if (next) {
-      const s = next.distance;
-      target.position.set(center(s) + next.side * HELI_CONTACT, elevation(s) + 0.09, s);
-      target.rotation.x = -Math.atan((elevation(s + 1) - elevation(s - 1)) / 2);
-    }
+    const next = swings.findIndex(swing => distance < swing.distance + event.halfDepth + 0.75);
+    const marked = next >= 0 && distance >= warning && distance < swings[next].distance + HELI_LAND;
+    markZone(marked ? next : -1, distance, time, reduced);
     // The helicopter flies in at the warning, then stays just ahead of the rider.
     const arrive = smooth(warning - 16, warning + 10, distance);
     const leave = smooth(last.distance + 10, last.distance + 56, distance);

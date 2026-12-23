@@ -14,7 +14,7 @@ The shipped `generate.py` holds the final prompts. `crane`, `ball-cable`, `lane-
 | Breakaway facade | **B** (`facade-b.png`) | A red brick shop, B pastel apartment block, C stucco shop with awning |
 | Rubble | **C** (`rubble-c.png`) | A concrete and orange brick, B angular slabs, C mixed planks, pipes and bricks |
 | Swing shadow | **A** (`swing-shadow-a.png`) | A soft disc, B stretched oval with white outline, C disc with red warning ring |
-| Lane markers | **Reuse the helicopter event's markers**, no new concept. | A red hatching and green chevron arrow, B orange hazard stripes and green tint, C red X panel and green arrow panel |
+| Lane markers | **Reuse the helicopter event's markers**, no new concept. Since 2026-12-23 both events use the red arrow floor with low glowing walls in [danger-zone.ts](../../src/danger-zone.ts). | A red hatching and green chevron arrow, B orange hazard stripes and green tint, C red X panel and green arrow panel |
 | HUD warning icon | **None.** Dropped, since no other event has one. | A red triangle with ball, B yellow diamond sign, C red and white badge (weakest) |
 
 Choices recorded 2026-12-22 by the owner. The crushed car is still open (see its row).

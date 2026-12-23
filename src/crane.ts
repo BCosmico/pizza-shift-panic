@@ -2,11 +2,10 @@ import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
+import { buildDangerZones } from './danger-zone.ts';
 import { FX } from './effects.ts';
 import type { Sprites } from './effects.ts';
 import { clamp, CRANE_REST, craneBall } from './stage.ts';
@@ -57,23 +56,6 @@ export function buildCrane(scene: Scene, root: TransformNode, course: Course,
     group.parent = parent;
     return group;
   }
-  function paint(name: string, color: string, alpha: number) {
-    const mat = new StandardMaterial(name, scene);
-    mat.diffuseColor = Color3.FromHexString(color);
-    mat.emissiveColor = Color3.FromHexString(color).scale(0.5);
-    mat.specularColor = Color3.Black();
-    mat.alpha = alpha;
-    owned.push(mat);
-    return mat;
-  }
-  function bar(mat: StandardMaterial, width: number, depth: number, x: number, z: number, parent: TransformNode) {
-    const mesh: Mesh = CreateBox('crane marking', { width, height: 0.04, depth }, scene);
-    mesh.material = mat;
-    mesh.position.set(x, 0, z);
-    mesh.parent = parent;
-    mesh.isPickable = false;
-    return mesh;
-  }
   /**
    * Imported GLB parts live in the model root's own frame (the loader mirrors it). Map a point or direction given in
    * `space` (a node of ours) into that frame, so parts can be placed and aimed by plain scene coordinates.
@@ -110,7 +92,7 @@ export function buildCrane(scene: Scene, root: TransformNode, course: Course,
     part.lookAt(toRig.point(b));
   }
 
-  // --- Swing shadow (a soft disc) and the same lane markers as the helicopter's landing zone. ---
+  // --- Swing shadow (a soft disc) and the danger zones shared with the helicopter. ---
   const shadowTexture = new DynamicTexture('crane shadow', 64, scene, false);
   textures.push(shadowTexture);
   {
@@ -134,29 +116,16 @@ export function buildCrane(scene: Scene, root: TransformNode, course: Course,
   owned.push(shadowMat);
   const shadow = CreateGround('wrecking shadow', { width: 1, height: 1 }, scene);
   shadow.material = shadowMat;
+  // Under the danger zones, which would otherwise be darkened.
+  shadow.alphaIndex = 15;
   shadow.parent = group;
   shadow.isPickable = false;
 
-  const red = paint('crane danger', '#ff3927', 1);
-  const white = paint('crane cross', '#fff2d6', 1);
-  const markers = passes.map(pass => {
-    const marker = node('crane landing zone', group);
-    marker.setEnabled(false);
-    // The red outline is the ball's real reach, from just past the center line to the far edge of the swing; the
-    // white X sits in the middle, as on the helicopter's landing zone.
-    const halfWidth = 2.2;
-    const halfDepth = 8;
-    const middle = pass.side * 2.1;
-    const z = pass.distance - 2;
-    marker.position.set(center(z) + middle, elevation(z) + 0.09, z);
-    marker.rotation.x = -Math.atan((elevation(z + 1) - elevation(z - 1)) / 2);
-    for (const sign of [-1, 1]) {
-      bar(red, halfWidth * 2, 0.32, 0, sign * halfDepth, marker);
-      bar(red, 0.28, halfDepth * 2, sign * halfWidth, 0, marker);
-      bar(white, 5.4, 0.36, 0, 0, marker).rotation.y = sign * 0.78;
-    }
-    return marker;
-  });
+  // Each zone covers the ball's real reach, from just past the center line to the far edge of the swing.
+  const markZone = buildDangerZones(scene, group, course, passes.map(pass => ({
+    distance: pass.distance - 2, offset: pass.side * 2.1, halfWidth: 2.2, halfDepth: 8,
+    safe: -pass.side as -1 | 1, impact: pass.distance - 2,
+  })));
 
   // --- Demolition: one facade per pass, with a parked taxi it falls on. ---
   type Wreck = (distance: number, time: number, reduced: boolean) => void;
@@ -279,7 +248,7 @@ export function buildCrane(scene: Scene, root: TransformNode, course: Course,
     shadow.scaling.set(size, 1, size);
     shadowMat.alpha = 0.15 + 0.5 * low;
     const showMarkers = distance >= warning && distance < recover;
-    markers.forEach((marker, i) => marker.setEnabled(showMarkers && i === pose.index));
+    markZone(showMarkers ? pose.index : -1, distance, time, reduced);
   }
   update(-1000);
   return { update };
