@@ -13,7 +13,7 @@ import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
 import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Award, Cue, Input, Phase } from './game.ts';
-import { eventTarget, setEventPool, setEventStart, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
+import { eventTarget, setEventPool, setEventStart, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 import { useRecordedCourses, type CourseRecording } from './course-fixture.ts';
 import { rampToward, speedLinesTarget } from './speed-feel.ts';
@@ -93,6 +93,8 @@ const messages: Record<Cue, string> = {
   craneClear: 'BALL DODGED!',
   trainWarning: 'TRAIN CROSSING!', trainHorn: '', trainHit: `TRAIN HIT! −${WIPEOUT_PENALTY} SEC`,
   trainClear: 'TRAIN JUMPED!',
+  cloudWarning: 'CLOUD RAMP!', cloudLaunch: '', cloudHop: '', cloudMiss: `MISSED CLOUD! −${WIPEOUT_PENALTY} SEC`,
+  cloudClear: 'CLOUD HOP!',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
 
@@ -438,7 +440,7 @@ async function boot() {
     const current = progression.snapshot();
     tipsBurst.earn(previous.tips, current.tips, run.phase);
     const impact = cue === 'traffic' || cue === 'truckHit' || cue === 'hit' || cue === 'fall' || cue === 'freightHit'
-      || cue === 'floodHit' || cue === 'heliHit' || cue === 'craneHit' || cue === 'trainHit';
+      || cue === 'floodHit' || cue === 'heliHit' || cue === 'craneHit' || cue === 'trainHit' || cue === 'cloudMiss';
     if (impact) {
       if (announcedHits === run.hits || run.deliveries > run.section) return;
       announcedHits = run.hits;
@@ -539,11 +541,17 @@ async function boot() {
       && (run.distance < roof.launch || (run.airHeight > 0.5 && run.distance < roof.ramp.lip));
     // A struck train ends its guidance: the ramp is behind a broken gate.
     const trainOver = run.trainOutcome && run.course.train && run.distance < run.course.train.landing;
-    const target = trainOver ? undefined : eventTarget(run.course, run.distance);
+    // A missed cloud ends it too: the fall to the road has no cloud to point at.
+    const cloudOver = run.cloudOutcome === 'miss';
+    const target = trainOver || cloudOver ? undefined : eventTarget(run.course, run.distance);
     const gap = target ? target.offset - run.offset : 0;
     const bridge = run.course.bridge;
     const label = bridge ? (run.distance < bridge.ramp.lip ? 'BRIDGE RAMP' : 'LAND ON DECK')
-      : run.course.flood ? 'SCAFFOLD' : run.course.crane ? 'SAFE LANE' : run.course.train && !run.trainOutcome ? 'TRAIN RAMP' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
+      : run.course.flood ? 'SCAFFOLD' : run.course.crane ? 'SAFE LANE' : run.course.train && !run.trainOutcome ? 'TRAIN RAMP'
+        : run.course.clouds ? 'CLOUD RAMP' : target?.jump ? 'CYAN RAMP' : 'SAFE SIDE';
+    // The last drop from the final cloud shows the bay early, but only when it is close enough to be next.
+    const cloudDrop = run.course.clouds !== undefined && run.cloudFlight?.cloud === run.course.clouds.clouds.length
+      && run.course.clouds.landing > BAY_SCORE_START - 230;
     const truckRamp = run.course.truck?.ramp;
     const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;
@@ -570,6 +578,7 @@ async function boot() {
       : jumps.delivery && run.distance > jumps.delivery.lip - 24 && run.offset * Math.sign(jumps.delivery.offset) > 4.6
         && run.distance <= BAY_SCORE_END ? (run.airHeight > 0 ? bayHint : 'BAY JUMP ↑')
       : run.airHeight > 0 && run.distance > 885 && run.distance <= BAY_SCORE_END ? bayHint
+      : cloudDrop ? bayHint
       : run.airHeight > 0.5 ? `AIR · ${run.airHeight.toFixed(1)} M`
       : underpassHint ? 'LOW ROAD ↑ · HIGH ROAD →'
       : run.distance > BAY_SCORE_END && run.distance < BAY_MISS_DISTANCE ? 'OVERSHOT · LINE UP SOONER'
@@ -590,7 +599,7 @@ async function boot() {
     const dailyStatus = !daily || continuing ? ''
       : progression.snapshot().profile.daily[daily.key]?.won ? 'Daily complete'
       : run.hits ? 'Daily · Crash · Retry for bonus' : 'Daily · ' + run.deliveries + '/' + dailyGoal + ' pizzas';
-    const contact = run.impact > 0 && run.contact && !['truckHit', 'fall', 'floodHit', 'heliHit', 'craneHit', 'trainHit', 'flood', 'container', 'wrecking ball', 'train'].includes(run.contact)
+    const contact = run.impact > 0 && run.contact && !['truckHit', 'fall', 'floodHit', 'heliHit', 'craneHit', 'trainHit', 'cloud', 'flood', 'container', 'wrecking ball', 'train'].includes(run.contact)
       ? (contactNames[run.contact] ?? run.contact.toUpperCase()) + ' · Keep steering' : '';
     const district = run.phase === 'countdown' || (run.section && run.distance < 30) ? run.course.district : '';
     const optional = orderHint(run);

@@ -210,9 +210,9 @@ function makeCollapse(section: number, seed: number, start = 0) {
   return { start, ramp, breaks };
 }
 
-export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge', 'wreckingBall', 'train'] as const;
+export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge', 'wreckingBall', 'train', 'clouds'] as const;
 /** Playable only through `?events=` and `makeCourse(..., forcedEvent)` until their plan's release slice. */
-export const PROTOTYPE_EVENTS = [] as const;
+export const PROTOTYPE_EVENTS = ['clouds'] as const;
 export type MegaEvent = (typeof MEGA_EVENTS)[number] | (typeof PROTOTYPE_EVENTS)[number];
 
 let eventPool: readonly MegaEvent[] = MEGA_EVENTS;
@@ -482,7 +482,7 @@ export function eventTarget(course: Course, distance: number): { offset: number;
 }
 
 function megaTarget(course: Course, distance: number): { offset: number; jump: boolean } | undefined {
-  if (distance < (course.collapse ?? course.bridge ?? course.flood ?? course.crane ?? course.helicopter ?? course.train)?.start!) return;
+  if (distance < (course.collapse ?? course.bridge ?? course.flood ?? course.crane ?? course.helicopter ?? course.train ?? course.clouds)?.start!) return;
   const collapse = course.collapse;
   if (collapse) {
     if (distance >= collapse.ramp.lip) return;
@@ -496,6 +496,12 @@ function megaTarget(course: Course, distance: number): { offset: number; jump: b
   if (flood) return distance < flood.scaffold.end ? { offset: flood.scaffold.offset, jump: false } : undefined;
   const train = course.train;
   if (train) return distance < train.landing ? { offset: train.ramp.offset, jump: true } : undefined;
+  const clouds = course.clouds;
+  if (clouds) {
+    // The next cloud, from the warning until the rider leaves the last one. The drop to the road needs no lane.
+    const next = clouds.clouds.find(cloud => distance < cloud.leave);
+    return next ? { offset: next.offset, jump: true } : undefined;
+  }
   const crane = course.crane;
   if (crane) {
     const next = crane.passes.find(pass => distance < pass.distance + crane.radius + 0.75);
@@ -605,6 +611,122 @@ export function trainCars(event: TrainEvent, riderDistance: number) {
   });
 }
 
+/** Cloud Hop. Every distance below counts from the event `start`; heights are metres above the road. */
+export const CLOUD_LIP = 54;
+export const CLOUD_FIRST_TOUCHDOWN = 96;
+/** Road distance the scooter rolls on each cloud before the bounce. */
+export const CLOUD_ROLL = 6;
+/** From leaving the last cloud to touching the road. */
+export const CLOUD_DROP = 39;
+/** Cleared road kept past the final touchdown. */
+export const CLOUD_RECOVERY = 17;
+export const CLOUD_HALF_WIDTH = 2.2;
+/** Top of the launch arc. */
+export const CLOUD_PEAK = 18;
+/** Gravity of the hops and the final drop, at a TOP_SPEED pace. The launch uses a stronger one, see cloudPath. */
+export const CLOUD_GRAVITY = 20;
+/** Far heavier than real gravity, so a hop of the same length rises high and snaps back down: it reads as a bounce. */
+export const CLOUD_HOP_GRAVITY = 55;
+/** The last drop: a smaller bounce, since it already starts at cloud height and runs 39 m. */
+export const CLOUD_DROP_GRAVITY = 32;
+/** The final touchdown is here or earlier, counted from the course start, leaving room to line up with the bay. */
+export const CLOUD_LAST_TOUCHDOWN = 820;
+/** Wider than any road. makeCourse narrows the ramp to the road's own width at the lip. */
+const CLOUD_RAMP_HALF_WIDTH = 13;
+const CLOUD_AVERAGE_GAP = { 3: 26, 4: 28, 5: 29 } as const;
+export type CloudCount = keyof typeof CLOUD_AVERAGE_GAP;
+
+export interface Cloud {
+  /** Course distance where the wheels land on the cloud. */
+  touchdown: number;
+  /** Course distance where it bounces the rider off (touchdown + CLOUD_ROLL). */
+  leave: number;
+  /** Centre of the cloud from the road centre, negative left. */
+  offset: number;
+  /** Height of its top above the road, held for the whole roll. */
+  height: number;
+}
+
+/** Final touchdown, counted from the event start. */
+function cloudReach(count: CloudCount) {
+  return CLOUD_FIRST_TOUCHDOWN + count * CLOUD_ROLL + (count - 1) * CLOUD_AVERAGE_GAP[count] + CLOUD_DROP;
+}
+
+function cloudRandom(section: number, seed: number) {
+  const random = makeRandom(mixSeed(seed, section + 0x636c6f75));
+  random();
+  const count = (3 + Math.floor(random() * 3)) as CloudCount;
+  return { random, count };
+}
+
+/** Launch speed and gravity that leave the lip at `rise`, peak at CLOUD_PEAK and land on `height` at the first cloud. */
+function cloudLaunch(rise: number, height: number) {
+  const time = (CLOUD_FIRST_TOUCHDOWN - CLOUD_LIP) / TOP_SPEED;
+  const up = CLOUD_PEAK - rise;
+  const gravity = ((Math.sqrt(2 * up) + Math.sqrt(2 * (CLOUD_PEAK - height))) / time) ** 2;
+  return { gravity, velocity: Math.sqrt(2 * gravity * up) };
+}
+
+function makeClouds(section: number, seed: number, start = 0, count: CloudCount = cloudRandom(section, seed).count) {
+  const { random } = cloudRandom(section, seed);
+  const between = (from: number, to: number) => from + random() * (to - from);
+  // Gaps of 24 to 34 m that add up to the count's average.
+  let spare = (count - 1) * CLOUD_AVERAGE_GAP[count];
+  let touchdown = start + CLOUD_FIRST_TOUCHDOWN;
+  let height = between(11, 14);
+  let offset = between(-1.5, 1.5);
+  const clouds: Cloud[] = [];
+  for (let index = 0; index < count; index++) {
+    if (index) {
+      const left = count - index - 1;
+      const gap = between(Math.max(24, spare - 34 * left), Math.min(34, spare - 24 * left));
+      spare -= gap;
+      touchdown += CLOUD_ROLL + gap;
+      height = between(Math.max(11, height - 2), Math.min(14, height + 2));
+      const shift = between(1.5, 3) * (random() < 0.5 ? -1 : 1);
+      // A shift that would leave the 4 m band goes the other way.
+      offset += Math.abs(offset + shift) > 4 ? -shift : shift;
+    }
+    clouds.push({ touchdown, leave: touchdown + CLOUD_ROLL, offset, height });
+  }
+  const landing = start + cloudReach(count);
+  const rise = 2.4;
+  const ramp: Ramp = {
+    lip: start + CLOUD_LIP, offset: 0, halfWidth: CLOUD_RAMP_HALF_WIDTH, length: 12, rise,
+    kick: cloudLaunch(rise, clouds[0].height).velocity, landing,
+  };
+  return { start, count, halfWidth: CLOUD_HALF_WIDTH, ramp, clouds, landing };
+}
+
+export type CloudEvent = ReturnType<typeof makeClouds>;
+
+/**
+ * Height above the road of a rider who makes every cloud, by course distance alone, so any speed flies the same arc on
+ * any hill. It runs from `ramp.rise` at the lip to 0 at `landing`, holds each cloud's height from `touchdown` to
+ * `leave`, and is 0 before the lip and from `landing` on (the ramp deck itself is `rampSurface`). Steering is not
+ * considered: the caller decides whether a cloud was missed.
+ */
+export function cloudPath(event: CloudEvent, distance: number) {
+  const { ramp, clouds, landing } = event;
+  if (distance < ramp.lip || distance >= landing) return 0;
+  const next = clouds.findIndex(cloud => distance < cloud.leave);
+  if (next === 0) {
+    const first = clouds[0];
+    if (distance >= first.touchdown) return first.height;
+    const { gravity, velocity } = cloudLaunch(ramp.rise, first.height);
+    const time = (distance - ramp.lip) / TOP_SPEED;
+    return ramp.rise + velocity * time - gravity * time * time / 2;
+  }
+  const to = next < 0 ? undefined : clouds[next];
+  if (to && distance >= to.touchdown) return to.height;
+  const from = clouds[(next < 0 ? clouds.length : next) - 1];
+  const total = ((to?.touchdown ?? landing) - from.leave) / TOP_SPEED;
+  const time = (distance - from.leave) / TOP_SPEED;
+  const gravity = to ? CLOUD_HOP_GRAVITY : CLOUD_DROP_GRAVITY;
+  const velocity = ((to?.height ?? 0) - from.height) / total + gravity * total / 2;
+  return Math.max(0, from.height + velocity * time - gravity * time * time / 2);
+}
+
 function makeTruckEvent(section: number, seed: number, start = 0) {
   const random = makeRandom(seed ^ Math.imul(section + 1, 0x9e3779b1));
   const ramp: Ramp = {
@@ -625,9 +747,29 @@ const TRUCK_CLEAR_LEAD = 50;
 /** Road an opening-sized event keeps to itself, measured from its `start`. */
 const EVENT_LENGTH = 222;
 
-/** The stretch an event clears of ordinary ramps, hazards, pads, kerbs, sand and litter. */
-function eventSpanOf(truck: ReturnType<typeof makeTruckEvent> | undefined, start: number) {
-  return truck ? { start: truck.ramp.lip - TRUCK_CLEAR_LEAD, end: truck.ramp.lip + 64 } : { start, end: start + EVENT_LENGTH };
+/** The stretch an event clears of ordinary ramps, hazards, pads, kerbs, sand and litter. Cloud Hop's length follows
+ * its cloud count; the rest share EVENT_LENGTH. */
+function eventSpanOf(truck: ReturnType<typeof makeTruckEvent> | undefined, start: number, length = EVENT_LENGTH) {
+  return truck ? { start: truck.ramp.lip - TRUCK_CLEAR_LEAD, end: truck.ramp.lip + 64 } : { start, end: start + length };
+}
+
+/** Every whole metre where a Cloud Hop of `count` clouds misses the structures and lands early enough. */
+function cloudStarts(count: CloudCount, structures: Spans) {
+  const reach = cloudReach(count);
+  const starts: number[] = [];
+  for (let start = 0; start + reach <= CLOUD_LAST_TOUCHDOWN; start++) {
+    const end = start + reach + CLOUD_RECOVERY;
+    if (structures.every(other => end < other.start || start > other.end)) starts.push(start);
+  }
+  return starts;
+}
+
+/** The seeded cloud count, one cloud fewer while it has no legal start. Three clouds always fit the opening. */
+function cloudPlan(section: number, seed: number, structures: Spans) {
+  let { count } = cloudRandom(section, seed);
+  let starts = cloudStarts(count, structures);
+  while (!starts.length && count > 3) starts = cloudStarts(--count as CloudCount, structures);
+  return { count, starts };
 }
 
 /** An event's stretch ends by here, leaving room to line up with the bay. */
@@ -644,6 +786,7 @@ export function legalEventStarts(event: MegaEvent, section: number, seed: number
 }
 
 function structureStarts(event: MegaEvent, section: number, seed: number, structures: Spans) {
+  if (event === 'clouds') return cloudPlan(section, seed, structures).starts;
   const truck = event === 'truck' ? makeTruckEvent(section, seed) : undefined;
   const span = eventSpanOf(truck, 0);
   // Structures stay clear of the whole warned approach.
@@ -676,7 +819,8 @@ export function setEventStart(start?: number) {
   forcedEventStart = start !== undefined && Number.isFinite(start) ? clamp(start, 0, TRACK_END) : undefined;
 }
 
-export function eventPayload(event: MegaEvent, section: number, seed: number, start = 0) {
+/** `count` applies to Cloud Hop only and defaults to its seeded count, before any fallback for lack of room. */
+export function eventPayload(event: MegaEvent, section: number, seed: number, start = 0, count?: CloudCount) {
   switch (event) {
     case 'truck': return makeTruckEvent(section, seed, start);
     case 'collapse': return makeCollapse(section, seed, start);
@@ -685,6 +829,7 @@ export function eventPayload(event: MegaEvent, section: number, seed: number, st
     case 'bridge': return makeBridge(section, seed, start);
     case 'wreckingBall': return makeCrane(section, seed, start);
     case 'train': return makeTrain(section, seed, start);
+    case 'clouds': return makeClouds(section, seed, start, count);
   }
 }
 
@@ -1268,7 +1413,18 @@ function generateCourse(section: number, seed: number, districtId: DistrictId, f
   const bridge = event === 'bridge' ? makeBridge(section, seed, start) : undefined;
   const crane = event === 'wreckingBall' ? makeCrane(section, seed, start) : undefined;
   const train = event === 'train' ? makeTrain(section, seed, start) : undefined;
-  const eventSpan = eventSpanOf(truck, start);
+  let clouds: CloudEvent | undefined;
+  if (event === 'clouds') {
+    let { count } = cloudPlan(section, seed, structures);
+    // A forced start past the planned count's room (`?eventAt=`, tests) takes fewer clouds if that makes it fit.
+    if (forcedStart !== undefined) {
+      let fits = count;
+      while (fits > 3 && !cloudStarts(fits, structures).includes(start)) fits = (fits - 1) as CloudCount;
+      if (cloudStarts(fits, structures).includes(start)) count = fits;
+    }
+    clouds = makeClouds(section, seed, start, count);
+  }
+  const eventSpan = eventSpanOf(truck, start, clouds && clouds.landing + CLOUD_RECOVERY - start);
   const overEvent = (from: number, to = from) => to >= eventSpan.start && from <= eventSpan.end;
   const rampUnderEvent = (ramp: Ramp) => overEvent(ramp.lip - ramp.length, ramp.landing ?? ramp.lip);
   const rampSpans = courseRamps.map(ramp => ({ start: ramp.lip - ramp.length - 10, end: (ramp.landing ?? ramp.lip) + 6 }));
@@ -1335,7 +1491,9 @@ function generateCourse(section: number, seed: number, districtId: DistrictId, f
   // Lay the event over the finished course: clear its stretch, then add its own ramp and cars.
   kerbs = kerbs.filter(kerb => !overEvent(kerb.start, kerb.end));
   const cleared = (ramp: Ramp) => rampUnderEvent(ramp) || (ramp === split && vansCleared);
-  const eventRamp = collapse?.ramp ?? bridge?.ramp ?? truck?.ramp ?? train?.ramp;
+  // The cloud ramp reaches both road edges at its lip, so nobody can steer past it.
+  if (clouds) clouds.ramp.halfWidth = widthAt(clouds.ramp.lip);
+  const eventRamp = collapse?.ramp ?? bridge?.ramp ?? truck?.ramp ?? train?.ramp ?? clouds?.ramp;
   const placedRamps = [...courseRamps.filter(ramp => !cleared(ramp)), ...(eventRamp ? [eventRamp] : [])]
     .sort((a, b) => a.lip - b.lip);
   const rampForks = baseForks.filter(fork => !fork.some(rampUnderEvent));
@@ -1351,7 +1509,7 @@ function generateCourse(section: number, seed: number, districtId: DistrictId, f
     && Math.abs(hazard.offset - pad.offset) < pad.width + hazard.width + 0.52);
   return {
     district: district.name, districtId, freight: freightReplaced ? undefined : freight, kerbs, sand: (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end)),
-    eventSpan, section, seed, sections, openingGrade, event, truck, collapse, flood, helicopter, bridge, crane, train, deliveryOffset, features, approach, finish, alley,
+    eventSpan, section, seed, sections, openingGrade, event, truck, collapse, flood, helicopter, bridge, crane, train, clouds, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
     shape,
     center,
