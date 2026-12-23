@@ -1,6 +1,6 @@
 # Cloud Hop
 
-Status — Planned, 2026-12-23. Proposed event ID `clouds`. An owner idea, outside the original eight mega events. Builds on [Mega event placement](EVENT_PLACEMENT_PLAN.md) (released) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Every distance below counts from the event's `start`. No implementation yet.
+Status — In progress, 2026-12-23: C1 to C6 built as a prototype on branch `dev-team/cloud-hop-68ba`; C7 waits for the owner's concept choices; C8 not started. Proposed event ID `clouds`. An owner idea, outside the original eight mega events. Builds on [Mega event placement](EVENT_PLACEMENT_PLAN.md) (released) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Every distance below counts from the event's `start`.
 
 A cloud-marked ramp throws the scooter far above the street. Clouds puff into existence ahead, and the rider steers from one to the next before dropping back to the road.
 
@@ -100,6 +100,21 @@ Balanced setup, per the project-plans routing guide.
 - Portrait framing at cloud height is the main unknown. If it does not read, lower the clouds before adding more camera work.
 - Downtown buildings reach 19 m, so clouds may sit between facades. Clouds stay inside the road width.
 - Adding an event changes seeded sequences, including daily routes. Test fixtures pinned to seeds will need new picks.
+
+## Progress (2026-12-23)
+
+- C1 to C6 are built. `clouds` is in `PROTOTYPE_EVENTS`, playable with `?events=clouds,bridge` (add `&eventAt=N` to pin the start). `npm test` 466 pass and 1 todo, `npm run build` passes, Playwright 70 pass and 5 skipped.
+- [Concepts and greybox clips](../art/cloud-hop/README.md). No sound of its own yet: the five cues borrow existing clips.
+- A miss applies the normal wipeout: 2 seconds, 75 points and reduced speed. The 32 m/s floor covers made flights only.
+- The bay hint shows on the last drop only when the touchdown is within 230 m of the bay.
+- For C8: add `clouds` to `eventsOf` in `tests/seeds.ts` and to `DISTANCE_FIELDS` in `tests/event-start.test.ts`.
+
+### Open for the owner
+
+- **Road-edge launch:** a rider at the edge who starts steering only at the lip can miss the first cloud (about 0.4% at 32 m/s, 78% at 56 m/s in a 600-seed probe). Steering from 20 m before the lip never missed. Recorded as a todo test.
+- **Clock after a miss:** at cruising speed 69 of 288 scripted missed routes ran out of time.
+- **Portrait launch:** the full-width ramp fills the lower half of the screen from about 50 to 55 m.
+- **Readability:** the next cloud is small at about 30 m, mostly in portrait and against a snow sky.
 
 ## Owner decisions (2026-12-23)
 
