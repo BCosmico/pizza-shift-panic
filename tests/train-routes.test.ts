@@ -169,3 +169,13 @@ test('time running out in the air ends the run without a train result', () => {
   assert.equal(run.trainOutcome, undefined);
   assert.deepEqual(cues, ['timeout']);
 });
+
+test('a gate hit just after another wipeout still costs a wipeout and sounds', () => {
+  const run = trainRun(0, seedForSide(1));
+  Object.assign(run, { distance: train(run).gate - 1, offset: 0, impact: 0.5, hits: 1 });
+  const { cues } = ride(run, () => 0, train(run).gate);
+  assert.equal(run.trainOutcome, 'hit');
+  assert.equal(run.hits, 2);
+  assert.equal(run.crash!.distance >= train(run).gate - 1, true);
+  assert.deepEqual(trainCues(cues).filter(cue => cue === 'trainHit'), ['trainHit']);
+});

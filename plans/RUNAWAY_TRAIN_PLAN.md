@@ -107,3 +107,7 @@ Apply the [shared release checks](BRIDGE_OPENING_PLAN.md#release-checks) before 
 - Owner review of the footage and a listening check of the four cues and panning.
 - Independent review, then version bump and release.
 - A forced `?eventAt=` can still put the tunnel or corridor across structures; normal placement cannot.
+
+### Independent review (2026-12-23)
+
+No high or medium findings. Fixed: a gate hit just after another wipeout was silent and unpenalised (it now costs its own wipeout), horn and bell pan softened from 1 to 0.8, a failed late model download is handled, one test name and the syntax guide corrected. Left as cosmetic: the train-side crossing post clips a car by about 5 cm, the chimney reaches 3.8 m past the hood's collision, and the fence sits on the sidewalk where the road is widest. Not done: listening to the sounds and panning, and the owner's play and sign-off.

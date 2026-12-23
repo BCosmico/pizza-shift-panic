@@ -672,6 +672,8 @@ function updateTrain(run: Run, previousDistance: number, previousOffset: number,
   }
   if (!struck) return;
   run.trainOutcome = 'hit';
+  // Counts even just after another wipeout: the rider is moved past the rails, so it needs its own crash and cue.
+  run.impact = 0;
   hit(run, -train.side, emit, 'trainHit', 'train');
   // The crash pieces start at the impact (run.crash). The rider waits there, short of the rails, for TRAIN_BEAT.
   run.trainBeat = 0;

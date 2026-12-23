@@ -1,4 +1,4 @@
-// Browser checks for the Runaway Train mega event (prototype `train` event, see TRAIN_* in src/stage.ts and
+// Browser checks for the Runaway Train mega event (`train` event, see TRAIN_* in src/stage.ts and
 // trainContact in src/game.ts). Uses ?manualClock, so time is simulated seconds (1 step = 1/60 s) and nothing sleeps.
 // SEED draws the train at delivery one next to a truck. Its ordinary road is clear on the ramp route and holds no
 // other hit on the missed-ramp route, which was checked in Node with the same steering used below.
@@ -138,7 +138,7 @@ test.describe('runaway train', () => {
 test.describe('runaway train on a phone in portrait', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('the score and the train route stay in view', async ({ page }) => {
+  test('the ramp route runs and the score stays on screen', async ({ page }) => {
     expect(page.viewportSize()).toEqual({ width: 390, height: 844 });
     await startDelivery(page);
     const route = await rampRoute(page);

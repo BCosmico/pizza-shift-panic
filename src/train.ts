@@ -386,7 +386,7 @@ export function buildTrain(scene: Scene, root: TransformNode, course: Course, ev
       portal.rotation.y = yaw;
       loaded.portal.clone('train tunnel portal', portal)!.setEnabled(true);
     }
-  });
+    }, error => console.warn('Train models failed to load', error));
 
   /** The struck arm, `age` seconds after the hit at world x `at`. */
   function scatter(age: number, at: number) {

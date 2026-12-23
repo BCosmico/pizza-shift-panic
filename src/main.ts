@@ -441,7 +441,7 @@ async function boot() {
       if (impactPause && MAJOR_IMPACTS.has(cue) && run.phase === 'run' && !reducedMotion.matches) hold.trigger();
     }
     // The train's warning and horn sound from its side of the road.
-    audio.play(cue, cue === 'trainWarning' || cue === 'trainHorn' ? run.course.train?.side ?? 0 : 0);
+    audio.play(cue, cue === 'trainWarning' || cue === 'trainHorn' ? (run.course.train?.side ?? 0) * 0.8 : 0);
     if (cue === 'near') {
       const side = run.nearMiss?.seq === run.closeCalls ? run.nearMiss.side : 0;
       audio.nearMiss(side);
