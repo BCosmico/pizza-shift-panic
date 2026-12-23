@@ -1,4 +1,4 @@
-# Pizza Panic Shift
+# Turbo Slice
 
 Single-player browser arcade game. The scooter drives automatically and the player steers. Each delivery stitches together road sections drawn from the shift seed and delivery number, starting with delivery one. Each delivery has exactly one mega event (truck, Street Collapse, Flash Flood, Helicopter Disaster, Bridge Opening, Wrecking Ball or Runaway Train), chosen at random from the shift seed and never the same kind as the previous delivery. The event sits at a seeded point between the start and the golden bay, and the course under it is built without knowing the event. Each course has a fresh clock and a running score. The clock starts at 32 seconds and drops by one second per course to a minimum of 29 seconds. Wipeouts cost time. The narrow gold bay alternates sides. Lining up triggers automatic braking, while missing it costs time and resets the approach if time remains.
 
@@ -50,7 +50,8 @@ Run `npm version <version> --no-git-tag-version` to update both package files. T
 
 - Use Node.js 24 as in CI. Install dependencies with `npm ci`.
 - Start with `npm test` for gameplay changes. It runs TypeScript directly with Node, needs no browser, and prints both route timings. The `advance` and `drive` helpers in [tests/game.test.ts](tests/game.test.ts) show how to step a run or complete a route.
+- Route tests take seeds from [tests/support/find-seed.ts](tests/support/find-seed.ts): a known seed first, then a search if a layout change broke it. Saved hashes live in `tests/golden/`; after an intended simulation or layout change run `npm run test:golden` and review the diff. Keep each test file under about 20 s, and split a longer sweep across files, which Node runs in parallel.
 - Run `npm run build` for type checking and the production bundle. GitHub Pages serves `dist/` under a repo subpath, so Vite uses relative asset URLs.
-- For rendering, HUD, or input changes, use `npm run test:e2e`. Playwright builds and serves the production game on port 4173. Install Chromium and Firefox first with `npx playwright install chromium firefox` if needed. The complete delivery and course transition test runs in Chromium. Firefox can time out intermittently when the suite runs in parallel under load (seen at v0.20.1: 3 to 5 failures that passed alone). For a reliable result, run `npx playwright test --workers=1`, which takes about four minutes.
+- For rendering, HUD, or input changes, use `npm run test:e2e`. Playwright builds and serves the production game on port 4173. Install Chromium and Firefox first with `npx playwright install chromium firefox` if needed. Chromium runs every spec; Firefox runs only `browser.spec.ts` and `portal.spec.ts` (rendering, input, audio, storage and embedding). On Windows, Chromium renders on the GPU with four workers (about 2.5 minutes). Elsewhere, or with `E2E_SOFTWARE=1`, it renders in software with one worker, because parallel software WebGL makes real-time waits time out.
 
 [README.md](README.md) covers controls and the intended feel. [TECH_STACK.md](TECH_STACK.md) records the prototype design.

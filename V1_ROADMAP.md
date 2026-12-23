@@ -1,4 +1,4 @@
-# Pizza Panic Shift v1.0 release roadmap
+# Turbo Slice v1.0 release roadmap
 
 Based on the v0.17.0 review, 14 December 2026. This is the working checklist for the first commercial browser release.
 

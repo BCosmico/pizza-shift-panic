@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BEAT_TALLY_END, BEAT_TALLY_START, createRun as startRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
-import { ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, clamp, collapseTarget, hazardOffset, hazards, makeCourse as buildCourse, MEGA_EVENTS, PAD_HALF_LENGTH, ramps, roadWidth, setEventPool, setEventStart, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
+import { ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, clamp, collapseTarget, DISTRICT_POOL, hazardOffset, hazards, makeCourse as buildCourse, MEGA_EVENTS, PAD_HALF_LENGTH, ramps, roadWidth, setEventPool, setEventStart, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
 import type { Course } from '../src/stage.ts';
 import { CLASSIC_SEED, eventsOf, LEGACY_EVENTS, seedForPlan, seedWithEvent } from './seeds.ts';
 
@@ -840,6 +840,22 @@ test('each crate in a pair only flies away after its own collision', () => {
     assert.equal(run.comboCount, 2);
     assert.equal(run.hits, 0);
     assert.deepEqual(cues.filter((cue) => cue === 'smash'), ['smash', 'smash']);
+  }
+});
+
+test('no standing wipeout hazard blocks the way onto or straight off a dash pad', () => {
+  for (const district of DISTRICT_POOL) {
+    for (const section of [0, 1, 2, 3]) {
+      for (let seed = 0; seed < 256; seed++) {
+        const course = buildCourse(section, seed, district);
+        for (const pad of course.pads) {
+          const blocker = course.hazards.find(hazard => !hazard.crossing && hazard.kind !== 'crates'
+            && hazard.distance + hazard.length >= pad.distance - 20 && hazard.distance - hazard.length <= pad.distance + 26
+            && Math.abs(hazard.offset - pad.offset) < pad.width + hazard.width + 0.52);
+          assert.equal(blocker, undefined, `${district}, seed ${seed}, section ${section}, pad ${pad.distance}`);
+        }
+      }
+    }
   }
 });
 

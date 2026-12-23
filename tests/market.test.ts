@@ -11,6 +11,7 @@ import {
 import type { Course, DistrictId } from '../src/stage.ts';
 import { drive } from './order-driver.ts';
 import { LEGACY_EVENTS } from './seeds.ts';
+import { assertGolden } from './support/golden.ts';
 
 // Hand-picked seeds assume the event sits in the opening; pin it there for this file.
 setEventStart(0);
@@ -235,8 +236,8 @@ test('the squeeze slalom clears once at street and boosted speed, and each awnin
 
 test('the squeeze resets through the connector into the next delivery', () => {
   // Delivery two is a market course and the driver still makes the bay after the awning hit.
-  // Seed 14: seed 5 now crashes a van on delivery one, so no boost carries into delivery two and the awning hit times out.
-  const seed = 14;
+  // Seed 5: with the seven-event pool, seed 14 now times out after the awning hit.
+  const seed = 5;
   assert.equal(districtFor(1, seed), 'night-market');
   assert.notEqual(megaEvent(1, seed), 'collapse');
   const run = createRun('run', seed);
@@ -275,34 +276,8 @@ test('the food cart timing uses the game top speed', () => {
 
 // Layout hashes for Downtown and Port Electric, with the event pinned to start 0 as this file does. They were
 // regenerated when mega event placement landed: the previous values matched the pre-placement course, and sections
-// and freight still match it. Opening grades and each event's window now shape the shared layout, and the course no
+// and freight still match it. The hashes live in golden/layouts.json. Opening grades and each event's window now shape the shared layout, and the course no
 // longer depends on which event was chosen. A change here means a shared course changed for every district.
-const GOLDEN: Record<string, string> = {
-  "1/1/downtown":"5709a355feeb6fb0",
-  "1/1/port-electric":"90315e9f6e4fcee9",
-  "1/2/downtown":"ba951170b33d5270",
-  "1/2/port-electric":"979725fe04e761dc",
-  "1/5/downtown":"1458f1291dd9231c",
-  "1/5/port-electric":"f4c8579bfdaf6088",
-  "18/1/downtown":"4d93332656a2bd09",
-  "18/1/port-electric":"839eea6943553750",
-  "18/2/downtown":"4a04f100c7feaa90",
-  "18/2/port-electric":"fd6a6bcbfaf998c3",
-  "18/5/downtown":"f0e5004716d8b57b",
-  "18/5/port-electric":"7e28935bbe1c53c2",
-  "1250/1/downtown":"ebe106d2cb9fa711",
-  "1250/1/port-electric":"d0b846423cada244",
-  "1250/2/downtown":"c19a23d697785aa9",
-  "1250/2/port-electric":"685e24fd56fa4635",
-  "1250/5/downtown":"30c279b6f958398c",
-  "1250/5/port-electric":"f58f7f0e4c716773",
-  "448778/1/downtown":"99b963c20acaebfe",
-  "448778/1/port-electric":"ccb0154e06c36787",
-  "448778/2/downtown":"0122a9809b9e2c3c",
-  "448778/2/port-electric":"13feee49dcb63981",
-  "448778/5/downtown":"5874386f65401328",
-  "448778/5/port-electric":"074384a9890085ef",
-};
 function layoutHash(course: Course) {
   const data = { hazards: course.hazards, ramps: course.ramps, pads: course.pads, sections: course.sections,
     width: Array.from({ length: 51 }, (_, i) => [course.roadWidth(i * 20), course.center(i * 20), course.elevation(i * 20)]),
@@ -313,6 +288,5 @@ test('Downtown and Port Electric layouts match the pre-registry courses for the 
   const hashes = Object.fromEntries([1, 18, 1250, 448778].flatMap(seed => [1, 2, 5].flatMap(section =>
     (['downtown', 'port-electric'] as const).map(id => [`${seed}/${section}/${id}`,
       layoutHash(makeCourse(section, seed, id, megaEvent(section, seed, LEGACY_EVENTS)))]))));
-  if (process.env.PRINT_GOLDEN) console.log(JSON.stringify(hashes));
-  assert.deepEqual(hashes, GOLDEN);
+  assertGolden('layouts', hashes);
 });

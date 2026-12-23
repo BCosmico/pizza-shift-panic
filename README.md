@@ -1,6 +1,6 @@
-# Pizza Panic Shift
+# Turbo Slice
 
-*Working title · 90s-style 3D arcade delivery game*
+*90s-style 3D arcade delivery game*
 
 You’re on the dinner shift at a corner pizzeria when the neighborhood’s night market spills into the street. Thread a delivery scooter through traffic, duck down a service alley, and line up with the gold delivery bay before the clock runs out. Each delivery sends you into another generated street with a fresh clock.
 

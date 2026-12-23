@@ -490,9 +490,10 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     for (const side of [-1, 1]) box('#3c263f', 0.48, 8.2, 0.6, x + side * width, y + 4.05, s);
     box('#3c263f', width * 2 + 0.5, 3.4, 0.65, x, y + 7.4, s);
     box(color, width * 2 - 0.65, 0.2, 0.12, x, y + 5.78, s - 0.4);
-    mountSign(scene, root, kind, x, y + 7.4, s - 0.34, baySide);
+    // The logo fills the beam: centre it just above the accent strip.
+    mountSign(scene, root, kind, x, y + (kind === 'logo' ? 7.57 : 7.4), s - 0.34, baySide);
   }
-  if (course.section === 0) arch(9, '#f76c6f', 7.75, 'pizza');
+  if (course.section === 0) arch(9, '#f76c6f', 7.75, 'logo');
   if (course.alley) arch(336, '#69e6af', 9.9, 'alley');
   arch(BAY_SCORE_START, '#ffcb57', court ? roadWidth(BAY_SCORE_START) + 0.4 : 7.75, 'delivery');
   const shop = center(BAY_SCORE_START) + (roadWidth(BAY_SCORE_START) + 4) * baySide;

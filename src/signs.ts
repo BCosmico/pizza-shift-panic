@@ -7,13 +7,14 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import alley from './assets/sign-alley.png';
 import arrow from './assets/sign-arrow.png';
 import delivery from './assets/sign-delivery.png';
-import pizza from './assets/sign-pizza.png';
+import logo from './assets/sign-logo.png';
 
-export type SignKind = 'pizza' | 'alley' | 'delivery';
+export type SignKind = 'logo' | 'alley' | 'delivery';
 
-const sources = { pizza, alley, delivery, arrow } as const;
-const pixels = { pizza: [96, 32], alley: [96, 32], delivery: [128, 32], arrow: [20, 20] } as const;
-/** World height of one 32-pixel sign row, so every sign keeps the same pixel size. */
+const sources = { logo, alley, delivery, arrow } as const;
+const pixels = { logo: [63, 36], alley: [96, 32], delivery: [128, 32], arrow: [20, 20] } as const;
+/** World height of one 32-pixel sign row, so every sign keeps the same pixel size.
+ *  The title logo is slightly taller, about the height of its gantry beam. */
 const SIGN_HEIGHT = 3;
 const UNIT = SIGN_HEIGHT / 32;
 /** Distance from the sign edge to the arrow's centre, in texture pixels. */
@@ -26,16 +27,17 @@ function materials(scene: Scene) {
   if (!found) {
     found = Object.fromEntries(Object.entries(sources).map(([name, url]) => {
       const texture = new Texture(url, scene, true, true, Texture.NEAREST_SAMPLINGMODE);
-      texture.hasAlpha = name === 'arrow';
+      const cutout = name === 'arrow' || name === 'logo';
+      texture.hasAlpha = cutout;
       const mat = new StandardMaterial(`${name} sign`, scene);
       mat.diffuseTexture = texture;
-      mat.useAlphaFromDiffuseTexture = name === 'arrow';
+      mat.useAlphaFromDiffuseTexture = cutout;
       mat.disableLighting = true;
       mat.emissiveTexture = texture;
       mat.emissiveColor = Color3.White();
       mat.diffuseColor = Color3.Black();
       mat.specularColor = Color3.Black();
-      mat.backFaceCulling = name !== 'arrow';
+      mat.backFaceCulling = !cutout;
       return [name, mat];
     })) as Record<keyof typeof sources, StandardMaterial>;
     cache.set(scene, found);
@@ -47,8 +49,8 @@ function materials(scene: Scene) {
 export function mountSign(scene: Scene, parent: TransformNode, kind: SignKind,
   x: number, y: number, z: number, side = 1) {
   const mats = materials(scene);
-  const [width] = pixels[kind];
-  const plane = CreatePlane(`${kind} sign`, { width: width * UNIT, height: SIGN_HEIGHT }, scene);
+  const [width, height] = pixels[kind];
+  const plane = CreatePlane(`${kind} sign`, { width: width * UNIT, height: height * UNIT }, scene);
   plane.material = mats[kind];
   plane.parent = parent;
   plane.position.set(x, y, z);

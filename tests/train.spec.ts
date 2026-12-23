@@ -109,7 +109,7 @@ test.describe('runaway train', () => {
   });
 
   test('a missed ramp hits the gate once, the rider recovers past the rails and the delivery continues', async ({ page }) => {
-    // The whole road to the bay runs here; Firefox's software WebGL takes up to about 20 s for it.
+    // The whole road to the bay runs here, which takes longer than the default timeout under software WebGL.
     test.setTimeout(90_000);
     await startDelivery(page);
     // Keep to the road centre until just past the rails, then steer for the bay as the normal route does.
@@ -138,9 +138,7 @@ test.describe('runaway train', () => {
 test.describe('runaway train on a phone in portrait', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('the score and the train route stay in view', async ({ page, browserName }) => {
-    // Firefox reports the 390x844 viewport but lays the page out at 1366x768 here, so the layout check runs in Chromium.
-    test.skip(browserName !== 'chromium', 'Firefox keeps its desktop layout width for this viewport.');
+  test('the score and the train route stay in view', async ({ page }) => {
     expect(page.viewportSize()).toEqual({ width: 390, height: 844 });
     await startDelivery(page);
     const route = await rampRoute(page);

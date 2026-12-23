@@ -1,16 +1,22 @@
 import { defineConfig } from '@playwright/test';
 
+// SwiftShader renders on the CPU, so parallel browsers starve each other and real-time waits miss their windows. On
+// Windows, Chromium draws on the GPU instead, which makes the suite about four times faster with four workers. Set
+// E2E_SOFTWARE=1 for the software renderer.
+const gpu = process.platform === 'win32' && !process.env.E2E_SOFTWARE;
+const chromiumArgs = gpu ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader'];
+
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
   timeout: 35_000,
-  // One worker: parallel browsers starve software WebGL, so the real-time frame and audio waits miss their
-  // windows (v0.23.0: 5 failures with six workers, all passing with one). Override with --workers if needed.
-  workers: 1,
+  workers: gpu ? 4 : 1,
   use: { baseURL: 'http://localhost:4173' },
   projects: [
-    { name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: ['--enable-unsafe-swiftshader'] } } },
-    { name: 'firefox', use: { browserName: 'firefox', launchOptions: {
+    { name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: chromiumArgs } } },
+    // Firefox only checks what differs between engines: rendering, input, audio, storage and embedding. Chromium runs
+    // every spec.
+    { name: 'firefox', testMatch: /(browser|portal)\.spec\.ts/, use: { browserName: 'firefox', launchOptions: {
       firefoxUserPrefs: { 'webgl.force-enabled': true },
     } } },
   ],

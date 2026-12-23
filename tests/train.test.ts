@@ -160,6 +160,15 @@ test('no legal placement puts the rails, tunnel or flight across another structu
     for (const ramp of course.ramps) {
       if (ramp !== train.ramp) assert.ok(clear(ramp.lip - ramp.length, ramp.landing ?? ramp.lip), `ramp ${ramp.lip}, ${label}`);
     }
+    // Dash pads: none inside the event or boosting into the ramp's run-up, and no standing wipeout around any pad.
+    for (const pad of course.pads) {
+      assert.ok(pad.distance + 26 < train.ramp.lip - train.ramp.length || pad.distance - 20 > to, `pad clear zone, ${label}`);
+      for (const hazard of course.hazards) {
+        if (hazard.crossing || hazard.kind === 'crates') continue;
+        assert.ok(hazard.distance + hazard.length < pad.distance - 20 || hazard.distance - hazard.length > pad.distance + 26
+          || Math.abs(hazard.offset - pad.offset) >= pad.width + hazard.width + 0.52, `${hazard.kind} on a pad, ${label}`);
+      }
+    }
     // The ramp fits on the road it is placed on.
     assert.ok(Math.abs(train.ramp.offset) + train.ramp.halfWidth <= course.roadWidth(train.ramp.lip) - 0.5, label);
     assert.ok(Math.abs(train.ramp.offset) + train.ramp.halfWidth <= course.roadWidth(train.landing) - 0.5, label);
