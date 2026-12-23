@@ -64,11 +64,21 @@ Three goals are always open on the main menu. Finish them in any order, in ordin
 
 You can skip one ticket per rank from the main menu. A skipped ticket pays no tips of its own, but the rank bonus and the unlock still count. Ranks start at 0 for everyone, so earlier play is not counted. Jacket prints are in the garage's **Jacket** tab and replace the pizza slice on the rider's back.
 
-From delivery two, look for an optional order on the connector. Deliver without a wipeout (+15), take Market Alley (+10 on top of the usual 15), finish with at least five seconds left (+20), spend three seconds airborne (+20), make four close calls (+25) or smash six individual crates (+25). Only goals demonstrated on a simulated route are offered. Some courses have no offer. A missed bay keeps progress, but the order only pays on delivery. Orders and the daily bonus can both pay. Doubling shift tips includes both.
+From delivery two, look for an optional order on the connector. Deliver without a wipeout (+15), take Market Alley (+10 on top of the usual 15), finish with at least five seconds left (+20), spend three seconds airborne (+20), make four close calls (+25) or smash six individual crates (+25). Only goals demonstrated on a simulated route are offered. Some courses have no offer. A missed bay keeps progress, but the order only pays on delivery. Orders and daily medals can both pay. Doubling shift tips includes both.
 
 At timeout the game gives you one title based on this shift. For example, three deliveries without a wipeout earn Flawless Courier. Titles are just for fun and never change your balance.
 
-Choose **Daily run** for five deliveries without a crash. The first successful attempt per UTC day earns 500 tips. Crashing ends eligibility for that attempt, but you can keep playing for a daily high score. Daily retries keep the original route and date across midnight. Return to the main menu for a new challenge. The seed is unsigned 32-bit FNV-1a over the ASCII string `v1-YYYY-MM-DD` using the UTC calendar date. The prefix identifies the challenge rules.
+Choose **Daily run** for a route that is the same for everyone that day, with three medals to earn in one attempt. Each medal pays once per UTC day.
+
+| Medal | Goal | Tips |
+| --- | --- | ---: |
+| Bronze | Deliver 1 pizza | 50 |
+| Silver | Deliver 3 pizzas, crashes allowed | 150 |
+| Gold | Deliver 5 pizzas without a crash | 500 |
+
+A day with any medal also stamps your card. Seven stamps, from any seven days, unlock the Extra Cheese helmet, which cannot be bought. Missing a day costs nothing, and days you already played before medals existed count too.
+
+A crash rules out gold for that attempt only, and retries are unlimited. Daily retries keep the original route and date across midnight. Return to the main menu for a new challenge. The seed is unsigned 32-bit FNV-1a over the ASCII string `v1-YYYY-MM-DD` using the UTC calendar date. The prefix identifies the challenge rules.
 
 Use Tab and Enter or the D-pad and A to navigate. In the garage use left and right to preview and up and down to focus buttons. Escape or gamepad B returns to the menu. The first delivery includes steering, mega event and bay hints. New records trigger a short chime and a banner, with the final bests listed after timeout.
 
