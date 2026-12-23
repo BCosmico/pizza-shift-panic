@@ -4,6 +4,7 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
+import { Material } from '@babylonjs/core/Materials/material.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
@@ -145,12 +146,19 @@ export function createSliceTrails(scene: Scene) {
     texture.hasAlpha = cutOut;
     return texture;
   };
+  // A cut-out that fades: once a mesh or material is see-through, Babylon stops alpha testing unless told to, and the
+  // cleared pixels would draw as a black square.
+  const fading = (material: StandardMaterial) => {
+    material.useAlphaFromDiffuseTexture = true;
+    material.transparencyMode = Material.MATERIAL_ALPHATESTANDBLEND;
+    return material;
+  };
   const art = image(sliceUrl);
   const face = unlit('slice face', Color3.White(), art);
   const dimFace = unlit('slice face missed', new Color3(0.38, 0.34, 0.45), art);
   // The layers between the two faces: the same cut-out in shadowed crust, which gives the slice its thickness.
   const crust = unlit('slice crust', new Color3(0.78, 0.45, 0.22), art);
-  const shade = unlit('slice shadow', Color3.Black(), art);
+  const shade = fading(unlit('slice shadow', Color3.Black(), art));
   shade.diffuseColor = Color3.Black();
   shade.alpha = 0.42;
   const deck = unlit('slice ramp deck', Color3.White(), image(deckUrl, false));
@@ -158,9 +166,9 @@ export function createSliceTrails(scene: Scene) {
   const rail = unlit('slice ramp rail', Color3.White(), check);
   const sign = signTexture(scene);
   const signFace = unlit('slice sign', Color3.White(), sign.texture);
-  const star = unlit('slice star', Color3.White(), image(starUrl));
-  const pizza = unlit('slice whole pizza', Color3.White(), image(pizzaUrl));
-  const sunburst = unlit('slice sunburst', Color3.White(), image(sunburstUrl));
+  const star = fading(unlit('slice star', Color3.White(), image(starUrl)));
+  const pizza = fading(unlit('slice whole pizza', Color3.White(), image(pizzaUrl)));
+  const sunburst = fading(unlit('slice sunburst', Color3.White(), image(sunburstUrl)));
   // A golden ribbon: pale core, deep edges.
   const ribbonPaint = unlit('slice ribbon', Color3.White(), pixels(scene, 6, 1,
     x => x === 0 || x === 5 ? DEEP_GOLD : x === 1 || x === 4 ? GOLD : PALE_GOLD));

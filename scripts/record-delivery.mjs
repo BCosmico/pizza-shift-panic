@@ -31,6 +31,7 @@
  *                        into the gate (miss)
  *     --eventAt <m>      start every mega event this far down the course (planner and page, ?eventAt=)
  *     --slices <full|partial|miss>  on a course with a Slice Trail, collect all five, skip two, or drive past the ramp
+ *                        On a Cloud Hop course the autopilot also rides the cloud ramp and follows the clouds.
  *     --after <m>        with --until, start the clip when the rider passes this course distance
  *     --until <m>        end the clip once the rider passes this course distance (delivery is not completed)
  *     --overshoot        deliberately miss the bay (stay in the middle of the road past it) and record through the
@@ -172,6 +173,12 @@ function featureTarget(run) {
     return d < feature.barricades[0].distance + 4 ? -3.2 : 3.2;
   if (feature?.kind === 'underpass' && d > feature.start && d < feature.ramp.lip) return feature.ramp.offset;
 }
+// Cloud Hop: from the event start to the landing the next cloud decides the line, over anything else; the drop off the
+// last cloud needs none.
+function cloudTarget(run) {
+  const clouds = run.course.clouds;
+  if (clouds && run.distance >= clouds.start && run.distance < clouds.landing) return eventTarget(run.course, run.distance)?.offset ?? run.offset;
+}
 // Slice Trail: ride to the ramp, then to each slice once it is close. partial skips the 2nd and 4th; miss passes
 // beside the ramp.
 function sliceTarget(run) {
@@ -201,7 +208,7 @@ function plan() {
     // --overshoot also chases the boost pads: a plain run reaches the miss line too late for the 6 s penalty to leave any clock.
     const padAhead = overshoot ? run.course.pads.find((p, i) => p.distance > run.distance - 5 && p.distance < run.distance + 80 && !run.usedPads.has(i)) : undefined;
     const target = run.distance > 900 ? (overshoot || (lineUpAt && run.distance < lineUpAt) ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
-      : sliceTarget(run) ?? craneTarget(run) ?? trainTarget(run) ?? rampTarget ?? eventTarget(run.course, run.distance)?.offset ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
+      : cloudTarget(run) ?? sliceTarget(run) ?? craneTarget(run) ?? trainTarget(run) ?? rampTarget ?? eventTarget(run.course, run.distance)?.offset ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
     const squeeze = squeezeHit && run.section === delivery - 1 && run.course.freight?.kind === 'squeeze' ? run.course.freight : undefined;
     const aim = squeeze && run.distance > squeeze.warning + 40 && run.distance < squeeze.panels[0].distance + 2 ? -squeeze.lanes[0].offset : target;
     const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((aim - run.offset) * 1.4, -1, 1) : 0;
@@ -270,8 +277,9 @@ while (done < to) {
 const state = await page.evaluate(() => window.stepSimulation(0, 0));
 const result = { state, maxLag: 0, steps: to - from };
 await page.close(); await context.close(); await browser.close();
-server?.kill();
+// On Windows take down the whole tree while the shell still parents the preview server.
 if (server && process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true, stdio: 'ignore' });
+else server?.kill();
 const encode = (crf) => spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', resolve(tmp, 'f%05d.jpg'), '-c:v', 'libx264', '-crf', String(crf), '-preset', 'slow', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', out], { stdio: 'inherit' });
 let crf = 30;
 encode(crf);

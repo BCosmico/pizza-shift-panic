@@ -65,6 +65,12 @@ async function drive(page: Page, until: number, aim: 'trail' | number = 'trail')
   return result;
 }
 
+/** Steps straight on for a fixed time, so an effect can be caught part way through its fade. */
+const wait = (page: Page, steps: number) => page.evaluate(async (steps) => {
+  const { stepSimulation } = window as unknown as SimWindow;
+  for (let n = 0; n < steps; n++) stepSimulation(1, 0);
+  for (let n = 0; n < 2; n++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+}, steps);
 const rig = (page: Page) => page.evaluate(() => (window as unknown as SimWindow).riderRig);
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/slices-shots/${name}.png` });
 // A course with no room for a trail has none to draw, even with ?slices=1.
@@ -116,6 +122,11 @@ for (const [name, viewport] of Object.entries(sizes)) {
     await drive(page, trail.slices[0].distance - 2);
     expect((await rig(page)).slices!.stars).toBe(0);
     await shot(page, `${name}-4-landed`);
+    await drive(page, trail.slices[0].distance + 0.5);
+    // About 0.4 s on: the ring is fading. Following the trail keeps the next slice reachable.
+    await drive(page, trail.slices[0].distance + 16);
+    expect((await rig(page)).slices!.stars).toBeGreaterThan(0);
+    await shot(page, `${name}-4b-collect-fade`);
     await drive(page, trail.slices[1].distance + 2);
     await expect(counter.locator('#slice-count')).toHaveText('2/5');
     expect(await shown(page)).toHaveLength(3);
@@ -124,14 +135,15 @@ for (const [name, viewport] of Object.entries(sizes)) {
     await drive(page, trail.slices[2].distance - 7);
     await shot(page, `${name}-6-mid-weave`);
 
-    await drive(page, trail.slices[4].distance + 8);
-    expect((await rig(page)).slices!.prize).toBe(true);
+    await drive(page, trail.slices[4].distance + 0.5);
+    // Part way through the star ring's fade, then through the whole pizza's.
+    await wait(page, 44);
+    expect((await rig(page)).slices!.stars).toBeGreaterThan(0);
+    await shot(page, `${name}-7a-star-fade`);
     await expect(counter.locator('#slice-count')).toHaveText('5/5');
     await expect(counter).toHaveAttribute('data-full', '');
     expect(await shown(page)).toHaveLength(0);
     await shot(page, `${name}-7-full-set`);
-    await drive(page, trail.end + 12);
-    await shot(page, `${name}-8-full-set-late`);
 
     // The counter does not touch any other HUD element.
     const box = (await counter.boundingBox())!;
@@ -142,6 +154,12 @@ for (const [name, viewport] of Object.entries(sizes)) {
         || box.y + box.height <= other.y || other.y + other.height <= box.y;
       expect(apart, id).toBe(true);
     }
+
+    await wait(page, 36);
+    expect((await rig(page)).slices!.prize).toBe(true);
+    await shot(page, `${name}-7b-pizza-fade`);
+    await drive(page, trail.end + 12);
+    await shot(page, `${name}-8-full-set-late`);
 
     await page.keyboard.press('KeyR');
     // The retried shift has a new course, whose ramp is never before 28 m.
