@@ -1,17 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLEY_END, ALLEY_START, DISTRICT_POOL, EVENT_END, makeCourse, MEGA_EVENTS } from '../src/stage.ts';
+import { ALLEY_END, ALLEY_START, DISTRICT_POOL, EVENT_END, makeCourse, MEGA_EVENTS, PROTOTYPE_EVENTS } from '../src/stage.ts';
 
 test('events start anywhere that keeps their stretch off the course structures', () => {
-  const bands = new Map<string, number[]>(MEGA_EVENTS.map(event => [event, [0, 0, 0]]));
+  const events = [...MEGA_EVENTS, ...PROTOTYPE_EVENTS];
+  const bands = new Map<string, number[]>(events.map(event => [event, [0, 0, 0]]));
   for (let index = 0; index < 600; index++) {
     const seed = Math.imul(index + 1, 0x9e3779b1) >>> 0;
     const section = index % 4;
-    for (const district of DISTRICT_POOL) for (const event of MEGA_EVENTS) {
+    for (const district of DISTRICT_POOL) for (const event of events) {
       const course = makeCourse(section, seed, district, event);
       const { start, end } = course.eventSpan;
       const label = `${event} seed ${seed} delivery ${section + 1} ${district} ${start}-${end}`;
-      const origin = (course.collapse ?? course.bridge ?? course.flood ?? course.helicopter ?? course.crane ?? course.train ?? course.truck)!.start;
+      const origin = (course.collapse ?? course.bridge ?? course.flood ?? course.helicopter ?? course.crane ?? course.train ?? course.clouds ?? course.truck)!.start;
       assert.ok(end <= EVENT_END, label);
       assert.equal(makeCourse(section, seed, district, event).eventSpan.start, start, label);
       for (const feature of course.features) assert.ok(end < feature.start || start > feature.end, label);

@@ -8,6 +8,7 @@ import { buildHelicopter } from './helicopter.ts';
 import { buildCrane } from './crane.ts';
 import { buildTrain, trainClears, trainFraming } from './train.ts';
 import { loadTrain } from './train-assets.ts';
+import { buildClouds, cloudFloor } from './clouds.ts';
 import { loadProps, roadPanels, surface, tiles } from './city.ts';
 import type { RoadPanel, Tile } from './city.ts';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
@@ -74,6 +75,8 @@ interface Stretch {
   update(run: Run, distance: number, night: number, reducedMotion: boolean, gateOpen: number, wet: number, frost: number): void;
   /** The customer's hands in world space, where the thrown box lands. */
   customerHand(out: Vector3): Vector3;
+  /** The Cloud Hop scene, when this stretch has one. */
+  clouds: ReturnType<typeof buildClouds> | undefined;
   /** Camera shake strength from the mega event at this distance. */
   quake(distance: number): number;
   updateScooterLight(origin: Vector3, aim: Vector3, onRooftop: boolean, enabled: boolean): number | undefined;
@@ -192,6 +195,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const flood = course.flood && buildFlood(scene, root, course, course.flood, vehicles, sprites, strip, box, material);
   const helicopter = course.helicopter && buildHelicopter(scene, root, course, course.helicopter, vehicles, sprites, material);
   const crane = course.crane && buildCrane(scene, root, course, course.crane, vehicles, sprites, material);
+  const clouds = course.clouds && buildClouds(scene, root, course, course.clouds, { strip, box });
   const canal = course.bridge?.gap;
   const sidewalkSpans = canal && receivingDeck ? [[from, canal.start], [receivingDeck.end, TRACK_END]] : [[from, TRACK_END]];
   for (const [start, end] of sidewalkSpans) {
@@ -284,6 +288,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   for (const ramp of [...ramps, ...rooftopRamps]) {
     // The Runaway Train's loading ramp is drawn with the rest of its scene (train.ts).
     if (ramp === course.collapse?.ramp || ramp === course.bridge?.ramp || ramp === course.train?.ramp) continue;
+    // Likewise the Cloud Hop ramp (clouds.ts).
+    if (ramp === course.clouds?.ramp) continue;
     const base = roof && ramp === roof.ramp ? roof.height : 0;
     const upperRoad = feature?.kind === 'underpass' && ramp === feature.ramp;
     const panel = ramp.truckJump ? 'escape' : ramp.tossesPizza ? 'pizza'
@@ -830,6 +836,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         onRooftop ? 0.55 : 1);
       return hit;
     },
+    clouds,
     quake: (distance) => Math.max(flood?.quake(distance) ?? 0, helicopter?.quake(distance) ?? 0),
     update(run, distance, night, reducedMotion, gateOpen, wet, frost) {
       gate.setEnabled(gateOpen < 1);
@@ -845,6 +852,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       helicopter?.update(distance, run.totalTime, reducedMotion);
       crane?.update(distance, run.totalTime, reducedMotion);
       train?.(run, distance, night, reducedMotion);
+      clouds?.update(run, distance, reducedMotion);
       if (event && panels) {
         const visible = Math.abs(event.distance - distance) < 165;
         for (const panel of panels) panel.setEnabled(visible);
@@ -1375,7 +1383,9 @@ const WEATHER_DEPTH = 46;
     const rampHeight = run.onRooftop && roof
       ? rooftopHeight(distance, roof) + rampSurface(distance, offset, [roof.ramp])
       : rampSurface(distance, offset, ramps);
-    const height = Math.max(surfaceHeight, rampHeight);
+    // Cloud Hop draws level clouds over a hilly road, and they give under the scooter.
+    const cloudRide = active.clouds?.ride(run, distance, reducedMotion.matches);
+    const height = Math.max(surfaceHeight, rampHeight) + (cloudRide?.lift ?? 0);
     const cutting = run.phase === 'delivery';
     // The box and the win pose belong to the delivery this stretch ends with; a miss never gets here.
     const celebrating = run.deliveries > run.section && active.course.section === run.section;
@@ -1413,7 +1423,9 @@ const WEATHER_DEPTH = 46;
     // Wheels, slices and toppings bounce on the deck the scooter crashed on (rooftop, scaffold or underpass ramp).
     if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation, crashDeck(active.course, crash));
     else wipeout.hide();
-    shadow.position.set(x, y + underpassDeck(active.course, distance, offset) + floodDeck(active.course, distance, offset) + 0.04, z);
+    const cloudTop = active.clouds?.under(run, distance, offset);
+    shadow.position.set(x, cloudTop !== undefined ? active.origin.y + cloudTop + 0.12
+      : y + underpassDeck(active.course, distance, offset) + floodDeck(active.course, distance, offset) + 0.04, z);
     const bridge = active.course.bridge;
     const overGap = bridge ? overBridgeWater(bridge, distance, offset)
       : active.course.collapse?.breaks.some(g => distance >= g.start && distance < g.end);
@@ -1427,7 +1439,7 @@ const WEATHER_DEPTH = 46;
         + floodDeck(active.course, distance + 1, offset) - floodDeck(active.course, distance - 1, offset);
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
     const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022) + (poseState?.wheelie ?? 0) * 0.17;
-    rider.rotation.x = (run.airHeight > 0 ? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
+    rider.rotation.x = (run.airHeight > 0 ? cloudRide?.pitch ?? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch + brakeDip * 0.1;
     contact.body(run, delta, !showingCrash && !preview && run.falling === undefined, reducedMotion.matches);
     // Test hook (?manualClock or ?debug): what is actually drawn, so browser tests can assert the scooter is level.
@@ -1633,7 +1645,11 @@ const WEATHER_DEPTH = 46;
       + alongside * (portrait ? 2.6 : 1);
     camera.position.x += (behind + trainShift * (portrait ? 2 : 1) + Math.sin(orbit) * reach - camera.position.x) * blend;
     const cameraGround = active.origin.y + elevation(distance - Math.cos(orbit) * reach);
-    const desiredY = y + (portrait ? 4.9 : 4.35) + height * 0.79 - sweep * (celebrating ? 1.1 : 2.3);
+    // Cloud Hop: the cloud under the flight counts as the camera's ground, so it keeps its usual height above the
+    // cloud and the next top stays in view. It follows the rider down on a miss and eases back over the last drop.
+    const clouds = run.section === active.course.section && run.cloudFlight ? active.course.clouds : undefined;
+    const floor = clouds ? Math.min(cloudFloor(clouds, distance), height) : 0;
+    const desiredY = y + (portrait ? 4.9 : 4.35) + floor + (height - floor) * 0.79 - sweep * (celebrating ? 1.1 : 2.3);
     camera.position.y += (Math.max(desiredY, cameraGround + 1.75) - camera.position.y) * blend;
     camera.position.z = z + focusZ - Math.cos(orbit) * reach;
     const quake = reducedMotion.matches ? 0 : Math.max(active.course.collapse?.breaks.reduce(
@@ -1647,7 +1663,7 @@ const WEATHER_DEPTH = 46;
     const framing = flight && !portrait
       ? Math.max(0, Math.min(1, (distance - flight.start) / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
     target.set(x + focusX + trainShift * (portrait ? 5.5 : 3.2) + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
-      y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + height * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
+      y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + floor + (height - floor) * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
     if (active.course.bridge && run.falling !== undefined && !reducedMotion.matches) {
       target.y -= 1.15 * ease(run.falling / 0.23);
     }

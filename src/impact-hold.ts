@@ -4,7 +4,7 @@ import type { Cue } from './game.ts';
 export const IMPACT_HOLD = 0.05;
 
 /** Event-scale wipeouts only. Road edges, barricades, sinkhole falls, landings and close calls never pause. */
-export const MAJOR_IMPACTS: ReadonlySet<Cue> = new Set(['traffic', 'truckHit', 'freightHit', 'heliHit', 'floodHit', 'craneHit', 'trainHit']);
+export const MAJOR_IMPACTS: ReadonlySet<Cue> = new Set(['traffic', 'truckHit', 'freightHit', 'heliHit', 'floodHit', 'craneHit', 'trainHit', 'cloudMiss']);
 
 /**
  * Holds the live frame loop for a short time after a major impact. The hold is consumed from elapsed frame time

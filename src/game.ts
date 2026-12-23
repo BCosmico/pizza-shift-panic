@@ -4,7 +4,7 @@ import {
   SAND_SLOW, SAND_SPEED_SCALE, surfaceAt, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, TOP_SPEED, TRUCK_JUMP_GRAVITY,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE, onBridgeDeck, overBridgeWater,
-  craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP, trainCars,
+  craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP, trainCars, cloudPath, CLOUD_GRAVITY,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -35,6 +35,11 @@ export const ROOFTOP_POINTS = 250;
 export const PIZZA_CATCH_POINTS = 200;
 export const BRIDGE_CLEAR_POINTS = 300;
 export const TRAIN_CLEAR_POINTS = 300;
+export const CLOUD_CLEAR_POINTS = 300;
+/** Flat points for each cloud landed on. It refreshes the streak timer without raising the streak. */
+export const CLOUD_HOP_POINTS = 50;
+/** Metres past the event start where Cloud Hop is announced. */
+const CLOUD_WARNING = 5;
 /** Seconds a train hit holds the rider short of the rails, so the gate, the crash and the train are seen. */
 export const TRAIN_BEAT = 0.6;
 const GRAVITY = 20;
@@ -69,7 +74,8 @@ export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | '
   | 'heliWarning' | 'heliSwing' | 'heliHit' | 'heliClear' | 'heliCrash'
   | 'bridgeWarning' | 'bridgeLift' | 'bridgeClear'
   | 'craneWarning' | 'craneSwing' | 'craneHit' | 'craneClear'
-  | 'trainWarning' | 'trainHorn' | 'trainHit' | 'trainClear';
+  | 'trainWarning' | 'trainHorn' | 'trainHit' | 'trainClear'
+  | 'cloudWarning' | 'cloudLaunch' | 'cloudHop' | 'cloudMiss' | 'cloudClear';
 
 export interface Input {
   steer: number;
@@ -103,7 +109,22 @@ interface LoosePizza {
 export type Surface = 'road' | 'wet' | 'metal' | 'roof' | 'sand';
 
 /**
- * Presentation record of one scored touchdown, captured on the fixed step that increments `run.jumps`.
+ * Cloud Hop flight, set from the step the rider crosses the ramp lip until the wheels are back on the road.
+ * `run.airHeight` and `run.airVelocity` (at a TOP_SPEED pace) carry the height throughout.
+ */
+export interface CloudFlight {
+  /** Index into `course.clouds.clouds` of the cloud being flown to or rolled on; `clouds.length` on the final drop.
+   * Every cloud below it has been left. A miss stops it at the missed cloud. */
+  cloud: number;
+  /** The wheels are rolling on that cloud. */
+  on: boolean;
+  /** Set once a cloud is missed: where the fall to the road began. */
+  fall?: { distance: number; height: number };
+}
+
+/**
+ * Presentation record of one scored touchdown, captured on the fixed step that increments `run.jumps`. The road
+ * landing that ends a Cloud Hop, cleared or missed, is recorded too, though it earns no jump score or boost.
  * `seq` equals `run.jumps` after the landing, so a consumer fires once when `seq` changes (and resets on a new Run).
  * Nothing in the simulation reads it.
  */
@@ -228,6 +249,11 @@ export interface Run {
   trainOutcome?: 'hit' | 'clear';
   /** Seconds since a train hit, while the rider waits short of the rails before the recovery. */
   trainBeat?: number;
+  /** Cloud Hop: 'miss' from the moment a cloud is missed, 'clear' on the road landing after every cloud. */
+  cloudOutcome?: 'miss' | 'clear';
+  cloudFlight?: CloudFlight;
+  /** The road edge only clamps, without a crash: from the cloud launch until the rider is next clear of the curb. */
+  cloudCurb?: boolean;
   heliHits: Set<number>;
   /** Side of each hazard relative to the rider at its smallest clearance (presentation only). */
   hazardSides: number[];
@@ -306,7 +332,7 @@ function award(run: Run, emit: Emit, cue: Cue, base: number) {
   emit(cue, { base, points, count: run.comboCount, previousTier, tier });
 }
 
-function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' | 'floodHit' | 'heliHit' | 'craneHit' | 'trainHit' = 'hit', contact: string = cue) {
+function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' | 'floodHit' | 'heliHit' | 'craneHit' | 'trainHit' | 'cloudMiss' = 'hit', contact: string = cue) {
   if (run.impact > 0) {
     if (cue !== 'hit' && cue !== 'fall') emit(cue);
     return;
@@ -371,7 +397,77 @@ function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
   emit(base > 0 ? 'chain' : 'launch');
 }
 
+/**
+ * Cloud Hop. The lip launches everyone who crosses it, airborne or not, and the height then follows `cloudPath` by
+ * rider distance. Steering decides the rest: wheels outside a cloud during its roll drop the rider to the road.
+ * Returns whether the flight owns the rider's height this step. It counts toward no jump record, order or boost.
+ */
+function updateClouds(run: Run, previousDistance: number, emit: Emit) {
+  const event = run.course.clouds;
+  if (!event) return false;
+  let flight = run.cloudFlight;
+  const launching = !flight && !run.cloudOutcome && crossed(run, previousDistance, event.ramp.lip);
+  if (launching) {
+    flight = run.cloudFlight = { cloud: 0, on: false };
+    run.onRooftop = run.truckJump = run.collapseJump = run.countingJump = false;
+    run.peakHeight = 0;
+    run.loosePizza = undefined;
+    run.speed = Math.max(run.speed, TOP_SPEED);
+    run.cloudCurb = true;
+    emit('cloudLaunch');
+  }
+  if (!flight) return false;
+
+  let cloud = event.clouds[flight.cloud];
+  if (!flight.fall && flight.on && run.distance >= cloud.leave) {
+    flight.on = false;
+    cloud = event.clouds[++flight.cloud];
+  }
+  if (!flight.fall && cloud && run.distance >= cloud.touchdown) {
+    if (Math.abs(run.offset - cloud.offset) > event.halfWidth) {
+      flight.on = false;
+      flight.fall = { distance: run.distance, height: cloud.height };
+      run.cloudOutcome = 'miss';
+      // One wipeout, even just after another. Like a street fall, the drop is its own animation, so no crash pieces.
+      run.impact = 0;
+      run.airHeight = cloud.height;
+      hit(run, run.offset - cloud.offset, emit, 'cloudMiss', 'cloud');
+      run.crash = undefined;
+    } else if (!flight.on) {
+      flight.on = true;
+      run.score += CLOUD_HOP_POINTS;
+      if (run.comboCount) run.comboTicks = COMBO_TICKS;
+      emit('cloudHop');
+    }
+  }
+
+  const fall = flight.fall;
+  const time = fall ? (run.distance - fall.distance) / TOP_SPEED : 0;
+  const height = fall ? Math.max(0, fall.height - CLOUD_GRAVITY * time * time / 2) : cloudPath(event, run.distance);
+  if (height > 0) {
+    const travel = run.distance - previousDistance;
+    run.airVelocity = fall ? -CLOUD_GRAVITY * time
+      : launching ? event.ramp.kick
+        : flight.on || travel <= 0 ? 0 : (height - cloudPath(event, previousDistance)) * TOP_SPEED / travel;
+    run.airHeight = height;
+    return true;
+  }
+
+  // Back on the road.
+  const impact = Math.max(0, -run.airVelocity);
+  run.cloudFlight = undefined;
+  run.airHeight = run.airVelocity = 0;
+  run.jumps++;
+  recordTouchdown(run, 'land', impact, fall?.height ?? event.clouds[event.clouds.length - 1].height);
+  if (!fall) {
+    run.cloudOutcome = 'clear';
+    award(run, emit, 'cloudClear', CLOUD_CLEAR_POINTS);
+  }
+  return true;
+}
+
 function updateJump(run: Run, previousDistance: number, previousOffset: number, emit: Emit) {
+  if (updateClouds(run, previousDistance, emit)) return;
   const roof = run.course.rooftop;
   const overRoof = roof && run.distance >= roof.start && run.distance < roof.end
     && Math.abs(run.offset - roof.offset) <= roof.halfWidth;
@@ -452,7 +548,8 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     award(run, emit, kind, base);
     return;
   }
-  const ramp = run.course.ramps.find(crossed);
+  // The cloud ramp only launches through updateClouds, once per course.
+  const ramp = run.course.ramps.find(ramp => ramp !== run.course.clouds?.ramp && crossed(ramp));
   if (ramp) {
     launch(run, ramp, 0, emit);
     return;
@@ -841,6 +938,8 @@ export function step(run: Run, input: Input, emit: Emit) {
   const targetLateral = input.steer * steeringSpeed * (airborne ? 0.55 : 1);
   run.lateral += (targetLateral - run.lateral) * 10 * STEP;
   if (run.speed < 0.3) run.lateral = 0;
+  // A made cloud flight never drops below cruising speed.
+  if (run.cloudFlight && !run.cloudFlight.fall) run.speed = Math.max(run.speed, TOP_SPEED);
   run.distance += run.speed * STEP;
   run.offset += run.lateral * STEP;
   if (run.ballPush) {
@@ -851,6 +950,8 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.ballPush -= move;
     if (Math.abs(run.ballPush) < 1e-6) run.ballPush = 0;
   }
+  const clouds = run.course.clouds;
+  if (clouds && crossed(run, previousDistance, clouds.start + CLOUD_WARNING)) emit('cloudWarning');
   updateJump(run, previousDistance, previousOffset, emit);
   updateLoosePizza(run, emit);
   const height = riderHeight(run);
@@ -858,8 +959,8 @@ export function step(run: Run, input: Input, emit: Emit) {
   if (Math.abs(run.offset) > edge) {
     run.offset = clamp(run.offset, -edge, edge);
     run.lateral = 0;
-    hit(run, -run.offset, emit, 'hit', 'Road edge');
-  }
+    if (!run.cloudCurb) hit(run, -run.offset, emit, 'hit', 'Road edge');
+  } else if (run.cloudCurb && !run.cloudFlight && Math.abs(run.offset) < edge - 0.3) run.cloudCurb = false;
 
   const collapse = run.course.collapse;
   if (collapse) {
@@ -1027,6 +1128,9 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.bridgeOutcome = undefined;
     run.trainOutcome = undefined;
     run.trainBeat = undefined;
+    run.cloudOutcome = undefined;
+    run.cloudFlight = undefined;
+    run.cloudCurb = false;
     run.freightOutcome = undefined;
     run.ballPush = 0;
     run.ballBump = undefined;
@@ -1070,6 +1174,8 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.truckJump = false;
     run.onRooftop = false;
     run.loosePizza = undefined;
+    run.cloudFlight = undefined;
+    run.cloudCurb = false;
     emit('recovery');
   }
 }
