@@ -11,7 +11,7 @@ import { renderResults, renderTips } from './results.ts';
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
-import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, step, WIPEOUT_PENALTY } from './game.ts';
+import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, sliceCounterShown, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Award, Cue, Input, Phase } from './game.ts';
 import { eventTarget, setEventPool, setEventStart, setSliceTrails, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
@@ -551,7 +551,7 @@ async function boot() {
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;
     const trail = run.course.sliceTrail;
     // The counter appears with the slices and stays long enough to read the last one.
-    const counting = !!trail && !!run.sliceLaunch && !continuing && run.distance < trail.end + 40;
+    const counting = sliceCounterShown(run);
     sliceCounter.hidden = !counting;
     if (trail && counting) {
       setText(sliceCount, `${run.slicesCollected.size}/${trail.slices.length}`);
@@ -577,10 +577,10 @@ async function boot() {
       : target && run.falling === undefined ? (Math.abs(gap) < 1 ? label + ' ↑' : gap > 0 ? label + ' →' : '← ' + label)
       : truckHint ? (Math.abs(truckGap) <= 0.65 ? 'TRUCK RAMP ↑' : truckGap > 0 ? 'TRUCK RAMP →' : '← TRUCK RAMP')
       : rooftopHint ? (leftRoof ? '← ROOFTOP · STREET ↑' : 'STREET ↑ · ROOFTOP →')
-      : sliceHint ? sliceHint
       : forkHint ? forkHint
       : jumps.vans !== undefined && run.distance > jumps.vans - 30 && run.distance < jumps.vans
         ? (run.course.deliveryOffset > 0 ? 'VAN RAMP · LONG LEFT · SHORT RIGHT' : 'VAN RAMP · SHORT LEFT · LONG RIGHT')
+      : sliceHint ? sliceHint
       : jumps.delivery && run.distance > jumps.delivery.lip - 24 && run.offset * Math.sign(jumps.delivery.offset) > 4.6
         && run.distance <= BAY_SCORE_END ? (run.airHeight > 0 ? bayHint : 'BAY JUMP ↑')
       : run.airHeight > 0 && run.distance > 885 && run.distance <= BAY_SCORE_END ? bayHint

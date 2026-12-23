@@ -27,8 +27,7 @@ test.beforeEach(async ({ page, browserName }) => {
 
 async function start(page: Page, reducedMotion: 'reduce' | 'no-preference', extra = '') {
   await page.emulateMedia({ reducedMotion });
-  // ?slices=0: the route rides this seed's pizza fork and van ramp, which its slice trail would replace.
-  await page.goto(`/?manualClock&slices=0&${LEGACY_EVENT_QUERY}${extra}`);
+  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}${extra}`);
   await page.getByRole('radio', { name: 'Retro' }).check();
   await page.getByRole('button', { name: 'Start delivery' }).click();
 }

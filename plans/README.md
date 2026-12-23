@@ -43,4 +43,4 @@ Bonus ramps, such as the existing `PIZZA RAMP`, are not mega events and can shar
 
 | Plan | Course field | Status |
 | --- | --- | --- |
-| [Slice Trail](SLICE_TRAIL_PLAN.md) | `sliceTrail` | Planned. Suggested before Cloud Hop because it is smaller |
+| [Slice Trail](SLICE_TRAIL_PLAN.md) | `sliceTrail` | In progress: T1 to T5 on `dev-team/slice-trail-7f3a`; concepts, art, sound and release remain |

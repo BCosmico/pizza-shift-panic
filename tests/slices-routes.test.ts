@@ -2,7 +2,7 @@
 // slices-routes-*.test.ts files. See tests/support/slice-routes.ts for how the rider is driven.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SLICE_REACH, TRUCK_LEAD } from '../src/stage.ts';
+import { SLICE_REACH, SLICE_RECOVER, TRUCK_LEAD } from '../src/stage.ts';
 import type { SliceTrail } from '../src/stage.ts';
 import { seedsFrom, trailCourse } from './support/slice-routes.ts';
 
@@ -32,8 +32,8 @@ test('no straight line takes all five, and no slice sits in traffic, off the roa
       const at = `seed ${seed} delivery ${section + 1}`;
       assert.ok(!straightLineTakesAll(trail), at);
       const warnedFrom = course.truck ? course.truck.ramp.lip - TRUCK_LEAD : course.eventSpan.start;
-      assert.ok(trail.end <= warnedFrom || trail.start >= course.eventSpan.end, at);
       for (const slice of trail.slices) {
+        assert.ok(slice.distance < warnedFrom || slice.distance >= course.eventSpan.end + SLICE_RECOVER - 1, at);
         assert.ok(course.roadWidth(slice.distance) - Math.abs(slice.offset) >= 1.2, at);
         // Moving traffic is timed by the rider, so the route sweeps cover it.
         assert.ok(course.hazards.every(h => h.crossing || Math.abs(h.distance - slice.distance) > h.length + 0.75
@@ -41,7 +41,7 @@ test('no straight line takes all five, and no slice sits in traffic, off the roa
       }
     }
   }
-  assert.equal(trails, 900);
+  assert.ok(trails > 500, String(trails));
 });
 
 test('the straight-line check finds a line when one exists', () => {

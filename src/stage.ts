@@ -1156,26 +1156,44 @@ export function kerbNarrowing(kerbs: Spans, distance: number) {
     width + KERB_NARROWING * (smooth(kerb.start, kerb.start + KERB_TAPER, distance) - smooth(kerb.end - KERB_TAPER, kerb.end, distance)), 0);
 }
 
-/** Slice Trail: every distance counts from the trail's `start`. */
-export const SLICE_TRAIL_LENGTH = 160;
+/** Slice Trail (plans/SLICE_TRAIL_PLAN.md). The ramp is fixed against the trail's `start`; the slices follow the road. */
 export const SLICE_LIP = 28;
 export const SLICE_LANDING = 62;
-export const SLICE_DISTANCES = [78, 96, 114, 132, 150] as const;
+/** The earliest start a rider boosted to 56 m/s from the other side of the road can still reach the ramp from. */
+export const SLICE_MIN_START = 9;
+/** Ranges the five slices are drawn from: the first after the touchdown, then each after the one before. */
+export const SLICE_FIRST_GAP = { min: 14, max: 26 } as const;
+export const SLICE_GAP = { min: 16, max: 34 } as const;
+/** Largest sideways step between slices, in metres and per metre of road, so a boosted rider can make it. */
+export const SLICE_STEP = 3.5;
+/** A gap this long or longer goes round whatever is in it: the rider takes their own line and has this much road,
+ * clear for the last SLICE_RECOVER metres, to get to the next slice. */
+export const SLICE_SKIP = 55;
+/** No slice sits closer than this before the mega event or a structure, or sooner than SLICE_RECOVER after it. */
+export const SLICE_LEAD = 15;
+export const SLICE_RECOVER = 30;
+export const SLICE_SLOPE = 0.17;
+export const SLICE_MAX_OFFSET = 5.5;
+export const SLICE_EDGE = 1.2;
 /** A slice is collected within this far sideways and with the wheels below this height. */
 export const SLICE_REACH = 1.1;
 export const SLICE_HEIGHT = 1.5;
+/** The ramp sits off the center line, where a rider who is not after it does not meet it by default. */
+export const SLICE_RAMP_HALF_WIDTH = 1.8;
+export const SLICE_RAMP_OFFSET = { min: 2.4, max: 4.5 } as const;
 /** Takeoff velocity of the slice ramp. The flight follows rider distance, so it lands at SLICE_LANDING at any speed. */
 const SLICE_RISE = 1.8;
 const SLICE_FLIGHT = (SLICE_LANDING - SLICE_LIP) / 32;
 export const SLICE_KICK = 20 * (SLICE_FLIGHT + STEP) / 2 - SLICE_RISE / SLICE_FLIGHT;
-const SLICE_MAX_OFFSET = 4.5;
-const SLICE_EDGE = 1.2;
-/** A standing hazard this close to the line from one slice to the next is removed. */
-const SLICE_LINE_CLEAR = 1.5;
+/** Room left beyond the rider's half width between the line through the slices and anything solid. */
+const SLICE_CLEARANCE = 0.35;
+/** After the fifth slice the road stays rideable this far. */
+const SLICE_EXIT = 30;
 
 export interface SliceTrail {
+  /** `ramp.lip - SLICE_LIP`. */
   start: number;
-  /** `start + SLICE_TRAIL_LENGTH`. */
+  /** Just past the fifth slice. */
   end: number;
   /** The SLICE RAMP, also in `Course.ramps`. */
   ramp: Ramp;
@@ -1190,72 +1208,182 @@ export function setSliceTrails(mode?: 'force' | 'off') {
   sliceMode = mode;
 }
 
-/** How far past its lip an ordinary ramp can carry a fully boosted rider. */
-function rampReach(ramp: Ramp) {
-  if (ramp.landing !== undefined) return ramp.landing - ramp.lip;
-  const velocity = ramp.kick * 1.22;
-  return 56 * (velocity + Math.sqrt(velocity ** 2 + 40 * ramp.rise)) / 20;
+/** What a trail has to fit around. It is read, never changed. */
+interface TrailRoad {
+  /** Stretches a trail stays out of: the mega event and the structures with their own lines. */
+  blocked: Spans;
+  ramps: readonly Ramp[];
+  pads: readonly { distance: number; offset: number; width: number }[];
+  hazards: readonly Hazard[];
+  sand: readonly SandDrift[];
+  widthAt: (distance: number) => number;
 }
 
-/** Side to side from slice to slice, changing direction at least twice, and wide enough that no straight line
- * collects all five. */
-function sliceOffsets(random: () => number, widthAt: (distance: number) => number, start: number) {
-  const limits = SLICE_DISTANCES.map(at => Math.min(SLICE_MAX_OFFSET, widthAt(start + at) - SLICE_EDGE));
-  for (;;) {
-    const offsets = [(random() * 2 - 1) * limits[0]];
-    const steps: number[] = [];
-    for (let index = 1; index < limits.length; index++) {
-      const step = (random() < 0.5 ? -1 : 1) * (2 + random() * 1.5);
-      steps.push(step);
-      offsets.push(offsets[index - 1] + step);
-    }
-    const turns = steps.filter((step, index) => index && Math.sign(step) !== Math.sign(steps[index - 1])).length;
-    if (turns >= 2 && offsets.every((offset, index) => Math.abs(offset) <= limits[index])
-      && Math.max(...offsets) - Math.min(...offsets) > 2 * SLICE_REACH + 0.2) return offsets;
+/** Whether a rider holding `offset` at `distance` can meet this hazard. Crossing traffic moves with the rider's
+ * arrival, so every speed from cruising to fully boosted counts. */
+function meets(hazard: Hazard, distance: number, offset: number) {
+  const half = hazard.crossing ? hazard.length : hazard.width;
+  const depth = hazard.crossing ? hazard.width : hazard.length;
+  if (Math.abs(distance - hazard.distance) > depth + 0.75) return false;
+  const reach = half + 0.52 + SLICE_CLEARANCE;
+  if (!hazard.crossing) return Math.abs(offset - hazard.offset) < reach;
+  const run = (hazard.crossingLead ?? 70) - (hazard.distance - distance);
+  return [30, 36, 42, 48, 56].some(speed => Math.abs(offset
+    - hazardOffset(hazard, Math.max(0, run) / (hazard.kind === 'foodcart' ? FOODCART_TOP_SPEED : speed))) < reach);
+}
+
+/** Whether the straight line between two points stays on the road, out of sand and everything solid and off other ramps, so
+ * the rider on it stays on the ground. */
+function clearLine(road: TrailRoad, from: number, fromOffset: number, to: number, toOffset: number) {
+  const at = (distance: number) => fromOffset + (toOffset - fromOffset) * (distance - from) / (to - from);
+  if (road.ramps.some(ramp => ramp.lip > from && ramp.lip <= to
+    && Math.abs(at(ramp.lip) - ramp.offset) <= ramp.halfWidth + 0.55)) return false;
+  const near = road.hazards.filter(hazard => hazard.distance > from - 5 && hazard.distance < to + 5);
+  for (let distance = from; ; distance = Math.min(to, distance + 0.5)) {
+    const offset = at(distance);
+    if (Math.abs(offset) > road.widthAt(distance) - 0.9 || near.some(hazard => meets(hazard, distance, offset))
+      || road.sand.some(patch => distance >= patch.start && distance <= patch.end
+        && offset > patch.from - 0.3 && offset < patch.to + 0.3)) return false;
+    if (distance === to) return true;
   }
 }
 
-/** The trail for a finished course, or nothing: its own seeded stream picks about half of courses and a start
- * among the whole metres that miss `blocked` and every ramp flight that would sail over the slice ramp. */
-function makeSliceTrail(section: number, seed: number, blocked: Spans, ramps: readonly Ramp[],
-  widthAt: (distance: number) => number): SliceTrail | undefined {
+/** Whether some straight path, level or slanted, passes within reach of every slice. */
+function straightLineTakesAll(slices: SliceTrail['slices']) {
+  let low = -Infinity;
+  let high = Infinity;
+  for (let i = 0; i < slices.length; i++) {
+    for (let j = i + 1; j < slices.length; j++) {
+      const run = slices[j].distance - slices[i].distance;
+      low = Math.max(low, (slices[j].offset - slices[i].offset - 2 * SLICE_REACH - 0.2) / run);
+      high = Math.min(high, (slices[j].offset - slices[i].offset + 2 * SLICE_REACH + 0.2) / run);
+    }
+  }
+  return low <= high;
+}
+
+/** Whether the straight line to a slice crosses a ramp whose jump, even boosted, carries over that slice. */
+function fliesOver(road: TrailRoad, from: number, fromOffset: number, to: number, toOffset: number) {
+  return road.ramps.some(ramp => {
+    if (ramp.lip <= from || ramp.lip > to) return false;
+    const offset = fromOffset + (toOffset - fromOffset) * (ramp.lip - from) / (to - from);
+    return ramp.lip + flight(ramp, 56) >= to && Math.abs(offset - ramp.offset) <= ramp.halfWidth + 0.55;
+  });
+}
+
+/** Five slices a rider can collect in one run from the touchdown, or nothing. Close ones sit along a line that is
+ * clear to ride. Where the road has no such line, the next one waits beyond it. */
+function sliceLine(random: () => number, road: TrailRoad, landing: number, rampOffset: number) {
+  let tries = 150;
+  const zones = road.blocked.map(zone => ({ start: zone.start - SLICE_LEAD, end: zone.end + SLICE_RECOVER }));
+  const extend = (slices: { distance: number; offset: number }[]): typeof slices | undefined => {
+    const last = slices.at(-1) ?? { distance: landing, offset: rampOffset };
+    if (slices.length === 5) {
+      const after = last.distance + SLICE_EXIT;
+      return !straightLineTakesAll(slices)
+        && [0, -3, 3].some(move => clearLine(road, last.distance, last.offset, after, last.offset + move))
+        ? slices : undefined;
+    }
+    const gaps = slices.length ? SLICE_GAP : SLICE_FIRST_GAP;
+    for (let attempt = 0; attempt < 7 && tries > 0; attempt++) {
+      tries--;
+      let distance = Math.round(last.distance + gaps.min + random() * (gaps.max - gaps.min));
+      // The last attempts go round, for road that has no line through it.
+      if (slices.length && attempt > 2) distance = Math.round(last.distance + SLICE_SKIP + random() * 40);
+      // Out of anything the slice would sit in; a gap across one is long enough to go round it. Only moves forward.
+      for (;;) {
+        const inside = zones.find(zone => distance > zone.start && distance < zone.end);
+        if (inside) distance = Math.ceil(inside.end + random() * 20);
+        else if (distance - last.distance < SLICE_SKIP
+          && zones.some(zone => zone.start >= last.distance && zone.end <= distance)) distance = last.distance + SLICE_SKIP;
+        else break;
+      }
+      if (distance + 10 > EVENT_END) continue;
+      const skip = distance - last.distance >= SLICE_SKIP;
+      // The first slice is seen from the air, so it always has a clear line from the touchdown.
+      if (skip && !slices.length) continue;
+      const limit = Math.min(SLICE_MAX_OFFSET, road.widthAt(distance) - SLICE_EDGE);
+      const most = Math.min(SLICE_STEP, SLICE_SLOPE * (distance - last.distance));
+      const offset = skip ? (random() * 2 - 1) * limit : last.offset + (random() * 2 - 1) * most;
+      if (Math.abs(offset) > limit) continue;
+      if (skip ? fliesOver(road, last.distance, last.offset, distance, offset)
+        || !clearLine(road, last.distance, last.offset, last.distance + 12, last.offset)
+        || !clearLine(road, distance - SLICE_RECOVER, offset, distance, offset)
+        : !clearLine(road, last.distance, last.offset, distance, offset)) continue;
+      const found = extend([...slices, { distance, offset }]);
+      if (found) return found;
+    }
+  };
+  return extend([]);
+}
+
+/** How far a jump off this ramp carries at `speed`; above cruising it is a boosted takeoff. */
+function flight(ramp: Ramp, speed: number) {
+  if (ramp.landing !== undefined) return ramp.landing - ramp.lip;
+  const velocity = ramp.kick * (speed > 32 ? 1.22 : 1);
+  return speed * (velocity + Math.sqrt(velocity ** 2 + 40 * ramp.rise)) / 20;
+}
+
+/** Whether the ramp can stand at this start without taking anything from the road: no other ramp or pad under it or
+ * its flight, and no earlier ramp whose ordinary jump carries over it. */
+function rampRoom(road: TrailRoad, start: number) {
+  const lip = start + SLICE_LIP;
+  const landing = start + SLICE_LANDING;
+  return !overlaps(start, landing + 10, road.blocked)
+    // One right beside the slice ramp is handled by keeping the two apart sideways.
+    && road.ramps.every(ramp => ramp.lip > lip - 12 || ramp.lip + flight(ramp, 32) <= lip - 10)
+    && road.hazards.every(hazard => !hazard.crossing || hazard.distance < lip - 16 || hazard.distance > landing + 8);
+}
+
+/** A rider who does not want the ramp, or drives over it by accident, is not put into anything by it: nothing on the
+ * deck and nothing where the jump comes down, even steering in the air. */
+function rampClear(road: TrailRoad, lip: number, landing: number, offset: number) {
+  const { length, halfWidth } = { length: 10, halfWidth: SLICE_RAMP_HALF_WIDTH };
+  return road.widthAt(lip) - Math.abs(offset) >= halfWidth + 0.2 && road.widthAt(lip - length) - Math.abs(offset) >= halfWidth
+    && road.sand.every(patch => patch.end < lip - length || patch.start > lip
+      || patch.to < offset - halfWidth || patch.from > offset + halfWidth)
+    && road.hazards.every(hazard => {
+      const aside = Math.abs(hazard.offset - offset) - hazard.width;
+      // The deck, and the first metres of the jump while it is still low.
+      if (hazard.distance >= lip - length - 10 && hazard.distance - hazard.length <= lip + 6) return aside >= halfWidth + 0.6;
+      return hazard.distance < landing - 12 || hazard.distance > landing + 14 || aside >= 2;
+    })
+    // A ramp or pad the flight passes over is well to the side, so nobody loses it by way of this ramp.
+    && road.ramps.every(ramp => ramp.lip <= lip - 12 || ramp.lip - ramp.length >= landing + 5
+      || Math.abs(ramp.offset - offset) > ramp.halfWidth + halfWidth + 0.8)
+    && road.pads.every(pad => pad.distance < lip - 14 || pad.distance > landing + 7
+      || Math.abs(pad.offset - offset) > pad.width + halfWidth + 0.8)
+    && clearLine(road, Math.max(0, lip - 30), offset, lip - 0.5, offset);
+}
+
+/** The trail for a finished course, or nothing: its own seeded stream rolls (later deliveries have less room, so they
+ * are tried more often, for about half of each), then tries starts and lines until one fits around what is there. */
+function makeSliceTrail(section: number, seed: number, road: TrailRoad): SliceTrail | undefined {
   if (sliceMode === 'off') return;
   const random = makeRandom(mixSeed(seed, section + 0x736c6963));
   random();
-  if (random() >= 0.5 && sliceMode !== 'force') return;
+  if (random() >= (section ? 0.9 : 0.65) && sliceMode !== 'force') return;
   const starts: number[] = [];
-  for (let start = 0; start + SLICE_TRAIL_LENGTH <= EVENT_END; start++) {
-    if (!overlaps(start, start + SLICE_TRAIL_LENGTH, blocked)
-      && ramps.every(ramp => ramp.lip >= start || ramp.lip + rampReach(ramp) <= start + SLICE_LIP)) starts.push(start);
+  for (let start = SLICE_MIN_START; start + SLICE_LANDING + 80 <= EVENT_END; start++) {
+    if (rampRoom(road, start)) starts.push(start);
   }
-  if (!starts.length) return;
-  const start = starts[Math.floor(random() * starts.length)];
-  const offsets = sliceOffsets(random, widthAt, start);
-  return {
-    start, end: start + SLICE_TRAIL_LENGTH,
-    ramp: { lip: start + SLICE_LIP, offset: offsets[0], halfWidth: 2.1, length: 10, rise: SLICE_RISE, kick: SLICE_KICK,
-      landing: start + SLICE_LANDING, slices: true },
-    slices: SLICE_DISTANCES.map((distance, index) => ({ distance: start + distance, offset: offsets[index] })),
-  };
-}
-
-/** Whether a standing hazard is in the way: on the ramp or its approach, or near the line from slice to slice. */
-function blocksTrail(trail: SliceTrail, hazard: Hazard) {
-  const { ramp, slices } = trail;
-  if (hazard.distance >= ramp.lip - ramp.length - 10 && hazard.distance <= ramp.lip + 3
-    && Math.abs(ramp.offset - hazard.offset) < ramp.halfWidth + hazard.width + 0.6) return true;
-  const line = [{ distance: ramp.lip, offset: ramp.offset }, ...slices];
-  return line.slice(1).some((to, index) => {
-    const from = line[index];
-    const samples = Math.ceil((to.distance - from.distance) * 4);
-    for (let sample = 0; sample <= samples; sample++) {
-      const t = sample / samples;
-      const ahead = Math.abs(from.distance + (to.distance - from.distance) * t - hazard.distance) - hazard.length;
-      const aside = Math.abs(from.offset + (to.offset - from.offset) * t - hazard.offset) - hazard.width;
-      if (Math.hypot(Math.max(0, ahead), Math.max(0, aside)) < SLICE_LINE_CLEAR) return true;
+  for (let attempt = 0; attempt < 150 && starts.length; attempt++) {
+    const [start] = starts.splice(Math.floor(random() * starts.length), 1);
+    const lip = start + SLICE_LIP;
+    const landing = start + SLICE_LANDING;
+    for (const side of random() < 0.5 ? [-1, 1, -1, 1] : [1, -1, 1, -1]) {
+      const offset = side * (SLICE_RAMP_OFFSET.min + random() * (SLICE_RAMP_OFFSET.max - SLICE_RAMP_OFFSET.min));
+      if (!rampClear(road, lip, landing, offset)) continue;
+      const slices = sliceLine(random, road, landing, offset);
+      if (slices) {
+        return {
+          start, end: slices[4].distance + 10, slices,
+          ramp: { lip, offset, halfWidth: SLICE_RAMP_HALF_WIDTH, length: 10, rise: SLICE_RISE, kick: SLICE_KICK,
+            landing, slices: true },
+        };
+      }
     }
-    return false;
-  });
+  }
 }
 
 export function makeCourse(section: number, seed = 0, districtId: DistrictId = districtFor(section, seed), forcedEvent?: MegaEvent, forcedStart = forcedEventStart) {
@@ -1425,43 +1553,33 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     hazard.distance + hazard.length >= pad.distance - PAD_CLEAR_LEAD
     && hazard.distance - hazard.length <= pad.distance + PAD_CLEAR_EXIT
     && Math.abs(hazard.offset - pad.offset) < pad.width + hazard.width + 0.52);
+  // The slice trail is fitted into the finished course. It adds its ramp and slices and takes nothing away.
   const placedFreight = freightReplaced ? undefined : freight;
-  // The slice trail is laid over the finished course, after the event, clear of everything that cannot make room.
-  const sliceTrail = makeSliceTrail(section, seed, [
-    { start: warnedFrom, end: eventSpan.end },
-    ...features.map(feature => ({ start: feature.start - 10, end: feature.end + 8 })),
-    ...(alley ? [{ start: ALLEY_START - 20, end: ALLEY_END + 20 }] : []),
-    ...(roof ? [roof] : []),
-    // The longest district obstacle (the squeeze), so every district gets the same trail.
-    ...(placedFreight ? [{ start: FREIGHT_WARNING - 8, end: SQUEEZE_AWNINGS[1] + 32 }] : []),
-  ], placedRamps.filter(ramp => ramp !== eventRamp),
-  // Width before stall kerbs: a trail removes the ones it reaches.
-  distance => widthAt(distance) + kerbNarrowing(kerbs, distance));
-  const overTrail = (from: number, to = from) => sliceTrail !== undefined && to >= sliceTrail.start && from <= sliceTrail.end;
-  const rampUnderTrail = (ramp: Ramp) => overTrail(ramp.lip - ramp.length, ramp.landing ?? ramp.lip);
-  const vansUnderTrail = split !== undefined && overTrail(split.lip - split.length, split.lip + 47);
-  const trailRamps = (list: Ramp[]) => sliceTrail ? [...list.filter(ramp => !rampUnderTrail(ramp)
-    && !(vansUnderTrail && ramp === split)), sliceTrail.ramp].sort((a, b) => a.lip - b.lip) : list;
-  const gone = (hazard: Hazard) => (vansCleared || vansUnderTrail) && (vans as readonly unknown[]).includes(hazard);
-  const finalHazards = traffic.filter(h => !overEvent(h.distance) && !gone(h) && !blocksPad(h))
-    .filter(h => !sliceTrail || !(h.crossing ? overTrail(h.distance) : blocksTrail(sliceTrail, h)));
-  kerbs = kerbs.filter(kerb => !overTrail(kerb.start, kerb.end));
+  const courseSand = (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end));
+  const placedHazards = [...traffic.filter(h => !overEvent(h.distance) && !(vansCleared && (vans as readonly unknown[]).includes(h)) && !blocksPad(h)), ...(truck?.cars ?? [])];
+  const sliceTrail = makeSliceTrail(section, seed, {
+    blocked: [
+      { start: warnedFrom, end: eventSpan.end },
+      ...features.map(feature => ({ start: feature.start - 10, end: feature.end + 8 })),
+      ...(roof ? [roof] : []),
+      ...(placedFreight ? [{ start: placedFreight.warning - 8, end: placedFreight.distance + 32 }] : []),
+    ],
+    ramps: placedRamps, pads: placedPads, hazards: placedHazards, sand: courseSand, widthAt,
+  });
   return {
-    district: district.name, districtId, freight: placedFreight,
-    kerbs,
-    sand: (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end) && !overTrail(span.start, span.end)),
+    district: district.name, districtId, freight: placedFreight, kerbs, sand: courseSand,
     eventSpan, section, seed, sections, openingGrade, event, truck, collapse, flood, helicopter, bridge, crane, train, deliveryOffset, features, approach, finish, alley,
     sliceTrail,
     roadWidth: widthAt,
     center,
     elevation,
-    hazards: [...finalHazards, ...(truck?.cars ?? [])],
-    ramps: trailRamps(placedRamps),
-    rampForks: rampForks.filter(fork => !fork.some(rampUnderTrail)),
-    pads: placedPads.filter(pad => !overTrail(pad.distance - PAD_HALF_LENGTH, pad.distance + PAD_HALF_LENGTH)),
+    hazards: placedHazards,
+    ramps: sliceTrail ? [...placedRamps, sliceTrail.ramp].sort((a, b) => a.lip - b.lip) : placedRamps,
+    rampForks,
+    pads: placedPads,
     rooftop: roofDeck,
-    jumps: { vans: split && !cleared(split) && !vansUnderTrail ? split.lip : undefined,
-      delivery: delivery && !rampUnderEvent(delivery) && !rampUnderTrail(delivery) ? delivery : undefined },
+    jumps: { vans: split && !cleared(split) ? split.lip : undefined,
+      delivery: delivery && !rampUnderEvent(delivery) ? delivery : undefined },
   };
 }
 

@@ -39,7 +39,8 @@ export function orderHint(run: Run) {
 // Prove feasibility on one continuous path. No cues reach progression or the live rider.
 function* probe(course: Course, section: number, takeAlley: boolean, smash = false) {
   const run = createRun('run', course.seed);
-  run.course = course;
+  // The Slice Ramp is optional and adds no order: prove each one on the road as it is without it.
+  run.course = { ...course, sliceTrail: undefined, ramps: course.ramps.filter(ramp => !ramp.slices) };
   run.section = run.deliveries = section;
   run.hazardAges = course.hazards.map(() => -1);
   run.hazardGaps = course.hazards.map(() => Infinity);

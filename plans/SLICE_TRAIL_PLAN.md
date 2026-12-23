@@ -1,6 +1,6 @@
 # Slice Trail
 
-Status — Planned, 2026-12-23. An owner idea. No dependency on other plans, but it edits the same files as [Cloud Hop](CLOUD_HOP_PLAN.md), so build one at a time. No implementation yet.
+Status — In progress, 2026-12-23: T1 to T5 are implemented on branch `dev-team/slice-trail-7f3a`; T6 and T7 remain. An owner idea. No dependency on other plans, but it edits the same files as [Cloud Hop](CLOUD_HOP_PLAN.md), so build one at a time.
 
 A bonus ramp scatters five pizza slices along the road ahead. Each one collected pays tips, and all five pay a bonus.
 
@@ -18,30 +18,32 @@ This is a **bonus ramp**, as defined in the [syntax guide](../GAME_SYNTAX.md#glo
 
 Distances count from the trail's `start`.
 
-1. The SLICE RAMP label and arrow show from the start. Launch at 28 m.
+1. The SLICE RAMP hint and sign show from 40 m before the start. Launch at 28 m. A fork, event or structure hint takes priority.
 2. At launch five slices burst from the ramp and fly ahead to their places while the rider is in the air. If the ramp is missed, no slices appear.
 3. Land at 62 m.
-4. Weave through slices at 78, 96, 114, 132 and 150 m. The HUD counts them, such as 3/5.
+4. Ride to the slices. The HUD counts them, such as 3/5.
 5. The fifth collected slice pays the bonus. A missed slice is simply lost.
 
 ## Decisions
 
-- **Layout:** slices are 18 m apart, on the ground. Each is 2 to 3.5 m sideways from the previous one, changing direction at least twice. All stay within 4.5 m of the road centre and at least 1.2 m from the road edge.
+- **Nothing is removed (owner, 2026-12-23):** the trail takes away no sand, kerbs, ramps (including both halves of a fork), dash pads, parked or moving traffic, balls or carts, and no optional order. A course with a trail matches the course without one in everything but the added ramp and slices (`tests/slices-additive.test.ts`). This replaces the earlier removal rules.
+- **Layout follows the road (owner, 2026-12-23):** slices need no clear stretch. They sit where the rider would ride anyway: along a line clear of traffic, sand, kerbs and other ramps, or past an obstacle after a long gap. Fixed spacing and positions no longer apply. Kept: five slices, all collectible in one run without a crash, no straight line takes all five, on the road, never in an obstacle.
+- **Ranges chosen:** first slice 14 to 26 m after the touchdown; then 16 to 34 m gaps along a verified line, or a long gap of 55 m or more where there is none. Sideways step at most 3.5 m and 0.17 m per metre of road on a verified line; free within the road on a long gap. Offsets within 5.5 m of the centre and 1.2 m from the edge. No slice within 15 m before, or 30 m after, the mega event (from the truck's warning), a road feature, the rooftop chain or the freight obstacle.
+- **Long gaps:** the rider takes their own line. Only the first 12 m and last 30 m are verified, and no other ramp's boosted jump may carry over the next slice. On 4,800 sampled courses, 32% of gaps are long; the median gap is 27 m, one in ten is 285 m or more, the longest 628 m.
+- **No slice in a jump:** every slice is collected on the ground, so none sits in another ramp's flight.
 - **Collecting:** within 1.1 m sideways and below 1.5 m height. Sample between ticks, so a boost cannot skip one.
-- **Challenge:** ordinary parked traffic stays between the slices. Remove a hazard only if it comes within 1.5 m of the straight line from one slice to the next, or if it crosses the road.
+- **Ramp:** 1.8 m half width, 2.4 to 4.5 m off the centre on either side. It starts at 9 m or later, the earliest a rider at 56 m/s from the other side can reach it.
+- **Driving over it by accident:** the rider jumps and lands 34 m on. Nothing solid or sandy is on the deck, nothing solid is where the jump comes down, and no pad or ramp under the flight is in its lane. Slices burst and can be ignored without penalty. A test compares the ride with and without the ramp.
+- **Optional orders:** each order is proven on the course without the slice ramp, so trails change none. A rider steers around the ramp to ride the proven line.
 - **Reward:** 2 tips per slice and 10 more for all five, so 20 in total. For comparison, a mega event escape pays 15 and a delivery 50. Each slice also gives a flat 50 points. The full set gives 200 points through the normal award path, so it raises the streak once.
 - **No punishment:** a missed slice does not break the streak.
-- **Frequency:** about half of deliveries, from the first one, at most one trail each.
+- **Frequency:** about half of deliveries, from the first one, at most one trail each. Measured on 4,800 courses: 47 to 51% on each of deliveries 1 to 8. The seeded roll is 65% on the first delivery and 90% later, because later courses have less room.
 
 ## Placement
 
-- The trail needs a free 160 m stretch, chosen from its own seeded stream and laid over the finished course after the mega event. It stays clear of the mega event (including the truck's warning), road features, the alley, the rooftop chain, the freight obstacle and the last stretch before the bay. It ends by 870 m.
-- Inside its stretch it replaces ordinary ramps, removing both halves of a fork, and dash pads, kerbs and sand.
-- If a course has no room, there is no trail on that delivery.
-
-Measured on 2,400 sampled courses (deliveries 1, 2, 4 and 6): a free 170 m stretch exists on every course, with positions split 53% before 300 m, 38% from 300 to 600 m and 10% later. Adding slices after an existing ramp instead would work on only 16% of courses, because few have 110 m of free road behind them. That is why the trail brings its own ramp.
-
-A model using the game's steering, with every slice alternating 3.5 m sideways at 18 m spacing, passed each slice within 0.26 m at 32 m/s, 0.88 m at 48 m/s and 0.90 m at 56 m/s. All are inside the 1.1 m reach. The model starts lined up with the first slice and has no traffic, so slice T4 must prove real routes.
+- A seeded stream of its own picks the start, side and slice offsets after the course is built, trying candidates until one fits around it. If none fits, that delivery has no trail.
+- Other ramps may be before, after or beside the slice ramp, but their cruising jump must not carry a rider over its lip.
+- A trail ends by 870 m.
 
 ## Required visual choices
 
@@ -59,7 +61,7 @@ Balanced setup, per the project-plans routing guide.
 
 | Slice | Tier | Files | Goal | Done check | Depends |
 | --- | --- | --- | --- | --- | --- |
-| T1 `Course.sliceTrail` payload, placement and clearing, with a `?slices=1` testing aid to force a trail | mid | src/stage.ts, tests/slices.test.ts (new) | Contract for all other slices | Deterministic; about half of courses; no overlap with blocked stretches; courses without a trail unchanged | - |
+| T1 `Course.sliceTrail` payload, placement and clearing, with a `?slices=1` testing aid to force a trail | mid | src/stage.ts, tests/slices.test.ts, tests/slices-additive.test.ts (new) | Contract for all other slices | Deterministic; about half of courses; courses with a trail match courses without one except the ramp and slices | - |
 | T2 Launch, collection, count, points and reset | mid | src/game.ts, tests/slices.test.ts | Decisions above | All five, some, none, missed ramp, boosted, retry and next connector | T1 |
 | T3 Tips and results row | small | src/tips.ts, src/results.ts, src/session.ts, tests/tips.test.ts, tests/tips-no-double-pay.test.ts, tests/results.test.ts | New `slices` tip amount and a "Pizza slices" row | 2 per slice, 20 for the set, never paid twice | T2 |
 | T4 Route sweep | mid | tests/slices-routes.test.ts (new) | Prove every trail can be completed | From either road half, at cruising and boosted speed, a steering-only rider collects all five without a crash and still delivers | T2 |
@@ -77,7 +79,7 @@ Balanced setup, per the project-plans routing guide.
 
 ## Risks
 
-- Removing ordinary ramps and traffic inside the stretch changes about half of all courses, including daily routes, and will break tests pinned to seeds.
+- Long gaps leave some trails spread over most of a course. Capping a gap at 350 m would lower the frequency to 43%, and at 250 m to 34%.
 - With a trail and a mega event on one delivery, the course may feel crowded. Judge this in the greybox. If so, lower the frequency before changing the layout.
 - An extra 20 tips on half of deliveries speeds up garage unlocks. Compare a typical shift's tips before and after.
 

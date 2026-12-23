@@ -6,8 +6,12 @@ import {
   BALL_BOUNCES, BALL_CONTACT_HEIGHT, BALL_CROSSING, BALL_LEAD, BALL_PUSH, BALL_RADIUS, BAY_SCORE_START, BUS_HALF_ACROSS,
   BUS_REACH, busContact, roadHeading, clamp, districtFor, FREIGHT_SETTLE, freightContact, freightPose, hazardOffset, beachBallHeight, makeCourse,
   PAD_HALF_LENGTH, SAND_SLOW, SAND_SPEED_SCALE, STEP, surfaceAt, setEventStart, TRACK_END,
+  setSliceTrails,
 } from '../src/stage.ts';
 import type { Course, Hazard } from '../src/stage.ts';
+
+// The Slice Trail only adds its own ramp, which differs with the road around it (tests/slices-additive.test.ts).
+setSliceTrails('off');
 import { drive } from './order-driver.ts';
 
 // Hand-picked seeds assume the event sits in the opening; pin it there for this file.
@@ -210,15 +214,12 @@ test('balls and sand keep clear of ramps, landings, pads, the bay, crossings, th
   for (const seed of SEEDS) {
     for (const section of [0, 1, 3, 6]) {
       const course = makeCourse(section, seed, BEACH);
+      courses++;
       const trace = `seed ${seed}, delivery ${section + 1}`;
       const ballList = course.hazards.filter(h => h.kind === 'beachball');
-      // A slice trail removes the balls and sand in its stretch, so the amounts are counted without one.
-      if (!course.sliceTrail) {
-        courses++;
-        balls += ballList.length;
-        drifts += course.sand.length;
-        if (ballList.length >= 2) enough++;
-      }
+      balls += ballList.length;
+      drifts += course.sand.length;
+      if (ballList.length >= 2) enough++;
       const freight = course.freight;
       const spans = [
         ...course.ramps.map(r => [r.lip - r.length - 10, (r.landing ?? r.lip) + 6]),

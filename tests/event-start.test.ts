@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { eventPayload, makeCourse, MEGA_EVENTS, OPENING_GRADES, setSliceTrails } from '../src/stage.ts';
 import type { OpeningGrade } from '../src/stage.ts';
 
+// The Slice Trail only adds its own ramp, which differs with the road around it (tests/slices-additive.test.ts).
+setSliceTrails('off');
+
 // Every field below is a distance along the course, so it must move with `start`.
 // Everything else (offsets, heights, lengths, sides) must not change.
 const DISTANCE_FIELDS: Record<(typeof MEGA_EVENTS)[number], string[]> = {
@@ -42,10 +45,7 @@ for (const event of MEGA_EVENTS) {
   });
 }
 
-test('the course outside the event stretch does not depend on the event or where it sits', (context) => {
-  // A slice trail is laid after the event on road the event leaves free, so it moves with it.
-  setSliceTrails('off');
-  context.after(() => setSliceTrails());
+test('the course outside the event stretch does not depend on the event or where it sits', () => {
   for (let index = 0; index < 120; index++) {
     const seed = Math.imul(index + 1, 0x9e3779b1) >>> 0;
     const section = index % 3;

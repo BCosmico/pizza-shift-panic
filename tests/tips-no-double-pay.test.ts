@@ -2,11 +2,11 @@
 // results rendering). Uses only the existing progression API, so it runs before the overhaul merges.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun } from '../src/game.ts';
+import { createRun, step } from '../src/game.ts';
 import type { Cue } from '../src/game.ts';
 import { createProgression, profileKey } from '../src/progression.ts';
 import { totalTips } from '../src/tips.ts';
-import { makeCourse, setSliceTrails } from '../src/stage.ts';
+import { BAY_MISS_DISTANCE, BAY_SCORE_START, makeCourse, setSliceTrails, TRACK_END } from '../src/stage.ts';
 
 function memory() {
   let saved: string | null = null;
@@ -89,7 +89,7 @@ test('slice cues pay once each, the set bonus once, and repeated replays or resu
   setSliceTrails();
   const store = memory();
   const progress = createProgression(() => store);
-  const run = createRun('run', 12);
+  const run = createRun('run', 168);
   run.course = { ...course, hazards: [] };
   progress.start(createRun('menu'));
   const { slices } = course.sliceTrail!;
@@ -111,31 +111,58 @@ test('slice cues pay once each, the set bonus once, and repeated replays or resu
   assert.equal(after.profile.balance, after.before.balance + set);
 });
 
-test('a partial set, a bay retry and the next delivery each pay their own slices once', () => {
+test('a partial set, a missed bay and the next delivery each pay their own slices once in one shift', (context) => {
   setSliceTrails('force');
-  const course = makeCourse(0, 12);
-  setSliceTrails();
+  context.after(() => setSliceTrails());
   const store = memory();
   const progress = createProgression(() => store);
-  const run = createRun('run', 12);
-  run.course = { ...course, hazards: [] };
+  const run = createRun('run', 168);
   progress.start(createRun('menu'));
-  run.slicesCollected.add(0);
-  run.slicesCollected.add(1);
-  progress.record(run, 'slice');
-  progress.record(run, 'slice');
-  progress.record(run, 'slice'); // repeated cue on the same pickup
+  const cues: Cue[] = [];
+  const emit = (cue: Cue) => {
+    cues.push(cue);
+    progress.record(run, cue);
+  };
+  // Traffic is left out so only the trail and the bay decide what happens.
+  const clearStreet = () => {
+    run.course = { ...run.course, hazards: [] };
+    run.hazardAges = run.hazardGaps = run.hazardSides = [];
+  };
+  // Rides the trail from just before its ramp, taking `count` slices and then keeping wide of the rest.
+  const ride = (count: number) => {
+    const { ramp, slices, end } = run.course.sliceTrail!;
+    Object.assign(run, { distance: ramp.lip - 1, offset: ramp.offset, speed: 32 });
+    while (run.distance < end) {
+      const next = slices.find(slice => slice.distance > run.distance);
+      const target = run.slicesCollected.size < count && next ? next.offset : 6.5;
+      step(run, { steer: Math.max(-1, Math.min(1, (target - run.offset) * 1.4)) }, emit);
+    }
+    assert.equal(run.slicesCollected.size, count);
+  };
+
+  clearStreet();
+  ride(2);
   assert.equal(progress.snapshot().tips.slices, 4);
-  // A retry starts a new attempt with zero tips, and the banked balance keeps the partial set.
-  const banked = progress.snapshot().profile.balance;
-  progress.start(run);
-  assert.equal(progress.snapshot().tips.slices, 0);
-  assert.equal(progress.snapshot().profile.balance, banked);
-  // The next delivery's trail pays again from its own count, not the last delivery's.
-  const next = createRun('run', 12);
-  next.section = 1;
-  next.course = { ...course, hazards: [] };
-  next.slicesCollected.add(0);
-  progress.record(next, 'slice');
-  assert.equal(progress.snapshot().tips.slices, 2);
+
+  Object.assign(run, { distance: BAY_MISS_DISTANCE - 0.1, offset: -run.course.deliveryOffset, checkpoint: 900 });
+  step(run, { steer: 0 }, emit);
+  assert.ok(cues.includes('recovery'));
+  assert.equal(run.distance, 900);
+  assert.equal(progress.snapshot().tips.slices, 4);
+
+  Object.assign(run, { distance: BAY_SCORE_START, offset: run.course.deliveryOffset });
+  step(run, { steer: 0 }, emit);
+  assert.ok(cues.includes('deliver'));
+  while (run.phase === 'delivery') step(run, { steer: 0 }, emit);
+  run.distance = TRACK_END - 0.1;
+  step(run, { steer: 0 }, emit);
+  assert.equal(run.section, 1);
+  assert.equal(progress.snapshot().tips.slices, 4);
+
+  clearStreet();
+  ride(5);
+  assert.equal(progress.snapshot().tips.slices, 4 + 20);
+  assert.equal(cues.filter(cue => cue === 'slice').length, 7);
+  const { profile, before, tips } = progress.snapshot();
+  assert.equal(profile.balance, before.balance + totalTips(tips));
 });

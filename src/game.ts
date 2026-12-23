@@ -508,6 +508,16 @@ function updateLoosePizza(run: Run, emit: Emit) {
   }
 }
 
+/** Where a missed bay sends the rider back to. Every trail is behind it. */
+const BAY_CHECKPOINT = 900;
+
+/** Whether the HUD shows the slice count: from the launch until just past the trail, never after a bay reset. */
+export function sliceCounterShown(run: Run) {
+  const trail = run.course.sliceTrail;
+  return !!trail && !!run.sliceLaunch && run.deliveries <= run.section
+    && run.distance < Math.min(trail.end + 40, BAY_CHECKPOINT);
+}
+
 export const SLICE_POINTS = 50;
 export const SLICE_SET_POINTS = 200;
 
@@ -1028,7 +1038,7 @@ export function step(run: Run, input: Input, emit: Emit) {
 
   if (!continuing && run.countingJump && run.airHeight > 0 && run.peakHeight > 0
     && !run.onRooftop && run.falling === undefined) run.airTicks++;
-  if (run.distance >= 800) run.checkpoint = 900;
+  if (run.distance >= 800) run.checkpoint = BAY_CHECKPOINT;
   const atCustomer = run.distance >= BAY_SCORE_START && run.distance <= BAY_SCORE_END
     && Math.abs(run.offset - run.course.deliveryOffset) <= DELIVERY_HALF_WIDTH;
   if (continuing && run.distance >= TRACK_END) {

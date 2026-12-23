@@ -76,7 +76,8 @@ async function drive(page: Page, until: number, aim: 'trail' | number = 'trail')
 
 const rig = (page: Page) => page.evaluate(() => (window as unknown as SimWindow).riderRig);
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/slices-shots/${name}.png` });
-const shown = async (page: Page) => (await rig(page)).slices!.slices.filter(slice => slice.shown);
+// A course with no room for a trail has none to draw, even with ?slices=1.
+const shown = async (page: Page) => (await rig(page)).slices?.slices.filter(slice => slice.shown) ?? [];
 
 function expectInPlace(drawn: DrawnSlice[]) {
   const course = makeCourseWithTrail();
