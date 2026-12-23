@@ -57,6 +57,14 @@ All synthesized in [sounds.mjs](sounds.mjs).
 - `cloudMiss` is a falling slide with air, at 0.26.
 - `cloudClear` is a bell run with a high sparkle, at 0.32.
 
+### Slice Trail cues
+
+All synthesized in [sounds.mjs](sounds.mjs).
+
+- `sliceRamp` is a short whoosh and thump with five rising pings, at 0.32.
+- `slice` is a pop and two-note chime, at 0.3. The mixer raises its playback rate one pentatonic step for each slice.
+- `sliceSet` is a D major fanfare that starts 0.14 s late, after the fifth chime. It plays at 0.34.
+
 ## Optional ACE-Step concept workflow
 
 Use [the Windows ComfyUI setup](../comfyui.md) for the install paths. Put [the all-in-one Turbo checkpoint](https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files/blob/371bb1680f8c88d8c1083f6ffb6330d3d55bff76/checkpoints/ace_step_1.5_turbo_aio.safetensors) in the shared `models/checkpoints` folder. This 10 GB file stays outside Git. Verify its SHA-256 with `Get-FileHash`.

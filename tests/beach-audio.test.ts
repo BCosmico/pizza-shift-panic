@@ -25,3 +25,9 @@ test('no two clips overlap in the bank', () => {
 test('every recording rendered into the bank is credited in the audio guide', () => {
   for (const [, file] of render.matchAll(/'\.\/([\w-]+\.mp3)'/g)) assert.ok(readme.includes(file), file);
 });
+
+test('the Slice Trail cues are in the effects bank', () => {
+  const effects = clips.effects as Record<string, [number, number]>;
+  for (const name of ['sliceRamp', 'slice', 'sliceSet']) assert.ok(effects[name], name);
+  assert.ok(effects.slice[1] < .4, 'short enough for slices taken close together');
+});

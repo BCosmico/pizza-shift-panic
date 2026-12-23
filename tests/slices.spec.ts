@@ -1,6 +1,6 @@
-// Slice Trail in the running game (plans/SLICE_TRAIL_PLAN.md, slice T5): what is drawn matches where it is
+// Slice Trail in the running game (plans/SLICE_TRAIL_PLAN.md, slices T5 and T6): what is drawn matches where it is
 // collected, the counter follows the run, and a missed ramp shows no slices. Uses the ?manualClock hook.
-// Screenshots go to test-results/slices/.
+// Screenshots go to test-results/slices-shots/.
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createRun, step } from '../src/game.ts';
@@ -10,7 +10,8 @@ import { openRecorded, playRecorded, RECORDINGS } from './support/courses.ts';
 
 interface SimState { phase: string; section: number; distance: number; offset: number }
 interface DrawnSlice { shown: boolean; x: number; y: number; z: number; yaw: number; dim: boolean }
-interface Rig { meshes: number; slices?: { sign: boolean; slices: DrawnSlice[] } }
+interface Rig { meshes: number; slices?: { sign: boolean; slices: DrawnSlice[];
+  ribbons: number; stars: number; prize: boolean } }
 type SimWindow = Window & { stepSimulation(steps: number, steer: number): SimState; riderRig: Rig };
 
 const steerToward = (target: number, offset: number) => Math.abs(target - offset) > 0.3 ? Math.sign(target - offset) : 0;
@@ -101,24 +102,30 @@ for (const [name, viewport] of Object.entries(sizes)) {
 
     await drive(page, trail.ramp.lip + 3);
     await shot(page, `${name}-3a-burst`);
-    console.log(name, 'callout after launch:', JSON.stringify(await page.locator('#callout').textContent()));
-    await drive(page, trail.ramp.lip + 9);
+    await drive(page, trail.ramp.lip + 13);
     expect(await shown(page)).toHaveLength(5);
+    expect((await rig(page)).slices!.ribbons).toBe(5);
     await expect(counter).toBeVisible();
     await expect(counter.locator('#slice-count')).toHaveText('0/5');
-    await shot(page, `${name}-3-mid-burst`);
+    await shot(page, `${name}-3b-fan`);
+    await drive(page, trail.ramp.lip + 24);
+    await shot(page, `${name}-3c-away`);
 
     await drive(page, trail.slices[0].distance - 9);
     expectInPlace(await shown(page));
+    await drive(page, trail.slices[0].distance - 2);
+    expect((await rig(page)).slices!.stars).toBe(0);
     await shot(page, `${name}-4-landed`);
     await drive(page, trail.slices[1].distance + 2);
     await expect(counter.locator('#slice-count')).toHaveText('2/5');
     expect(await shown(page)).toHaveLength(3);
+    expect((await rig(page)).slices!.stars).toBeGreaterThan(0);
     await shot(page, `${name}-5-collect`);
     await drive(page, trail.slices[2].distance - 7);
     await shot(page, `${name}-6-mid-weave`);
 
-    await drive(page, trail.slices[4].distance + 5);
+    await drive(page, trail.slices[4].distance + 8);
+    expect((await rig(page)).slices!.prize).toBe(true);
     await expect(counter.locator('#slice-count')).toHaveText('5/5');
     await expect(counter).toHaveAttribute('data-full', '');
     expect(await shown(page)).toHaveLength(0);
@@ -174,10 +181,14 @@ test('reduced motion puts the slices straight in place and stops the spin', asyn
   const drawn = await shown(page);
   expect(drawn).toHaveLength(5);
   expectInPlace(drawn);
+  expect((await rig(page)).slices!.ribbons).toBe(0);
   expect(drawn.every(slice => slice.yaw === 0)).toBe(true);
   await shot(page, 'landscape-10-reduced-launch');
   await drive(page, trail.slices[0].distance - 8);
   await shot(page, 'landscape-11-reduced-weave');
+  await drive(page, trail.slices[4].distance + 8);
+  expect((await rig(page)).slices!.prize).toBe(true);
+  await shot(page, 'landscape-11b-reduced-full-set');
 });
 
 /** Steering for a whole first delivery (wipeouts allowed) and on to the second trail, recorded from the simulation. */

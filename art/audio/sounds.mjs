@@ -294,6 +294,20 @@ function cloudBounce(length = .34) {
   return out;
 }
 
+// Slice Trail: the launch throws a whoosh with a scatter of rising pings; each slice is a bright pop and chime
+// (the mixer raises it a pentatonic step per slice); the full set is a short fanfare after the fifth chime.
+function sliceBurst() {
+  return mix([0, whoosh(.55), .8], [0, thump(160, .12), .6],
+    ...[74, 77, 81, 86, 89].map((key, i) => [.06 + i * .055, bell(key + 12, .16), .5 - i * .03]));
+}
+function sliceChime() {
+  return mix([0, thump(420, .045), .55], [0, bell(86, .2)], [.045, bell(93, .26), .7]);
+}
+function sliceFanfare() {
+  return mix([.14, jingle(.085, 74, 78, 81, 86), 1], [.14, jingle(.085, 62, 66, 69, 74), .7],
+    [.48, bell(90, .6), .6], [.48, bell(93, .6), .45], [.4, air, .4]);
+}
+
 // Keep the D minor palette for the arcade jingles.
 export const sounds = {
   count: mix([0, bell(74, .11)], [0, thump(195, .085), .7]),
@@ -358,5 +372,8 @@ export const sounds = {
   cloudHop: cloudBounce(),
   cloudMiss: mix([0, sweep(720, -1.7, .62)], [0, air, .6]),
   cloudClear: mix([0, air, .4], [.02, jingle(.075, 74, 81, 86, 89, 93)], [.4, bell(98, .45), .4]),
+  sliceRamp: sliceBurst(),
+  slice: sliceChime(),
+  sliceSet: sliceFanfare(),
   rotorLoop, rushLoop, surfLoop,
 };

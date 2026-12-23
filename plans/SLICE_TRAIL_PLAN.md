@@ -1,6 +1,6 @@
 # Slice Trail
 
-Status — In progress, 2026-12-23: T1 to T5 are implemented on branch `dev-team/slice-trail-7f3a`; T6 and T7 remain. An owner idea. [Cloud Hop](CLOUD_HOP_PLAN.md) is merged into the branch.
+Status — In progress, 2026-12-23: T1 to T6 are implemented on branch `dev-team/slice-trail-7f3a`; T7 remains. T6 was compared with the chosen concepts in still frames of the running game; the motion and sounds have not been reviewed by eye or ear. An owner idea. [Cloud Hop](CLOUD_HOP_PLAN.md) is merged into the branch.
 
 A bonus ramp scatters five pizza slices along the road ahead. Each one collected pays tips, and all five pay a bonus.
 

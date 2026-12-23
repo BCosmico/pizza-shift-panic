@@ -567,7 +567,15 @@ async function boot() {
     const counting = sliceCounterShown(run);
     sliceCounter.hidden = !counting;
     if (trail && counting) {
-      setText(sliceCount, `${run.slicesCollected.size}/${trail.slices.length}`);
+      const count = `${run.slicesCollected.size}/${trail.slices.length}`;
+      if (sliceCount.textContent !== count) {
+        setText(sliceCount, count);
+        sliceCounter.style.setProperty('--count', String(run.slicesCollected.size));
+        // A pop as each wedge fills.
+        if (run.slicesCollected.size && !reducedMotion.matches) {
+          sliceCounter.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'ease-out' });
+        }
+      }
       sliceCounter.toggleAttribute('data-full', run.slicesCollected.size === trail.slices.length);
     }
     const sliceGap = trail ? trail.ramp.offset - run.offset : 0;
