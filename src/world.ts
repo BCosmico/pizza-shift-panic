@@ -14,7 +14,8 @@ import { loadProps, roadPanels, surface, tiles } from './city.ts';
 import type { RoadPanel, Tile } from './city.ts';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
-import { catalog, paints } from './unlocks.ts';
+import { catalog, isStarter, paints } from './unlocks.ts';
+import { ATLAS, composeAtlas } from './courier-atlas.ts';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
@@ -1154,40 +1155,31 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function releaseGarage() { release(garage); }
   function resetGarage() { Object.assign(garage, createCamera('paint')); }
   let custom: RawTexture | undefined;
-  // The crash courier shares this material. Only modify the helmet panel of
-  // the 128px courier atlas (art/courier/build_courier.py).
-  const jacket = courier.getChildMeshes().find(mesh => mesh.name === 'Jacket and helmet')!.material as PBRMaterial;
-  const stock = jacket.albedoTexture!;
+  // The crash courier shares this material. Only the helmet panel and the back print of
+  // the courier atlas are repainted (courier-atlas.ts).
+  const coat = courier.getChildMeshes().find(mesh => mesh.name === 'Jacket and helmet')!.material as PBRMaterial;
+  const stock = coat.albedoTexture!;
   const atlas = await stock.readPixels() as Uint8Array | null;
   let shell: RawTexture | undefined;
-  function paint(id: string, garage: boolean, helmet: string, boxId: string) {
-    const design = catalog.box.find(item => item.id === boxId) ?? catalog.box[0];
+  function paint({ paint: id, helmet, box, jacket, garage }: { paint: string; helmet: string; box: string; jacket: string; garage: boolean }) {
+    const design = catalog.box.find(item => item.id === box) ?? catalog.box[0];
     lid.diffuseColor = Color3.FromHexString(design.color);
     carton.diffuseColor = Color3.FromHexString(design.trim);
     lid.emissiveColor = lid.diffuseColor.scale(.26);
     carton.emissiveColor = carton.diffuseColor.scale(.26);
-    jacket.albedoTexture = stock;
-    const style = catalog.helmet.find(item => item.id === helmet);
-    if (style?.price && atlas && stock.getSize().width === 128 && stock.getSize().height === 128) {
-      const copy = atlas.slice();
-      const base = Color3.FromHexString(style.color).asArray().map(c => Math.round(c * 255));
-      for (let y = 0; y < 58; y++) for (let x = 64; x < 128; x++) {
-        const i = (128 * y + x) * 4;
-        if (style.id === 'checker') {
-          const dark = (Math.floor(x / 8) + Math.floor(y / 8)) % 2;
-          copy.set(y >= 24 && y < 40 ? dark ? [25, 21, 33] : [255, 249, 218] : base, i);
-        } else {
-          // Keep the original lightning motif in gold.
-          copy.set(atlas[i] > 170 ? [255, 212, 30] : base, i);
-        }
+    coat.albedoTexture = stock;
+    if (atlas && stock.getSize().width === ATLAS && stock.getSize().height === ATLAS) {
+      const copy = composeAtlas(atlas, catalog.helmet.find(item => item.id === helmet) ?? catalog.helmet[0],
+        catalog.jacket.find(item => item.id === jacket) ?? catalog.jacket[0]);
+      if (copy !== atlas) {
+        if (shell) shell.update(copy);
+        else shell = RawTexture.CreateRGBATexture(copy, ATLAS, ATLAS, scene, false, false, Texture.NEAREST_SAMPLINGMODE);
+        coat.albedoTexture = shell;
       }
-      if (shell) shell.update(copy);
-      else shell = RawTexture.CreateRGBATexture(copy, 128, 128, scene, false, false, Texture.NEAREST_SAMPLINGMODE);
-      jacket.albedoTexture = shell;
     }
     preview = garage;
     const item = paints.find(p => p.id === id);
-    if (!item?.price || !pixels) {
+    if (!item || isStarter(item) || !pixels) {
       enamel.albedoTexture = original;
       return;
     }

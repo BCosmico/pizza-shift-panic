@@ -6,7 +6,7 @@ const node = (id: string) => document.getElementById(id)!;
 const button = (id: string) => node(id) as HTMLButtonElement;
 
 export function createMenu(progress: ReturnType<typeof createProgression>,
-  paint: (id: string, preview: boolean, helmet: string, box: string) => void, begin: (daily: Challenge) => void,
+  paint: (look: { paint: string; helmet: string; box: string; jacket: string; garage: boolean }) => void, begin: (daily: Challenge) => void,
   session: ReturnType<typeof import('./session.ts').createSession>,
   garage: { focus(slot: Slot): void; orbit(dx: number, dy: number): void; release(): void; reset(): void } = { focus() {}, orbit() {}, release() {}, reset() {} }) {
   const home = node('home');
@@ -61,7 +61,8 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
       dailyGoal + ' pizzas without a crash · +' + dailyReward + ' tips') + (best ? ' · Best ' + best.score : '');
     node('wallet').textContent = profile.balance + ' tips';
     node('high-score').textContent = profile.records.score + ' pts';
-    paint(profile.equipped, false, profile.gear.helmet.equipped, profile.gear.box.equipped);
+    paint({ paint: profile.equipped, helmet: profile.gear.helmet.equipped, box: profile.gear.box.equipped,
+      jacket: profile.gear.jacket.equipped, garage: false });
   }
   refresh();
   for (const id of ['garage', 'daily', 'bests']) button(id).disabled = false;
@@ -92,9 +93,10 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     buy.textContent = equipped ? 'Equipped' : owned ? 'Equip' :
       (item.price > profile.balance ? 'Locked · ' : 'Buy & Equip · ') + item.price + ' tips';
     buy.disabled = equipped || (!owned && item.price > profile.balance);
-    paint(slot === 'paint' ? item.id : profile.equipped, true,
-      slot === 'helmet' ? item.id : profile.gear.helmet.equipped,
-      slot === 'box' ? item.id : profile.gear.box.equipped);
+    paint({ paint: slot === 'paint' ? item.id : profile.equipped,
+      helmet: slot === 'helmet' ? item.id : profile.gear.helmet.equipped,
+      box: slot === 'box' ? item.id : profile.gear.box.equipped,
+      jacket: slot === 'jacket' ? item.id : profile.gear.jacket.equipped, garage: true });
   }
   function browse(category: Slot) {
     slot = category;

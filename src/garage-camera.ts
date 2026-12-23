@@ -65,8 +65,8 @@ const DEFAULTS: Record<Slot, SlotDefaults> = {
   paint: { focus: { x: 0, y: 0.7, z: 0 }, distance: 3.84, yaw: 2.1, pitch: 0.25 },
   helmet: { focus: { x: 0, y: 1.2, z: 0 }, distance: 1.3, yaw: 0.6, pitch: 0.3 },
   box: { focus: { x: 0, y: 1.035, z: -0.91 }, distance: 1.4, yaw: 2.5, pitch: 0.5 },
-  // Seen from behind.
-  jacket: { focus: { x: 0, y: 1, z: -0.2 }, distance: 1.7, yaw: Math.PI, pitch: 0.4 },
+  // Seen from behind, high enough to look over the pizza box at the whole back, with the helmet in frame.
+  jacket: { focus: { x: 0, y: 1.25, z: -0.2 }, distance: 2.2, yaw: Math.PI, pitch: 0.4 },
 };
 
 /** Current focus overrides; the renderer can set the helmet or box focus from mesh positions. */

@@ -183,7 +183,7 @@ test('a drag starts only after the total movement exceeds 6 px', () => {
 });
 
 test('eye sits at spherical offset from focus and is distance from focus', () => {
-  for (const slot of ['paint', 'helmet', 'box'] as const) {
+  for (const slot of ['paint', 'helmet', 'box', 'jacket'] as const) {
     const camera = createCamera(slot);
     orbit(camera, 37, -12);
     const { eye, target } = eyeFromState(camera);
@@ -198,4 +198,15 @@ test('eye sits at spherical offset from focus and is distance from focus', () =>
   assert.ok(Math.abs(eye.z - (level.focus.z + level.distance)) < 1e-12);
   assert.ok(Math.abs(eye.x - level.focus.x) < 1e-12);
   assert.ok(Math.abs(eye.y - level.focus.y) < 1e-12);
+});
+
+test('the jacket view looks from straight behind and over the pizza box', () => {
+  const camera = createCamera('jacket');
+  const { eye, target } = eyeFromState(camera);
+  assert.ok(Math.abs(eye.x - target.x) < 1e-12 && eye.z < target.z, 'straight behind the rider');
+  // In rider space the box on the rack ends at about y 1.15 and z -0.68, and the bottom of the back is at
+  // y 1.09, z -0.30. The line of sight to it has to clear the box's edge nearest the rider.
+  const back = { y: 1.09, z: -0.3 };
+  const t = (-0.68 - eye.z) / (back.z - eye.z);
+  assert.ok(eye.y + (back.y - eye.y) * t > 1.15);
 });
