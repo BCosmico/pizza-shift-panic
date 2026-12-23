@@ -1,7 +1,23 @@
 import { orders } from './orders.ts';
 import type { Cue, Run } from './game.ts';
+import type { MegaEvent } from './stage.ts';
 
 export const achievementTips = 25;
+
+/**
+ * Tips for beating each mega event, by the cue its success emits. Every event ID needs an entry or the build fails,
+ * and tests/event-tips.test.ts plays every event to prove that its entry pays.
+ */
+export const escapeTips: Record<MegaEvent, Partial<Record<Cue, number>>> = {
+  truck: { truckClear: 15 },
+  collapse: { escape: 15, perfect: 25 },
+  flood: { floodClear: 15 },
+  helicopter: { heliClear: 15 },
+  bridge: { bridgeClear: 15 },
+  wreckingBall: { craneClear: 15 },
+  train: { trainClear: 15 },
+};
+const escapeTipFor: Partial<Record<Cue | 'restart', number>> = Object.assign({}, ...Object.values(escapeTips));
 
 // Amounts earned this shift. Only the sum is banked, never the section markers.
 export interface Tips {
@@ -40,9 +56,10 @@ export function updateTips(previous: Tips, run: Run, event: Cue | 'restart', new
     tips.shortcuts += 15;
   }
   // Each course has one mega event, so only one escape can pay per course.
-  if ((event === 'truckClear' || event === 'floodClear' || event === 'heliClear' || event === 'bridgeClear' || event === 'escape' || event === 'perfect') && previous.escapeSection !== run.section) {
+  const escapeTip = escapeTipFor[event];
+  if (escapeTip && previous.escapeSection !== run.section) {
     tips.escapeSection = run.section;
-    tips.escapes += event === 'perfect' ? 25 : 15;
+    tips.escapes += escapeTip;
   }
   if (event === 'near') tips.closeCalls = run.closeCalls * 5;
   tips.achievements += newAchievements * achievementTips;

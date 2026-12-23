@@ -25,6 +25,15 @@ Simulation uses distance along the course and lateral offset from the road cente
 
 Start art changes with the [game art quick start](art/README.md#quick-start-for-a-3d-asset). It links to the [Windows ComfyUI setup](art/comfyui.md) and the courier, scooter and traffic vehicle examples.
 
+## Adding a mega event
+
+New mega events use these rewards and costs unless the owner decides otherwise. State them in the plan, and list any difference as an open question for the owner:
+
+- **Success:** 300 points through `award` and 15 escape tips, once per course. Add the clear cue to `escapeTips` in [src/tips.ts](src/tips.ts). The build fails without an entry, and [tests/event-tips.test.ts](tests/event-tips.test.ts) plays every event, including prototypes, to check that it pays.
+- **Failure:** one wipeout (`WIPEOUT_PENALTY`, 2 seconds), a broken streak and no success reward.
+
+Before finishing, search `src` for an existing event's cues and payload (such as `trainClear` and `course.train`) and handle the new event everywhere they appear. Then follow the [shared integration work and release checks](plans/BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events).
+
 ## Adapting a mechanic from gameplay footage
 
 A game name and a mechanic are enough to start. For example, “Study how drifting works in [game] and adapt it for our scooter.” A clip, GIF, timestamp or description of the desired feel is optional.
