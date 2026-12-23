@@ -77,6 +77,12 @@
               <label><input type="radio" name="graphics" value="sharp" checked>Sharp</label>
             </fieldset>
             <button type="button" id="play" class="play">Start delivery <span aria-hidden="true">→</span></button>
+            <section id="tickets" aria-labelledby="ticket-rank" hidden>
+              <p id="ticket-note" role="status"></p>
+              <h2 id="ticket-rank"></h2>
+              <p id="ticket-next"></p>
+              <ul id="ticket-list"></ul>
+            </section>
             <nav id="menu-actions" aria-label="Shift options">
               <button id="daily" disabled>Daily run <small id="daily-info"></small></button>
               <button id="garage" disabled>Garage <small id="wallet"></small></button>
@@ -85,6 +91,12 @@
             </nav>
             <section id="results" aria-label="Shift results" hidden>
               <dl id="shift-stats"></dl>
+              <section id="result-tickets" aria-labelledby="result-rank">
+                <h2 id="result-rank"></h2>
+                <ul id="result-ticket-list"></ul>
+                <p id="unlock-name" hidden></p>
+                <button id="open-garage" type="button" hidden>Open garage</button>
+              </section>
               <div class="tip-strip">
                 <span>Tips earned <strong id="tip-total"></strong></span>
                 <span>Balance <strong id="tip-balance"></strong></span>
@@ -95,7 +107,6 @@
               <a class="feedback" target="_blank" rel="noopener noreferrer">Feedback ↗ <small>Public · GitHub sign-in required</small></a>
               <p id="daily-result" hidden></p>
               <p id="next-paint"></p>
-              <p id="next-achievement"></p>
               <details id="records">
                 <summary>Personal bests <span id="record-count"></span></summary>
                 <dl></dl>
@@ -117,6 +128,7 @@
               <button id="slot-paint">Paint</button>
               <button id="slot-helmet">Helmet</button>
               <button id="slot-box">Box</button>
+              <button id="slot-jacket">Jacket</button>
             </div>
             <p id="orbit-hint" aria-hidden="true">Drag to look around</p>
             <h2 id="paint-name" aria-live="polite"></h2>

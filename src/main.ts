@@ -7,7 +7,7 @@ import { dailyGoal, type Challenge } from './unlocks.ts';
 import { milestones } from './records.ts';
 import { version } from '../package.json';
 import { createAudio } from './audio.ts';
-import { renderResults, renderTips } from './results.ts';
+import { rankMessage, renderResults, renderTips } from './results.ts';
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
@@ -20,7 +20,7 @@ import { rampToward, speedLinesTarget } from './speed-feel.ts';
 import { createImpactHold, drainSteps, MAJOR_IMPACTS } from './impact-hold.ts';
 import { createTipsBurst } from './tips-burst.ts';
 import { createTipsView } from './tips-view.ts';
-import { totalTips } from './tips.ts';
+import { ticketTips, totalTips } from './tips.ts';
 
 function element<T extends HTMLElement>(id: string) {
   const found = document.getElementById(id);
@@ -282,6 +282,8 @@ async function boot() {
   let padAction = '';
   let firstDelivery = false;
   let celebrationUntil = 0;
+  // A ticket or rank message keeps the milestone line: a later New best does not replace it.
+  let ticketUntil = 0;
   let announcedHits = 0;
   const nearStreak = element('near-streak-anchor');
   let lines = 0;
@@ -295,7 +297,7 @@ async function boot() {
   const milestone = element('milestone');
   const coach = element('coach');
   const menu = createMenu(progression, world.paint, challenge => launch(challenge), session,
-    { focus: world.setGarageFocus, orbit: world.orbitGarage, release: world.releaseGarage, reset: world.resetGarage });
+    { focus: world.setGarageFocus, orbit: world.orbitGarage, release: world.releaseGarage, reset: world.resetGarage }, () => audio.celebrate());
   element('home-button').onclick = () => {
     daily = undefined;
     run = createRun('menu', newSeed());
@@ -334,7 +336,8 @@ async function boot() {
     event.preventDefault();
     held.add(event.code);
     if (!event.repeat) fadeTouchControls(true);
-    if (event.code === 'KeyR' && !event.repeat && run.phase !== 'menu') start();
+    // The garage opened from the results owns the screen, as Start on a gamepad already respects.
+    if (event.code === 'KeyR' && !event.repeat && run.phase !== 'menu' && !menu.inPanel()) start();
   });
   window.addEventListener('keyup', (event) => held.delete(event.code));
   // A hidden tab, or an embedding page that takes focus away (iframe portals), pauses the run.
@@ -398,7 +401,7 @@ async function boot() {
     tipsBurst.reset(shiftTips());
     ads.beginShift();
     firstDelivery = !progression.snapshot().profile.records.pizzas;
-    celebrationUntil = announcedHits = 0;
+    celebrationUntil = ticketUntil = announcedHits = 0;
     setText(milestone, '');
     audio.unlock();
     clearTouch();
@@ -443,9 +446,23 @@ async function boot() {
   function emit(cue: Cue, award?: Award) {
     session.cue(run, cue);
     const previous = progression.snapshot();
-    progression.record(run, cue);
+    const finished = progression.record(run, cue);
     const current = progression.snapshot();
     tipsBurst.earn(previous.tips, current.tips, run.phase);
+    // Before the impact check, which returns early: a crash cue can finish a ticket too.
+    for (const id of finished.tickets) session.ticket(id, run);
+    if (finished.rank) session.rank(finished.rank, run);
+    // The results celebrate achievements and the daily bonus themselves.
+    const resultsCheer = () => run.phase === 'timeout' && (current.tips.achievements || current.tips.daily);
+    let cheered = false;
+    if (finished.tickets.length) {
+      const done = finished.tickets.length;
+      setText(milestone, finished.rank ? rankMessage(finished.rank)
+        : `${done > 1 ? done + ' tickets' : 'Ticket'} done · +${done * ticketTips}`);
+      celebrationUntil = ticketUntil = performance.now() + 1800;
+      if (!resultsCheer()) audio.celebrate();
+      cheered = true;
+    }
     const impact = cue === 'traffic' || cue === 'truckHit' || cue === 'hit' || cue === 'fall' || cue === 'freightHit'
       || cue === 'floodHit' || cue === 'heliHit' || cue === 'craneHit' || cue === 'trainHit' || cue === 'cloudMiss';
     if (impact) {
@@ -463,9 +480,11 @@ async function boot() {
     for (const id of current.profile.earned.slice(previous.profile.earned.length)) session.unlock(id);
     const records = milestones(previous.before.records, previous.profile.records, current.profile.records);
     if (records.length) {
-      setText(milestone, 'New best · ' + records.join(' + '));
-      celebrationUntil = performance.now() + 1800;
-      if (run.phase !== 'timeout' || !(current.tips.achievements || current.tips.daily)) audio.celebrate();
+      if (performance.now() >= ticketUntil) {
+        setText(milestone, 'New best · ' + records.join(' + '));
+        celebrationUntil = performance.now() + 1800;
+      }
+      if (!cheered && !resultsCheer()) audio.celebrate();
     }
     if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture'
       || cue === 'heliSwing' || cue === 'heliCrash' || cue === 'bridgeLift' || cue === 'craneSwing'

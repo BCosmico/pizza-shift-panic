@@ -286,6 +286,8 @@ test.describe('Sharp graphics', () => {
     await page.goto('/');
     const sharp = page.getByRole('radio', { name: 'Sharp', exact: true });
     const road = page.locator('#road');
+    // The courier goals sit under Start delivery, so the menu scrolls to the graphics choice.
+    await sharp.scrollIntoViewIfNeeded();
     await expect(sharp).toBeInViewport({ ratio: 1 });
     await page.getByRole('radio', { name: 'Retro' }).check();
     await sharp.check();
@@ -674,6 +676,7 @@ test.describe('phone controls', () => {
 
   test('auto throttle, simultaneous touch input, and restart work', async ({ page }) => {
     await page.goto('/');
+    await page.getByRole('group', { name: 'Controls' }).scrollIntoViewIfNeeded();
     await expect(page.getByRole('group', { name: 'Controls' })).toBeInViewport({ ratio: 1 });
     await page.getByRole('button', { name: 'Start delivery' }).tap();
     const selection = await page.locator('.hud-top').evaluate((node) => ({

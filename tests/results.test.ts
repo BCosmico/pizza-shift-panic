@@ -23,6 +23,7 @@ test('daily results highlight the reward once and clear it on the next shift', (
   const won = progress.snapshot();
   renderTips(won, false);
   const bonus = getElementById('bonus-tips');
+  assert.ok(bonus.textContent.includes('+' + won.tips.tickets + ' ticket tips'));
   assert.equal(bonus.hidden, false);
   assert.ok(bonus.textContent.includes('+' + dailyReward + ' daily bonus'));
   assert.equal(getElementById('tip-total').textContent, '+' + (dailyGoal * 50 + won.tips.achievements + won.tips.tickets + dailyReward));
@@ -56,6 +57,7 @@ class FakeElement {
     return this.selected.get(selector)!;
   }
   querySelectorAll() { return [] as FakeElement[]; }
+  setAttribute() {}
   focus() {}
 }
 
@@ -92,4 +94,6 @@ test('the results breakdown shows a Pizza slices row with the shift slice tips',
   assert.ok(row, 'a Pizza slices row is rendered');
   assert.equal(row.children[1].textContent, '20');
   assert.equal(byId('tip-total').textContent, '+' + (20 + progressNow.tips.achievements));
+  assert.equal(byId('result-rank').textContent, 'Courier rank 0');
+  assert.deepEqual(byId('result-ticket-list').children.map(row => row.children[1].textContent), ['0/1', '0/3', '0/3']);
 });

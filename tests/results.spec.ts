@@ -34,7 +34,7 @@ test('timeout, records, tip details and Play Again work on small screens', async
   expect(await draft()).toContain('Shift seed: 2147483648\nDelivery at timeout: 1');
   await expect(play).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#shift-stats dd').first()).toHaveText('0');
-  await expect(page.locator('#next-achievement')).toContainText(completed ? 'All achievements earned' : 'First Slice');
+  await expect(page.locator('#result-ticket-list progress')).toHaveCount(3);
   const saved = () => page.evaluate(key => localStorage.getItem(key), profileKey);
   const initial = await saved();
   const profile = JSON.parse(initial!);

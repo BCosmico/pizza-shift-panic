@@ -1,8 +1,9 @@
-import { nextPaint } from './unlocks.ts';
-import { achievements, nextAchievement } from './achievements.ts';
+import { catalog, nextPaint, rankItem, type Slot } from './unlocks.ts';
+import { achievements } from './achievements.ts';
+import { allRanksEarned, resultTickets, type TicketView } from './tickets.ts';
 import type { Run } from './game.ts';
 import type { ShiftProgress } from './progression.ts';
-import { achievementTips, totalTips } from './tips.ts';
+import { totalTips } from './tips.ts';
 
 const byId = (id: string) => document.getElementById(id)!;
 const seconds = (value: number) => value ? `${value.toFixed(2)} s` : '—';
@@ -18,12 +19,80 @@ function stat(label: string, value: string | number) {
   return item;
 }
 
+export const count = (value: number) => value.toLocaleString('en-US');
+
+/** The name of what a rank unlocks. Jacket items are prints. */
+export function unlockName(rank: number) {
+  const unlocked = rankItem(rank);
+  return unlocked && (unlocked.slot === 'jacket' ? unlocked.item.name + ' print' : unlocked.item.name);
+}
+export const rankMessage = (rank: number) => `Rank ${rank} · ${unlockName(rank)} unlocked`;
+
+/** What the results point to in the garage: this shift's unlock, else the cheapest item the balance covers. */
+export function garageOffer({ profile, shift }: ShiftProgress): { slot: Slot; id: string; unlocked?: string } | undefined {
+  if (shift.finished) {
+    const rank = shift.finished.rank + 1;
+    const unlocked = rankItem(rank);
+    if (unlocked) return { slot: unlocked.slot, id: unlocked.item.id, unlocked: unlockName(rank) };
+  }
+  // The same order as nextPaint, so the button opens the item its line names.
+  return (['paint', 'helmet', 'box'] as const).flatMap(slot => {
+    const owned = slot === 'paint' ? profile.owned : profile.gear[slot].owned;
+    return catalog[slot].filter(item => !item.unlock && !owned.includes(item.id)).map(item => ({ slot, id: item.id, price: item.price }));
+  }).sort((a, b) => a.price - b.price).find(item => item.price <= profile.balance);
+}
+
+/** The parts of the results that a garage visit can change. */
+export function renderGarageOffer(progress: ShiftProgress) {
+  const { profile } = progress;
+  byId('tip-balance').textContent = String(profile.balance);
+  byId('next-paint').textContent = 'Garage · ' + nextPaint(profile.owned, profile.balance, profile.gear);
+  const offer = garageOffer(progress);
+  byId('unlock-name').textContent = offer?.unlocked ? offer.unlocked + ' unlocked' : '';
+  byId('unlock-name').hidden = !offer?.unlocked;
+  byId('open-garage').hidden = !offer;
+}
+
+function ticketRow({ label, value, target, done, skipped, gain }: TicketView) {
+  const row = document.createElement('li');
+  const name = document.createElement('span');
+  const state = document.createElement('span');
+  const bar = document.createElement('progress');
+  const status = skipped ? 'Skipped' : done ? 'Done' : `${count(value)}/${count(target)}`;
+  name.textContent = label;
+  state.className = 'ticket-value';
+  state.textContent = status;
+  bar.max = target;
+  bar.value = value;
+  bar.setAttribute('aria-label', label);
+  bar.setAttribute('aria-valuetext', status);
+  row.append(name, state);
+  if (gain) {
+    const added = document.createElement('strong');
+    added.className = 'ticket-gain';
+    added.textContent = `+${count(gain)} this shift`;
+    row.append(added);
+  }
+  row.append(bar);
+  if (done) row.className = 'done';
+  return row;
+}
+
+function renderTickets({ profile, shift }: ShiftProgress) {
+  const rows = resultTickets(profile.tickets, shift);
+  const rank = profile.tickets.rank;
+  byId('result-rank').textContent = shift.finished ? `Courier rank ${rank} reached`
+    : allRanksEarned(profile.tickets) ? `Courier rank ${rank} · All ranks earned` : `Courier rank ${rank}`;
+  byId('result-ticket-list').replaceChildren(...rows.map(ticketRow));
+}
+
 // Display only. Grants happen in progression, never here.
 export function renderTips({ profile, tips, boosted }: ShiftProgress, tipBoost: boolean) {
   byId('tip-total').textContent = `+${totalTips(tips) * (boosted ? 2 : 1)}`;
   byId('tip-balance').textContent = String(profile.balance);
   const bonus = byId('bonus-tips');
   const rewards = [];
+  if (tips.tickets) rewards.push(`+${tips.tickets} ticket tips`);
   if (tips.achievements) rewards.push(`+${tips.achievements} achievement tips`);
   if (tips.daily) rewards.push(`+${tips.daily} daily bonus`);
   bonus.textContent = rewards.join(' \u00b7 ');
@@ -48,8 +117,7 @@ export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boole
   byId('eyebrow').textContent = shiftAward(run);
   byId('headline').textContent = 'Time’s up!';
   byId('summary').textContent = `Time ${seconds(run.totalTime)} · Hits ${run.hits}`;
-  byId('graphics').hidden = byId('menu-actions').hidden = true;
-  byId('next-paint').textContent = 'Garage · ' + nextPaint(profile.owned, profile.balance, profile.gear);
+  byId('graphics').hidden = byId('menu-actions').hidden = byId('tickets').hidden = true;
   byId('daily-result').hidden = !daily;
   if (daily) {
     const best = profile.daily[daily.key];
@@ -102,17 +170,15 @@ export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boole
   byId('record-count').textContent = newBests ? `${newBests} new` : '';
 
   renderTips(progress, tipBoost);
+  renderTickets(progress);
+  renderGarageOffer(progress);
   byId('tip-breakdown').querySelector('dl')!.replaceChildren(
     stat('Deliveries', tips.deliveries), stat('Shortcuts', tips.shortcuts),
     stat('Clean escapes', tips.escapes), stat('Close calls', tips.closeCalls),
     stat('Special orders', tips.orders), stat('Achievements', tips.achievements), stat('Pizza slices', tips.slices),
+    stat('Courier tickets', tips.tickets),
     ...(daily ? [stat('Daily bonus', tips.daily)] : []),
   );
-
-  const next = nextAchievement(earned, records);
-  const target = document.createElement('strong');
-  target.textContent = next ? `Next · ${next.name} (+${achievementTips} tips)` : 'All achievements earned!';
-  byId('next-achievement').replaceChildren(target, next?.goal ?? '');
 
   const gained = earned.length - before.earned.length;
   byId('achievement-count').textContent = `${earned.length}/${achievements.length}${gained ? ` · ${gained} new` : ''}`;
