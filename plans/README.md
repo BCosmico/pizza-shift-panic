@@ -35,7 +35,7 @@ Reasons to return, chosen by the owner on 2026-12-23. Courier Tickets shipped fi
 
 | Plan | Status | Waiting on |
 | --- | --- | --- |
-| [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | Planned | Owner choice of a helmet, medals and stamp card |
+| [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | In progress | Owner choice of a helmet, medals and stamp card |
 
 ## Planned mega events
 

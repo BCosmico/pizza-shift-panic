@@ -1,6 +1,6 @@
 # Daily medals and stamp card
 
-Status — Planned, 2026-12-23. Nothing is implemented. The owner approved the direction and the reward types. Next: owner picks the helmet art (D2), then D1. Depends on slice T1 of [Courier Tickets](COURIER_TICKETS_PLAN.md) for earned items. Related: roadmap R4 and C1.
+Status — In progress on `daily-medals`, 2026-12-23. The owner approved the direction, the reward types and the team setup. D1 and D2 are under way; D3 and D4 wait for the owner's art choice. Builds on the earned items of [Courier Tickets](COURIER_TICKETS_PLAN.md), released in v0.40.0. Related: roadmap R4 and C1.
 
 The Daily run gets three medals instead of one all-or-nothing goal. Any medal also stamps a card, and seven stamps unlock a helmet.
 
@@ -56,18 +56,27 @@ The saved daily record already has what is needed: `{ score, pizzas, won }` per 
 
 ```ts
 type Medal = 'bronze' | 'silver' | 'gold';
+const medalGoals: { id: Medal; name: string; pizzas: number; clean: boolean; tips: number }[]; // bronze, silver, gold
+const stampCard = 7;
 function medals(record?: DailyRecord): Medal[];
 function stampCount(daily: Record<string, DailyRecord>): number;
+function stampItem(): { slot: Slot; item: CatalogItem } | undefined;
+function earnedAt(item: CatalogItem, earned: { rank: number; stamps: number }): boolean;
+// progression.ts: what one call just finished. `stamp` is the new total, set only when today's stamp is new.
+interface Finished { tickets: string[]; rank?: number; medals: Medal[]; stamp?: number }
 ```
 
-Put these in `src/unlocks.ts`, next to the daily constants. `src/progression.ts` pays, and the simulation is unchanged.
+These go in `src/unlocks.ts`, next to the daily constants. `src/progression.ts` pays, and the simulation is unchanged.
 
 ## Gotchas
 
+- `earnedAt` took only a rank, and `withEarned` ran only after a rank-up. Both must also follow the stamp count, or the seventh stamp would unlock the helmet only after a reload.
+- `garageOffer` and `unlockName` in `results.ts` know only ranks. A rank and the seventh stamp can land in the same shift, so both names must show.
+- The helmet is painted by `paintHelmet` in `courier-atlas.ts`, not in `world.ts`.
 - `record` currently sets `tips.daily = dailyReward`. With several medals in one attempt it must **add**, or gold would replace bronze and silver.
 - Pizzas must come from completed deliveries of the current attempt. The saved value is already the best single attempt, not a sum. Keep it that way.
 - Someone who updates mid-day after delivering pizzas is not paid for medals already covered by that day's record. This affects one day and is acceptable.
-- Tests in `tests/unlocks.test.ts` build a run with five deliveries at once. Bronze, silver and gold then all pay on that cue, so the expected total becomes 700.
+- Tests in `tests/unlocks.test.ts` build a run with five deliveries at once. Bronze, silver and gold then all pay on that cue, so the expected total becomes 700. `tests/orders.test.ts` and `tests/results.test.ts` assert the same bonus.
 - The menu refreshes at UTC midnight on a 10 s timer. Medals must refresh with it, and stamps must not.
 - Changing the device clock can fake days. The reward is cosmetic, so accept it. Any future leaderboard needs its own check.
 
@@ -83,9 +92,9 @@ Balanced setup, per the project-plans routing guide.
 
 | Slice | Tier | Files | Goal | Done check | Depends | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| D1 Medals, stamps and payment | mid | src/unlocks.ts, src/progression.ts, src/session.ts, tests/unlocks.test.ts, tests/progression.test.ts | Rules above | Each medal once; crash then silver; reload; midnight; old saves; seventh stamp unlocks the helmet | Courier Tickets T1 | todo |
-| D2 Concepts and owner choice | planner | art/daily-medals/ (new) | Helmet, medals and card chosen | Choices recorded here | - | todo |
-| D3 Helmet drawing | small | src/world.ts | Helmet drawn like the others | Seen riding, crashing and in the garage, with each jacket print | D2, Courier Tickets T5 | todo |
+| D1 Medals, stamps and payment | mid | src/unlocks.ts, src/progression.ts, src/session.ts, tests/unlocks.test.ts, tests/progression.test.ts, tests/garage.test.ts, tests/orders.test.ts, tests/results.test.ts | Rules above | Each medal once; crash then silver; reload; midnight; old saves; seventh stamp unlocks the helmet | Courier Tickets T1 | in progress |
+| D2 Concepts and owner choice | planner | art/daily-medals/ (new) | Helmet, medals and card chosen | Choices recorded here | - | in progress |
+| D3 Helmet drawing | small (raised to mid: checked by eye) | src/courier-atlas.ts, src/unlocks.ts, its tests | Helmet drawn like the others | Seen riding, crashing and in the garage, with each jacket print | D2, Courier Tickets T5 | todo |
 | D4 Menu, HUD, results and garage text | mid | src/menu.ts, src/main.ts, src/results.ts, index.html, src/style.css, tests/unlocks.spec.ts, tests/results.test.ts | Screens above | 360 × 640, 640 × 320 and desktop; keyboard, touch and gamepad | D1, D2 | todo |
 | D5 Docs, footage and release checks | planner | README.md, V1_ROADMAP.md, plans/README.md | Ready for the owner | Full checks below, clips shown | all | todo |
 
