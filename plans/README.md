@@ -28,6 +28,15 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | --- | --- | --- |
 | [Mega event placement](EVENT_PLACEMENT_PLAN.md) | Released as v0.35.1 | Separates course from mega events and places events anywhere before the bay. Planned events build on it |
 
+## Planned progression
+
+Reasons to return, chosen by the owner on 2026-12-23. Build Courier Tickets first: Daily medals reuses its earned-item contract. Both edit the same menu, results and saving code, so build one at a time.
+
+| Plan | Status | Waiting on |
+| --- | --- | --- |
+| [Courier Tickets](COURIER_TICKETS_PLAN.md) | Planned | Owner choice of three jacket prints, a helmet and a paint |
+| [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | Planned | Courier Tickets T1, then owner choice of a helmet, medals and stamp card |
+
 ## Planned mega events
 
 Each depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Rollout numbers are suggestions. Bridge Opening is number 1. Concept choices (three ComfyUI concepts per visual item) wait on the owner.
