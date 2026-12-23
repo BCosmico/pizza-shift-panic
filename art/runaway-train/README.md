@@ -1,6 +1,6 @@
 # Runaway Train art
 
-The chosen concepts are in [concepts/](concepts/) (listed in [the plan](../../plans/RUNAWAY_TRAIN_PLAN.md#chosen-concepts-2026-12-22); `generate.py` made them). Footage at normal speed: [jump](runaway-train-jump.mp4) and [gate hit](runaway-train-gate-hit.mp4) (seed 8, delivery 1, `?events=train,truck&eventAt=0`, steering scripted through `?manualClock`).
+The chosen concepts are in [concepts/](concepts/) (listed in [the plan](../../plans/RUNAWAY_TRAIN_PLAN.md#chosen-concepts-2026-12-22); `generate.py` made them). Footage at normal speed: [jump](runaway-train-jump.mp4) and [gate hit](runaway-train-gate-hit.mp4) (seed 386, delivery 1, Downtown, shipped event pool with its own placement at 356 m, 1280 x 720 landscape, Retro, 30 fps, no audio). Steering is scripted through `?manualClock` by `scripts/record-delivery.mjs --seed 386 --train clear|miss --after 346 --until 586`: the jump steers onto the loading ramp, the hit holds the road centre from the event start.
 
 ## Rebuild
 

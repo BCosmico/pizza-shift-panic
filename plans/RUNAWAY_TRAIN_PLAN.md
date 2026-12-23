@@ -1,6 +1,6 @@
 # Runaway Train
 
-Status — In progress, 2026-12-22, final art integrated. On branch `dev-team/runaway-train` (not merged or pushed): payload and rail path, simulation and route tests, HUD text with borrowed sounds, the chosen art for every item ([art notes](../art/runaway-train/README.md)), and three concepts per item in `art/runaway-train/concepts/`. The event is a prototype (`?events=train,truck`), outside the live pool. Proposed event ID `train`. Suggested rollout 3 of 8. Depends on the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md): every distance below counts from the event's `start`, not the course start, and the road shape comes from wherever it is placed. No dependency on other event assets.
+Status — In progress, 2026-12-23, not released. On branch `dev-team/runaway-train` (not merged into main or pushed), with main at v0.36.3 merged in: final art, own sounds, `train` in the live `MEGA_EVENTS` pool and the shared release checks run. Open: owner review of the footage and the sounds, independent review, version bump and release. Proposed event ID `train`. Suggested rollout 3 of 8. Depends on the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md): every distance below counts from the event's `start`, not the course start, and the road shape comes from wherever it is placed. No dependency on other event assets.
 
 Race a locomotive on a parallel track, then jump its wagons where the rails cut across the avenue.
 
@@ -73,5 +73,37 @@ Apply the [shared release checks](BRIDGE_OPENING_PLAN.md#release-checks) before 
 - Built: ramp lip 122 m, gate 139 m, crossing 145 m, recovery 156 m, landing 176 m from `start`. A hit holds the rider for 0.6 s short of the rails, then recovers.
 - Portrait visibility: widening the camera while the train is alongside was enough. No viaduct or narrower road.
 - Final art: every chosen item replaces the greybox; no HUD icon by choice. Checked in the running game in portrait and landscape, on flat, climbing and descending streets, by day, dusk, night, rain and snow, mid-course in a second delivery, and with reduced motion. Normal-speed footage of a jump and a gate hit is in `art/runaway-train/`.
-- Remaining: own sounds, browser test, owner review of the footage, independent review, release checks, joining the live pool.
-- Open: the speedometer keeps its reading during the hit hold. A tunnel or corridor at a forced `?eventAt=` can cross structures that normal placement avoids.
+
+## Live pool and release checks (2026-12-23)
+
+### Final dimensions (metres from the event `start`)
+
+- Warning 15, horn 55, tunnel 25, loading ramp 108-122 (lip 122, rise 2.4, half width 2.3, offset 3.6 away from the train), gate 139, crossing 145, recovery 156, landing 176. The event clears 222 m.
+- Track 14 from the road centre, bend radius 14. Engine 10 x 3.2 x 3.8 (hood 3.05 high from 1.55 ahead of its centre), boxcars 8 x 3 x 3.2, flatbed 13 x 3 x 1.2.
+
+### Changes
+
+- `train` moved from `PROTOTYPE_EVENTS` (now empty) to `MEGA_EVENTS`. This remaps seeded event sequences, including daily routes, from the release that ships it. Saves are unchanged.
+- Placement needed no new rule in `stage.ts`. Across 10,340 legal starts (48 sampled courses, deliveries 1, 4, 5 and 8, all districts) the tunnel-to-landing stretch holds no feature, rooftop chain, alley arch, freight obstacle, hazard, pad, kerb, sand, other ramp or bay, the road half width stays at most 9.7, and no dash pad's clear zone (20 m before to 26 m after) reaches the ramp.
+- On Beach Boulevard the rails can leave across the sand and sea. They now run on a low stone causeway there.
+- The speedometer reads 0 during the 0.6 s gate hit hold, and the engine's hood is struck only below 3.05 m.
+
+### Evidence
+
+- `npm test` 436 pass, `npm run build` passes, `npx playwright test` (4 workers, merged code) 70 pass and 5 skipped. `tests/train.spec.ts` runs in Chromium only. Golden hashes are unchanged.
+- Jump: `TRAIN_SWEEP=all node --test tests/train.test.ts` flew all 10,340 placements from 90 m before the event, both sides, at 13, 32 and 56 m/s (left edge, right edge and centre of the ramp respectively), with no miss. `npm test` flies every ninth.
+- Successful routes: the split placement sweeps include `train`: every district, climb, flat and descent openings, delivery 4 at the 29 s floor, starts at 0, early, middle and late, guided and boosted, reach the bay with a clear and no hits.
+- Failed routes: a wrong lane costs one wipeout and recovers in every case. The rider still reached the bay in 15/24 starts at 0, 13/24 early, 20/24 middle and 17/24 late.
+- Unit tests cover timeout during the hit hold and in the air, retry and the next connector. In game, a 2 s window blur froze both the hit hold and the flight, and both resumed.
+- Looked at in the running game: daylight, night, rain, snow, reduced motion, portrait 390 x 844, both exit sides on the beach, a delivery 2 start at 0 (beside the connector).
+- Muted: the sound toggle and the HUD text were exercised with the sound off; loudness was not measured.
+- Frames over 34 ms: none for `train` (837 frames), `wreckingBall` (915) or `bridge` (990), three runs each, event at 200 m, Downtown, headless Chromium 1280 x 720 on Intel UHD (D3D11), median and maximum 16.7 and 16.8 ms.
+- Ten transitions alternating `train` and `wreckingBall`: train streets held 749-794 meshes and 58-93 transform nodes, materials levelled at about 241 and textures at 75, and 4-5 sounds stayed live. No growth.
+- Mid-air wagon hit: steering cannot produce one, because the arc is about 8 m high over the crossing. Forced in game (rider set to 0.8 m before the crossing) it counted one hit, then held and recovered; the rider is moved back to the gate, which is drawn broken although the rider was past it.
+- Footage: [jump](../art/runaway-train/runaway-train-jump.mp4) and [gate hit](../art/runaway-train/runaway-train-gate-hit.mp4). Seed 386, delivery 1, start 356 m, 1280 x 720, scripted steering, silent. Inputs are in the [art notes](../art/runaway-train/README.md).
+
+### Remaining
+
+- Owner review of the footage and a listening check of the four cues and panning.
+- Independent review, then version bump and release.
+- A forced `?eventAt=` can still put the tunnel or corridor across structures; normal placement cannot.
