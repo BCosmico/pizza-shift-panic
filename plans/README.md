@@ -35,3 +35,12 @@ Each depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md) and the [shared 
 | [Tornado Trouble](TORNADO_TROUBLE_PLAN.md) | `tornado` | 6 of 8 | Planned |
 | [Building Demolition](BUILDING_DEMOLITION_PLAN.md) | `demolition` | 7 of 8 | Planned |
 | [Monster Mayhem](MONSTER_MAYHEM_PLAN.md) | `monster` | 8 of 8 | Planned |
+| [Cloud Hop](CLOUD_HOP_PLAN.md) | `clouds` | Owner idea, order open | Planned |
+
+## Planned ramps
+
+Bonus ramps, such as the existing `PIZZA RAMP`, are not mega events and can share a delivery with one.
+
+| Plan | Course field | Status |
+| --- | --- | --- |
+| [Slice Trail](SLICE_TRAIL_PLAN.md) | `sliceTrail` | Planned. Suggested before Cloud Hop because it is smaller |
