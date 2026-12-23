@@ -30,6 +30,7 @@
  *     --train <clear|miss>  on a Runaway Train course, jump from the loading ramp (clear, default) or hold the road centre
  *                        into the gate (miss)
  *     --eventAt <m>      start every mega event this far down the course (planner and page, ?eventAt=)
+ *     --slices <full|partial|miss>  on a course with a Slice Trail, collect all five, skip two, or drive past the ramp
  *     --after <m>        with --until, start the clip when the rider passes this course distance
  *     --until <m>        end the clip once the rider passes this course distance (delivery is not completed)
  *     --overshoot        deliberately miss the bay (stay in the middle of the road past it) and record through the
@@ -72,6 +73,7 @@ const craneMode = opt('crane', 'clear');
 const trainMode = opt('train', 'clear');
 const until = Number(opt('until', '0'));
 const eventAt = opt('eventAt', '');
+const slicesMode = opt('slices', '');
 const after = Number(opt('after', '0'));
 const sizes = { landscape: { width: 1280, height: 720 }, portrait: { width: 390, height: 844 } };
 let viewport = sizes[viewportName];
@@ -170,6 +172,20 @@ function featureTarget(run) {
     return d < feature.barricades[0].distance + 4 ? -3.2 : 3.2;
   if (feature?.kind === 'underpass' && d > feature.start && d < feature.ramp.lip) return feature.ramp.offset;
 }
+// Slice Trail: ride to the ramp, then to each slice once it is close. partial skips the 2nd and 4th; miss passes
+// beside the ramp.
+function sliceTarget(run) {
+  const trail = run.course.sliceTrail;
+  if (!slicesMode || !trail || run.section !== delivery - 1) return;
+  const d = run.distance;
+  const { ramp, slices } = trail;
+  if (d > trail.start - 60 && d < ramp.lip) return slicesMode === 'miss' && d > ramp.lip - 30 ? ramp.offset - Math.sign(ramp.offset) * 4 : ramp.offset;
+  if (d < ramp.lip) return;
+  const index = slices.findIndex(s => s.distance > d + run.speed * 0.05);
+  if (index < 0 || slices[index].distance - d > 35) return;
+  const { offset } = slices[index];
+  return slicesMode === 'partial' && index % 2 ? offset - Math.sign(offset || 1) * 3 : offset;
+}
 function plan() {
   let overshootAt = -1;
   const run = createRun('countdown', seed);
@@ -185,7 +201,7 @@ function plan() {
     // --overshoot also chases the boost pads: a plain run reaches the miss line too late for the 6 s penalty to leave any clock.
     const padAhead = overshoot ? run.course.pads.find((p, i) => p.distance > run.distance - 5 && p.distance < run.distance + 80 && !run.usedPads.has(i)) : undefined;
     const target = run.distance > 900 ? (overshoot || (lineUpAt && run.distance < lineUpAt) ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
-      : craneTarget(run) ?? trainTarget(run) ?? rampTarget ?? eventTarget(run.course, run.distance)?.offset ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
+      : sliceTarget(run) ?? craneTarget(run) ?? trainTarget(run) ?? rampTarget ?? eventTarget(run.course, run.distance)?.offset ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
     const squeeze = squeezeHit && run.section === delivery - 1 && run.course.freight?.kind === 'squeeze' ? run.course.freight : undefined;
     const aim = squeeze && run.distance > squeeze.warning + 40 && run.distance < squeeze.panels[0].distance + 2 ? -squeeze.lanes[0].offset : target;
     const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((aim - run.offset) * 1.4, -1, 1) : 0;
@@ -200,7 +216,7 @@ function plan() {
       if (steers.length - overshootAt >= tail * 60) return { steers, sectionStart, trig: overshootAt };
       continue;
     }
-    if (until && run.section === delivery - 1 && run.distance >= until) return { steers, sectionStart, trig: 0, afterAt };
+    if (until && run.section === delivery - 1 && run.distance >= until) return { steers, sectionStart, trig: 0, afterAt, collected: run.slicesCollected.size, hits: run.hits };
     if (run.phase === 'timeout') throw new Error(`seed ${seed}: timed out in delivery ${run.section + 1} (autopilot failed)`);
     if (run.section > before && run.section === delivery - 1) sectionStart = steers.length;
     if (run.section === delivery - 1 && run.deliveries > d0 && trig < 0) trig = steers.length;
@@ -209,7 +225,8 @@ function plan() {
   }
   throw new Error(`seed ${seed}: no delivery ${delivery} within the plan limit`);
 }
-const { steers, sectionStart, trig, afterAt } = plan();
+const { steers, sectionStart, trig, afterAt, collected, hits } = plan();
+if (slicesMode) console.log(JSON.stringify({ plannedSlices: collected, plannedHits: hits }));
 
 await page.getByRole('button', { name: 'Start delivery' }).click();
 // Earlier deliveries run unpaced and unrecorded; the clip starts when the target course begins.
