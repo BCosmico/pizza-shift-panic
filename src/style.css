@@ -226,12 +226,17 @@ kbd + kbd { margin-left: 2px; }
   text-align: center;
 }
 /* Time and Score: label band across the top, number centered below. Widths are pixel-scale minimums so 5 digits fit. */
-.time-plate, .score-plate { --head-h: calc(var(--ps) * 19); text-align: center; justify-items: center; min-width: calc(var(--p) * 60); }
+.time-plate, .score-plate, .slice-plate { --head-h: calc(var(--ps) * 19); text-align: center; justify-items: center; min-width: calc(var(--p) * 60); }
 /* Numbers scale with the pixel grid but never past about 6.2% of the view height, so the plates stay compact on short and tall screens. */
-.time-plate > strong, .score-plate > strong { font: 400 min(calc(var(--p) * 26), 6.2dvh)/.9 'Pizza Pixel 20'; }
+.time-plate > strong, .score-plate > strong, .slice-plate > strong { font: 400 min(calc(var(--p) * 26), 6.2dvh)/.9 'Pizza Pixel 20'; }
 .time-plate { --cap: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut)); justify-self: start; }
 .score-plate { --trim: var(--heat); --head: #6a2236; --cap: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); justify-self: end; min-width: calc(var(--p) * 76); }
-.time-plate > strong, .score-plate > strong { padding-top: calc(var(--p) * 2); }
+.time-plate > strong, .score-plate > strong, .slice-plate > strong { padding-top: calc(var(--p) * 2); }
+/* Left column: Time with the Slice Trail counter under it. */
+.hud-left { display: grid; gap: calc(var(--p) * 3); justify-items: start; align-content: start; }
+.slice-plate { --trim: #c77dff; --head: #46207f; }
+.slice-plate[data-full] { --trim: var(--gold); }
+.slice-plate[data-full] > strong { --mid: #83f0bd; --lo: #3fbf8a; --edge: #1d5a4c; }
 /* Right column: Score with the Tips plate under it. */
 .hud-right { display: grid; gap: calc(var(--p) * 3); justify-items: end; align-content: start; }
 .combo {

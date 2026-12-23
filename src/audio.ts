@@ -18,8 +18,6 @@ const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarni
 const clipFor: Partial<Record<Sound, keyof typeof clips.effects>> = {
   bridgeWarning: 'floodWarning', bridgeLift: 'tremor', bridgeClear: 'floodClear',
   craneClear: 'heliClear',
-  // Placeholders until Slice Trail gets its own sounds.
-  sliceRamp: 'boost', slice: 'pad', sliceSet: 'catch',
 };
 const levels: Partial<Record<Sound, number>> = {
   warning: .17, cartBell: .2, awning: .3, truckWarning: .38, near: .22, tremor: .22,
@@ -257,12 +255,48 @@ function mixer(context: AudioContext, muted: boolean) {
     voice(accent, now + .18);
   }
 
+  // Greybox Slice Trail sounds, synthesized: a rising scatter for the burst, one note per slice climbing a
+  // pentatonic ladder, and a short fanfare for the full set.
+  function note(type: OscillatorType, from: number, to: number, delay: number, level: number, decay: number) {
+    const at = context.currentTime + delay;
+    const tone = context.createOscillator();
+    tone.type = type;
+    tone.frequency.setValueAtTime(from, at);
+    tone.frequency.exponentialRampToValueAtTime(to, at + decay);
+    const envelope = bus(master);
+    envelope.gain.setValueAtTime(0, at);
+    envelope.gain.linearRampToValueAtTime(level, at + .006);
+    envelope.gain.exponentialRampToValueAtTime(.001, at + .006 + decay);
+    tone.connect(envelope);
+    tone.start(at);
+    tone.stop(at + decay + .02);
+    active.add(tone);
+    tone.onended = () => active.delete(tone);
+  }
+  const pitch = (semitones: number) => 523.25 * 2 ** (semitones / 12);
+  function sliceSound(cue: 'sliceRamp' | 'slice' | 'sliceSet') {
+    if (cue === 'sliceRamp') {
+      note('triangle', 220, 880, 0, .22, .3);
+      for (let i = 0; i < 5; i++) note('square', pitch(i * 3), pitch(i * 3 + 5), .08 + i * .05, .05, .07);
+    } else if (cue === 'slice') {
+      const semitones = [0, 2, 4, 7, 9][Math.min(5, Math.max(1, currentRun?.slicesCollected.size ?? 1)) - 1];
+      note('square', pitch(semitones), pitch(semitones), 0, .09, .07);
+      note('triangle', pitch(semitones + 12), pitch(semitones + 12), .05, .2, .18);
+    } else {
+      [12, 16, 19, 24].forEach((semitones, i) => {
+        note('square', pitch(semitones), pitch(semitones), .14 + i * .09, .09, i === 3 ? .45 : .1);
+        note('triangle', pitch(semitones - 12), pitch(semitones - 12), .14 + i * .09, .16, i === 3 ? .45 : .1);
+      });
+    }
+  }
+
   // pan runs from -1 (left) to 1 (right). Browsers without a stereo panner play the cue centred.
   function play(cue: Sound, pan = 0) {
     if (muted) return;
     const now = context.currentTime;
     if (now - (last.get(cue) ?? -1) < (minGap[cue] ?? .07)) return;
     last.set(cue, now);
+    if (cue === 'sliceRamp' || cue === 'slice' || cue === 'sliceSet') return sliceSound(cue);
     const [offset, duration] = clips.effects[clipFor[cue] ?? cue as keyof typeof clips.effects];
     if (priority.has(cue) || cue === 'busPullout') duckUntil = Math.max(duckUntil, now + duration);
     let source: AudioScheduledSourceNode;

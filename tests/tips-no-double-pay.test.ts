@@ -6,6 +6,7 @@ import { createRun } from '../src/game.ts';
 import type { Cue } from '../src/game.ts';
 import { createProgression, profileKey } from '../src/progression.ts';
 import { totalTips } from '../src/tips.ts';
+import { makeCourse, setSliceTrails } from '../src/stage.ts';
 
 function memory() {
   let saved: string | null = null;
@@ -80,4 +81,61 @@ test('the ad boost doubles the shift once and a repeated grant or results render
   // The shift total shown on the tips plate stays the undoubled amount; only the bank doubles.
   assert.equal(totalTips(progress.snapshot().tips), shift);
   assert.equal(progress.snapshot().profile.balance, snapshot.before.balance + shift * 2);
+});
+
+test('slice cues pay once each, the set bonus once, and repeated replays or results renders add nothing', () => {
+  setSliceTrails('force');
+  const course = makeCourse(0, 12);
+  setSliceTrails();
+  const store = memory();
+  const progress = createProgression(() => store);
+  const run = createRun('run', 12);
+  run.course = { ...course, hazards: [] };
+  progress.start(createRun('menu'));
+  const { slices } = course.sliceTrail!;
+  for (let i = 0; i < slices.length; i++) {
+    run.slicesCollected.add(i);
+    progress.record(run, 'slice');
+    progress.record(run, 'slice');
+  }
+  assert.equal(progress.snapshot().tips.slices, 10, 'five slices at 2 each, repeats add nothing');
+  progress.record(run, 'sliceSet');
+  const set = totalTips(progress.snapshot().tips);
+  assert.equal(progress.snapshot().tips.slices, 20);
+  for (let n = 0; n < 5; n++) {
+    progress.record(run, 'sliceSet');
+    progress.record(run, 'slice');
+  }
+  const after = progress.snapshot();
+  assert.equal(totalTips(after.tips), set, 'replays do not add tips');
+  assert.equal(after.profile.balance, after.before.balance + set);
+});
+
+test('a partial set, a bay retry and the next delivery each pay their own slices once', () => {
+  setSliceTrails('force');
+  const course = makeCourse(0, 12);
+  setSliceTrails();
+  const store = memory();
+  const progress = createProgression(() => store);
+  const run = createRun('run', 12);
+  run.course = { ...course, hazards: [] };
+  progress.start(createRun('menu'));
+  run.slicesCollected.add(0);
+  run.slicesCollected.add(1);
+  progress.record(run, 'slice');
+  progress.record(run, 'slice');
+  progress.record(run, 'slice'); // repeated cue on the same pickup
+  assert.equal(progress.snapshot().tips.slices, 4);
+  // A retry starts a new attempt with zero tips, and the banked balance keeps the partial set.
+  const banked = progress.snapshot().profile.balance;
+  progress.start(run);
+  assert.equal(progress.snapshot().tips.slices, 0);
+  assert.equal(progress.snapshot().profile.balance, banked);
+  // The next delivery's trail pays again from its own count, not the last delivery's.
+  const next = createRun('run', 12);
+  next.section = 1;
+  next.course = { ...course, hazards: [] };
+  next.slicesCollected.add(0);
+  progress.record(next, 'slice');
+  assert.equal(progress.snapshot().tips.slices, 2);
 });

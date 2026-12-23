@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRun, step } from '../src/game.ts';
-import { clamp, STEP } from '../src/stage.ts';
+import type { Cue, Run } from '../src/game.ts';
+import { clamp, makeCourse, setSliceTrails, STEP } from '../src/stage.ts';
 import { emptyTips, totalTips, updateTips } from '../src/tips.ts';
 
 test('each shortcut pays once per course, with alley tips conditional on delivery', () => {
@@ -83,4 +84,67 @@ test('basic steering reaches 250 tips within five minutes without achievements',
   }
   context.diagnostic(`${bank} tips after ${(frames * STEP).toFixed(1)} s across ${attempts} shifts`);
   assert.ok(bank >= 250);
+});
+
+// Slice Trail: a steering-only ride through one trail, paying tips from the same cues progression receives.
+function trailRun(seed: number, section = 0) {
+  setSliceTrails('force');
+  const course = makeCourse(section, seed);
+  setSliceTrails();
+  const run = createRun('run', seed);
+  run.section = section;
+  run.course = { ...course, hazards: [] };
+  const trail = run.course.sliceTrail!;
+  run.distance = Math.max(0, trail.start - 20);
+  run.offset = trail.ramp.offset;
+  run.speed = 32;
+  return run;
+}
+
+function sliceAim(run: Run, first: number) {
+  const { slices } = run.course.sliceTrail!;
+  const index = slices.findIndex(s => s.distance > run.distance + run.speed * 0.05);
+  if (index < 0) return slices[slices.length - 1].offset;
+  if (first >= 0) return first;
+  const { offset } = slices[index];
+  const beside = (slices[Math.max(0, index - 1)].offset + slices[Math.min(slices.length - 1, index + 1)].offset) / 2;
+  return offset + 0.5 * Math.sign(beside - offset);
+}
+
+function rideTrail(run: Run, first = -1) {
+  let tips = emptyTips();
+  const cues: Cue[] = [];
+  const to = run.course.sliceTrail!.end;
+  while (run.distance < to) {
+    const target = sliceAim(run, first);
+    step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, cue => {
+      cues.push(cue);
+      tips = updateTips(tips, run, cue, 0);
+    });
+  }
+  return { tips, cues };
+}
+
+test('each slice pays 2 and a full set pays 20 in total, all on the slice cues', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const run = trailRun(seed);
+    const { tips, cues } = rideTrail(run);
+    assert.equal(cues.filter(c => c === 'slice').length, 5, `seed ${seed}`);
+    assert.equal(tips.slices, 20, `seed ${seed}`);
+    assert.equal(totalTips(tips), 20, `seed ${seed}`);
+  }
+});
+
+test('a partial set pays 2 per slice and no bonus, and a retry starts from zero', () => {
+  const run = trailRun(2);
+  const first = run.course.sliceTrail!.slices[0].offset;
+  const { tips, cues } = rideTrail(run, first);
+  const got = cues.filter(c => c === 'slice').length;
+  assert.ok(got >= 1 && got < 5, `got ${got}`);
+  assert.equal(cues.includes('sliceSet'), false);
+  assert.equal(tips.slices, got * 2);
+  assert.equal(totalTips(tips), got * 2);
+  // A retry is a fresh run: the same trail pays again from zero in its own shift.
+  const retry = trailRun(2);
+  assert.equal(rideTrail(retry).tips.slices, 20);
 });

@@ -3,6 +3,9 @@ import type { Cue, Run } from './game.ts';
 import type { MegaEvent } from './stage.ts';
 
 export const achievementTips = 25;
+/** Slice Trail: each collected slice pays this, and the full set pays `sliceSetTips` on top. */
+export const sliceTips = 2;
+export const sliceSetTips = 10;
 
 /**
  * Tips for beating each mega event, by the cue its success emits. Every event ID needs an entry or the build fails,
@@ -29,16 +32,23 @@ export interface Tips {
   closeCalls: number;
   achievements: number;
   daily: number;
+  slices: number;
   rooftopSection?: number;
   escapeSection?: number;
+  /** Delivery whose slices are counted in `slicesPaid`. */
+  sliceSection?: number;
+  slicesPaid?: number;
+  /** Delivery whose full-set bonus has paid. */
+  sliceSetSection?: number;
 }
 
 export function emptyTips(): Tips {
-  return { orders: 0, deliveries: 0, shortcuts: 0, escapes: 0, closeCalls: 0, achievements: 0, daily: 0 };
+  return { orders: 0, deliveries: 0, shortcuts: 0, escapes: 0, closeCalls: 0, achievements: 0, daily: 0, slices: 0 };
 }
 
 export function totalTips(tips: Tips): number {
-  return tips.orders + tips.deliveries + tips.shortcuts + tips.escapes + tips.closeCalls + tips.achievements + tips.daily;
+  return tips.orders + tips.deliveries + tips.shortcuts + tips.escapes + tips.closeCalls + tips.achievements + tips.daily
+    + tips.slices;
 }
 
 export function updateTips(previous: Tips, run: Run, event: Cue | 'restart', newAchievements: number): Tips {
@@ -62,6 +72,20 @@ export function updateTips(previous: Tips, run: Run, event: Cue | 'restart', new
     tips.escapes += escapeTip;
   }
   if (event === 'near') tips.closeCalls = run.closeCalls * 5;
+  if (run.course.sliceTrail && (event === 'slice' || event === 'sliceSet')) {
+    // Counted from the set of collected slices, so a repeated cue pays nothing new.
+    const collected = run.slicesCollected.size;
+    const paid = previous.sliceSection === run.section ? previous.slicesPaid ?? 0 : 0;
+    const fresh = Math.max(0, collected - paid);
+    const bonus = event === 'sliceSet' && collected === run.course.sliceTrail.slices.length
+      && previous.sliceSetSection !== run.section;
+    if (fresh || bonus) {
+      tips.slices += fresh * sliceTips + (bonus ? sliceSetTips : 0);
+      tips.sliceSection = run.section;
+      tips.slicesPaid = paid + fresh;
+      if (bonus) tips.sliceSetSection = run.section;
+    }
+  }
   tips.achievements += newAchievements * achievementTips;
   return totalTips(tips) === totalTips(previous) ? previous : tips;
 }

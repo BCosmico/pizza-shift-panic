@@ -105,7 +105,8 @@ export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boole
   byId('tip-breakdown').querySelector('dl')!.replaceChildren(
     stat('Deliveries', tips.deliveries), stat('Shortcuts', tips.shortcuts),
     stat('Clean escapes', tips.escapes), stat('Close calls', tips.closeCalls),
-    stat('Special orders', tips.orders), stat('Achievements', tips.achievements), ...(daily ? [stat('Daily bonus', tips.daily)] : []),
+    stat('Special orders', tips.orders), stat('Achievements', tips.achievements), stat('Pizza slices', tips.slices),
+    ...(daily ? [stat('Daily bonus', tips.daily)] : []),
   );
 
   const next = nextAchievement(earned, records);

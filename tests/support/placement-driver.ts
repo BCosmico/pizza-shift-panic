@@ -146,7 +146,13 @@ function avoid(run: Run, want: number): number {
 /** A lane to hold on the approach to an ordinary obstacle the driver could not work out by itself. */
 interface Detour { at: number; lane: number; lead: number }
 
-function aim(run: Run, mode: Mode, detours: readonly Detour[] = []): number {
+/** Another sweep's own stretch of road. It returns the lane to aim for, or nothing to leave the driver in charge;
+ * `around` moves a wanted lane clear of ordinary hazards and freight. */
+export type Lane = (run: Run, around: (want: number) => number) => number | undefined;
+
+function aim(run: Run, mode: Mode, detours: readonly Detour[] = [], lane?: Lane): number {
+  const own = lane?.(run, want => avoid(run, want));
+  if (own !== undefined) return clamp(own, -limitOf(run), limitOf(run));
   const { course } = run;
   const d = run.distance;
   const truck = course.truck;
@@ -174,13 +180,13 @@ const limitOf = (run: Run) => run.course.roadWidth(run.distance) - 1.3;
 interface Hit { distance: number; contact: string }
 
 // Steering-only route to the end of the delivery, or the run's end. Hits are recorded as the run counts them.
-function drive(run: Run, mode: Mode, detours: readonly Detour[]) {
+function drive(run: Run, mode: Mode, detours: readonly Detour[], lane?: Lane) {
   if (mode === 'boosted') Object.assign(run, { speed: 40, boost: 3, boostSpeed: 40 });
   const hits: Hit[] = [];
   let ticks = 0;
   while (run.phase === 'run' && ticks++ < 60 * 40) {
     const before = run.hits;
-    const target = aim(run, mode, detours);
+    const target = aim(run, mode, detours, lane);
     step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, () => {});
     if (run.hits > before) hits.push({ distance: run.distance, contact: run.contact ?? '' });
   }
@@ -195,9 +201,9 @@ function drive(run: Run, mode: Mode, detours: readonly Detour[]) {
 }
 
 // Hits on ordinary road are retried with a held lane. A route only fails there if no lane gets past the obstacle.
-export function route(make: () => Run, mode: Mode) {
+export function route(make: () => Run, mode: Mode, lane?: Lane) {
   const detours: Detour[] = [];
-  let best = drive(make(), mode, detours);
+  let best = drive(make(), mode, detours, lane);
   for (let attempt = 0; attempt < 4; attempt++) {
     const { start, end } = make().course.eventSpan;
     const blocker = best.hits.find(hit => hit.distance < start || hit.distance > end);
@@ -205,10 +211,10 @@ export function route(make: () => Run, mode: Mode) {
     let fixed: ReturnType<typeof drive> | undefined;
     // A crossing vehicle can need the lane taken early, so a longer approach is tried after the short one.
     search: for (const lead of [45, 90]) {
-      for (const lane of [0, -1, 1, -2, 2, -2.75, 2.75, -3.5, 3.5, -4.25, 4.25, -5, 5, -5.75, 5.75, -6.5, 6.5]) {
-        const retry = drive(make(), mode, [...detours, { at: blocker.distance, lane, lead }]);
+      for (const held of [0, -1, 1, -2, 2, -2.75, 2.75, -3.5, 3.5, -4.25, 4.25, -5, 5, -5.75, 5.75, -6.5, 6.5]) {
+        const retry = drive(make(), mode, [...detours, { at: blocker.distance, lane: held, lead }], lane);
         if (retry.hits.every(hit => Math.abs(hit.distance - blocker.distance) > 15) && retry.hits.length < best.hits.length) {
-          detours.push({ at: blocker.distance, lane, lead });
+          detours.push({ at: blocker.distance, lane: held, lead });
           fixed = retry;
           break search;
         }

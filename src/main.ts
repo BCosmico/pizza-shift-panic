@@ -61,6 +61,8 @@ const progress = element<HTMLProgressElement>('progress');
 const remaining = element('remaining');
 const route = element('route');
 const callout = element('callout');
+const sliceCounter = element('slice-counter');
+const sliceCount = element('slice-count');
 const tally = element('delivery-tally');
 const deliveryPoints = element('delivery-points');
 const timeBonusLabel = element('time-bonus-label');
@@ -92,7 +94,7 @@ const messages: Record<Cue, string> = {
   craneClear: 'BALL DODGED!',
   trainWarning: 'TRAIN CROSSING!', trainHorn: '', trainHit: `TRAIN HIT! −${WIPEOUT_PENALTY} SEC`,
   trainClear: 'TRAIN JUMPED!',
-  sliceRamp: '', slice: '', sliceSet: '',
+  sliceRamp: 'SLICE RAMP!', slice: '', sliceSet: 'ALL FIVE SLICES!',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
 
@@ -460,7 +462,7 @@ async function boot() {
     }
     if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture'
       || cue === 'heliSwing' || cue === 'heliCrash' || cue === 'bridgeLift' || cue === 'craneSwing'
-      || cue === 'trainHorn') return;
+      || cue === 'trainHorn' || cue === 'slice') return;
     const label = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!`
       : cue === 'fall' && run.course.bridge ? `IN THE CANAL! −${WIPEOUT_PENALTY} SEC` : messages[cue];
     feedback.show(run.elapsed, cue, label, impact, award);
@@ -547,6 +549,17 @@ async function boot() {
     const truckRamp = run.course.truck?.ramp;
     const truckHint = truckRamp && run.distance > truckRamp.lip - 48 && run.distance < truckRamp.lip;
     const truckGap = truckRamp ? truckRamp.offset - run.offset : 0;
+    const trail = run.course.sliceTrail;
+    // The counter appears with the slices and stays long enough to read the last one.
+    const counting = !!trail && !!run.sliceLaunch && !continuing && run.distance < trail.end + 40;
+    sliceCounter.hidden = !counting;
+    if (trail && counting) {
+      setText(sliceCount, `${run.slicesCollected.size}/${trail.slices.length}`);
+      sliceCounter.toggleAttribute('data-full', run.slicesCollected.size === trail.slices.length);
+    }
+    const sliceGap = trail ? trail.ramp.offset - run.offset : 0;
+    const sliceHint = trail && !run.sliceLaunch && run.distance > trail.start - 40 && run.distance < trail.ramp.lip
+      ? (Math.abs(sliceGap) <= trail.ramp.halfWidth - 0.4 ? 'SLICE RAMP ↑' : sliceGap > 0 ? 'SLICE RAMP →' : '← SLICE RAMP') : '';
     const feature = run.course.approach;
     const alley = run.course.alley;
     const underpassHint = feature?.kind === 'underpass' && run.distance >= feature.start && run.distance < feature.ramp.lip;
@@ -564,6 +577,7 @@ async function boot() {
       : target && run.falling === undefined ? (Math.abs(gap) < 1 ? label + ' ↑' : gap > 0 ? label + ' →' : '← ' + label)
       : truckHint ? (Math.abs(truckGap) <= 0.65 ? 'TRUCK RAMP ↑' : truckGap > 0 ? 'TRUCK RAMP →' : '← TRUCK RAMP')
       : rooftopHint ? (leftRoof ? '← ROOFTOP · STREET ↑' : 'STREET ↑ · ROOFTOP →')
+      : sliceHint ? sliceHint
       : forkHint ? forkHint
       : jumps.vans !== undefined && run.distance > jumps.vans - 30 && run.distance < jumps.vans
         ? (run.course.deliveryOffset > 0 ? 'VAN RAMP · LONG LEFT · SHORT RIGHT' : 'VAN RAMP · SHORT LEFT · LONG RIGHT')

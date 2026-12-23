@@ -2,6 +2,7 @@ import { buildCollapse } from './collapse.ts';
 import { createCamera, eyeFromState, orbit as orbitCamera, release, setSlot, setSlotFocus, step as stepGarage, type Slot as GarageSlot } from './garage-camera.ts';
 import { buildDeliveryZone } from './delivery-zone.ts';
 import { createDashPads } from './dash-pads.ts';
+import { createSliceTrails } from './slices.ts';
 import { buildBridge, FALL_DROP } from './bridge.ts';
 import { buildFlood } from './flood.ts';
 import { buildHelicopter } from './helicopter.ts';
@@ -74,6 +75,8 @@ interface Stretch {
   update(run: Run, distance: number, night: number, reducedMotion: boolean, gateOpen: number, wet: number, frost: number): void;
   /** The customer's hands in world space, where the thrown box lands. */
   customerHand(out: Vector3): Vector3;
+  /** The Slice Trail's ramp, slices and effects, when this course has one. */
+  slices?: ReturnType<ReturnType<typeof createSliceTrails>>;
   /** Camera shake strength from the mega event at this distance. */
   quake(distance: number): number;
   updateScooterLight(origin: Vector3, aim: Vector3, onRooftop: boolean, enabled: boolean): number | undefined;
@@ -95,7 +98,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   vehicles: Awaited<ReturnType<typeof loadVehicles>>,
   mountPedestrian: Awaited<ReturnType<typeof loadPedestrians>>,
   prop: Awaited<ReturnType<typeof loadProps>>, sprites: Sprites, mountPads: ReturnType<typeof createDashPads>,
-  lid: StandardMaterial, market: MarketAssets, beach: BeachAssets): Generator<void, Stretch> {
+  lid: StandardMaterial, market: MarketAssets, beach: BeachAssets,
+  mountSlices: ReturnType<typeof createSliceTrails>): Generator<void, Stretch> {
   const { center, elevation, approach: feature, finish, hazards, ramps, roadWidth } = course;
   const staticMeshes: Mesh[] = [];
   const scenery = new Map<string, Mesh[]>();
@@ -272,6 +276,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     }
   }
   const updatePads = mountPads(root, course, roadHeight);
+  const slices = mountSlices(root, course, sprites);
   const roof = course.rooftop;
   const rooftopRamps = roof ? [roof.ramp] : [];
   let scooterOnRoof = false;
@@ -284,6 +289,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   for (const ramp of [...ramps, ...rooftopRamps]) {
     // The Runaway Train's loading ramp is drawn with the rest of its scene (train.ts).
     if (ramp === course.collapse?.ramp || ramp === course.bridge?.ramp || ramp === course.train?.ramp) continue;
+    // The SLICE RAMP has its own deck (slices.ts).
+    if (ramp.slices) continue;
     const base = roof && ramp === roof.ramp ? roof.height : 0;
     const upperRoad = feature?.kind === 'underpass' && ramp === feature.ramp;
     const panel = ramp.truckJump ? 'escape' : ramp.tossesPizza ? 'pizza'
@@ -810,7 +817,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   for (const mesh of staticMeshes) mesh.freezeWorldMatrix();
   root.setEnabled(true);
   return {
-    origin, course, root,
+    origin, course, root, slices,
     customerHand(out) {
       customerHandNode.computeWorldMatrix(true);
       return out.copyFrom(customerHandNode.getAbsolutePosition());
@@ -988,6 +995,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const updateAtmosphere = createAtmosphere(scene, camera);
   const sprites = createSprites(scene, camera, 600);
   const mountPads = createDashPads(scene);
+  const mountSlices = createSliceTrails(scene);
   const streetlight = lightMaterial(scene, 'streetlight pool', '#ffbc62');
   const headlight = lightMaterial(scene, 'headlight beam', '#fdf1bd');
   // The first two are Downtown's shop glow; the last two are the Neon Night Market's warm and red lantern pools.
@@ -1267,7 +1275,7 @@ const WEATHER_DEPTH = 46;
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
-    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites, mountPads, lid, market, beach) };
+    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites, mountPads, lid, market, beach, mountSlices) };
   }
 
   function finish(work: Generator<void, Stretch>) {
@@ -1433,7 +1441,7 @@ const WEATHER_DEPTH = 46;
     // Test hook (?manualClock or ?debug): what is actually drawn, so browser tests can assert the scooter is level.
     if (rigHook) (window as unknown as { riderRig?: unknown }).riderRig = { time: run.deliveryTime, phase: run.phase,
       riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y,
-      contact: contact.inspect(), meshes: scene.meshes.length, fov: camera.fov };
+      contact: contact.inspect(), meshes: scene.meshes.length, fov: camera.fov, slices: active.slices?.inspect() };
     const step = Math.min(delta, 0.1);
     const pose = rider.computeWorldMatrix(true);
     // Win pose: arms, then the box (tossed, thrown to the customer, or already in their hands) and confetti.
@@ -1586,6 +1594,7 @@ const WEATHER_DEPTH = 46;
     // Never reveal an unfinished stretch. Keep the passage clear through the handoff.
     const gateOpen = celebrating && upcoming ? (reducedMotion.matches ? Number(!cutting) : 1 - sweepRemaining) : 0;
     active.update(run, distance, night, reducedMotion.matches, gateOpen, wet, frost);
+    active.slices?.update(run, distance, reducedMotion.matches, bike.position);
     const scooterLit = night > 0 && !showingCrash;
     scooterLight.mesh.setEnabled(scooterLit);
     if (scooterLit) {
