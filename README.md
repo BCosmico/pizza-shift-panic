@@ -106,6 +106,8 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Cloud Hop.** A ramp across the whole road throws you high above the street, and clouds puff into being ahead. Steer from one to the next as each bounces you on. Every cloud is worth 50 points, and landing them all adds 300. Missing one drops you to the road and costs two seconds.
 - **Slice Trail.** On a little under half of deliveries a SLICE RAMP scatters five pizza slices down the road. Each one you ride through pays 2 tips and 50 points; all five pay 10 more tips and 200 points. A missed slice costs nothing, and the trail takes nothing away from the course.
 
+**v0.40.0** adds [courier tickets](#courier-tickets): three goals that carry over between shifts and five courier ranks. The ranks unlock three jacket prints, the Hot Streak helmet and the Riviera paint. Routes, collisions and course scores are unchanged, and existing saves keep their tips, items, records and daily history. [Rank-up](art/courier-tickets/footage/rank-up.mp4) · [Full outfit](art/courier-tickets/footage/full.mp4)
+
 **v0.39.2** replaces the thin outline in Helicopter Disaster and Wrecking Ball with a glowing red danger zone. Its walls show from far away, its arrows flow to the safe side, and it follows bends and hills in the road. Routes, collisions and scores are unchanged. [Helicopter](art/mega-events/danger-zone-helicopter.mp4) · [Wrecking Ball](art/mega-events/danger-zone-wrecking-ball.mp4)
 
 **v0.39.0** adds the Slice Trail bonus ramp. Courses are otherwise unchanged, so shift seeds and daily routes keep their layouts. **v0.39.1** moves the first slice farther from the landing and celebrates a full set on the slice counter instead of over the road.

@@ -15,6 +15,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | [Beach Boulevard](BEACH_BOULEVARD_PLAN.md) | v0.31.0 | G3 | Frame budget, listening check, ball shadow playtest |
 | [Bridge Opening](BRIDGE_OPENING_PLAN.md) | v0.32.0 | G2 | Custom audio. Also owns the shared integration work and release checks for all eight events |
 | [Garage free camera](GARAGE_FREE_CAMERA_PLAN.md) | v0.33.0 | P2 | Gamepad re-drive |
+| [Courier Tickets](COURIER_TICKETS_PLAN.md) | v0.40.0 | R3, R5, R6, C1 | Five-player playtest, listening check |
 
 ## Test infrastructure
 
@@ -30,12 +31,11 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 
 ## Planned progression
 
-Reasons to return, chosen by the owner on 2026-12-23. Build Courier Tickets first: Daily medals reuses its earned-item contract. Both edit the same menu, results and saving code, so build one at a time.
+Reasons to return, chosen by the owner on 2026-12-23. Courier Tickets shipped first, in v0.40.0. Daily medals reuses its earned-item contract.
 
 | Plan | Status | Waiting on |
 | --- | --- | --- |
-| [Courier Tickets](COURIER_TICKETS_PLAN.md) | Complete on local branch `courier-tickets`, not released | Owner decision on push and release, then the five-player playtest |
-| [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | Planned | Courier Tickets release, then owner choice of a helmet, medals and stamp card |
+| [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | Planned | Owner choice of a helmet, medals and stamp card |
 
 ## Planned mega events
 

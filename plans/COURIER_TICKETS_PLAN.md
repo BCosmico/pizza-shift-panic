@@ -1,6 +1,6 @@
 # Courier Tickets
 
-Status — Complete on local branch `courier-tickets`, 2026-12-23, not pushed or released. T1 to T7 are done. Still open: the five-player playtest (C1). Evidence: [Verification](#verification). Related: roadmap R3, R5, R6 and C1, and [Daily medals](DAILY_MEDALS_PLAN.md), which reuses the earned-item contract from T1.
+Status — Released as v0.40.0 on 2026-12-23. T1 to T7 are done. Still open: the five-player playtest (C1). Evidence: [Verification](#verification). Related: roadmap R3, R5, R6 and C1, and [Daily medals](DAILY_MEDALS_PLAN.md), which reuses the earned-item contract from T1.
 
 Three small goals stay in view and carry over between shifts. Finishing all three raises the courier rank, and every rank unlocks something visible on the rider or scooter.
 
