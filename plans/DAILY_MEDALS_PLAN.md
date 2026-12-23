@@ -1,6 +1,6 @@
 # Daily medals and stamp card
 
-Status — In progress on `daily-medals`, 2026-12-23. The owner approved the direction, the reward types and the team setup. D1 and D2 are under way; D3 and D4 wait for the owner's art choice. Builds on the earned items of [Courier Tickets](COURIER_TICKETS_PLAN.md), released in v0.40.0. Related: roadmap R4 and C1.
+Status — In progress on `daily-medals`, 2026-12-23. The owner approved the direction, the reward types and the team setup. D1 and D2 are done and the owner chose the art. D3 and D4 are under way. Builds on the earned items of [Courier Tickets](COURIER_TICKETS_PLAN.md), released in v0.40.0. Related: roadmap R4 and C1.
 
 The Daily run gets three medals instead of one all-or-nothing goal. Any medal also stamps a card, and seven stamps unlock a helmet.
 
@@ -84,6 +84,8 @@ These go in `src/unlocks.ts`, next to the daily constants. `src/progression.ts` 
 
 Three distinct [ComfyUI](../art/comfyui.md) concepts each, shown as A, B and C, then wait for the owner's choice: the stamp-card helmet (from the gameplay camera and clearly different from the rank 3 helmet), the medal set, and the stamp card.
 
+**Owner choices, 2026-12-23** (sheets in [art/daily-medals](../art/daily-medals/)): helmet C (green with melted cheese, named Extra Cheese), medals A (round, on a red and white ribbon, with a pizza slice), stamp card A (cream loyalty card with a red checkered edge and red ink stamps, seven in one row).
+
 Sound: reuse the existing celebration, once per delivery even if two medals land together.
 
 ## Execution slices
@@ -92,8 +94,8 @@ Balanced setup, per the project-plans routing guide.
 
 | Slice | Tier | Files | Goal | Done check | Depends | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| D1 Medals, stamps and payment | mid | src/unlocks.ts, src/progression.ts, src/session.ts, tests/unlocks.test.ts, tests/progression.test.ts, tests/garage.test.ts, tests/orders.test.ts, tests/results.test.ts | Rules above | Each medal once; crash then silver; reload; midnight; old saves; seventh stamp unlocks the helmet | Courier Tickets T1 | in progress |
-| D2 Concepts and owner choice | planner | art/daily-medals/ (new) | Helmet, medals and card chosen | Choices recorded here | - | in progress |
+| D1 Medals, stamps and payment | mid | src/unlocks.ts, src/progression.ts, src/session.ts, tests/unlocks.test.ts, tests/progression.test.ts, tests/garage.test.ts, tests/orders.test.ts, tests/results.test.ts | Rules above | Each medal once; crash then silver; reload; midnight; old saves; seventh stamp unlocks the helmet | Courier Tickets T1 | done |
+| D2 Concepts and owner choice | planner | art/daily-medals/ (new) | Helmet, medals and card chosen | Choices recorded here | - | done |
 | D3 Helmet drawing | small (raised to mid: checked by eye) | src/courier-atlas.ts, src/unlocks.ts, its tests | Helmet drawn like the others | Seen riding, crashing and in the garage, with each jacket print | D2, Courier Tickets T5 | todo |
 | D4 Menu, HUD, results and garage text | mid | src/menu.ts, src/main.ts, src/results.ts, index.html, src/style.css, tests/unlocks.spec.ts, tests/results.test.ts | Screens above | 360 × 640, 640 × 320 and desktop; keyboard, touch and gamepad | D1, D2 | todo |
 | D5 Docs, footage and release checks | planner | README.md, V1_ROADMAP.md, plans/README.md | Ready for the owner | Full checks below, clips shown | all | todo |
