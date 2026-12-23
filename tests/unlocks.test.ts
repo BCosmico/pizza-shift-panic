@@ -44,7 +44,7 @@ test('daily routes use UTC and repeat across retries while normal retries change
   const retry = retryRun(run, today.seed, true);
   assert.deepEqual(retry.course.sections, run.course.sections);
   const openings = (seed: number) => Array.from({ length: 5 }, (_, section) => makeCourse(section, seed).event);
-  assert.ok(openings(today.seed).includes('bridge'));
+  assert.ok(openings(today.seed).includes('train'));
   assert.deepEqual(openings(retry.course.seed), openings(run.course.seed));
   assert.equal(retry.course.seed, today.seed);
   assert.equal(retry.countdown, .8);

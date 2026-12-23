@@ -32,7 +32,8 @@ function fixtureRun(choices: Partial<Course['sections']>, section = 0, where?: (
 }
 
 function hazardRun(hazard: typeof hazards[number]) {
-  const run = createRun('run');
+  // A truck course with the truck removed, so no event is in the road.
+  const run = createRun('run', seedWithEvent('truck'));
   run.course = { ...run.course, truck: undefined, hazards: [hazard] };
   run.hazardAges = [-1];
   run.hazardGaps = [Infinity];
@@ -83,11 +84,11 @@ test('countdown holds bike and timer, then starts the shift', () => {
 });
 
 test('successive courses shorten the clock and the alley can deliver at the minimum limit', () => {
-  // The six deliveries exercise the six mega events as the clock reaches its floor. Seed 15 replaces seed 0: on seed 0
-  // the sixth course (Wrecking Ball) now has a van where the rider lands from the 721 m ramp, so the clock runs out.
-  const run = createRun('run', 15);
-  assert.deepEqual(new Set([0, 1, 2, 3, 4, 5].map((section) => makeCourse(section, 15).event)), new Set(MEGA_EVENTS));
-  for (const limit of [32, 31, 30, 29, 29, 29]) {
+  // The seven deliveries exercise the seven mega events as the clock reaches its floor. Seed 188 is the first whose
+  // opening seven deliveries draw every event and whose road this driver gets through.
+  const run = createRun('run', 188);
+  assert.deepEqual(new Set([0, 1, 2, 3, 4, 5, 6].map((section) => makeCourse(section, 188).event)), new Set(MEGA_EVENTS));
+  for (const limit of [32, 31, 30, 29, 29, 29, 29]) {
     assert.equal(deliveryLimit(run.section), limit);
     drive(true, run);
     assert.equal(run.phase, 'delivery', `section ${run.section}`);
@@ -737,7 +738,7 @@ test('the Tower jump clears the roof and lands at the same distance as speed cha
 });
 
 test('missing the truck ramp causes one wipeout even at the edge of the road', () => {
-  const run = createRun('run');
+  const run = createRun('run', seedWithEvent('truck'));
   const { ramp } = run.course.truck!;
   run.distance = ramp.lip - 1;
   run.offset = 7;
@@ -751,7 +752,7 @@ test('missing the truck ramp causes one wipeout even at the edge of the road', (
 });
 
 test('a jump above the cab still hits the taller cargo roof', () => {
-  const run = createRun('run');
+  const run = createRun('run', seedWithEvent('truck'));
   const { ramp } = run.course.truck!;
   run.course = { ...run.course, elevation: () => 0 };
   run.speed = TOP_SPEED;

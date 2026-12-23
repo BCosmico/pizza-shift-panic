@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun, deliveryLimit, step, TOP_SPEED, TRAIN_BEAT, TRAIN_CLEAR_POINTS, WIPEOUT_PENALTY } from '../src/game.ts';
+import { createRun, deliveryLimit, retryRun, step, TOP_SPEED, TRAIN_BEAT, TRAIN_CLEAR_POINTS, WIPEOUT_PENALTY } from '../src/game.ts';
 import { drive } from './order-driver.ts';
 import type { Award, Cue, Run } from '../src/game.ts';
 import { clamp, eventTarget, makeCourse, STEP } from '../src/stage.ts';
@@ -143,6 +143,20 @@ test('time running out during the hit beat ends the run where it waits', () => {
   assert.equal(run.phase, 'timeout');
   assert.ok(run.distance <= train(run).gate);
   assert.deepEqual(cues, ['timeout']);
+});
+
+test('a retry after timing out during the hit beat starts clean on the same route', () => {
+  const run = trainRun(0, 1);
+  ride(run, () => 0, train(run).gate - 1);
+  while (!run.trainOutcome) ride(run, () => 0, run.distance);
+  run.elapsed = deliveryLimit(run.section);
+  step(run, { steer: 0 }, () => {});
+  assert.equal(run.phase, 'timeout');
+  const retry = retryRun(run, run.course.seed);
+  assert.equal(retry.trainOutcome, undefined);
+  assert.equal(retry.trainBeat, undefined);
+  assert.equal(retry.hits, 0);
+  assert.equal(retry.distance, 0);
 });
 
 test('time running out in the air ends the run without a train result', () => {

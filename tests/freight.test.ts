@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createRun as startRun, retryRun, step, TOP_SPEED, WIPEOUT_PENALTY, type Cue } from '../src/game.ts';
 import { DISTRICTS, districtFor, freightPose, FREIGHT_SETTLE, makeCourse, MEGA_EVENTS, TRACK_END, setEventStart } from '../src/stage.ts';
 import { createSession, frameBudget } from '../src/session.ts';
-import { CLASSIC_SEED, eventsOf } from './seeds.ts';
+import { CLASSIC_SEED, eventsOf, seedWithEvent } from './seeds.ts';
 
 // Hand-picked seeds assume the event sits in the opening; pin it there for this file.
 setEventStart(0);
@@ -71,7 +71,7 @@ test('airborne scooter clears a drum above its lid and contacts it below', () =>
 test('session report excludes hidden time and separates restart, timeout and retry', () => {
   let ms = 0;
   const session = createSession('test', true, () => ms);
-  const run = createRun('run');
+  const run = createRun('run', seedWithEvent('truck'));
   session.device('keyboard');
   session.start(run, 'menu', false);
   session.cue(run, 'go');

@@ -189,7 +189,7 @@ function drive(run: Run, mode: Mode, detours: readonly Detour[]) {
   const { course } = run;
   const outcome = course.truck ? run.truckOutcome : course.collapse ? run.collapseOutcome
     : course.flood ? run.floodOutcome : course.helicopter ? run.heliOutcome
-      : course.bridge ? run.bridgeOutcome : run.craneOutcome;
+      : course.bridge ? run.bridgeOutcome : course.train ? run.trainOutcome : run.craneOutcome;
   return {
     phase: run.phase, left: deliverySecondsLeft(run), hits, outcome, distance: run.distance,
     falling: run.falling, eventEnd: course.eventSpan.end,

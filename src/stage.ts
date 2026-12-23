@@ -205,9 +205,9 @@ function makeCollapse(section: number, seed: number, start = 0) {
   return { start, ramp, breaks };
 }
 
-export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge', 'wreckingBall'] as const;
+export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge', 'wreckingBall', 'train'] as const;
 /** Playable only through `?events=` and `makeCourse(..., forcedEvent)` until their plan's release slice. */
-export const PROTOTYPE_EVENTS = ['train'] as const;
+export const PROTOTYPE_EVENTS = [] as const;
 export type MegaEvent = (typeof MEGA_EVENTS)[number] | (typeof PROTOTYPE_EVENTS)[number];
 
 let eventPool: readonly MegaEvent[] = MEGA_EVENTS;
@@ -528,7 +528,8 @@ export const TRAIN_KICK = 15.45;
 
 /** Cars in arc metres ahead (+) or behind (-) of the flatbed centre. `height` is the roof or deck above the road. */
 export const TRAIN_CARS = [
-  { kind: 'engine', at: 31, length: 10, width: 3.2, height: 3.8 },
+  // The cab and rear body reach 3.8; the hood ahead of `from` (metres forward of the engine's centre) is lower.
+  { kind: 'engine', at: 31, length: 10, width: 3.2, height: 3.8, hood: { from: 1.55, height: 3.05 } },
   { kind: 'box', at: 20.5, length: 8, width: 3, height: 3.2 },
   { kind: 'box', at: 11.5, length: 8, width: 3, height: 3.2 },
   { kind: 'flat', at: 0, length: 13, width: 3, height: 1.2 },

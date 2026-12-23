@@ -644,7 +644,10 @@ export function trainContact(train: NonNullable<Course['train']>, distance: numb
     const aside = offset - car.offset;
     const cos = Math.cos(car.heading);
     const sin = Math.sin(car.heading);
-    return Math.abs(ahead * cos + aside * sin) <= car.length / 2 + TRAIN_RIDER_HALF
+    const along = ahead * cos + aside * sin;
+    // Only a rider wholly past the cab is over the hood.
+    if ('hood' in car && along > car.hood.from + TRAIN_RIDER_HALF && height >= car.hood.height) return false;
+    return Math.abs(along) <= car.length / 2 + TRAIN_RIDER_HALF
       && Math.abs(aside * cos - ahead * sin) <= car.width / 2 + TRAIN_RIDER_HALF;
   });
 }

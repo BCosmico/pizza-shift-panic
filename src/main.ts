@@ -509,8 +509,10 @@ async function boot() {
     } else {
       setText(score, String(Math.floor(run.score)));
     }
-    setText(speed, String(Math.round(run.speed * 3.6)));
-    speedDial.style.setProperty('--speed-fill', String(Math.min(1, Math.max(0, run.speed / PAD_SPEED))));
+    // A struck train holds the rider still, so the dial reads zero until the recovery.
+    const dialSpeed = run.trainBeat === undefined ? run.speed : 0;
+    setText(speed, String(Math.round(dialSpeed * 3.6)));
+    speedDial.style.setProperty('--speed-fill', String(Math.min(1, Math.max(0, dialSpeed / PAD_SPEED))));
     const continuing = run.deliveries > run.section;
     setText(remaining, continuing ? 'DELIVERED' : `${Math.max(0, Math.ceil(DELIVERY_START - run.distance))} m`);
     progress.value = Math.min(DELIVERY_START, run.distance);

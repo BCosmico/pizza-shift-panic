@@ -11,7 +11,7 @@ test('events start anywhere that keeps their stretch off the course structures',
       const course = makeCourse(section, seed, district, event);
       const { start, end } = course.eventSpan;
       const label = `${event} seed ${seed} delivery ${section + 1} ${district} ${start}-${end}`;
-      const origin = (course.collapse ?? course.bridge ?? course.flood ?? course.helicopter ?? course.crane ?? course.truck)!.start;
+      const origin = (course.collapse ?? course.bridge ?? course.flood ?? course.helicopter ?? course.crane ?? course.train ?? course.truck)!.start;
       assert.ok(end <= EVENT_END, label);
       assert.equal(makeCourse(section, seed, district, event).eventSpan.start, start, label);
       for (const feature of course.features) assert.ok(end < feature.start || start > feature.end, label);

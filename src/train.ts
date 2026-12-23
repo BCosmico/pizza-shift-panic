@@ -119,6 +119,13 @@ export function buildTrain(scene: Scene, root: TransformNode, course: Course, ev
       }
     }
     for (const across of [-GAUGE, GAUGE]) trackBlock(steel, s, next, across - 0.07, across + 0.07, 0.04, 0.13);
+    // Where the far side is the beach, the rails run out over the sand and sea on a low stone causeway.
+    const far = rail((s + next) / 2);
+    if (openSide === -side && (far.x - center(far.z)) * openSide > roadWidth(far.z) + 3.1) {
+      trackBlock(ballast, s, next, -2.1, 2.1, -0.75, -0.06);
+      trackBlock(stone, s, next, -2.3, -2.1, -0.75, 0.02);
+      trackBlock(stone, s, next, 2.1, 2.3, -0.75, 0.02);
+    }
   }
   for (let s = tunnel - SHED_BACK; s < trackEnd; s += 0.75) {
     if (!onStreet(s + 0.17)) trackBlock(sleeper, s, s + 0.34, -1.5, 1.5, 0.03, 0.085);

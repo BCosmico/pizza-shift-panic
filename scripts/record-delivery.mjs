@@ -27,6 +27,8 @@
  *                        is applied to the planner and to the page (?events=)
  *     --crane <clear|hit|center>  on a Wrecking Ball course, follow the guidance (clear, default), steer into the first
  *                        marked half (hit) or hold the road centre (center)
+ *     --train <clear|miss>  on a Runaway Train course, jump from the loading ramp (clear, default) or hold the road centre
+ *                        into the gate (miss)
  *     --eventAt <m>      start every mega event this far down the course (planner and page, ?eventAt=)
  *     --after <m>        with --until, start the clip when the rider passes this course distance
  *     --until <m>        end the clip once the rider passes this course distance (delivery is not completed)
@@ -67,6 +69,7 @@ const ballMode = opt('ball', '');
 const sandMode = opt('sand', '');
 const eventsOpt = opt('events', '');
 const craneMode = opt('crane', 'clear');
+const trainMode = opt('train', 'clear');
 const until = Number(opt('until', '0'));
 const eventAt = opt('eventAt', '');
 const after = Number(opt('after', '0'));
@@ -154,6 +157,11 @@ function craneTarget(run) {
   if (craneMode === 'center') return 0;
   if (craneMode === 'hit' && run.distance < crane.passes[0].distance + 8) return crane.passes[0].side * 3.4;
 }
+// Runaway Train: miss holds the road centre from the event start to the gate.
+function trainTarget(run) {
+  const train = run.course.train;
+  if (train && trainMode === 'miss' && run.distance >= train.start && run.distance < train.recover) return 0;
+}
 // Thread the roadworks barricades and the underpass piers as tests/order-driver.ts does.
 function featureTarget(run) {
   const feature = run.course.approach;
@@ -177,7 +185,7 @@ function plan() {
     // --overshoot also chases the boost pads: a plain run reaches the miss line too late for the 6 s penalty to leave any clock.
     const padAhead = overshoot ? run.course.pads.find((p, i) => p.distance > run.distance - 5 && p.distance < run.distance + 80 && !run.usedPads.has(i)) : undefined;
     const target = run.distance > 900 ? (overshoot || (lineUpAt && run.distance < lineUpAt) ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
-      : craneTarget(run) ?? rampTarget ?? eventTarget(run.course, run.distance)?.offset ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
+      : craneTarget(run) ?? trainTarget(run) ?? rampTarget ?? eventTarget(run.course, run.distance)?.offset ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
     const squeeze = squeezeHit && run.section === delivery - 1 && run.course.freight?.kind === 'squeeze' ? run.course.freight : undefined;
     const aim = squeeze && run.distance > squeeze.warning + 40 && run.distance < squeeze.panels[0].distance + 2 ? -squeeze.lanes[0].offset : target;
     const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((aim - run.offset) * 1.4, -1, 1) : 0;
