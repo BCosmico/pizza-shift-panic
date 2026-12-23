@@ -13,7 +13,7 @@ import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
 import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Award, Cue, Input, Phase } from './game.ts';
-import { eventTarget, setEventPool, setEventStart, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
+import { eventTarget, setEventPool, setEventStart, setSliceTrails, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
 import { rampToward, speedLinesTarget } from './speed-feel.ts';
 import { createImpactHold, drainSteps, MAJOR_IMPACTS } from './impact-hold.ts';
@@ -92,6 +92,7 @@ const messages: Record<Cue, string> = {
   craneClear: 'BALL DODGED!',
   trainWarning: 'TRAIN CROSSING!', trainHorn: '', trainHit: `TRAIN HIT! −${WIPEOUT_PENALTY} SEC`,
   trainClear: 'TRAIN JUMPED!',
+  sliceRamp: '', slice: '', sliceSet: '',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
 
@@ -130,7 +131,10 @@ async function boot() {
     .filter((id): id is MegaEvent => [...MEGA_EVENTS, ...PROTOTYPE_EVENTS].includes(id as MegaEvent));
   const eventAt = new URLSearchParams(location.search).get('eventAt');
   if (eventAt !== null) setEventStart(Number(eventAt));
-  const playtest = setEventPool(requested) || eventAt !== null;
+  // Playtest hook: ?slices=1 puts a slice trail on every course with room.
+  const forceSlices = new URLSearchParams(location.search).get('slices') === '1';
+  if (forceSlices) setSliceTrails('force');
+  const playtest = setEventPool(requested) || eventAt !== null || forceSlices;
   let run = createRun('menu', newSeed());
   const progression = createProgression(playtest ? () => window.sessionStorage : undefined);
   // HUD tips plate. The burst model only displays gains read from the progression snapshot.

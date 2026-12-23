@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eventPayload, makeCourse, MEGA_EVENTS, OPENING_GRADES } from '../src/stage.ts';
+import { eventPayload, makeCourse, MEGA_EVENTS, OPENING_GRADES, setSliceTrails } from '../src/stage.ts';
 import type { OpeningGrade } from '../src/stage.ts';
 
 // Every field below is a distance along the course, so it must move with `start`.
@@ -42,7 +42,10 @@ for (const event of MEGA_EVENTS) {
   });
 }
 
-test('the course outside the event stretch does not depend on the event or where it sits', () => {
+test('the course outside the event stretch does not depend on the event or where it sits', (context) => {
+  // A slice trail is laid after the event on road the event leaves free, so it moves with it.
+  setSliceTrails('off');
+  context.after(() => setSliceTrails());
   for (let index = 0; index < 120; index++) {
     const seed = Math.imul(index + 1, 0x9e3779b1) >>> 0;
     const section = index % 3;

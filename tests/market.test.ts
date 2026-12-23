@@ -98,7 +98,10 @@ test('a market course keeps the shared layout and only adds its own obstacles', 
         assert.ok(before, `${seed}/${section}`);
         if (JSON.stringify(before) === JSON.stringify(hazard)) continue;
         assert.ok(!hazard.crossing && Math.abs(hazard.offset) <= market.roadWidth(hazard.distance) - 1.5 + 1e-9, `${seed}/${section}`);
-        assert.ok(market.kerbs.some(kerb => hazard.distance > kerb.start - 1 && hazard.distance < kerb.end + 1));
+        // A slice trail removes the kerbs it reaches after their parked cars were pulled in.
+        const trail = market.sliceTrail;
+        assert.ok(market.kerbs.some(kerb => hazard.distance > kerb.start - 1 && hazard.distance < kerb.end + 1)
+          || (trail && hazard.distance > trail.start - 60 && hazard.distance < trail.end + 60), `${seed}/${section}`);
       }
       assert.equal(town.kerbs.length, 0);
       assert.ok(town.hazards.every(h => h.kind !== 'foodcart'));
@@ -111,12 +114,15 @@ test('carts and kerbs keep clear of ramps, pads, the bay, crossings, the freight
   for (const seed of SEEDS) {
     for (const section of [1, 2, 3, 6]) {
       const course = makeCourse(section, seed, 'night-market');
-      courses++;
       const freight = course.freight!;
       const cartList = course.hazards.filter(h => h.kind === 'foodcart');
-      carts += cartList.length;
-      kerbs += course.kerbs.length;
-      if (cartList.length >= 2) enough++;
+      // A slice trail removes the carts and kerbs in its stretch, so the amounts are counted without one.
+      if (!course.sliceTrail) {
+        courses++;
+        carts += cartList.length;
+        kerbs += course.kerbs.length;
+        if (cartList.length >= 2) enough++;
+      }
       const spans = [
         ...course.ramps.map(r => [r.lip - r.length - 10, (r.landing ?? r.lip) + 6]),
         ...course.pads.map(p => [p.distance - PAD_HALF_LENGTH - 4, p.distance + PAD_HALF_LENGTH + 4]),

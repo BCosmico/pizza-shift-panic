@@ -96,7 +96,7 @@ function playShift(seed: number, deliveries: number) {
 test('connector previews survive the boundary and steering alone wins every enabled order', () => {
   const missing = new Set<OrderId>(['care', 'alley', 'express', 'air', 'danger', 'smash']);
   // These seeds cover all six orders. If a layout change breaks one, further seeds fill the gap.
-  for (const [seed, deliveries] of [[0, 4], [5, 4], [37, 4], [52, 4]]) {
+  for (const [seed, deliveries] of [[0, 4], [5, 4], [118, 4], [52, 4]]) {
     for (const order of playShift(seed, deliveries) ?? []) missing.delete(order);
   }
   for (let seed = 0; seed < 1500 && missing.size; seed++) {

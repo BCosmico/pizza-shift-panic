@@ -18,6 +18,8 @@ const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarni
 const clipFor: Partial<Record<Sound, keyof typeof clips.effects>> = {
   bridgeWarning: 'floodWarning', bridgeLift: 'tremor', bridgeClear: 'floodClear',
   craneClear: 'heliClear',
+  // Placeholders until Slice Trail gets its own sounds.
+  sliceRamp: 'boost', slice: 'pad', sliceSet: 'catch',
 };
 const levels: Partial<Record<Sound, number>> = {
   warning: .17, cartBell: .2, awning: .3, truckWarning: .38, near: .22, tremor: .22,

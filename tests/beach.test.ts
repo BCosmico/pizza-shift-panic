@@ -210,12 +210,15 @@ test('balls and sand keep clear of ramps, landings, pads, the bay, crossings, th
   for (const seed of SEEDS) {
     for (const section of [0, 1, 3, 6]) {
       const course = makeCourse(section, seed, BEACH);
-      courses++;
       const trace = `seed ${seed}, delivery ${section + 1}`;
       const ballList = course.hazards.filter(h => h.kind === 'beachball');
-      balls += ballList.length;
-      drifts += course.sand.length;
-      if (ballList.length >= 2) enough++;
+      // A slice trail removes the balls and sand in its stretch, so the amounts are counted without one.
+      if (!course.sliceTrail) {
+        courses++;
+        balls += ballList.length;
+        drifts += course.sand.length;
+        if (ballList.length >= 2) enough++;
+      }
       const freight = course.freight;
       const spans = [
         ...course.ramps.map(r => [r.lip - r.length - 10, (r.landing ?? r.lip) + 6]),

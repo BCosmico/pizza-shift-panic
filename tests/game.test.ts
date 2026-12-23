@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BEAT_TALLY_END, BEAT_TALLY_START, createRun as startRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
-import { ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, clamp, collapseTarget, DISTRICT_POOL, hazardOffset, hazards, makeCourse as buildCourse, MEGA_EVENTS, PAD_HALF_LENGTH, ramps, roadWidth, setEventPool, setEventStart, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
+import { ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, clamp, collapseTarget, DISTRICT_POOL, hazardOffset, hazards, makeCourse as buildCourse, MEGA_EVENTS, PAD_HALF_LENGTH, ramps, roadWidth, setEventPool, setEventStart, setSliceTrails, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
 import type { Course } from '../src/stage.ts';
 import { CLASSIC_SEED, eventsOf, LEGACY_EVENTS, seedForPlan, seedWithEvent } from './seeds.ts';
 
 // Hand-picked seeds assume the event sits in the opening; pin it there for this file.
 setEventStart(0);
+// And these scenarios need each variant's own ramps, which a slice trail can replace. slices.test.ts covers trails.
+setSliceTrails('off');
 
 // Unseeded fixtures keep the classic truck/collapse alternation these scenarios were written for.
 const createRun = (phase: Parameters<typeof startRun>[0] = 'menu', seed = CLASSIC_SEED) => startRun(phase, seed);

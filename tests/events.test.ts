@@ -309,7 +309,7 @@ test('riding down the middle of the street is struck by every swing exactly once
 
 // Seeds for both bridge sides with a steering-only line from the opening to the bay.
 const bridgeRoutes = [
-  { section: 0, seed: 3, side: -1 },
+  { section: 0, seed: 6, side: -1 },
   { section: 0, seed: 66, side: 1 },
   { section: 3, seed: 27, side: 1 },
   { section: 3, seed: 60, side: -1 },

@@ -4,7 +4,7 @@ import {
   SAND_SLOW, SAND_SPEED_SCALE, surfaceAt, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, TOP_SPEED, TRUCK_JUMP_GRAVITY,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE, onBridgeDeck, overBridgeWater,
-  craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP, trainCars,
+  craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP, trainCars, SLICE_HEIGHT, SLICE_REACH,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -69,7 +69,8 @@ export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | '
   | 'heliWarning' | 'heliSwing' | 'heliHit' | 'heliClear' | 'heliCrash'
   | 'bridgeWarning' | 'bridgeLift' | 'bridgeClear'
   | 'craneWarning' | 'craneSwing' | 'craneHit' | 'craneClear'
-  | 'trainWarning' | 'trainHorn' | 'trainHit' | 'trainClear';
+  | 'trainWarning' | 'trainHorn' | 'trainHit' | 'trainClear'
+  | 'sliceRamp' | 'slice' | 'sliceSet';
 
 export interface Input {
   steer: number;
@@ -180,6 +181,14 @@ export interface Run {
   truckJump: boolean;
   onRooftop: boolean;
   loosePizza?: LoosePizza;
+  /** In the air off the SLICE RAMP, on its fixed arc. */
+  sliceJump: boolean;
+  /** Set when this course's SLICE RAMP launches the rider. Until then there are no slices to draw or collect. */
+  sliceLaunch?: { time: number; distance: number };
+  /** Indices into `course.sliceTrail.slices` collected on this course. */
+  slicesCollected: Set<number>;
+  /** Latest collected slice (presentation only). `seq` equals `slicesCollected.size` after it. */
+  sliceCatch?: { seq: number; time: number; index: number };
   peakHeight: number;
   bestJump: number;
   jumps: number;
@@ -251,7 +260,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
     phase, section: 0, course, deliveries: 0, deliveryTime: 0, tallySkipped: false, skipArmed: false, totalTime: 0, skid: 0,
     distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: 2.5,
     charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, truckJump: false,
-    peakHeight: 0, onRooftop: false,
+    peakHeight: 0, onRooftop: false, sliceJump: false, slicesCollected: new Set(),
     comboCount: 0, comboTicks: 0, comboBonus: 0,
     completedOrders: 0, alleyDeliveries: 0, orderWon: false, startHits: 0, startNear: 0,
     airTicks: 0, crateCount: 0, countedLips: new Set(), countingJump: false,
@@ -352,7 +361,8 @@ function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
   // The loading ramp flies like the bridge ramp: a fixed arc over rider distance, whatever the speed.
   const fixedArc = bridgeJump || ramp === run.course.train?.ramp;
   run.collapseJump = ramp === run.course.collapse?.ramp || fixedArc;
-  if (run.collapseJump) run.airVelocity = ramp.kick;
+  run.sliceJump = !!ramp.slices;
+  if (run.collapseJump || run.sliceJump) run.airVelocity = ramp.kick;
   const truckRamp = run.course.truck?.ramp;
   if (truckRamp && ramp.lip < truckRamp.lip) {
     // A fast first jump still needs to touch down before the narrow truck ramp.
@@ -360,7 +370,7 @@ function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
     const flight = (truckRamp.lip - ramp.lip - 6) / speed;
     run.airVelocity = Math.min(run.airVelocity, GRAVITY * (flight + STEP) / 2 - run.airHeight / flight);
   }
-  if (ramp.landing !== undefined && !fixedArc) {
+  if (ramp.landing !== undefined && !fixedArc && !run.sliceJump) {
     const flight = (ramp.landing - run.distance) / Math.max(run.speed, 24);
     run.airVelocity = GRAVITY * (flight + STEP) / 2 - run.airHeight / flight;
   }
@@ -369,6 +379,10 @@ function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
     run.loosePizza = { age: 0, offset: run.offset, side };
   }
   emit(base > 0 ? 'chain' : 'launch');
+  if (run.sliceJump) {
+    run.sliceLaunch = { time: run.totalTime, distance: run.distance };
+    emit('sliceRamp');
+  }
 }
 
 function updateJump(run: Run, previousDistance: number, previousOffset: number, emit: Emit) {
@@ -394,7 +408,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     const previousHeight = run.airHeight;
     // Event jumps follow distance so changes in speed cannot shorten the crossing.
     const crossingGap = run.collapseJump;
-    const dt = run.truckJump || crossingGap ? (run.distance - previousDistance) / TOP_SPEED : STEP;
+    const dt = run.truckJump || crossingGap || run.sliceJump ? (run.distance - previousDistance) / TOP_SPEED : STEP;
     run.airVelocity -= (run.truckJump ? TRUCK_JUMP_GRAVITY : GRAVITY) * dt;
     run.airHeight = Math.max(0, run.airHeight + run.airVelocity * dt);
     if (run.airHeight <= supportDeck(run.course, run.distance, run.offset)) run.airHeight = 0;
@@ -407,6 +421,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     run.airVelocity = 0;
     run.truckJump = false;
     run.collapseJump = false;
+    run.sliceJump = false;
     const bridge = run.course.bridge;
     if (bridge && overBridgeWater(bridge, run.distance, run.offset)) {
       // The fall handler owns a short landing in the canal.
@@ -491,6 +506,26 @@ function updateLoosePizza(run: Run, emit: Emit) {
     run.score += PIZZA_CATCH_POINTS;
     emit('catch');
   }
+}
+
+export const SLICE_POINTS = 50;
+export const SLICE_SET_POINTS = 200;
+
+// A slice is taken where the rider crosses its distance, read between the two ticks so no boost can step over it.
+// Each pays flat points; only the full set goes through the award path, and a miss costs nothing.
+function updateSlices(run: Run, previousDistance: number, previousOffset: number, height: number, emit: Emit) {
+  const trail = run.course.sliceTrail;
+  if (!trail || !run.sliceLaunch) return;
+  trail.slices.forEach((slice, index) => {
+    if (!crossed(run, previousDistance, slice.distance) || run.slicesCollected.has(index) || height >= SLICE_HEIGHT) return;
+    const t = (slice.distance - previousDistance) / (run.distance - previousDistance);
+    if (Math.abs(previousOffset + (run.offset - previousOffset) * t - slice.offset) > SLICE_REACH) return;
+    run.slicesCollected.add(index);
+    run.sliceCatch = { seq: run.slicesCollected.size, time: run.totalTime, index };
+    run.score += SLICE_POINTS;
+    emit('slice');
+    if (run.slicesCollected.size === trail.slices.length) award(run, emit, 'sliceSet', SLICE_SET_POINTS);
+  });
 }
 
 function updateTruck(run: Run, previousDistance: number, height: number, emit: Emit) {
@@ -879,6 +914,7 @@ export function step(run: Run, input: Input, emit: Emit) {
       }
     }
   }
+  updateSlices(run, previousDistance, previousOffset, height, emit);
   updateBridge(run, previousDistance, height, emit);
   updateTruck(run, previousDistance, height, emit);
   updateFlood(run, previousDistance, height, emit);
@@ -1008,6 +1044,9 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.airTicks = run.crateCount = 0;
     run.countedLips.clear();
     run.countingJump = false;
+    run.sliceJump = false;
+    run.sliceLaunch = run.sliceCatch = undefined;
+    run.slicesCollected.clear();
     run.alley = false;
     run.elapsed = 0;
     run.checkpoint = 0;

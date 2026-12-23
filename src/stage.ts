@@ -97,6 +97,8 @@ export interface Ramp {
   landing?: number;
   tossesPizza?: boolean;
   truckJump?: boolean;
+  /** The SLICE RAMP of `Course.sliceTrail`: a fixed arc that lands at `landing`. */
+  slices?: boolean;
 }
 
 const alleyRamp: Ramp = { lip: 383, offset: 10.1, halfWidth: 2.1, length: 12, rise: 2.8, kick: 16 };
@@ -1154,6 +1156,108 @@ export function kerbNarrowing(kerbs: Spans, distance: number) {
     width + KERB_NARROWING * (smooth(kerb.start, kerb.start + KERB_TAPER, distance) - smooth(kerb.end - KERB_TAPER, kerb.end, distance)), 0);
 }
 
+/** Slice Trail: every distance counts from the trail's `start`. */
+export const SLICE_TRAIL_LENGTH = 160;
+export const SLICE_LIP = 28;
+export const SLICE_LANDING = 62;
+export const SLICE_DISTANCES = [78, 96, 114, 132, 150] as const;
+/** A slice is collected within this far sideways and with the wheels below this height. */
+export const SLICE_REACH = 1.1;
+export const SLICE_HEIGHT = 1.5;
+/** Takeoff velocity of the slice ramp. The flight follows rider distance, so it lands at SLICE_LANDING at any speed. */
+const SLICE_RISE = 1.8;
+const SLICE_FLIGHT = (SLICE_LANDING - SLICE_LIP) / 32;
+export const SLICE_KICK = 20 * (SLICE_FLIGHT + STEP) / 2 - SLICE_RISE / SLICE_FLIGHT;
+const SLICE_MAX_OFFSET = 4.5;
+const SLICE_EDGE = 1.2;
+/** A standing hazard this close to the line from one slice to the next is removed. */
+const SLICE_LINE_CLEAR = 1.5;
+
+export interface SliceTrail {
+  start: number;
+  /** `start + SLICE_TRAIL_LENGTH`. */
+  end: number;
+  /** The SLICE RAMP, also in `Course.ramps`. */
+  ramp: Ramp;
+  /** In collection order. `offset` is from the road center, like a hazard's. */
+  slices: readonly { distance: number; offset: number }[];
+}
+
+let sliceMode: 'force' | 'off' | undefined;
+/** Testing aid for `?slices=1`: 'force' puts a trail on every course with room, 'off' on none. Call with nothing to
+ * restore the seeded half. */
+export function setSliceTrails(mode?: 'force' | 'off') {
+  sliceMode = mode;
+}
+
+/** How far past its lip an ordinary ramp can carry a fully boosted rider. */
+function rampReach(ramp: Ramp) {
+  if (ramp.landing !== undefined) return ramp.landing - ramp.lip;
+  const velocity = ramp.kick * 1.22;
+  return 56 * (velocity + Math.sqrt(velocity ** 2 + 40 * ramp.rise)) / 20;
+}
+
+/** Side to side from slice to slice, changing direction at least twice, and wide enough that no straight line
+ * collects all five. */
+function sliceOffsets(random: () => number, widthAt: (distance: number) => number, start: number) {
+  const limits = SLICE_DISTANCES.map(at => Math.min(SLICE_MAX_OFFSET, widthAt(start + at) - SLICE_EDGE));
+  for (;;) {
+    const offsets = [(random() * 2 - 1) * limits[0]];
+    const steps: number[] = [];
+    for (let index = 1; index < limits.length; index++) {
+      const step = (random() < 0.5 ? -1 : 1) * (2 + random() * 1.5);
+      steps.push(step);
+      offsets.push(offsets[index - 1] + step);
+    }
+    const turns = steps.filter((step, index) => index && Math.sign(step) !== Math.sign(steps[index - 1])).length;
+    if (turns >= 2 && offsets.every((offset, index) => Math.abs(offset) <= limits[index])
+      && Math.max(...offsets) - Math.min(...offsets) > 2 * SLICE_REACH + 0.2) return offsets;
+  }
+}
+
+/** The trail for a finished course, or nothing: its own seeded stream picks about half of courses and a start
+ * among the whole metres that miss `blocked` and every ramp flight that would sail over the slice ramp. */
+function makeSliceTrail(section: number, seed: number, blocked: Spans, ramps: readonly Ramp[],
+  widthAt: (distance: number) => number): SliceTrail | undefined {
+  if (sliceMode === 'off') return;
+  const random = makeRandom(mixSeed(seed, section + 0x736c6963));
+  random();
+  if (random() >= 0.5 && sliceMode !== 'force') return;
+  const starts: number[] = [];
+  for (let start = 0; start + SLICE_TRAIL_LENGTH <= EVENT_END; start++) {
+    if (!overlaps(start, start + SLICE_TRAIL_LENGTH, blocked)
+      && ramps.every(ramp => ramp.lip >= start || ramp.lip + rampReach(ramp) <= start + SLICE_LIP)) starts.push(start);
+  }
+  if (!starts.length) return;
+  const start = starts[Math.floor(random() * starts.length)];
+  const offsets = sliceOffsets(random, widthAt, start);
+  return {
+    start, end: start + SLICE_TRAIL_LENGTH,
+    ramp: { lip: start + SLICE_LIP, offset: offsets[0], halfWidth: 2.1, length: 10, rise: SLICE_RISE, kick: SLICE_KICK,
+      landing: start + SLICE_LANDING, slices: true },
+    slices: SLICE_DISTANCES.map((distance, index) => ({ distance: start + distance, offset: offsets[index] })),
+  };
+}
+
+/** Whether a standing hazard is in the way: on the ramp or its approach, or near the line from slice to slice. */
+function blocksTrail(trail: SliceTrail, hazard: Hazard) {
+  const { ramp, slices } = trail;
+  if (hazard.distance >= ramp.lip - ramp.length - 10 && hazard.distance <= ramp.lip + 3
+    && Math.abs(ramp.offset - hazard.offset) < ramp.halfWidth + hazard.width + 0.6) return true;
+  const line = [{ distance: ramp.lip, offset: ramp.offset }, ...slices];
+  return line.slice(1).some((to, index) => {
+    const from = line[index];
+    const samples = Math.ceil((to.distance - from.distance) * 4);
+    for (let sample = 0; sample <= samples; sample++) {
+      const t = sample / samples;
+      const ahead = Math.abs(from.distance + (to.distance - from.distance) * t - hazard.distance) - hazard.length;
+      const aside = Math.abs(from.offset + (to.offset - from.offset) * t - hazard.offset) - hazard.width;
+      if (Math.hypot(Math.max(0, ahead), Math.max(0, aside)) < SLICE_LINE_CLEAR) return true;
+    }
+    return false;
+  });
+}
+
 export function makeCourse(section: number, seed = 0, districtId: DistrictId = districtFor(section, seed), forcedEvent?: MegaEvent, forcedStart = forcedEventStart) {
   const district = districtById(districtId);
   const market = districtId === 'night-market';
@@ -1321,19 +1425,43 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     hazard.distance + hazard.length >= pad.distance - PAD_CLEAR_LEAD
     && hazard.distance - hazard.length <= pad.distance + PAD_CLEAR_EXIT
     && Math.abs(hazard.offset - pad.offset) < pad.width + hazard.width + 0.52);
+  const placedFreight = freightReplaced ? undefined : freight;
+  // The slice trail is laid over the finished course, after the event, clear of everything that cannot make room.
+  const sliceTrail = makeSliceTrail(section, seed, [
+    { start: warnedFrom, end: eventSpan.end },
+    ...features.map(feature => ({ start: feature.start - 10, end: feature.end + 8 })),
+    ...(alley ? [{ start: ALLEY_START - 20, end: ALLEY_END + 20 }] : []),
+    ...(roof ? [roof] : []),
+    // The longest district obstacle (the squeeze), so every district gets the same trail.
+    ...(placedFreight ? [{ start: FREIGHT_WARNING - 8, end: SQUEEZE_AWNINGS[1] + 32 }] : []),
+  ], placedRamps.filter(ramp => ramp !== eventRamp),
+  // Width before stall kerbs: a trail removes the ones it reaches.
+  distance => widthAt(distance) + kerbNarrowing(kerbs, distance));
+  const overTrail = (from: number, to = from) => sliceTrail !== undefined && to >= sliceTrail.start && from <= sliceTrail.end;
+  const rampUnderTrail = (ramp: Ramp) => overTrail(ramp.lip - ramp.length, ramp.landing ?? ramp.lip);
+  const vansUnderTrail = split !== undefined && overTrail(split.lip - split.length, split.lip + 47);
+  const trailRamps = (list: Ramp[]) => sliceTrail ? [...list.filter(ramp => !rampUnderTrail(ramp)
+    && !(vansUnderTrail && ramp === split)), sliceTrail.ramp].sort((a, b) => a.lip - b.lip) : list;
+  const gone = (hazard: Hazard) => (vansCleared || vansUnderTrail) && (vans as readonly unknown[]).includes(hazard);
+  const finalHazards = traffic.filter(h => !overEvent(h.distance) && !gone(h) && !blocksPad(h))
+    .filter(h => !sliceTrail || !(h.crossing ? overTrail(h.distance) : blocksTrail(sliceTrail, h)));
+  kerbs = kerbs.filter(kerb => !overTrail(kerb.start, kerb.end));
   return {
-    district: district.name, districtId, freight: freightReplaced ? undefined : freight, kerbs, sand: (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end)),
+    district: district.name, districtId, freight: placedFreight,
+    kerbs,
+    sand: (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end) && !overTrail(span.start, span.end)),
     eventSpan, section, seed, sections, openingGrade, event, truck, collapse, flood, helicopter, bridge, crane, train, deliveryOffset, features, approach, finish, alley,
+    sliceTrail,
     roadWidth: widthAt,
     center,
     elevation,
-    hazards: [...traffic.filter(h => !overEvent(h.distance) && !(vansCleared && (vans as readonly unknown[]).includes(h)) && !blocksPad(h)), ...(truck?.cars ?? [])],
-    ramps: placedRamps,
-    rampForks,
-    pads: placedPads,
+    hazards: [...finalHazards, ...(truck?.cars ?? [])],
+    ramps: trailRamps(placedRamps),
+    rampForks: rampForks.filter(fork => !fork.some(rampUnderTrail)),
+    pads: placedPads.filter(pad => !overTrail(pad.distance - PAD_HALF_LENGTH, pad.distance + PAD_HALF_LENGTH)),
     rooftop: roofDeck,
-    jumps: { vans: split && !cleared(split) ? split.lip : undefined,
-      delivery: delivery && !rampUnderEvent(delivery) ? delivery : undefined },
+    jumps: { vans: split && !cleared(split) && !vansUnderTrail ? split.lip : undefined,
+      delivery: delivery && !rampUnderEvent(delivery) && !rampUnderTrail(delivery) ? delivery : undefined },
   };
 }
 
