@@ -20,6 +20,8 @@ export const RECORDINGS = {
   'shift-1234': { seed: 1234, pinned: true, sections: 6 },
   'freight-chain': { seed: 36270, pinned: true, sections: 3 },
   'no-tips': { seed: 2 ** 31, pinned: false, sections: 2 },
+  // Slice trails on the first two deliveries, the first one early.
+  'slice-trail': { seed: 1054, pinned: false, sections: 2 },
 } satisfies Record<string, { seed: number; pinned: boolean; sections: number }>;
 
 export type RecordingName = keyof typeof RECORDINGS;

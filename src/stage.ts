@@ -1351,6 +1351,19 @@ let sliceMode: 'force' | 'off' | undefined;
  * restore the seeded half. */
 export function setSliceTrails(mode?: 'force' | 'off') {
   sliceMode = mode;
+  recentTrails.clear();
+}
+
+/** The last few searches. The simulation and the renderer each build a delivery's course, inside a frame. */
+const recentTrails = new Map<string, SliceTrail | undefined>();
+
+/** `makeSliceTrail`, searched once per road. The key names everything the road comes from. */
+function sliceTrailFor(key: string, section: number, seed: number, road: Omit<TrailRoad, 'at'>) {
+  if (recentTrails.has(key)) return recentTrails.get(key);
+  const trail = makeSliceTrail(section, seed, road);
+  if (recentTrails.size >= 8) recentTrails.delete(recentTrails.keys().next().value!);
+  recentTrails.set(key, trail);
+  return trail;
 }
 
 /** What a trail has to fit around. It is read, never changed. */
@@ -1362,35 +1375,61 @@ interface TrailRoad {
   hazards: readonly Hazard[];
   sand: readonly SandDrift[];
   widthAt: (distance: number) => number;
+  /** `blockedRoad` over the rest. */
+  at: (distance: number) => number[];
 }
 
-/** Whether a rider holding `offset` at `distance` can meet this hazard. Crossing traffic moves with the rider's
- * arrival, so every speed from cruising to fully boosted counts. */
-function meets(hazard: Hazard, distance: number, offset: number) {
+/** Adds the sideways band, as a pair of limits, in which a rider at `distance` can meet this hazard. Crossing
+ * traffic moves with the rider's arrival, so every speed from cruising to fully boosted counts. */
+function addBands(bands: number[], hazard: Hazard, distance: number) {
   const half = hazard.crossing ? hazard.length : hazard.width;
   const depth = hazard.crossing ? hazard.width : hazard.length;
-  if (Math.abs(distance - hazard.distance) > depth + 0.75) return false;
+  if (Math.abs(distance - hazard.distance) > depth + 0.75) return;
   const reach = half + 0.52 + SLICE_CLEARANCE;
-  if (!hazard.crossing) return Math.abs(offset - hazard.offset) < reach;
+  if (!hazard.crossing) {
+    bands.push(hazard.offset - reach, hazard.offset + reach);
+    return;
+  }
   const run = (hazard.crossingLead ?? 70) - (hazard.distance - distance);
-  return [30, 36, 42, 48, 56].some(speed => Math.abs(offset
-    - hazardOffset(hazard, Math.max(0, run) / (hazard.kind === 'foodcart' ? FOODCART_TOP_SPEED : speed))) < reach);
+  for (const speed of [30, 36, 42, 48, 56]) {
+    const offset = hazardOffset(hazard, Math.max(0, run) / (hazard.kind === 'foodcart' ? FOODCART_TOP_SPEED : speed));
+    bands.push(offset - reach, offset + reach);
+  }
 }
 
-/** Whether the straight line between two points stays on the road, out of sand and everything solid and off other ramps, so
- * the rider on it stays on the ground. */
+/** Where a rider on the ground cannot be, at each half metre: the sideways limit, then the bands taken by hazards and
+ * sand. The search asks about the same few hundred places thousands of times, so each is worked out once. */
+function blockedRoad(road: Omit<TrailRoad, 'at'>) {
+  const cache = new Array<number[] | undefined>(2 * TRACK_END).fill(undefined);
+  return (distance: number) => cache[distance * 2] ??= (() => {
+    const bands = [road.widthAt(distance) - 0.9];
+    for (const hazard of road.hazards) addBands(bands, hazard, distance);
+    for (const patch of road.sand) {
+      if (distance >= patch.start && distance <= patch.end) bands.push(patch.from - 0.3, patch.to + 0.3);
+    }
+    return bands;
+  })();
+}
+
+/** Whether the straight line between two points stays on the road, out of sand and everything solid and off other
+ * ramps, so the rider on it stays on the ground. Both ends are whole or half metres. */
 function clearLine(road: TrailRoad, from: number, fromOffset: number, to: number, toOffset: number) {
-  const at = (distance: number) => fromOffset + (toOffset - fromOffset) * (distance - from) / (to - from);
-  if (road.ramps.some(ramp => ramp.lip > from && ramp.lip <= to
-    && Math.abs(at(ramp.lip) - ramp.offset) <= ramp.halfWidth + 0.55)) return false;
-  const near = road.hazards.filter(hazard => hazard.distance > from - 5 && hazard.distance < to + 5);
-  for (let distance = from; ; distance = Math.min(to, distance + 0.5)) {
-    const offset = at(distance);
-    if (Math.abs(offset) > road.widthAt(distance) - 0.9 || near.some(hazard => meets(hazard, distance, offset))
-      || road.sand.some(patch => distance >= patch.start && distance <= patch.end
-        && offset > patch.from - 0.3 && offset < patch.to + 0.3)) return false;
-    if (distance === to) return true;
+  const slope = (toOffset - fromOffset) / (to - from);
+  for (const ramp of road.ramps) {
+    if (ramp.lip > from && ramp.lip <= to
+      && Math.abs(fromOffset + slope * (ramp.lip - from) - ramp.offset) <= ramp.halfWidth + 0.55) return false;
   }
+  // A coarse pass first: most lines that fail do so over a long stretch, and the order does not change the answer.
+  for (const step of [4, 0.5]) {
+    for (let distance = from; ; distance = Math.min(to, distance + step)) {
+      const offset = fromOffset + (toOffset - fromOffset) * (distance - from) / (to - from);
+      const bands = road.at(distance);
+      if (Math.abs(offset) > bands[0]) return false;
+      for (let i = 1; i < bands.length; i += 2) if (offset > bands[i] && offset < bands[i + 1]) return false;
+      if (distance === to) break;
+    }
+  }
+  return true;
 }
 
 /** Whether some straight path, level or slanted, passes within reach of every slice. */
@@ -1503,11 +1542,15 @@ function rampClear(road: TrailRoad, lip: number, landing: number, offset: number
 
 /** The trail for a finished course, or nothing: its own seeded stream rolls (later deliveries have less room, so they
  * are tried more often, for about half of each), then tries starts and lines until one fits around what is there. */
-function makeSliceTrail(section: number, seed: number, road: TrailRoad): SliceTrail | undefined {
+function makeSliceTrail(section: number, seed: number, course: Omit<TrailRoad, 'at'>): SliceTrail | undefined {
   if (sliceMode === 'off') return;
   const random = makeRandom(mixSeed(seed, section + 0x736c6963));
   random();
   if (random() >= (section ? 0.9 : 0.65) && sliceMode !== 'force') return;
+  const widths = new Array<number | undefined>(TRACK_END).fill(undefined);
+  const measured = { ...course, widthAt: (distance: number) => widths[distance] ??= course.widthAt(distance) };
+  // The half-metre samples of a line need the exact width between whole metres.
+  const road = { ...measured, at: blockedRoad(course) };
   const starts: number[] = [];
   for (let start = SLICE_MIN_START; start + SLICE_LANDING + 80 <= EVENT_END; start++) {
     if (rampRoom(road, start)) starts.push(start);
@@ -1743,7 +1786,7 @@ function generateCourse(section: number, seed: number, districtId: DistrictId, f
   const placedFreight = freightReplaced ? undefined : freight;
   const courseSand = (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end));
   const placedHazards = [...traffic.filter(h => !overEvent(h.distance) && !(vansCleared && (vans as readonly unknown[]).includes(h)) && !blocksPad(h)), ...(truck?.cars ?? [])];
-  const sliceTrail = makeSliceTrail(section, seed, {
+  const sliceTrail = sliceTrailFor(`${section}/${seed}/${districtId}/${event}/${eventSpan.start}/${eventSpan.end}`, section, seed, {
     blocked: [
       { start: warnedFrom, end: eventSpan.end },
       ...features.map(feature => ({ start: feature.start - 10, end: feature.end + 8 })),

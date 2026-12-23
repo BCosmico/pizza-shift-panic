@@ -33,7 +33,7 @@ const HOLD_UNTIL = 20;
 // they will take it to set up for traffic beyond.
 interface Habit { early: number; inside: number; give: number }
 const HABITS: readonly Habit[] = [
-  [0.05, 0.5, 0], [0.05, 0.5, 0.8], [0.1, 0.5, 0], [0.02, 0.5, 0], [0.05, 0, 0.8], [0.15, 0.5, 0],
+  [0.05, 0.5, 0], [0.05, 0.5, 0.8], [0.1, 0.5, 0], [0.02, 0.5, 0], [0.05, 0, 0.8], [0.15, 0.5, 0], [0.05, -0.6, 0],
 ].map(([early, inside, give]) => ({ early, inside, give }));
 
 /** A rider's plan for one course. All of it is where and when to steer. */
@@ -139,6 +139,7 @@ export function complete(course: Course, section: number, speed: Speed, half: Ha
   const passed = course.ramps.filter(r => !r.slices && r.lip < ramp.lip && r.lip > ramp.lip - 160);
   for (const side of [ramp.offset, ...LANES]) {
     plans.push({ ...plain, holds: [{ at: ramp.lip - 33, lane: side, lead: 160 }] });
+    plans.push({ ...plain, ...HABITS[HABITS.length - 1], holds: [{ at: ramp.lip - 33, lane: side, lead: 160 }] });
     if (passed.length) plans.push({ ...plain, holds: passed.map(r => ({ at: r.lip, lane: side, lead: 45 })) });
   }
   const tried = plans.length;

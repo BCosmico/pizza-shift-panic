@@ -35,6 +35,7 @@ test('about half of courses get a trail from delivery one, the same every time',
     assert.ok(rate > 0.38 && rate < 0.7, `section ${section}: ${rate}`);
   }
   for (const { section, seed, course } of courses.slice(0, 100)) {
+    setSliceTrails(); // forget the last searches
     assert.deepEqual(makeCourse(section, seed).sliceTrail, course.sliceTrail);
   }
 });

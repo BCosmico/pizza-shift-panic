@@ -4,8 +4,9 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createRun, step } from '../src/game.ts';
-import { makeCourse, setSliceTrails } from '../src/stage.ts';
+import { makeCourse } from '../src/stage.ts';
 import type { SliceTrail } from '../src/stage.ts';
+import { openRecorded, playRecorded, RECORDINGS } from './support/courses.ts';
 
 interface SimState { phase: string; section: number; distance: number; offset: number }
 interface DrawnSlice { shown: boolean; x: number; y: number; z: number; yaw: number; dim: boolean }
@@ -16,38 +17,27 @@ const steerToward = (target: number, offset: number) => Math.abs(target - offset
 const target = (trail: SliceTrail, distance: number) => distance < trail.ramp.lip ? trail.ramp.offset
   : (trail.slices.find(slice => slice.distance > distance) ?? trail.slices.at(-1)!).offset;
 
-/** A shift seed whose first delivery has an early trail that the simple rider above completes. */
-function findSeed() {
-  setSliceTrails('force');
-  try {
-    for (let seed = 1; seed < 4000; seed++) {
-      const course = makeCourse(0, seed);
-      const trail = course.sliceTrail;
-      if (!trail || trail.start < 90 || trail.start > 320) continue;
-      const run = createRun('countdown', seed);
-      let hits = 0;
-      while (run.phase !== 'timeout' && run.distance < trail.end) {
-        step(run, { steer: steerToward(target(trail, run.distance), run.offset) }, () => {});
-        hits = run.hits;
-      }
-      if (!hits && run.slicesCollected.size === 5) return { seed, trail };
-    }
-    throw new Error('No seed completes a trail');
-  } finally {
-    setSliceTrails();
-  }
+// Recorded courses (tests/support/courses.ts), so generation changes cannot move the trail under these tests.
+const NAME = 'slice-trail';
+const { seed } = RECORDINGS[NAME];
+
+function courseWithTrail() {
+  playRecorded(NAME);
+  const course = makeCourse(0, seed);
+  playRecorded();
+  return course;
 }
 
-const { seed, trail } = findSeed();
+const trail = courseWithTrail().sliceTrail!;
 
 test.beforeEach(async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Scripted manual-clock runs are covered in Chromium.');
-  await page.addInitScript((value) => { Math.random = () => value / 2 ** 32; }, seed);
+  await openRecorded(page, NAME);
 });
 
 async function start(page: Page, reducedMotion: 'reduce' | 'no-preference') {
   await page.emulateMedia({ reducedMotion });
-  await page.goto('/?manualClock&slices=1');
+  await page.goto('/?manualClock');
   await page.getByRole('radio', { name: 'Sharp' }).check();
   await page.getByRole('button', { name: 'Start delivery' }).click();
 }
@@ -80,7 +70,7 @@ const shot = (page: Page, name: string) => page.screenshot({ path: `test-results
 const shown = async (page: Page) => (await rig(page)).slices?.slices.filter(slice => slice.shown) ?? [];
 
 function expectInPlace(drawn: DrawnSlice[]) {
-  const course = makeCourseWithTrail();
+  const course = courseWithTrail();
   for (const slice of drawn) {
     const own = trail.slices.find(s => Math.abs(s.distance - slice.z) < 0.01)!;
     expect(own, `a slice at ${slice.z}`).toBeTruthy();
@@ -89,13 +79,6 @@ function expectInPlace(drawn: DrawnSlice[]) {
     expect(slice.y - course.elevation(own.distance)).toBeGreaterThan(0.3);
     expect(slice.y - course.elevation(own.distance)).toBeLessThan(1.5);
   }
-}
-
-function makeCourseWithTrail() {
-  setSliceTrails('force');
-  const course = makeCourse(0, seed);
-  setSliceTrails();
-  return course;
 }
 
 const sizes = { landscape: { width: 960, height: 540 }, portrait: { width: 390, height: 844 } };
@@ -199,36 +182,32 @@ test('reduced motion puts the slices straight in place and stops the spin', asyn
 
 /** Steering for a whole first delivery (wipeouts allowed) and on to the second trail, recorded from the simulation. */
 function secondDelivery() {
-  setSliceTrails('force');
+  playRecorded(NAME);
   try {
-    for (let value = 1; value < 4000; value++) {
-      const run = createRun('countdown', value);
-      const steers: number[] = [];
-      let second: SliceTrail | undefined;
-      while (run.phase !== 'timeout' && steers.length < 5000) {
-        const trail = run.course.sliceTrail;
-        if (!trail) break;
-        if (run.section === 1) {
-          second = trail;
-          if (run.distance > trail.ramp.lip + 20) break;
-        }
-        const goal = run.distance > 880 ? run.course.deliveryOffset
-          : run.distance > trail.start - 60 && run.distance < trail.end ? target(trail, run.distance) : 0;
-        steers.push(steerToward(goal, run.offset));
-        step(run, { steer: steers.at(-1)! }, () => {});
+    const run = createRun('countdown', seed);
+    const steers: number[] = [];
+    let second: SliceTrail | undefined;
+    while (run.phase !== 'timeout' && steers.length < 5000) {
+      const trail = run.course.sliceTrail!;
+      if (run.section === 1) {
+        second = trail;
+        if (run.distance > trail.ramp.lip + 20) break;
       }
-      if (second && run.sliceLaunch && run.distance > second.ramp.lip + 20) return { value, steers, second };
+      const goal = run.distance > 880 ? run.course.deliveryOffset
+        : run.distance > trail.start - 60 && run.distance < trail.end ? target(trail, run.distance) : 0;
+      steers.push(steerToward(goal, run.offset));
+      step(run, { steer: steers.at(-1)! }, () => {});
     }
-    throw new Error('No seed reaches a second trail');
+    expect(run.sliceLaunch, 'the simple rider takes the second ramp').toBeTruthy();
+    return { steers, second: second! };
   } finally {
-    setSliceTrails();
+    playRecorded();
   }
 }
 
 test('the next delivery starts clean and shows its own slices', async ({ page }) => {
   test.setTimeout(90_000);
-  const { value, steers, second } = secondDelivery();
-  await page.addInitScript((value) => { Math.random = () => value / 2 ** 32; }, value);
+  const { steers, second } = secondDelivery();
   await start(page, 'no-preference');
   const result = await page.evaluate(async (steers) => {
     const { stepSimulation } = window as unknown as SimWindow;
