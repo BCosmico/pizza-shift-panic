@@ -20,8 +20,9 @@ The concepts are text-to-image scenes, not composites of the game. Several "in t
 
 ## Greybox clips
 
-Frame-stepped at game speed, without sound. Seed 3, `?events=clouds,bridge`.
+Frame-stepped at game speed, without sound. The miss and late-start clips predate the higher hops. Seed 3, `?events=clouds,bridge`.
 
 - [greybox-clear.mp4](greybox-clear.mp4): start 100, five clouds, landscape.
+- [greybox-clear-portrait.mp4](greybox-clear-portrait.mp4): the same in portrait.
 - [greybox-miss.mp4](greybox-miss.mp4): same course, missing the second cloud.
 - [greybox-late-start.mp4](greybox-late-start.mp4): start 600, three clouds, portrait, then lining up with the bay.

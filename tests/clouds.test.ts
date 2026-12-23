@@ -108,7 +108,7 @@ test('the flight path leaves the lip, peaks at 18 m, rests on each cloud and lan
       if (!index) return;
       let top = 0;
       for (let d = clouds[index - 1].leave; d < cloud.touchdown; d += 0.05) top = Math.max(top, cloudPath(event, d));
-      assert.ok(within(top - cloud.height, 0.55, 3.95), `${label} hop ${index}: ${top - cloud.height}`);
+      assert.ok(within(top - cloud.height, 2.5, 9.5), `${label} hop ${index}: ${top - cloud.height}`);
     });
   }
 });

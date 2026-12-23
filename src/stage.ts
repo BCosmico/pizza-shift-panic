@@ -625,6 +625,10 @@ export const CLOUD_HALF_WIDTH = 2.2;
 export const CLOUD_PEAK = 18;
 /** Gravity of the hops and the final drop, at a TOP_SPEED pace. The launch uses a stronger one, see cloudPath. */
 export const CLOUD_GRAVITY = 20;
+/** Far heavier than real gravity, so a hop of the same length rises high and snaps back down: it reads as a bounce. */
+export const CLOUD_HOP_GRAVITY = 55;
+/** The last drop: a smaller bounce, since it already starts at cloud height and runs 39 m. */
+export const CLOUD_DROP_GRAVITY = 32;
 /** The final touchdown is here or earlier, counted from the course start, leaving room to line up with the bay. */
 export const CLOUD_LAST_TOUCHDOWN = 820;
 /** Wider than any road. makeCourse narrows the ramp to the road's own width at the lip. */
@@ -718,8 +722,9 @@ export function cloudPath(event: CloudEvent, distance: number) {
   const from = clouds[(next < 0 ? clouds.length : next) - 1];
   const total = ((to?.touchdown ?? landing) - from.leave) / TOP_SPEED;
   const time = (distance - from.leave) / TOP_SPEED;
-  const velocity = ((to?.height ?? 0) - from.height) / total + CLOUD_GRAVITY * total / 2;
-  return Math.max(0, from.height + velocity * time - CLOUD_GRAVITY * time * time / 2);
+  const gravity = to ? CLOUD_HOP_GRAVITY : CLOUD_DROP_GRAVITY;
+  const velocity = ((to?.height ?? 0) - from.height) / total + gravity * total / 2;
+  return Math.max(0, from.height + velocity * time - gravity * time * time / 2);
 }
 
 function makeTruckEvent(section: number, seed: number, start = 0) {

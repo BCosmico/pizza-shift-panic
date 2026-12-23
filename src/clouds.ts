@@ -26,7 +26,7 @@ const DISPERSE = 6;
 /** Road distance after the lip over which the passed ramp drops into the road, out of the view from behind. */
 const RETRACT = 2.5;
 /** How far the top gives under the scooter. */
-const SQUASH = 0.45;
+const SQUASH = 1;
 /** Road before and after a roll over which the rider eases onto, and off, the level top. */
 const EASE = 6;
 
@@ -287,7 +287,7 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
      */
     ride(run: Run, distance: number, reducedMotion: boolean) {
       const flight = run.section === course.section ? run.cloudFlight : undefined;
-      if (!flight) return { lift: 0, pitch: undefined };
+      if (!flight) return { lift: 0, pitch: undefined, stretch: 0 };
       let lift = 0;
       tops.forEach(({ top, cloud }, i) => {
         if (flight.fall && i > flight.cloud) return;
@@ -303,7 +303,15 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
         pitch = 0.3 * (1 - smooth(cloud.touchdown, cloud.touchdown + 2, distance))
           - 0.3 * smooth(cloud.leave - 1.5, cloud.leave, distance);
       }
-      return { lift, pitch };
+      // Squash and stretch: the scooter crouches into the cloud, springs out long, then settles.
+      let stretch = 0;
+      if (!reducedMotion && !flight.fall) {
+        if (cloud) stretch = -0.28 * Math.sin(Math.PI * clamp((distance - cloud.touchdown) / CLOUD_ROLL, 0, 1));
+        const left = clouds[flight.cloud - 1];
+        const out = left && !flight.on ? (distance - left.leave) / 9 : 1;
+        if (out >= 0 && out < 1) stretch = 0.25 * Math.sin(Math.PI * out);
+      }
+      return { lift, pitch, stretch };
     },
     /** World height, from the stretch origin, of the cloud top under this spot, for the rider's shadow. */
     under(run: Run, distance: number, offset: number) {

@@ -1420,6 +1420,10 @@ const WEATHER_DEPTH = 46;
       && crashAge < WIPEOUT_DURATION && !reducedMotion.matches;
     rider.setEnabled(!showingCrash || crashAge > 0.48);
     rider.scaling.setAll(showingCrash ? Math.min(1, 0.15 + Math.max(0, crashAge - 0.48) * 7) : 1);
+    const stretch = cloudRide?.stretch ?? 0;
+    rider.scaling.x *= 1 - stretch * 0.5;
+    rider.scaling.y *= 1 + stretch;
+    rider.scaling.z *= 1 - stretch * 0.5;
     // Wheels, slices and toppings bounce on the deck the scooter crashed on (rooftop, scaffold or underpass ramp).
     if (showingCrash) wipeout.draw(crash, crashAge, run.hits, active.origin, center, elevation, crashDeck(active.course, crash));
     else wipeout.hide();
@@ -1649,7 +1653,9 @@ const WEATHER_DEPTH = 46;
     // cloud and the next top stays in view. It follows the rider down on a miss and eases back over the last drop.
     const clouds = run.section === active.course.section && run.cloudFlight ? active.course.clouds : undefined;
     const floor = clouds ? Math.min(cloudFloor(clouds, distance), height) : 0;
-    const desiredY = y + (portrait ? 4.9 : 4.35) + floor + (height - floor) * 0.79 - sweep * (celebrating ? 1.1 : 2.3);
+    // Follow only part of a cloud hop, so the rider visibly rises and drops on screen.
+    const follow = clouds ? 0.4 : 0.79;
+    const desiredY = y + (portrait ? 4.9 : 4.35) + floor + (height - floor) * follow - sweep * (celebrating ? 1.1 : 2.3);
     camera.position.y += (Math.max(desiredY, cameraGround + 1.75) - camera.position.y) * blend;
     camera.position.z = z + focusZ - Math.cos(orbit) * reach;
     const quake = reducedMotion.matches ? 0 : Math.max(active.course.collapse?.breaks.reduce(
@@ -1663,7 +1669,7 @@ const WEATHER_DEPTH = 46;
     const framing = flight && !portrait
       ? Math.max(0, Math.min(1, (distance - flight.start) / 24, (flight.crash.distance + 18 - distance) / 30)) : 0;
     target.set(x + focusX + trainShift * (portrait ? 5.5 : 3.2) + ((center(distance + 16) - center(distance)) * 0.76 + shake) * lookAhead,
-      y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + floor + (height - floor) * 0.48 + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
+      y + lookElevation + framing * 2.8 + quake * .18 * Math.sin(distance * 1.55) + (portrait ? -0.5 : 0.5) + floor + (height - floor) * (clouds ? 0.3 : 0.48) + sweep * (celebrating ? (portrait ? 0.7 : -0.25) : 1.6), z + focusZ + 17 * lookAhead);
     if (active.course.bridge && run.falling !== undefined && !reducedMotion.matches) {
       target.y -= 1.15 * ease(run.falling / 0.23);
     }

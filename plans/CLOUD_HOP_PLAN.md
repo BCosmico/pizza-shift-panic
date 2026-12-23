@@ -33,7 +33,7 @@ Proposed layout:
 
 Seeded variation: gaps of 24 to 34 m between clouds, keeping the total for each cloud count; cloud height 11 to 14 m, at most 2 m different from the previous cloud; sideways shift 1.5 to 3 m, to either side; cloud centres within 4 m of the road centre, and the first within 1.5 m so a rider launching from the road edge can reach it. Cloud half width 2.2 m. The last cloud always ends 39 m before the final touchdown.
 
-Hops use the game's normal gravity of 20 at a 32 m/s pace, which gives a rise of 0.6 to 3.9 m before each landing. The launch uses about 40, so it can peak at 18 m and still come down onto the first cloud.
+Hops use a gravity of 55 at a 32 m/s pace, which gives a rise of about 5 to 7 m, and the last drop uses 32. The first build used the normal 20: the owner saw no bounce, because each hop rose only about 2 m. The launch uses about 40, so it can peak at 18 m and still come down onto the first cloud.
 
 ## Decisions
 
