@@ -21,8 +21,10 @@ const GROW = 18;
 /** Road distance after the lip by which the first cloud is full size, and the last one. */
 const FIRST_FULL = 20;
 const LAST_FULL = 33;
-/** Road distance over which a left cloud breaks up. */
-const DISPERSE = 9;
+/** Road distance over which a left cloud breaks up: gone before the chase camera, some 11 m back, gets over it. */
+const DISPERSE = 6;
+/** Road distance after the lip over which the passed ramp drops into the road, out of the view from behind. */
+const RETRACT = 2.5;
 /** How far the top gives under the scooter. */
 const SQUASH = 0.45;
 /** Road before and after a roll over which the rider eases onto, and off, the level top. */
@@ -84,8 +86,10 @@ function materials(scene: Scene) {
 
 interface Kit3d {
   strip(name: string, from: number, to: number, left: number | ((s: number) => number), right: number | ((s: number) => number),
-    paint: string, lift?: number | ((s: number) => number), rightLift?: number | ((s: number) => number)): void;
-  box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number): unknown;
+    paint: string, lift?: number | ((s: number) => number), rightLift?: number | ((s: number) => number),
+    parent?: TransformNode): void;
+  box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number,
+    parent?: TransformNode): unknown;
 }
 
 export function buildClouds(scene: Scene, root: TransformNode, course: Course, event: CloudEvent, kit: Kit3d) {
@@ -169,24 +173,27 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
   sign.node.position.set(center(ramp.lip), elevation(ramp.lip) + SIGN_HEIGHT, ramp.lip + 1);
   sign.node.scaling.setAll(0.85);
 
-  // The ramp, across the whole road.
+  // The ramp, across the whole road, under one node so it can retract.
+  const deck = new TransformNode('cloud ramp', scene);
+  deck.parent = root;
   const start = ramp.lip - ramp.length;
   const left = (s: number) => -roadWidth(s);
   const surface = (s: number) => 0.045 + (s - start) / ramp.length * ramp.rise;
-  strip('cloud ramp deck', start, ramp.lip, left, roadWidth, '#4f63b8', surface);
+  strip('cloud ramp deck', start, ramp.lip, left, roadWidth, '#4f63b8', surface, surface, deck);
   for (const side of [-1, 1]) {
     const edge = (s: number) => side * roadWidth(s);
-    strip('cloud ramp wall', start, ramp.lip, edge, edge, '#343c70', side < 0 ? -0.02 : surface, side < 0 ? surface : -0.02);
+    strip('cloud ramp wall', start, ramp.lip, edge, edge, '#343c70', side < 0 ? -0.02 : surface, side < 0 ? surface : -0.02, deck);
     const inner = (s: number) => side * (roadWidth(s) - 0.35);
     const outer = (s: number) => side * roadWidth(s);
     const from = side < 0 ? outer : inner, to = side < 0 ? inner : outer;
-    strip('cloud ramp edge', start, ramp.lip, from, to, '#bfeaff', s => surface(s) + 0.03);
-    strip('cloud ramp guide', start - 16, start, from, to, '#bfeaff', 0.063);
+    strip('cloud ramp edge', start, ramp.lip, from, to, '#bfeaff', s => surface(s) + 0.03, s => surface(s) + 0.03, deck);
+    strip('cloud ramp guide', start - 16, start, from, to, '#bfeaff', 0.063, 0.063, deck);
   }
-  box('#343c70', roadWidth(ramp.lip) * 2, ramp.rise, 0.33, center(ramp.lip), elevation(ramp.lip) + ramp.rise / 2, ramp.lip);
-  strip('cloud ramp lip', ramp.lip - 0.5, ramp.lip, left, roadWidth, '#bfeaff', s => surface(s) + 0.04);
+  box('#343c70', roadWidth(ramp.lip) * 2, ramp.rise, 0.33, center(ramp.lip), elevation(ramp.lip) + ramp.rise / 2, ramp.lip, deck);
+  strip('cloud ramp lip', ramp.lip - 0.5, ramp.lip, left, roadWidth, '#bfeaff', s => surface(s) + 0.04, s => surface(s) + 0.04, deck);
 
   // The cloud icon painted on the deck: a flat cloud outline, stretched along the road against the low view.
+  const ICON_WIDTH = 0.65;
   function icon(name: string, material: StandardMaterial, grow: number, lift: number) {
     const circles = [[-1.9, 0.9, 1.3], [0, 1.7, 1.9], [2, 0.95, 1.35]];
     const half = 3.3 + grow, steps = 48;
@@ -199,8 +206,8 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
         if (reach > 0) high = Math.max(high, cy + Math.sqrt(reach));
       }
       for (const y of [-grow, Math.max(high, -grow)]) {
-        const s = ramp.lip - 9.2 + y * 2.1;
-        positions.push(center(s) + x, elevation(s) + surface(s) + lift, s);
+        const s = ramp.lip - 8 + y * 1.4;
+        positions.push(center(s) + x * ICON_WIDTH, elevation(s) + surface(s) + lift, s);
       }
       if (i < steps) indices.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
     }
@@ -211,7 +218,7 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
     const mesh = new Mesh(name, scene);
     data.applyToMesh(mesh);
     mesh.material = material;
-    mesh.parent = root;
+    mesh.parent = deck;
     mesh.isPickable = false;
   }
   icon('cloud ramp icon rim', mats.under, 0.28, 0.05);
@@ -227,10 +234,11 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
       const t = reducedMotion ? 1 : clamp((grown - delay) / (1 - delay), 0, 1);
       const scale = reducedMotion ? 1 : overshoot(t) * (1 - gone) ** 2;
       const gather = reducedMotion ? 1 : 0.45 + 0.55 * smooth(0, 1, grown);
-      const spread = gather + (reducedMotion ? 0 : gone * 0.6);
+      const spread = gather * (reducedMotion ? 1 : 1 - 0.5 * gone);
       mesh.setEnabled(scale > 0.01);
-      // A left cloud also sinks, out of the way of the camera that follows over it.
-      mesh.position.set(x * spread, y * gather - (reducedMotion ? 0 : 2.5 * gone * gone), z * spread);
+      // A left cloud draws together toward its far end and drops, away from the camera that follows over it.
+      const away = reducedMotion ? 0 : gone;
+      mesh.position.set(x * spread, y * gather - 3 * away * away, z * spread + 4 * away);
       mesh.scaling.set(rx * scale, ry * scale, rz * scale);
     }
   }
@@ -268,6 +276,9 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
         entry.node.position.y = entry.top - squash;
         entry.node.scaling.set(1 + squash * 0.2, 1 - squash * 0.35, 1 + squash * 0.1);
       });
+      // The ramp is above the road by `rise` at most, so this much lower it is wholly under it.
+      deck.position.y = here ? -(ramp.rise + 0.4) * smooth(ramp.lip, ramp.lip + RETRACT, distance) : 0;
+      deck.setEnabled(deck.position.y > -(ramp.rise + 0.4));
       shape(sign, 1, here ? smooth(ramp.lip - 17, ramp.lip - 5, distance) : 0, reducedMotion);
     },
     /**

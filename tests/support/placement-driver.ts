@@ -39,11 +39,11 @@ function structuresOf(course: Course) {
   ];
 }
 
-export function startRun(seed: number, district: DistrictId, event: MegaEvent, start: number): Run {
-  const course = makeCourse(SECTION, seed, district, event, start);
+export function startRun(seed: number, district: DistrictId, event: MegaEvent, start: number, section = SECTION): Run {
+  const course = makeCourse(section, seed, district, event, start);
   const run = createRun('run', seed);
   Object.assign(run, {
-    section: SECTION, course, deliveries: SECTION, hazardAges: course.hazards.map(() => -1),
+    section, course, deliveries: section, hazardAges: course.hazards.map(() => -1),
     hazardGaps: course.hazards.map(() => Infinity), hazardSides: course.hazards.map(() => 0),
   });
   return run;
@@ -173,21 +173,26 @@ const limitOf = (run: Run) => run.course.roadWidth(run.distance) - 1.3;
 
 interface Hit { distance: number; contact: string }
 
+/** Test hooks on a route: `lane` overrides the driver's lane, `before` runs ahead of every step. */
+export interface Hooks { lane?: (run: Run) => number | undefined; before?: (run: Run) => void }
+
 // Steering-only route to the end of the delivery, or the run's end. Hits are recorded as the run counts them.
-function drive(run: Run, mode: Mode, detours: readonly Detour[]) {
+function drive(run: Run, mode: Mode, detours: readonly Detour[], hooks: Hooks = {}) {
   if (mode === 'boosted') Object.assign(run, { speed: 40, boost: 3, boostSpeed: 40 });
   const hits: Hit[] = [];
   let ticks = 0;
   while (run.phase === 'run' && ticks++ < 60 * 40) {
     const before = run.hits;
-    const target = aim(run, mode, detours);
+    hooks.before?.(run);
+    const held = hooks.lane?.(run);
+    const target = held ?? aim(run, mode, detours);
     step(run, { steer: clamp((target - run.offset) * 1.4, -1, 1) }, () => {});
     if (run.hits > before) hits.push({ distance: run.distance, contact: run.contact ?? '' });
   }
   const { course } = run;
   const outcome = course.truck ? run.truckOutcome : course.collapse ? run.collapseOutcome
     : course.flood ? run.floodOutcome : course.helicopter ? run.heliOutcome
-      : course.bridge ? run.bridgeOutcome : course.train ? run.trainOutcome : run.craneOutcome;
+      : course.bridge ? run.bridgeOutcome : course.train ? run.trainOutcome : course.clouds ? run.cloudOutcome : run.craneOutcome;
   return {
     phase: run.phase, left: deliverySecondsLeft(run), hits, outcome, distance: run.distance,
     falling: run.falling, eventEnd: course.eventSpan.end,
@@ -195,9 +200,9 @@ function drive(run: Run, mode: Mode, detours: readonly Detour[]) {
 }
 
 // Hits on ordinary road are retried with a held lane. A route only fails there if no lane gets past the obstacle.
-export function route(make: () => Run, mode: Mode) {
+export function route(make: () => Run, mode: Mode, hooks: Hooks = {}) {
   const detours: Detour[] = [];
-  let best = drive(make(), mode, detours);
+  let best = drive(make(), mode, detours, hooks);
   for (let attempt = 0; attempt < 4; attempt++) {
     const { start, end } = make().course.eventSpan;
     const blocker = best.hits.find(hit => hit.distance < start || hit.distance > end);
@@ -206,7 +211,7 @@ export function route(make: () => Run, mode: Mode) {
     // A crossing vehicle can need the lane taken early, so a longer approach is tried after the short one.
     search: for (const lead of [45, 90]) {
       for (const lane of [0, -1, 1, -2, 2, -2.75, 2.75, -3.5, 3.5, -4.25, 4.25, -5, 5, -5.75, 5.75, -6.5, 6.5]) {
-        const retry = drive(make(), mode, [...detours, { at: blocker.distance, lane, lead }]);
+        const retry = drive(make(), mode, [...detours, { at: blocker.distance, lane, lead }], hooks);
         if (retry.hits.every(hit => Math.abs(hit.distance - blocker.distance) > 15) && retry.hits.length < best.hits.length) {
           detours.push({ at: blocker.distance, lane, lead });
           fixed = retry;
