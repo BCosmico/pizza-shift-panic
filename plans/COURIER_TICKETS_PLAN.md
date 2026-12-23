@@ -61,6 +61,18 @@ Shifts needed per rank, for this table. Medians for two groups of four bots each
 - **Rank 5 is not measured without the skip.** The bots do not steer for slices. With the skip, casual bots needed 7–9 shifts and good bots 1–3.
 - The bots dodge cross traffic badly and ignore shortcuts, so people may be faster. Treat every target as a playtest value.
 
+**Rerun on the finished rules, 2026-12-23** (`node scripts/ticket-balance.mjs`, 6 bots per skill, up to 30 shifts each). Median shifts spent on each rank, without and with the skip. These bots also steer for slices, so rank 5 is measured. They are new bots, so do not compare them line by line with the table above.
+
+| Bot (deliveries per shift) | Rank 1 | Rank 2 | Rank 3 | Rank 4 | Rank 5 |
+| --- | --- | --- | --- | --- | --- |
+| Novice (0.6) | 2 / 2 | 3 / 1 | 5 / 3 | not reached by 4 of 6 / 10 | none of 6 / 1 of 6 |
+| Casual (2.9) | 1 / 1 | 1 / 1 | 2 / 1 | 2 / 2 | 2 / 1 |
+| Good (13.2) | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 |
+
+- Rank 5 is reachable without the skip for anyone who delivers about three pizzas a shift.
+- "One delivery without a crash" stops novices at rank 4: it was still open for all four bots that never passed it. Watch it first in the playtest.
+- Riders who deliver often finish all five ranks in five to eight shifts, which supports adding ranks 6-10 later.
+
 ## What the player sees
 
 - **Main menu:** a panel under Start delivery with "Courier rank 2", the three tickets with progress such as 9/15, the next unlock, and a small Skip button. Skip asks for confirmation and disappears once used. Hide this panel's details on a first visit if it pushes Start delivery off a 360 × 640 screen.
