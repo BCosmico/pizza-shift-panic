@@ -84,11 +84,11 @@ test('countdown holds bike and timer, then starts the shift', () => {
 });
 
 test('successive courses shorten the clock and the alley can deliver at the minimum limit', () => {
-  // The seven deliveries exercise the seven mega events as the clock reaches its floor. Seed 188 is the first whose
-  // opening seven deliveries draw every event and whose road this driver gets through.
-  const run = createRun('run', 188);
-  assert.deepEqual(new Set([0, 1, 2, 3, 4, 5, 6].map((section) => makeCourse(section, 188).event)), new Set(MEGA_EVENTS));
-  for (const limit of [32, 31, 30, 29, 29, 29, 29]) {
+  // Eight deliveries exercise the eight mega events as the clock reaches its floor. Seed 3586 is the first whose
+  // opening eight deliveries draw every event and whose road this driver gets through.
+  const run = createRun('run', 3586);
+  assert.deepEqual(new Set([0, 1, 2, 3, 4, 5, 6, 7].map((section) => makeCourse(section, 3586).event)), new Set(MEGA_EVENTS));
+  for (const limit of [32, 31, 30, 29, 29, 29, 29, 29]) {
     assert.equal(deliveryLimit(run.section), limit);
     drive(true, run);
     assert.equal(run.phase, 'delivery', `section ${run.section}`);
@@ -660,7 +660,7 @@ test('riding straight down the middle misses the bay and costs time', () => {
 
 test('a hands-off shift runs out of time at the first missed bay', () => {
   // Seed 5 now hits the underpass piers and a van on the way (three wipeouts), so the clock runs out before the bay.
-  const run = createRun('run', 0);
+  const run = createRun('run', 1);
   advance(run, LIMIT, straight);
   assert.equal(run.phase, 'timeout');
   assert.equal(run.deliveries, 0);

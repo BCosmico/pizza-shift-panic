@@ -1,6 +1,6 @@
 # Cloud Hop
 
-Status — In progress, 2026-12-23: C1 to C6 built as a prototype on branch `dev-team/cloud-hop-68ba`; C7 art and sound built from the owner's choices, awaiting review; C8 not started. Proposed event ID `clouds`. An owner idea, outside the original eight mega events. Builds on [Mega event placement](EVENT_PLACEMENT_PLAN.md) (released) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Every distance below counts from the event's `start`.
+Status — Released as v0.38.0, 2026-12-23. Stays open for the owner listening check and the remaining release checks. Event ID `clouds`. An owner idea, outside the original eight mega events. Builds on [Mega event placement](EVENT_PLACEMENT_PLAN.md) (released) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Every distance below counts from the event's `start`.
 
 A cloud-marked ramp throws the scooter far above the street. Clouds puff into existence ahead, and the rider steers from one to the next before dropping back to the road.
 
@@ -103,13 +103,13 @@ Balanced setup, per the project-plans routing guide.
 
 ## Progress (2026-12-23)
 
-- C1 to C6 are built. `clouds` is in `PROTOTYPE_EVENTS`, playable with `?events=clouds,bridge` (add `&eventAt=N` to pin the start). `npm test` 466 pass and 1 todo, `npm run build` passes, Playwright 70 pass and 5 skipped.
-- [Concepts, choices and game clips](../art/cloud-hop/README.md). The five cues have their own synthesized sounds; nobody has listened to them yet.
+- C1 to C8 are done and `clouds` is in `MEGA_EVENTS`. `npm test` 471 pass and 1 todo, `npm run build` passes, Playwright 70 pass and 5 skipped. Isolate the event with `?events=clouds,bridge` (add `&eventAt=N` to pin the start).
+- Not checked: listening to the new sounds, motion playback of the clips, a slow-frame comparison with another event, ten transitions watched for mesh or sound growth, and rain, snow and muted play with the final art.
+- [Concepts, choices and game clips](../art/cloud-hop/README.md). The five cues have their own synthesized sounds; nobody on the team has listened to them.
 - A miss applies the normal wipeout: 2 seconds, 75 points and reduced speed. The 32 m/s floor covers made flights only.
 - The bay hint shows on the last drop only when the touchdown is within 230 m of the bay.
-- For C8: add `clouds` to `eventsOf` in `tests/seeds.ts` and to `DISTANCE_FIELDS` in `tests/event-start.test.ts`.
 
-### Open for the owner
+### Open at release
 
 - **Road-edge launch:** a rider at the edge who starts steering only at the lip can miss the first cloud (about 0.4% at 32 m/s, 78% at 56 m/s in a 600-seed probe). Steering from 20 m before the lip never missed. Recorded as a todo test.
 - **Clock after a miss:** at cruising speed 69 of 288 scripted missed routes ran out of time.

@@ -210,7 +210,7 @@ function makeCollapse(section: number, seed: number, start = 0) {
   return { start, ramp, breaks };
 }
 
-export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge', 'wreckingBall', 'train'] as const;
+export const MEGA_EVENTS = ['truck', 'collapse', 'flood', 'helicopter', 'bridge', 'wreckingBall', 'train', 'clouds'] as const;
 /** Playable only through `?events=` and `makeCourse(..., forcedEvent)` until their plan's release slice. */
 export const PROTOTYPE_EVENTS = ['clouds'] as const;
 export type MegaEvent = (typeof MEGA_EVENTS)[number] | (typeof PROTOTYPE_EVENTS)[number];
