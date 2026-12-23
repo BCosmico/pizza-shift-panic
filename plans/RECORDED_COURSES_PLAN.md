@@ -36,7 +36,7 @@ Slice Trail is on the unmerged branch `dev-team/slice-trail-7f3a`, which re-seed
 
 | Slice | Tier | Files | Goal | Done check | Status |
 | --- | --- | --- | --- | --- | --- |
-| S1 Recording format and loader | planner | src/stage.ts, src/course-fixture.ts, src/main.ts, tests/support/fixtures.ts, tests/record-courses.ts | A recorded course equals the generated one | Node test compares them; golden replays unchanged | done |
+| S1 Recording format and loader | planner | src/stage.ts, src/course-fixture.ts, src/main.ts, tests/support/courses.ts, tests/record-courses.ts | A recorded course equals the generated one | Node test compares them; golden replays unchanged | done |
 | S2 Move the specs | planner | the five specs, visual-polish.test.ts | No seed-dependent layout in them | `npm test`, `npm run test:e2e` | done |
 | S3 Cap the customer sweep | planner | tests/support/customer-ride.ts | Each shard under 20 s | `npm test` timings | done |
 
