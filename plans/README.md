@@ -20,7 +20,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 
 | Plan | Status | Still open |
 | --- | --- | --- |
-| [Recorded courses for tests](RECORDED_COURSES_PLAN.md) | Merged to `main` | Merge with Slice Trail; timing flakes under load |
+| [Recorded courses for tests](RECORDED_COURSES_PLAN.md) | Merged to `main` | Timing flakes under load |
 
 ## Next up
 
@@ -49,4 +49,4 @@ Bonus ramps, such as the existing `PIZZA RAMP`, are not mega events and can shar
 
 | Plan | Course field | Status |
 | --- | --- | --- |
-| [Slice Trail](SLICE_TRAIL_PLAN.md) | `sliceTrail` | Built on `dev-team/slice-trail-7f3a`, not pushed; owner playtest, sound check and release remain |
+| [Slice Trail](SLICE_TRAIL_PLAN.md) | `sliceTrail` | Released as v0.39.0; plan stays open for the owner listening check, a phone check and the gap cap |

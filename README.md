@@ -90,6 +90,9 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Runaway Train.** A locomotive runs alongside, then its rails cut across the street. Take the loading ramp on the far side and jump the flat wagon. Landing it adds 300 points. Hitting the gate or a wagon costs two seconds.
 - **Wrecking Ball.** A crane beside the road hauls its ball back, smashes a breakaway facade, then swings it across the street. Slip into the lane opposite the marked half and pass behind it. Clearing both passes adds 300 points. Touching the ball costs two seconds.
 - **Cloud Hop.** A ramp across the whole road throws you high above the street, and clouds puff into being ahead. Steer from one to the next as each bounces you on. Every cloud is worth 50 points, and landing them all adds 300. Missing one drops you to the road and costs two seconds.
+- **Slice Trail.** On about half of deliveries a SLICE RAMP scatters five pizza slices down the road. Each one you ride through pays 2 tips and 50 points; all five pay 10 more tips and 200 points. A missed slice costs nothing, and the trail takes nothing away from the course.
+
+**v0.39.0** adds the Slice Trail bonus ramp. Courses are otherwise unchanged, so shift seeds and daily routes keep their layouts.
 
 **v0.38.0** adds Cloud Hop to the rotation. The eight-event pool changes the opening sequence for some existing shift seeds, including daily routes. Retries within this build repeat the same route, and saved records and daily rewards carry forward. [Cloud hops](art/cloud-hop/clear-landscape.mp4) · [A miss](art/cloud-hop/miss.mp4)
 
