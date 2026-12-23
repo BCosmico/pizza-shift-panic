@@ -49,4 +49,4 @@ Bonus ramps, such as the existing `PIZZA RAMP`, are not mega events and can shar
 
 | Plan | Course field | Status |
 | --- | --- | --- |
-| [Slice Trail](SLICE_TRAIL_PLAN.md) | `sliceTrail` | In progress: T1 to T6 on `dev-team/slice-trail-7f3a`; release (T7) remains |
+| [Slice Trail](SLICE_TRAIL_PLAN.md) | `sliceTrail` | Built on `dev-team/slice-trail-7f3a`, not pushed; owner playtest, sound check and release remain |
