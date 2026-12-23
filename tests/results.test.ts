@@ -25,7 +25,7 @@ test('daily results highlight the reward once and clear it on the next shift', (
   const bonus = getElementById('bonus-tips');
   assert.equal(bonus.hidden, false);
   assert.ok(bonus.textContent.includes('+' + dailyReward + ' daily bonus'));
-  assert.equal(getElementById('tip-total').textContent, '+' + (dailyGoal * 50 + won.tips.achievements + dailyReward));
+  assert.equal(getElementById('tip-total').textContent, '+' + (dailyGoal * 50 + won.tips.achievements + won.tips.tickets + dailyReward));
 
   progress.start(run, day);
   renderTips(progress.snapshot(), false);

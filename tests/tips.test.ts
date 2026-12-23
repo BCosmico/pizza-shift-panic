@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createRun, step } from '../src/game.ts';
 import type { Cue, Run } from '../src/game.ts';
 import { clamp, makeCourse, setSliceTrails, STEP } from '../src/stage.ts';
-import { emptyTips, totalTips, updateTips } from '../src/tips.ts';
+import { emptyTips, rankTips, ticketTips, totalTips, updateTips } from '../src/tips.ts';
 
 test('each shortcut pays once per course, with alley tips conditional on delivery', () => {
   const run = createRun('run');
@@ -64,6 +64,17 @@ test('one escape per course, distinct close calls and only newly earned achievem
   assert.equal(updateTips(tips, run, 'timeout', 0), tips);
   assert.equal(updateTips(tips, run, 'restart', 0), tips);
   assert.equal(totalTips(emptyTips()), 0);
+});
+
+test('ticket pay adds to the shift total beside the cue tips', () => {
+  assert.deepEqual([ticketTips, rankTips], [30, 100]);
+  const run = createRun('run');
+  const start = emptyTips();
+  const tips = updateTips(start, run, 'land', 0, ticketTips);
+  assert.equal(tips.tickets, 30);
+  assert.equal(totalTips(tips), 30);
+  assert.equal(updateTips(tips, run, 'land', 0), tips);
+  assert.equal(totalTips(updateTips(tips, run, 'truckClear', 0, ticketTips + rankTips)), 175);
 });
 
 test('basic steering reaches 250 tips within five minutes without achievements', (context) => {

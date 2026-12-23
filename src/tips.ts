@@ -3,6 +3,9 @@ import type { Cue, Run } from './game.ts';
 import type { MegaEvent } from './stage.ts';
 
 export const achievementTips = 25;
+/** Courier Tickets: each finished ticket, and the bonus for finishing a rank. */
+export const ticketTips = 30;
+export const rankTips = 100;
 /** Slice Trail: each collected slice pays this, and the full set pays `sliceSetTips` on top. */
 export const sliceTips = 2;
 export const sliceSetTips = 10;
@@ -32,6 +35,7 @@ export interface Tips {
   escapes: number;
   closeCalls: number;
   achievements: number;
+  tickets: number;
   daily: number;
   slices: number;
   rooftopSection?: number;
@@ -44,15 +48,16 @@ export interface Tips {
 }
 
 export function emptyTips(): Tips {
-  return { orders: 0, deliveries: 0, shortcuts: 0, escapes: 0, closeCalls: 0, achievements: 0, daily: 0, slices: 0 };
+  return { orders: 0, deliveries: 0, shortcuts: 0, escapes: 0, closeCalls: 0, achievements: 0, tickets: 0, daily: 0, slices: 0 };
 }
 
 export function totalTips(tips: Tips): number {
   return tips.orders + tips.deliveries + tips.shortcuts + tips.escapes + tips.closeCalls + tips.achievements + tips.daily
-    + tips.slices;
+    + tips.slices + tips.tickets;
 }
 
-export function updateTips(previous: Tips, run: Run, event: Cue | 'restart', newAchievements: number): Tips {
+export function updateTips(previous: Tips, run: Run, event: Cue | 'restart', newAchievements: number,
+  ticketPay = 0): Tips {
   const tips = { ...previous };
   if (event === 'deliver' && run.deliveries * 50 > previous.deliveries) {
     tips.deliveries = run.deliveries * 50;
@@ -88,5 +93,6 @@ export function updateTips(previous: Tips, run: Run, event: Cue | 'restart', new
     }
   }
   tips.achievements += newAchievements * achievementTips;
+  tips.tickets += ticketPay;
   return totalTips(tips) === totalTips(previous) ? previous : tips;
 }

@@ -166,3 +166,23 @@ test('a partial set, a missed bay and the next delivery each pay their own slice
   const { profile, before, tips } = progress.snapshot();
   assert.equal(profile.balance, before.balance + totalTips(tips));
 });
+
+test('a ticket and its rank pay once across repeats, results reads, boost, restart and reload', () => {
+  const store = memory();
+  const progress = createProgression(() => store);
+  progress.start(createRun('menu'));
+  const run = tipRun(0, 1);
+  run.closeCalls = run.jumps = 3;
+  for (let n = 0; n < 3; n++) progress.record(run, 'deliver');
+  assert.equal(progress.snapshot().tips.tickets, 190);
+  const shift = totalTips(progress.snapshot().tips);
+  for (let n = 0; n < 5; n++) assert.equal(progress.snapshot().profile.balance, shift);
+  assert.equal(progress.grantTipBoost('ad-1'), true);
+  assert.equal(progress.snapshot().profile.balance, shift * 2, 'the ad boost doubles ticket tips too');
+  progress.start(run);
+  const reloaded = createProgression(() => store);
+  assert.equal(reloaded.snapshot().profile.balance, shift * 2);
+  reloaded.start(createRun('menu'));
+  reloaded.record(tipRun(0, 1), 'deliver');
+  assert.equal(reloaded.snapshot().tips.tickets, 0);
+});

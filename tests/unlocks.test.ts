@@ -28,7 +28,7 @@ test('existing balances buy paints once, locked and unknown selections cannot be
   assert.deepEqual(profile.owned, ['red', 'mint']);
   assert.match(nextPaint(profile.owned, 0), /500 more/);
   assert.match(nextPaint(profile.owned, 500), /Ready/);
-  assert.equal(paints.length, 9);
+  assert.equal(paints.length, 10);
   assert.match(nextPaint(paints.map(p => p.id), 0), /All paints/);
   progress.start(createRun('menu'));
   progress.record(createRun('run'), 'truckClear');

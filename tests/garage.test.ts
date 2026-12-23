@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createProgression } from '../src/progression.ts';
-import { catalog, nextPaint } from '../src/unlocks.ts';
+import { catalog, isStarter, nextPaint } from '../src/unlocks.ts';
 
 function store(data: object) {
   let json = JSON.stringify(data);
@@ -57,4 +57,36 @@ test('the full garage has no remaining unlock', () => {
   }
   const { owned, balance, gear } = progress.snapshot().profile;
   assert.match(nextPaint(owned, balance, gear), /collection complete/);
+});
+
+const earned = [['jacket', 'flame', 1], ['jacket', 'bolt', 2], ['helmet', 'rank3', 3], ['jacket', 'crown', 4],
+  ['paint', 'rank5', 5]] as const;
+
+test('earned items follow the rank alone: never bought, early or from a damaged save', () => {
+  for (const [slot, id, rank] of earned) {
+    assert.equal(isStarter(catalog[slot].find(item => item.id === id)!), false);
+    for (const at of [rank - 1, rank, rank + 1].filter(n => n <= 5)) {
+      // A save claiming to own everything.
+      const load = store({ balance: 50000, tickets: { rank: at }, owned: [id], equipped: id, gear: {
+        helmet: { owned: [id], equipped: id }, jacket: { owned: [id], equipped: id },
+      } });
+      const progress = createProgression(load);
+      const { profile } = progress.snapshot();
+      const inventory = slot === 'paint' ? profile : profile.gear[slot];
+      assert.equal(inventory.owned.includes(id), at >= rank, `${id} at rank ${at}`);
+      assert.equal(inventory.equipped === id, at >= rank, `${id} at rank ${at}`);
+      if (at < rank) assert.equal(progress.selectPaint(id, slot), false);
+      assert.equal(progress.snapshot().profile.balance, 50000);
+    }
+  }
+});
+
+test('earned items are neither suggested nor needed for a full collection', () => {
+  const progress = createProgression(store({ balance: 50000 }));
+  for (const slot of ['paint', 'helmet', 'box', 'jacket'] as const) {
+    for (const item of catalog[slot]) if (item.price) assert.ok(progress.selectPaint(item.id, slot));
+  }
+  const { owned, gear } = progress.snapshot().profile;
+  assert.match(nextPaint(owned, 0, gear), /collection complete/);
+  assert.match(nextPaint(owned, 0), /All paints collected/);
 });

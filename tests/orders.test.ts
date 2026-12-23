@@ -45,7 +45,7 @@ test('miss retains progress, timeout discards it and retry clears awards', () =>
   assert.match(shiftAward(retryRun(run, 12)), /^First Slice/);
 });
 
-test('one alley order pays 75 even with duplicate cues, doubles once and stays banked', () => {
+test('one alley order pays 75, plus 30 for the first ticket, even with duplicate cues, doubles once and stays banked', () => {
   const saved = JSON.stringify({ earned: achievements.map(item => item.id) });
   const progress = createProgression(() => ({ getItem: () => saved, setItem() {} }));
   progress.start(createRun());
@@ -58,13 +58,13 @@ test('one alley order pays 75 even with duplicate cues, doubles once and stays b
   assert.equal(run.alleyDeliveries, 1);
   assert.equal(run.completedOrders, 1);
   progress.record(run, 'deliver');
-  assert.equal(totalTips(progress.snapshot().tips), 75);
-  assert.equal(progress.snapshot().profile.balance, 75);
+  assert.equal(totalTips(progress.snapshot().tips), 105);
+  assert.equal(progress.snapshot().profile.balance, 105);
   assert.ok(progress.grantTipBoost('one'));
   assert.equal(progress.grantTipBoost('two'), false);
-  assert.equal(progress.snapshot().profile.balance, 150);
+  assert.equal(progress.snapshot().profile.balance, 210);
   progress.start(run);
-  assert.equal(progress.snapshot().profile.balance, 150);
+  assert.equal(progress.snapshot().profile.balance, 210);
   assert.equal(progress.snapshot().tips.orders, 0);
 });
 

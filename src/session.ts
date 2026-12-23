@@ -79,6 +79,8 @@ export function createSession(build: string, test: boolean, now = performance.no
       if (cue === 'timeout' || cue === 'deliver') riding(false);
     },
     unlock(id: string) { log('unlock', undefined, id); },
+    ticket(id: string, run?: Run) { log('ticket', run, id); },
+    rank(rank: number, run?: Run) { log('rank', run, String(rank)); },
     report: () => ({ build, test, attempts: attempt, activeMs: elapsed(), frames, slowFrames, segments,
       fps: frameMs ? Math.round(frames * 1000 / frameMs) : null, events: events.slice() }),
   };
