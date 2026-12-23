@@ -1,6 +1,6 @@
 # Courier Tickets
 
-Status — In progress on local branch `courier-tickets`, 2026-12-23. T1, T3, T4, T6 and the T5 drawing code are built and reviewed, with placeholder art. Next: the owner picks the reward art (T2, sheets in `art/courier-tickets/`), then final art (T5) and T7. Related: roadmap R3, R5, R6 and C1, and [Daily medals](DAILY_MEDALS_PLAN.md), which reuses the earned-item contract from T1.
+Status — In progress on local branch `courier-tickets`, 2026-12-23. T1, T3, T4, T6 and the T5 drawing code are built and reviewed, with placeholder art. The owner picked the reward art (T2). Next: final art (T5) and T7. Related: roadmap R3, R5, R6 and C1, and [Daily medals](DAILY_MEDALS_PLAN.md), which reuses the earned-item contract from T1.
 
 Three small goals stay in view and carry over between shifts. Finishing all three raises the courier rank, and every rank unlocks something visible on the rider or scooter.
 
@@ -105,6 +105,8 @@ Follow the project rule: **three distinct [ComfyUI](../art/comfyui.md) concepts 
 
 Items: flame print, bolt print, crown print, rank 3 helmet, rank 5 paint. Prints must read at 128 × 128 for the whole rider, so use bold shapes in two or three colors and no text. The final prints are pixel art written by hand from the chosen concept. The original helmet already has a bolt, so the bolt print needs a clearly different shape.
 
+**Owner choices, 2026-12-23** (sheets in [art/courier-tickets](../art/courier-tickets/)): flame C (flaming pizza), bolt A (dark bolt on a yellow disc), helmet C (purple with orange flames), crown A (large gold crown), paint A (white and turquoise).
+
 Sound: reuse the existing celebration for tickets. A rank may use a longer variant if the owner wants one.
 
 ## Execution slices
@@ -114,10 +116,10 @@ Balanced setup, per the project-plans routing guide. One writer per file at a ti
 | Slice | Tier | Files | Goal | Done check | Depends | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | T1 Earned-item contract, `jacket` slot, derived ownership, additive banking | mid | src/unlocks.ts, src/progression.ts, tests/garage.test.ts, tests/progression.test.ts | Contract above works with old saves | Old saves load unchanged; earned items cannot be bought or equipped early; a purchase survives a later tip boost | - | done |
-| T2 Concepts and owner choice | planner | art/courier-tickets/ (new) | Five items chosen | Choices recorded here | - | waiting for owner |
+| T2 Concepts and owner choice | planner | art/courier-tickets/ (new) | Five items chosen | Choices recorded here | - | done |
 | T3 Ticket rules | mid | src/tickets.ts (new), tests/tickets.test.ts (new) | Rules and counting above as pure functions | One below, at and above every target; repeated cues; restart; skip; rank-up mid-shift | T1 | done |
 | T4 Saving, tips and session events | mid | src/progression.ts, src/tips.ts, src/session.ts, tests/tips.test.ts, tests/tips-no-double-pay.test.ts, tests/progression.test.ts | `tickets` tip amount, saved state, `ticket` and `rank` report events | Pays once across restart, reload and results; damaged state falls back to a valid one | T3 | done |
-| T5 Jacket and helmet drawing | mid | src/world.ts, src/garage-camera.ts, tests/garage-camera.test.ts | All combinations drawn in garage, riding, crash and celebration | Seen in the running game; helmet and print together; back to original | T1, T2 | code done, final art waits for T2 |
+| T5 Jacket and helmet drawing | mid | src/world.ts, src/garage-camera.ts, tests/garage-camera.test.ts | All combinations drawn in garage, riding, crash and celebration | Seen in the running game; helmet and print together; back to original | T1, T2 | code done, final art in progress |
 | T6 Menu, HUD, results and garage tab | mid | src/menu.ts, src/results.ts, src/main.ts, index.html, src/style.css, tests/results.test.ts, tests/tickets.spec.ts (new) | Screens above | Keyboard, touch and gamepad; 360 × 640, 640 × 320 and desktop | T4, T5 | done |
 | T7 Tuning, docs, footage and release checks | planner | tests, README.md, GAME_SYNTAX.md, V1_ROADMAP.md, plans/README.md | Ready for the owner | Full checks below, bot table rerun, clips shown | all | todo |
 
