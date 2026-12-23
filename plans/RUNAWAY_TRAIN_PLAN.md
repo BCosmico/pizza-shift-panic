@@ -1,6 +1,6 @@
 # Runaway Train
 
-Status — In progress, 2026-12-23, not released. On branch `dev-team/runaway-train` (not merged into main or pushed), with main at v0.36.3 merged in: final art, own sounds, `train` in the live `MEGA_EVENTS` pool and the shared release checks run. Open: owner review of the footage and the sounds, independent review, version bump and release. Proposed event ID `train`. Suggested rollout 3 of 8. Depends on the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md): every distance below counts from the event's `start`, not the course start, and the road shape comes from wherever it is placed. No dependency on other event assets.
+Status — In progress, 2026-12-23: released as v0.37.0 with final art, own sounds, the live pool, release checks and an independent review. The owner asked for the release. Remaining, to close the plan: the owner's listening check of the sounds and panning. Proposed event ID `train`. Suggested rollout 3 of 8. Depends on the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md): every distance below counts from the event's `start`, not the course start, and the road shape comes from wherever it is placed. No dependency on other event assets.
 
 Race a locomotive on a parallel track, then jump its wagons where the rails cut across the avenue.
 
@@ -110,4 +110,4 @@ Apply the [shared release checks](BRIDGE_OPENING_PLAN.md#release-checks) before 
 
 ### Independent review (2026-12-23)
 
-No high or medium findings. Fixed: a gate hit just after another wipeout was silent and unpenalised (it now costs its own wipeout), horn and bell pan softened from 1 to 0.8, a failed late model download is handled, one test name and the syntax guide corrected. Left as cosmetic: the train-side crossing post clips a car by about 5 cm, the chimney reaches 3.8 m past the hood's collision, and the fence sits on the sidewalk where the road is widest. Not done: listening to the sounds and panning, and the owner's play and sign-off.
+No high or medium findings. Fixed: a gate hit just after another wipeout was silent and unpenalised (it now costs its own wipeout), horn and bell pan softened from 1 to 0.8, a failed late model download is handled, one test name and the syntax guide corrected. Left as cosmetic: the train-side crossing post clips a car by about 5 cm, the chimney reaches 3.8 m past the hood's collision, and the fence sits on the sidewalk where the road is widest. Not done: listening to the sounds and panning.

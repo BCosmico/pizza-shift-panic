@@ -29,7 +29,7 @@ Each depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md) and the [shared 
 | Plan | Event ID | Rollout | Status |
 | --- | --- | --- | --- |
 | [Wrecking Ball](WRECKING_BALL_PLAN.md) | `wreckingBall` | 2 of 8 | Released as v0.34.0; plan stays open for the owner listening check and the remaining release checks |
-| [Runaway Train](RUNAWAY_TRAIN_PLAN.md) | `train` | 3 of 8 | In progress on `dev-team/runaway-train`, not released: in the live pool on the branch, release checks run; owner review of footage and sound, independent review and release remain |
+| [Runaway Train](RUNAWAY_TRAIN_PLAN.md) | `train` | 3 of 8 | Released as v0.37.0; plan stays open for the owner listening check |
 | [Fire Brigade](FIRE_BRIGADE_PLAN.md) | `fireBrigade` | 4 of 8 | Planned |
 | [Emergency Landing](EMERGENCY_LANDING_PLAN.md) | `plane` | 5 of 8 | Planned |
 | [Tornado Trouble](TORNADO_TROUBLE_PLAN.md) | `tornado` | 6 of 8 | Planned |
