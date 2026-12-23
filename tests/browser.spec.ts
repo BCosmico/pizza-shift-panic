@@ -416,7 +416,8 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   expect([0, 1].map(section => megaEvent(section, TRUCK_THEN_FLOOD, LEGACY_EVENTS))).toEqual(['truck', 'flood']);
   await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, TRUCK_THEN_FLOOD);
   // ?manualClock: the simulation moves only through the steps this test asks for.
-  await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}&eventAt=0`);
+  // ?slices=0: the route rides this seed's pizza fork and van ramp, which its slice trail would replace.
+  await page.goto(`/?manualClock&slices=0&${LEGACY_EVENT_QUERY}&eventAt=0`);
   // Retro draws about a fifth as many pixels as Sharp, which keeps frames quick on software WebGL.
   await page.getByRole('radio', { name: 'Retro' }).check();
   const speedLines = page.locator('.speed-lines');

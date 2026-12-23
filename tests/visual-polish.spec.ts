@@ -50,7 +50,7 @@ function plan(seed: number, ticks: number): Planned {
 }
 
 // Seed 1 route: near 724, boost 725, wipeout 822, CLOSE CALL 916, boost 917, launch 1397, landing 1500, boost 1615,
-// delivery beat 1694. Seed 2 route: CLOSE CALL 786 (left edge) and 1572 (right edge).
+// delivery beat 1694. Seed 2 route: CLOSE CALL 786 (left edge) and 1580 (right edge).
 // The routes assume the event sits in the opening. The pages get the same pin from ?eventAt=0 (PINNED_QUERY).
 setEventPool(LEGACY_EVENTS);
 setEventStart(0);
@@ -546,10 +546,10 @@ test.describe('visual polish', () => {
       await settleStreak();
       await scanCue(781, 792, 786, '-1');
 
-      // Right edge: seed 2 route near miss at step 1572 (CLOSE CALL +150, hazard passed on the right).
-      await bulk(page, route2.steers.slice(792, 1566));
+      // Right edge: seed 2 route near miss at step 1580 (CLOSE CALL +150, hazard passed on the right).
+      await bulk(page, route2.steers.slice(792, 1574));
       await settleStreak();
-      await scanCue(1567, 1578, 1572, '1');
+      await scanCue(1575, 1586, 1580, '1');
 
       await page.waitForTimeout(220);
       const final = await readGame(page);

@@ -19,10 +19,10 @@ test.beforeEach(({ browserName }) => {
 });
 
 test('a live chain expires exactly four riding seconds after the last close call', async ({ page }) => {
-  await start(page, 2);
-  // Countdown consumes 151 ticks. The third near miss is riding tick 999.
+  await start(page, 23);
+  // Countdown consumes 151 ticks. The third near miss is riding tick 964.
   const drive = (steps: number) => page.evaluate(n => (window as Clock).stepSimulation(n, 0), steps);
-  await drive(151 + 999);
+  await drive(151 + 964);
   await expect(page.locator('#combo-label')).toHaveText('3 chain');
   await expect(page.locator('#combo-tier')).toHaveText('×1.5');
   await drive(COMBO_TICKS - 1);
@@ -33,12 +33,12 @@ test('a live chain expires exactly four riding seconds after the last close call
 
 test('bank a seven-action chain, reset and multiply the next freight clear', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // Seed 36270 (picked again when mega event placement changed the opening): a ×3 chain banked at the first bay, then one
+  // Seed 22179 (picked again when slice trails changed the road): a ×3 chain banked at the first bay, then one
   // action in delivery 2 before its freight, so the clear pays at ×1.5.
-  await start(page, 36270);
+  await start(page, 22179);
   // Delivery 2's freight lane: the course's own district decides the obstacle.
   setEventStart(0);
-  const lane = makeCourse(1, 36270).freight!.target;
+  const lane = makeCourse(1, 22179).freight!.target;
   setEventStart();
   const driveTo = (section: number, distance: number) => page.evaluate(([section, distance, lane]) => {
     const { stepSimulation } = window as Clock;
@@ -57,16 +57,17 @@ test('bank a seven-action chain, reset and multiply the next freight clear', asy
   await driveTo(0, 928);
   await expect(page.locator('#combo')).toBeHidden();
   await expect(page.locator('#combo-bonus')).toHaveText('+200');
-  await expect(page.locator('#delivery-total')).toHaveText('2999');
+  // The total before its 50 point time bonus has counted up.
+  await expect(page.locator('#delivery-total')).toHaveText('4227');
   await driveTo(1, 10);
   await expect(page.locator('#combo')).toBeHidden();
   await expect(page.locator('#combo-bank')).toBeHidden();
   await driveTo(1, 390);
   await expect(page.locator('#combo-label')).toHaveText('1 / 2');
-  await expect(page.locator('#score')).toHaveText('2999');
+  await expect(page.locator('#score')).toHaveText('4277');
   await driveTo(1, 425);
   await expect(page.locator('#callout')).toHaveText('CLEAR! +450');
-  await expect(page.locator('#score')).toHaveText('3449');
+  await expect(page.locator('#score')).toHaveText('4727');
   await expect(page.locator('#combo-tier')).toHaveText('×1.5');
 });
 

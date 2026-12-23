@@ -133,10 +133,10 @@ async function boot() {
     .filter((id): id is MegaEvent => [...MEGA_EVENTS, ...PROTOTYPE_EVENTS].includes(id as MegaEvent));
   const eventAt = new URLSearchParams(location.search).get('eventAt');
   if (eventAt !== null) setEventStart(Number(eventAt));
-  // Playtest hook: ?slices=1 puts a slice trail on every course with room.
-  const forceSlices = new URLSearchParams(location.search).get('slices') === '1';
-  if (forceSlices) setSliceTrails('force');
-  const playtest = setEventPool(requested) || eventAt !== null || forceSlices;
+  // Playtest hook: ?slices=1 puts a slice trail on every course with room, ?slices=0 on none.
+  const slices = new URLSearchParams(location.search).get('slices');
+  if (slices === '1' || slices === '0') setSliceTrails(slices === '1' ? 'force' : 'off');
+  const playtest = setEventPool(requested) || eventAt !== null || slices !== null;
   let run = createRun('menu', newSeed());
   const progression = createProgression(playtest ? () => window.sessionStorage : undefined);
   // HUD tips plate. The burst model only displays gains read from the progression snapshot.
