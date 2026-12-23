@@ -1,6 +1,6 @@
 # Cloud Hop
 
-Status — Planned, 2026-12-23. Proposed event ID `clouds`. An owner idea, outside the original eight mega events. Builds on [Mega event placement](EVENT_PLACEMENT_PLAN.md) (released) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Every distance below counts from the event's `start`. No implementation yet.
+Status — Released as v0.38.0, 2026-12-23. Stays open for the owner listening check and the remaining release checks. Event ID `clouds`. An owner idea, outside the original eight mega events. Builds on [Mega event placement](EVENT_PLACEMENT_PLAN.md) (released) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Every distance below counts from the event's `start`.
 
 A cloud-marked ramp throws the scooter far above the street. Clouds puff into existence ahead, and the rider steers from one to the next before dropping back to the road.
 
@@ -33,7 +33,7 @@ Proposed layout:
 
 Seeded variation: gaps of 24 to 34 m between clouds, keeping the total for each cloud count; cloud height 11 to 14 m, at most 2 m different from the previous cloud; sideways shift 1.5 to 3 m, to either side; cloud centres within 4 m of the road centre, and the first within 1.5 m so a rider launching from the road edge can reach it. Cloud half width 2.2 m. The last cloud always ends 39 m before the final touchdown.
 
-Hops use the game's normal gravity of 20 at a 32 m/s pace, which gives a rise of 0.6 to 3.9 m before each landing. The launch uses about 40, so it can peak at 18 m and still come down onto the first cloud.
+Hops use a gravity of 55 at a 32 m/s pace, which gives a rise of about 5 to 7 m, and the last drop uses 32. The first build used the normal 20: the owner saw no bounce, because each hop rose only about 2 m. The launch uses about 40, so it can peak at 18 m and still come down onto the first cloud.
 
 ## Decisions
 
@@ -100,6 +100,21 @@ Balanced setup, per the project-plans routing guide.
 - Portrait framing at cloud height is the main unknown. If it does not read, lower the clouds before adding more camera work.
 - Downtown buildings reach 19 m, so clouds may sit between facades. Clouds stay inside the road width.
 - Adding an event changes seeded sequences, including daily routes. Test fixtures pinned to seeds will need new picks.
+
+## Progress (2026-12-23)
+
+- C1 to C8 are done and `clouds` is in `MEGA_EVENTS`. `npm test` 471 pass and 1 todo, `npm run build` passes, Playwright 70 pass and 5 skipped. Isolate the event with `?events=clouds,bridge` (add `&eventAt=N` to pin the start).
+- Not checked: listening to the new sounds, motion playback of the clips, a slow-frame comparison with another event, ten transitions watched for mesh or sound growth, and rain, snow and muted play with the final art.
+- [Concepts, choices and game clips](../art/cloud-hop/README.md). The five cues have their own synthesized sounds; nobody on the team has listened to them.
+- A miss applies the normal wipeout: 2 seconds, 75 points and reduced speed. The 32 m/s floor covers made flights only.
+- The bay hint shows on the last drop only when the touchdown is within 230 m of the bay.
+
+### Open at release
+
+- **Road-edge launch:** a rider at the edge who starts steering only at the lip can miss the first cloud (about 0.4% at 32 m/s, 78% at 56 m/s in a 600-seed probe). Steering from 20 m before the lip never missed. Recorded as a todo test.
+- **Clock after a miss:** at cruising speed 69 of 288 scripted missed routes ran out of time.
+- **Portrait launch:** the full-width ramp fills the lower half of the screen from about 50 to 55 m.
+- **Readability:** the next cloud is small at about 30 m, mostly in portrait and against a snow sky.
 
 ## Owner decisions (2026-12-23)
 

@@ -11,7 +11,7 @@ type Track = 'menu' | 'drive';
 // The customer cheers just after the catch lands.
 const CHEER_AFTER = .14;
 const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarning', 'collapseWarning', 'floodWarning',
-  'floodSurge', 'heliWarning', 'bridgeWarning', 'craneWarning', 'trainWarning', 'deliver', 'timeout']);
+  'floodSurge', 'heliWarning', 'bridgeWarning', 'craneWarning', 'trainWarning', 'cloudWarning', 'deliver', 'timeout']);
 // Bridge Opening borrows existing clips until it gets its own sounds. Wrecking Ball has its own warning, swing and
 // hit clips; its clear jingle still reuses the helicopter's success tune. Runaway Train has its own bell, horn,
 // gate break and clear flourish.
@@ -30,6 +30,7 @@ const levels: Partial<Record<Sound, number>> = {
   trainWarning: .52, trainHorn: .22, trainHit: .365, trainClear: .36,
   // The bus layer sits between the car honk (.17) and the truck blast (.38), under the shared warning.
   busPullout: .26, ballBoing: .22, sand: .45,
+  cloudWarning: .24, cloudLaunch: .34, cloudHop: .3, cloudMiss: .26, cloudClear: .32,
 };
 // Minimum seconds between plays of one cue. Sand is also fired once per drift by the simulation, so this only
 // guards against a quick re-entry stacking grains.
@@ -306,6 +307,8 @@ function mixer(context: AudioContext, muted: boolean) {
       // The bump records its closing speed (0 to 56 m/s) before the cue fires: harder hits boing higher.
       const bump = cue === 'ballBoing' ? currentRun?.ballBump : undefined;
       if (bump) sample.playbackRate.value = .88 + .5 * ramp(bump.speed / 56);
+      // Each cloud rings two semitones higher than the one before.
+      if (cue === 'cloudHop') sample.playbackRate.value = 2 ** ((currentRun?.cloudFlight?.cloud ?? 0) / 6);
       const gain = levels[cue] ?? (priority.has(cue) ? .44 : .32);
       let output: AudioNode = master;
       if (pan && context.createStereoPanner) {

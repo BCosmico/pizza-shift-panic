@@ -47,6 +47,16 @@ The following sources are the high-quality MP3 previews from Freesound. Each sou
 - `trainClear` is a D minor bell run over an air rush. It plays at 0.36.
 - Levels match RMS, not peak. The replaced clips at their old gains had RMS 0.104 (truck blast at 0.38), 0.075 (car honk at 0.3), 0.080 (truck wreck at 0.32) and 0.095 (truck jingle at 0.32). The new clips give the same values at the gains above, with peaks of 0.39, 0.17, 0.28 and 0.28.
 
+### Cloud Hop cues
+
+All synthesized in [sounds.mjs](sounds.mjs).
+
+- `cloudWarning` is a rising run of four bells over a breath of air. It plays at 0.24 and ducks the music.
+- `cloudLaunch` is a rising whoosh, at 0.34.
+- `cloudHop` is a soft springy bounce, at 0.3. The mixer raises its playback rate two semitones for each cloud.
+- `cloudMiss` is a falling slide with air, at 0.26.
+- `cloudClear` is a bell run with a high sparkle, at 0.32.
+
 ## Optional ACE-Step concept workflow
 
 Use [the Windows ComfyUI setup](../comfyui.md) for the install paths. Put [the all-in-one Turbo checkpoint](https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files/blob/371bb1680f8c88d8c1083f6ffb6330d3d55bff76/checkpoints/ace_step_1.5_turbo_aio.safetensors) in the shared `models/checkpoints` folder. This 10 GB file stays outside Git. Verify its SHA-256 with `Get-FileHash`.

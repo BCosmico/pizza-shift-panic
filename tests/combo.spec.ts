@@ -1,15 +1,16 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { makeCourse, setEventStart } from '../src/stage.ts';
+import { makeCourse } from '../src/stage.ts';
 import { COMBO_TICKS } from '../src/game.ts';
 import { LEGACY_EVENT_QUERY } from './seeds.ts';
+import { openRecorded, playRecorded, RECORDINGS, type RecordingName } from './support/courses.ts';
 
 type Frame = { distance: number; offset: number; bayOffset: number; section: number; phase: string };
 type Clock = Window & { stepSimulation(steps: number, steer: number): Frame };
 
 // The scripted chains were written for the event in the opening, so these routes pin it there (?eventAt=0).
-async function start(page: Page, seed: number) {
-  await page.addInitScript(seed => { Math.random = () => seed / 2 ** 32; }, seed);
+async function start(page: Page, name: RecordingName) {
+  await openRecorded(page, name);
   await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}&eventAt=0`);
   await page.getByRole('button', { name: 'Start delivery' }).click();
 }
@@ -19,7 +20,7 @@ test.beforeEach(({ browserName }) => {
 });
 
 test('a live chain expires exactly four riding seconds after the last close call', async ({ page }) => {
-  await start(page, 2);
+  await start(page, 'shift-2');
   // Countdown consumes 151 ticks. The third near miss is riding tick 999.
   const drive = (steps: number) => page.evaluate(n => (window as Clock).stepSimulation(n, 0), steps);
   await drive(151 + 999);
@@ -33,13 +34,13 @@ test('a live chain expires exactly four riding seconds after the last close call
 
 test('bank a seven-action chain, reset and multiply the next freight clear', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // Seed 36270 (picked again when mega event placement changed the opening): a ×3 chain banked at the first bay, then one
-  // action in delivery 2 before its freight, so the clear pays at ×1.5.
-  await start(page, 36270);
+  // This route banks a ×3 chain at the first bay, then makes one action in delivery 2 before its freight, so the clear
+  // pays at ×1.5.
+  await start(page, 'freight-chain');
   // Delivery 2's freight lane: the course's own district decides the obstacle.
-  setEventStart(0);
-  const lane = makeCourse(1, 36270).freight!.target;
-  setEventStart();
+  playRecorded('freight-chain');
+  const lane = makeCourse(1, RECORDINGS['freight-chain'].seed).freight!.target;
+  playRecorded();
   const driveTo = (section: number, distance: number) => page.evaluate(([section, distance, lane]) => {
     const { stepSimulation } = window as Clock;
     let state = stepSimulation(0, 0);
@@ -72,7 +73,7 @@ test('bank a seven-action chain, reset and multiply the next freight clear', asy
 
 test('Inferno appears on entry, survives a pause and gives way to the next award', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await start(page, 2);
+  await start(page, 'shift-2');
   // Seed 2, one steering sample every 24 ticks. Close calls ten and eleven occur at 599 and 680.
   const replay = (from: number, to: number) => page.evaluate(([from, to]) => {
     const { stepSimulation } = window as Clock;
@@ -96,7 +97,7 @@ test('Inferno appears on entry, survives a pause and gives way to the next award
 });
 
 test('real-time riding freezes the chain on blur and resumes its countdown on focus', async ({ page }) => {
-  await page.addInitScript(() => { Math.random = () => 3 / 2 ** 32; });
+  await openRecorded(page, 'shift-3');
   await page.goto(`/?${LEGACY_EVENT_QUERY}&eventAt=0`);
   await page.getByRole('button', { name: 'Start delivery' }).click();
   await page.waitForFunction(() => {

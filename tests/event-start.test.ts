@@ -18,6 +18,7 @@ const DISTANCE_FIELDS: Record<(typeof MEGA_EVENTS)[number], string[]> = {
     'gap.recover', 'landing', 'receivingDeck.start', 'receivingDeck.end', 'barrier.distance'],
   wreckingBall: ['warning', 'passes.*.distance', 'site.start', 'site.end', 'recover'],
   train: ['warning', 'tunnel', 'gate', 'crossing', 'recover', 'landing', 'ramp.lip', 'ramp.landing'],
+  clouds: ['landing', 'ramp.lip', 'ramp.landing', 'clouds.*.touchdown', 'clouds.*.leave'],
 };
 
 function flatten(value: unknown, path: string[] = [], out = new Map<string, unknown>()) {

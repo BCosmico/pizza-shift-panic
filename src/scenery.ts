@@ -151,7 +151,9 @@ const docks: DistrictScenery = {
         facade('#ffe290', 2.2, .13, 5.1, wall - sign * 1.15, y + .25 + tier * 2, z);
       }
     }
-    if ((block + sign) % 7 === 0) {
+    // A crane jib hangs across the street, where a Cloud Hop flies.
+    const flight = kit.course.clouds;
+    if ((block + sign) % 7 === 0 && !(flight && z > flight.ramp.lip - 16 && z < flight.landing + 6)) {
       const mast = wall + sign * 1.8;
       facade('#ff9b39', 1.2, 15, 1.2, mast, y + 7.5, z);
       facade('#ff9b39', 13, .8, .9, mast - sign * 3, y + 13, z);

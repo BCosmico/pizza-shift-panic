@@ -7,6 +7,7 @@ import type { Browser, Page } from '@playwright/test';
 import { createRun, step } from '../src/game.ts';
 import { clamp, collapseTarget, setEventPool, setEventStart } from '../src/stage.ts';
 import { LEGACY_EVENTS, LEGACY_EVENT_QUERY } from './seeds.ts';
+import { openRecorded, playRecorded } from './support/courses.ts';
 import { BOOST_FOV, cruiseFov, LINES_CRUISE } from '../src/speed-feel.ts';
 import { MAX_COMPRESSION, PACK_LIMIT, PACK_TILT_LIMIT } from '../src/suspension.ts';
 
@@ -54,8 +55,10 @@ function plan(seed: number, ticks: number): Planned {
 // The routes assume the event sits in the opening. The pages get the same pin from ?eventAt=0 (PINNED_QUERY).
 setEventPool(LEGACY_EVENTS);
 setEventStart(0);
+playRecorded('shift-1', 'shift-2');
 const route1 = plan(1, 2000);
 const route2 = plan(2, 1650);
+playRecorded();
 setEventStart();
 setEventPool();
 const PINNED_QUERY = `${LEGACY_EVENT_QUERY}&eventAt=0`;
@@ -109,7 +112,7 @@ async function readGame(page: Page): Promise<Snapshot> {
 }
 
 async function openGame(browser: Browser, options: {
-  seed: number; viewport?: { width: number; height: number }; reducedMotion?: 'reduce' | 'no-preference'; path?: string;
+  seed: 1 | 2; viewport?: { width: number; height: number }; reducedMotion?: 'reduce' | 'no-preference'; path?: string;
 }) {
   const baseURL = String(test.info().project.use.baseURL ?? 'http://localhost:4173').replace(/\/$/, '');
   const context = await browser.newContext({
@@ -121,7 +124,7 @@ async function openGame(browser: Browser, options: {
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(`console: ${message.text()}`); });
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-  await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, options.seed);
+  await openRecorded(page, `shift-${options.seed}`);
   await page.goto(`${baseURL}/${options.path ?? '?manualClock'}&${PINNED_QUERY}`);
   await page.clock.pauseAt(new Date('2026-01-01T00:00:05Z'));
   await page.getByRole('button', { name: 'Start delivery' }).click({ timeout: 15_000 });
@@ -576,7 +579,7 @@ test.describe('visual polish', () => {
       const log: LiveFrame[] = [];
       try {
         await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-        await page.addInitScript(() => { Math.random = () => 1 / 2 ** 32; });
+        await openRecorded(page, 'shift-1');
         await page.goto(`${baseURL}/${path ? `${path}&` : '?'}${PINNED_QUERY}`);
         await page.clock.pauseAt(new Date('2026-01-01T00:00:05Z'));
         for (let i = 0; i < 3; i++) await page.clock.runFor(FRAME_MS);

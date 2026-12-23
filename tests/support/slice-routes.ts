@@ -115,7 +115,7 @@ function attempt(course: Course, section: number, speed: Speed, half: Half, plan
     seen.run = run;
     return run;
   };
-  const result = route(make, 'guided', (run, around) => lane(speed, half, plan, seen)(run, around));
+  const result = route(make, 'guided', { lane: (run, around) => lane(speed, half, plan, seen)(run, around) });
   const ok = result.phase === 'delivery' && result.hits.length === 0 && result.left > 0
     // The stated speed is real: a boosted ride is still that fast at the slices.
     && replays.some(r => r.run!.phase === 'delivery' && r.run!.hits === 0 && r.run!.slicesCollected.size === 5

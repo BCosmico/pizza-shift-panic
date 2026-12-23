@@ -268,6 +268,32 @@ function clearFlourish() {
   return mix([0, air, .35], [0, jingle(.06, 74, 77, 81, 86)]);
 }
 
+// Cloud Hop: airy chimes, a rising whoosh, a soft springy bounce, a falling slide and a sparkling clear, all synthesized.
+function whoosh(length = .85) {
+  const out = lowpass(noiseSource(length, 31), .12);
+  let phase = 0;
+  return out.map((x, i) => {
+    const t = i / rate / length;
+    phase += 2 * Math.PI * (220 + 900 * t * t) / rate;
+    const env = Math.sin(Math.PI * Math.min(1, t)) ** .6 * (1 - Math.exp(-i / rate * 90));
+    return (x * (1.4 + 2 * t) + Math.sin(phase) * .35) * env;
+  });
+}
+
+// A pillow-soft "boing": a low note that sags and springs back up, with a puff of air.
+function cloudBounce(length = .34) {
+  const out = new Float32Array(Math.round(length * rate));
+  const puff = lowpass(noiseSource(length, 43), .08);
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate;
+    phase += 2 * Math.PI * (230 - 90 * Math.sin(Math.PI * Math.min(1, t / .11)) + 900 * Math.max(0, t - .07)) / rate;
+    const env = (1 - Math.exp(-t * 500)) * Math.exp(-t * 9);
+    out[i] = (Math.sin(phase) + .25 * Math.sin(2 * phase)) * env + puff[i] * 2 * Math.exp(-t * 28);
+  }
+  return out;
+}
+
 // Keep the D minor palette for the arcade jingles.
 export const sounds = {
   count: mix([0, bell(74, .11)], [0, thump(195, .085), .7]),
@@ -327,5 +353,10 @@ export const sounds = {
   trainHorn: locoHorn(),
   trainHit: gateBreak(),
   trainClear: clearFlourish(),
+  cloudWarning: mix([0, jingle(.11, 81, 86, 89, 93)], [0, air, .5]),
+  cloudLaunch: whoosh(),
+  cloudHop: cloudBounce(),
+  cloudMiss: mix([0, sweep(720, -1.7, .62)], [0, air, .6]),
+  cloudClear: mix([0, air, .4], [.02, jingle(.075, 74, 81, 86, 89, 93)], [.4, bell(98, .45), .4]),
   rotorLoop, rushLoop, surfLoop,
 };

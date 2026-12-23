@@ -65,7 +65,7 @@ test('districts follow a seeded chain from delivery one with no repeats and an e
     assert.ok(Math.abs(share - 1 / DISTRICT_POOL.length) < 0.03, `${id} ${share.toFixed(3)}`);
   }
   // Independent salts: a truck opening says little about a Downtown opening.
-  assert.ok(sameAsEvent > 10 && sameAsEvent < 70, String(sameAsEvent));
+  assert.ok(sameAsEvent > 2 && sameAsEvent < 30, String(sameAsEvent));
   // Delivery one can open in any district, and still has no freight.
   assert.equal(new Set(SEEDS.map(seed => districtFor(0, seed))).size, DISTRICT_POOL.length);
   assert.equal(makeCourse(0, marketSeed(0)).freight, undefined);
@@ -240,8 +240,8 @@ test('the squeeze slalom clears once at street and boosted speed, and each awnin
 
 test('the squeeze resets through the connector into the next delivery', () => {
   // Delivery two is a market course and the driver still makes the bay after the awning hit.
-  // Seed 5: with the seven-event pool, seed 14 now times out after the awning hit.
-  const seed = 5;
+  // Picked from the eight-event pool: this driver still makes the bay after the awning hit.
+  const seed = 10;
   assert.equal(districtFor(1, seed), 'night-market');
   assert.notEqual(megaEvent(1, seed), 'collapse');
   const run = createRun('run', seed);

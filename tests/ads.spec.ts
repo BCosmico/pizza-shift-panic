@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { LEGACY_EVENT_QUERY } from './seeds.ts';
+import { openRecorded } from './support/courses.ts';
 
-// Delivery 1 is a truck ramp with a pizza fork, as in tests/browser.spec.ts. Delivering the pizza is the
-// cheapest reliable tip source, so the shift runs the same scripted approach until the bay pays out.
-const TRUCK_THEN_FLOOD = 448778;
+// Delivery 1 of the truck-flood recording is a truck ramp with a pizza fork, as in tests/browser.spec.ts. Delivering the
+// pizza is the cheapest reliable tip source, so the shift runs the same scripted approach until the bay pays out.
 
 // Follows the on-screen guide the way a player does: hold the arrow it shows, release on the up arrow.
 function steerByHint(page: Page) {
@@ -43,8 +43,8 @@ function tipTotal(page: Page) {
 
 test('a zero-tip shift hides the tip boost, and Play Again starts with no ad panel', async ({ page }) => {
   test.setTimeout(150_000);
-  // A fixed seed keeps the wipeout route deterministic. Random shifts can pay close-call tips.
-  await page.addInitScript(() => { Math.random = () => 0.5; });
+  // A recorded course keeps the wipeout route deterministic. Random shifts can pay close-call tips.
+  await openRecorded(page, 'no-tips');
   await page.goto(`/?ads=sim&${LEGACY_EVENT_QUERY}`);
   await expect(page.locator('#play')).toBeEnabled();
   await page.locator('#play').click();
@@ -64,7 +64,7 @@ test('a zero-tip shift hides the tip boost, and Play Again starts with no ad pan
 
 test('a shift with tips offers one boost: Close keeps it, Finish doubles it once, Play Again ignores ads', async ({ page }) => {
   test.setTimeout(260_000);
-  await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, TRUCK_THEN_FLOOD);
+  await openRecorded(page, 'truck-flood');
   await page.goto(`/?ads=sim&${LEGACY_EVENT_QUERY}&eventAt=0`);
   // Retro draws fewer pixels, so software WebGL keeps the scripted approach near real time.
   await page.getByRole('radio', { name: 'Retro' }).check();

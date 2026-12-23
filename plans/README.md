@@ -16,6 +16,12 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | [Bridge Opening](BRIDGE_OPENING_PLAN.md) | v0.32.0 | G2 | Custom audio. Also owns the shared integration work and release checks for all eight events |
 | [Garage free camera](GARAGE_FREE_CAMERA_PLAN.md) | v0.33.0 | P2 | Gamepad re-drive |
 
+## Test infrastructure
+
+| Plan | Status | Still open |
+| --- | --- | --- |
+| [Recorded courses for tests](RECORDED_COURSES_PLAN.md) | Merged to `main` | Merge with Slice Trail; timing flakes under load |
+
 ## Next up
 
 | Plan | Status | Why first |
@@ -35,7 +41,7 @@ Each depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md) and the [shared 
 | [Tornado Trouble](TORNADO_TROUBLE_PLAN.md) | `tornado` | 6 of 8 | Planned |
 | [Building Demolition](BUILDING_DEMOLITION_PLAN.md) | `demolition` | 7 of 8 | Planned |
 | [Monster Mayhem](MONSTER_MAYHEM_PLAN.md) | `monster` | 8 of 8 | Planned |
-| [Cloud Hop](CLOUD_HOP_PLAN.md) | `clouds` | Owner idea, order open | Planned |
+| [Cloud Hop](CLOUD_HOP_PLAN.md) | `clouds` | Owner idea, order open | Released as v0.38.0; plan stays open for the owner listening check and the remaining release checks |
 
 ## Planned ramps
 

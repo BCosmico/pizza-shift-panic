@@ -19,6 +19,7 @@ export const escapeTips: Record<MegaEvent, Partial<Record<Cue, number>>> = {
   bridge: { bridgeClear: 15 },
   wreckingBall: { craneClear: 15 },
   train: { trainClear: 15 },
+  clouds: { cloudClear: 15 },
 };
 const escapeTipFor: Partial<Record<Cue | 'restart', number>> = Object.assign({}, ...Object.values(escapeTips));
 
