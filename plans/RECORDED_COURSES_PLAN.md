@@ -1,6 +1,6 @@
 # Recorded courses for tests
 
-Status — Done, 2026-12-23, on branch `t3/decouple-course-browser-tests` (not pushed or released).
+Status — Done, 2026-12-23, merged to `main` (no version release: tests and a test hook only).
 
 Browser tests pinned seeds, so any change to course generation broke them: adding the Slice Trail bonus ramp broke ten tests across five spec files. More layout changes are planned (Cloud Hop, further mega events). Tests about the HUD, delivery, tips, combos and effects now drive **recorded courses**: courses saved as data, which generation changes cannot reach.
 
@@ -62,4 +62,6 @@ Real-time browser tests are flaky when the machine is busy, here while another s
 - The coin poll in `delivery-overhaul.spec.ts` ("driving gains") failed 13 of 20 repeats here and 14 of 20 on `main`.
 - Full runs under load also failed other tests, including one this change does not touch.
 
-Three full runs of `main` passed, against two of five complete runs on this branch. The `main` runs were not made at the same time, so load was not controlled.
+After merging `main` with Cloud Hop (v0.38.0): `npm test` 473 pass with one `todo` from Cloud Hop, `npm run build`, and `npm run test:e2e` 70 passed, 5 skipped. No recording or assertion changed.
+
+Before that merge, three full runs of `main` passed, against two of five complete runs on this branch. The `main` runs were not made at the same time, so load was not controlled.

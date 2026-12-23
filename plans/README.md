@@ -20,7 +20,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 
 | Plan | Status | Still open |
 | --- | --- | --- |
-| [Recorded courses for tests](RECORDED_COURSES_PLAN.md) | Done on branch `t3/decouple-course-browser-tests`, not pushed | Merge with Slice Trail; timing flakes under load |
+| [Recorded courses for tests](RECORDED_COURSES_PLAN.md) | Merged to `main` | Merge with Slice Trail; timing flakes under load |
 
 ## Next up
 
