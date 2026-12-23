@@ -1,6 +1,6 @@
 # Cloud Hop art
 
-Status: owner choices recorded on 2026-12-23 (icon still open); final art not built. Items come from in [Cloud Hop](../../plans/CLOUD_HOP_PLAN.md). The game still draws greybox shapes.
+Status: owner choices recorded on 2026-12-23 (icon still open); final art not built. The items are listed in [Cloud Hop](../../plans/CLOUD_HOP_PLAN.md). The game still draws greybox shapes.
 
 `python art/cloud-hop/generate.py [item ...]` regenerates the concepts (ComfyUI running, see [comfyui.md](../comfyui.md)). Each image has its prompt and seed in the matching `.api.json`. [concepts/overview.png](concepts/overview.png) shows all nine sheets.
 
