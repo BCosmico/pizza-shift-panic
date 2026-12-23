@@ -15,6 +15,7 @@ import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, d
 import type { Award, Cue, Input, Phase } from './game.ts';
 import { eventTarget, setEventPool, setEventStart, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
+import { useRecordedCourses, type CourseRecording } from './course-fixture.ts';
 import { rampToward, speedLinesTarget } from './speed-feel.ts';
 import { createImpactHold, drainSteps, MAJOR_IMPACTS } from './impact-hold.ts';
 import { createTipsBurst } from './tips-burst.ts';
@@ -130,7 +131,10 @@ async function boot() {
     .filter((id): id is MegaEvent => [...MEGA_EVENTS, ...PROTOTYPE_EVENTS].includes(id as MegaEvent));
   const eventAt = new URLSearchParams(location.search).get('eventAt');
   if (eventAt !== null) setEventStart(Number(eventAt));
-  const playtest = setEventPool(requested) || eventAt !== null;
+  // Test hook: browser tests hand the page recorded courses, so their routes do not depend on course generation.
+  const recorded = navigator.webdriver ? (window as { courseRecordings?: CourseRecording[] }).courseRecordings : undefined;
+  if (recorded) useRecordedCourses(recorded);
+  const playtest = setEventPool(requested) || eventAt !== null || recorded !== undefined;
   let run = createRun('menu', newSeed());
   const progression = createProgression(playtest ? () => window.sessionStorage : undefined);
   // HUD tips plate. The burst model only displays gains read from the progression snapshot.

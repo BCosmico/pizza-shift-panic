@@ -4,12 +4,12 @@ import type { Page } from '@playwright/test';
 import { BEAT_TALLY_END, BEAT_TALLY_START, DELIVERY_CUT, LIMIT, WIPEOUT_PENALTY } from '../src/game.ts';
 import clips from '../src/assets/audio/clips.json' with { type: 'json' };
 import { eventTarget, makeCourse, megaEvent, PAD_HALF_LENGTH, setEventStart } from '../src/stage.ts';
-import { LEGACY_EVENTS, LEGACY_EVENT_QUERY, seedWithEvent } from './seeds.ts';
+import { LEGACY_EVENT_QUERY, seedWithEvent } from './seeds.ts';
+import { openRecorded, readRecording } from './support/courses.ts';
+import { unpackCourse } from '../src/course-fixture.ts';
 
-// Delivery 1 is a truck in Port Electric, delivery 2 a Flash Flood on Beach Boulevard (the Neon Night Market before the
-// beach joined the rotation; the courses themselves are unchanged). Delivery 1 matches the old
-// seed 1250 road sections with a centered truck ramp.
-const TRUCK_THEN_FLOOD = 448778;
+// The truck-flood recording: delivery 1 is a truck in Port Electric with a centered truck ramp, delivery 2 a Flash Flood
+// on Beach Boulevard.
 const warningClip = {
   truck: clips.effects.truckWarning, collapse: clips.effects.collapseWarning,
   flood: clips.effects.floodWarning, helicopter: clips.effects.heliWarning,
@@ -413,8 +413,8 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await page.addInitScript(monitorAudio);
   await page.addInitScript(captureScene);
   // This shift starts with a centered truck ramp, pizza fork, and twin vans, then a flood and an underpass.
-  expect([0, 1].map(section => megaEvent(section, TRUCK_THEN_FLOOD, LEGACY_EVENTS))).toEqual(['truck', 'flood']);
-  await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, TRUCK_THEN_FLOOD);
+  expect(readRecording('truck-flood').slice(0, 2).map(course => unpackCourse(course).event)).toEqual(['truck', 'flood']);
+  await openRecorded(page, 'truck-flood');
   // ?manualClock: the simulation moves only through the steps this test asks for.
   await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}&eventAt=0`);
   // Retro draws about a fifth as many pixels as Sharp, which keeps frames quick on software WebGL.
@@ -472,7 +472,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
       .map(mesh => Array.from(mesh.getVerticesData('position') ?? []))
       .find(vertices => vertices[2] === 366);
   });
-  const course = makeCourse(0, TRUCK_THEN_FLOOD, undefined, 'truck');
+  const course = unpackCourse(readRecording('truck-flood')[0]);
   const ramp = course.ramps.find(r => r.lip === 383)!;
   expect(alleyPad).toBeDefined();
   expect(alleyPad!.at(-1)).toBe(ramp.lip - ramp.length - 1);
@@ -535,7 +535,7 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   await expect(page.locator('#route')).toHaveText('NEXT DELIVERY ↑');
   // The connector already shows the preloaded delivery 2 stretch. Its tour bus must stay hidden
   // at their default positions until update() moves them into range.
-  const beach = makeCourse(1, TRUCK_THEN_FLOOD, undefined, 'flood');
+  const beach = unpackCourse(readRecording('truck-flood')[1]);
   expect(beach.districtId).toBe('beach-boulevard');
   await expect.poll(async () => (await freightPanels(page, 'pullout')).filter(panel => panel.rootShown).length,
     { message: 'delivery 2 stretch is built and shown by the connector' }).toBe(1);

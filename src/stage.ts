@@ -1154,7 +1154,38 @@ export function kerbNarrowing(kerbs: Spans, distance: number) {
     width + KERB_NARROWING * (smooth(kerb.start, kerb.start + KERB_TAPER, distance) - smooth(kerb.end - KERB_TAPER, kerb.end, distance)), 0);
 }
 
-export function makeCourse(section: number, seed = 0, districtId: DistrictId = districtFor(section, seed), forcedEvent?: MegaEvent, forcedStart = forcedEventStart) {
+/** Everything the road's width, curve and hills are computed from. */
+export interface RoadShape {
+  turns: Profile;
+  grades: Profile;
+  bendScale: number;
+  gradeScale: number;
+}
+
+/** The road of a course. `course.kerbs` is read on each call, so it may still be replaced while a course is built. */
+export function roadShape(course: { shape: RoadShape; kerbs: Spans; features: readonly RoadFeature[]; alley?: object }) {
+  return {
+    roadWidth: (distance: number) => roadWidth(distance, Boolean(course.alley)) - kerbNarrowing(course.kerbs, distance)
+      + course.features.reduce((width, feature) => {
+        const extra = feature.kind === 'court' ? 5.5 : feature.kind === 'underpass' ? 4.5 : 0;
+        return width + extra * (smooth(feature.start, feature.start + 17, distance) - smooth(feature.end - 18, feature.end, distance));
+      }, 0),
+    center: (distance: number) => course.shape.bendScale * sampleProfile(course.shape.turns, distance),
+    elevation: (distance: number) => course.shape.gradeScale * sampleProfile(course.shape.grades, distance),
+  };
+}
+
+let recordedCourses: ((section: number, seed: number) => Course | undefined) | undefined;
+/** Testing aid: `makeCourse` returns a recorded course where `source` has one. Call with nothing to restore. */
+export function setCourseSource(source?: typeof recordedCourses) {
+  recordedCourses = source;
+}
+
+export function makeCourse(section: number, seed = 0, districtId: DistrictId = districtFor(section, seed), forcedEvent?: MegaEvent, forcedStart = forcedEventStart): CourseData {
+  return recordedCourses?.(section, seed) ?? generateCourse(section, seed, districtId, forcedEvent, forcedStart);
+}
+
+function generateCourse(section: number, seed: number, districtId: DistrictId, forcedEvent?: MegaEvent, forcedStart?: number) {
   const district = districtById(districtId);
   const market = districtId === 'night-market';
   const beach = districtId === 'beach-boulevard';
@@ -1191,11 +1222,10 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   const features = [approach, finish].filter((feature) => feature !== undefined);
   const alley = sections.market === 'market-alley' ? { start: ALLEY_START, end: ALLEY_END } : undefined;
   let kerbs: Spans = [];
-  const widthAt = (distance: number) => roadWidth(distance, Boolean(alley)) - kerbNarrowing(kerbs, distance)
-    + features.reduce((width, feature) => {
-      const extra = feature.kind === 'court' ? 5.5 : feature.kind === 'underpass' ? 4.5 : 0;
-      return width + extra * (smooth(feature.start, feature.start + 17, distance) - smooth(feature.end - 18, feature.end, distance));
-    }, 0);
+  const shape: RoadShape = { turns, grades, bendScale, gradeScale };
+  // `road.kerbs` is filled in as the stalls are laid out.
+  const road = { shape, features, alley, get kerbs() { return kerbs; } };
+  const { roadWidth: widthAt, center, elevation } = roadShape(road);
 
   const streetPizzaRoll = random();
   const streetPizzaSide = streetPizzaRoll < 0.25 ? -1 : streetPizzaRoll < 0.5 ? 1 : 0;
@@ -1230,7 +1260,6 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     ...(alley ? [{ start: ALLEY_START - 20, end: ALLEY_END + 20 }] : []),
     ...(sections.late === 'rooftop-chain' ? [{ start: rooftop.launch - 15, end: rooftop.end + 6 }] : []),
   ];
-  const elevation = (distance: number) => gradeScale * sampleProfile(grades, distance);
   const start = forcedStart ?? placeEvent(event, section, seed, structures, elevation);
   const truck = event === 'truck' ? makeTruckEvent(section, seed, start) : undefined;
   const collapse = event === 'collapse' ? makeCollapse(section, seed, start) : undefined;
@@ -1291,7 +1320,6 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     const crowded = (hazard: Hazard) => hazard.kind === 'pedestrian' && carts.some(cart => Math.abs(cart.distance - hazard.distance) < 40);
     courseHazards.splice(0, courseHazards.length, ...courseHazards.filter(hazard => !crowded(hazard)), ...carts);
   }
-  const center = (distance: number) => bendScale * sampleProfile(turns, distance);
   // The beach keeps every shared hazard and adds balls in the gaps between crossings.
   const beachSet = beach ? beachLayout(section, seed, widthAt, center,
     blocked, rampSpans, courseHazards) : undefined;
@@ -1325,6 +1353,7 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
     district: district.name, districtId, freight: freightReplaced ? undefined : freight, kerbs, sand: (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end)),
     eventSpan, section, seed, sections, openingGrade, event, truck, collapse, flood, helicopter, bridge, crane, train, deliveryOffset, features, approach, finish, alley,
     roadWidth: widthAt,
+    shape,
     center,
     elevation,
     hazards: [...traffic.filter(h => !overEvent(h.distance) && !(vansCleared && (vans as readonly unknown[]).includes(h)) && !blocksPad(h)), ...(truck?.cars ?? [])],
@@ -1337,7 +1366,8 @@ export function makeCourse(section: number, seed = 0, districtId: DistrictId = d
   };
 }
 
-export type Course = ReturnType<typeof makeCourse>;
+export type Course = ReturnType<typeof generateCourse>;
+type CourseData = Course;
 
 export function underpassDeck(course: Course, distance: number, offset: number) {
   const feature = course.approach;

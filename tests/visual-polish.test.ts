@@ -7,9 +7,12 @@ import { hazards, setEventPool, setEventStart } from '../src/stage.ts';
 import { LEGACY_EVENTS } from './seeds.ts';
 import { assertGolden } from './support/golden.ts';
 import { replay } from './support/replay.ts';
+import { playRecorded } from './support/courses.ts';
 
-// Hand-picked seeds assume the event sits in the opening; pin it there for this file.
+// Hand-picked seeds assume the event sits in the opening; pin it there for this file. These checks are about the
+// simulation, not the layout, so the seeds drive recorded courses.
 setEventStart(0);
+playRecorded('shift-1', 'shift-2', 'shift-3', 'shift-7', 'shift-42', 'shift-1234');
 
 // Recorded on v0.28.0 (4392e60) before any visual polish. Presentation records must never change the simulation.
 // Seeds 2, 3, 42 and 1234 were re-recorded when the Neon Night Market joined the district rotation: each of their
