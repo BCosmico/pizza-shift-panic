@@ -1,12 +1,24 @@
-/** How an item is earned instead of bought. Daily medals will use `stamps`. */
+/** How an item is earned instead of bought. */
 export type Unlock = { rank: number } | { stamps: number };
 /** Price 0 without `unlock` means starter. Items with `unlock` cannot be bought. */
 export interface CatalogItem { id: string; name: string; price: number; color: string; trim?: string; unlock?: Unlock }
 
 export const isStarter = (item: CatalogItem) => !item.price && !item.unlock;
-/** Whether `rank` completed courier ranks grant this earned item. Stamp items are not granted yet. */
-export const earnedAt = (item: CatalogItem, rank: number) =>
-  !!item.unlock && 'rank' in item.unlock && rank >= item.unlock.rank;
+/** Whether the courier rank or the daily stamps grant this earned item. */
+export const earnedAt = (item: CatalogItem, earned: { rank: number; stamps: number }) => !!item.unlock
+  && ('rank' in item.unlock ? earned.rank >= item.unlock.rank : earned.stamps >= item.unlock.stamps);
+
+export const dailyGoal = 5;
+export const dailyReward = 500;
+export type Medal = 'bronze' | 'silver' | 'gold';
+/** Goals for one Daily attempt. `clean` means without a crash. */
+export const medalGoals: { id: Medal; name: string; pizzas: number; clean: boolean; tips: number }[] = [
+  { id: 'bronze', name: 'Bronze', pizzas: 1, clean: false, tips: 50 },
+  { id: 'silver', name: 'Silver', pizzas: 3, clean: false, tips: 150 },
+  { id: 'gold', name: 'Gold', pizzas: dailyGoal, clean: true, tips: dailyReward },
+];
+/** Stamps, one per day with any medal, that fill the card. */
+export const stampCard = 7;
 
 export const paints: CatalogItem[] = [
   { id: 'red', name: 'Marinara', price: 0, color: '#cc403e' },
@@ -33,6 +45,7 @@ export const catalog: {
     { id: 'checker', name: 'Checker Stripe', price: 350, color: '#ffcb44' },
     { id: 'hotrod', name: 'Hot Rod', price: 900, color: '#ef3935' },
     { id: 'rank3', name: 'Hot Streak', price: 0, color: '#6a2bd9', unlock: { rank: 3 } },
+    { id: 'stamps7', name: 'Daily Special', price: 0, color: '#f4f4f4', unlock: { stamps: stampCard } },
   ],
   box: [
     { id: 'kraft', name: 'Original box', price: 0, color: '#ffe6a5', trim: '#e8bc78' },
@@ -58,6 +71,14 @@ export function rankItem(rank: number): { slot: Slot; item: CatalogItem } | unde
   }
 }
 
+/** The item unlocked by the full stamp card. */
+export function stampItem(): { slot: Slot; item: CatalogItem } | undefined {
+  for (const slot of Object.keys(catalog) as Slot[]) {
+    const item = catalog[slot].find(i => i.unlock && 'stamps' in i.unlock && i.unlock.stamps === stampCard);
+    if (item) return { slot, item };
+  }
+}
+
 export function nextPaint(owned: string[], balance: number, gear?: Gear) {
   // Earned items are never for sale, so they are neither suggested nor needed for a full collection.
   const forSale = (items: CatalogItem[], have: string[]) => items.filter(item => !item.unlock && !have.includes(item.id));
@@ -72,8 +93,6 @@ export function nextPaint(owned: string[], balance: number, gear?: Gear) {
     : next.name + ' · Ready to buy';
 }
 
-export const dailyGoal = 5;
-export const dailyReward = 500;
 export function challenge(date = new Date()) {
   const day = date.toISOString().slice(0, 10);
   const key = 'v1-' + day;
@@ -83,3 +102,11 @@ export function challenge(date = new Date()) {
 }
 export type Challenge = ReturnType<typeof challenge>;
 export type DailyRecord = { score: number; pizzas: number; won: boolean };
+
+// Derived from the day's record, so medals and stamps need no saved field of their own.
+export function medals(record?: DailyRecord): Medal[] {
+  return medalGoals.filter(goal => record && (goal.clean ? record.won : record.pizzas >= goal.pizzas))
+    .map(goal => goal.id);
+}
+export const stampCount = (daily: Record<string, DailyRecord>): number =>
+  Object.values(daily).filter(record => record.pizzas >= 1).length;

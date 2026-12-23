@@ -86,18 +86,18 @@ test('tickets and the rank pay once into the shift, unlock at once and survive r
   const progress = createProgression(() => store);
   progress.start(createRun('menu'));
   const run = rideWith({ closeCalls: 3, jumps: 3 });
-  assert.deepEqual(progress.record(run, 'land'), { tickets: ['near-3', 'jumps-3'] });
-  assert.deepEqual(progress.record(run, 'land'), { tickets: [] });
+  assert.deepEqual(progress.record(run, 'land'), { tickets: ['near-3', 'jumps-3'], medals: [] });
+  assert.deepEqual(progress.record(run, 'land'), { tickets: [], medals: [] });
   assert.equal(progress.snapshot().tips.tickets, 60);
   run.deliveries = 1;
-  assert.deepEqual(progress.record(run, 'deliver'), { tickets: ['deliver-1'], rank: 1 });
+  assert.deepEqual(progress.record(run, 'deliver'), { tickets: ['deliver-1'], rank: 1, medals: [] });
   const { profile, before, tips } = progress.snapshot();
   assert.equal(tips.tickets, 190);
   assert.equal(profile.balance, before.balance + totalTips(tips));
   assert.ok(profile.gear.jacket.owned.includes('flame'));
   assert.equal(profile.gear.jacket.equipped, 'slice');
   // The rest of this shift counts toward nothing.
-  assert.deepEqual(progress.record(rideWith({ closeCalls: 40, comboCount: 8 }), 'truckClear'), { tickets: [] });
+  assert.deepEqual(progress.record(rideWith({ closeCalls: 40, comboCount: 8 }), 'truckClear'), { tickets: [], medals: [] });
   assert.deepEqual(progress.snapshot().profile.tickets, { rank: 1, progress: {}, done: [] });
 
   const reloaded = createProgression(() => store);
@@ -126,7 +126,7 @@ test('a manual restart and a reload keep "in total" progress only', () => {
 test('a skip pays no ticket tips, and a skipped third ticket pays the rank outside the shift', () => {
   const store = memory();
   const progress = createProgression(() => store);
-  assert.deepEqual(progress.skipTicket('deliver-1'), { tickets: ['deliver-1'] });
+  assert.deepEqual(progress.skipTicket('deliver-1'), { tickets: ['deliver-1'], medals: [] });
   assert.equal(progress.skipTicket('deliver-1'), undefined);
   assert.equal(progress.skipTicket('near-3'), undefined);
   assert.equal(progress.snapshot().profile.balance, 0);
@@ -134,7 +134,7 @@ test('a skip pays no ticket tips, and a skipped third ticket pays the rank outsi
 
   const third = memory(JSON.stringify({ balance: 10, tickets: { rank: 0, progress: {}, done: ['near-3', 'jumps-3'] } }));
   const last = createProgression(() => third);
-  assert.deepEqual(last.skipTicket('deliver-1'), { tickets: ['deliver-1'], rank: 1 });
+  assert.deepEqual(last.skipTicket('deliver-1'), { tickets: ['deliver-1'], rank: 1, medals: [] });
   assert.equal(last.skipTicket('deliver-1'), undefined);
   const { profile, tips } = last.snapshot();
   assert.equal(profile.balance, 110);
@@ -151,7 +151,7 @@ test('after a rank-up shift the menu skip applies to the upcoming three', () => 
   progress.start(createRun('menu'));
   progress.record(rideWith({ deliveries: 1, phase: 'timeout' }), 'timeout');
   assert.equal(progress.snapshot().profile.tickets.rank, 1);
-  assert.deepEqual(progress.skipTicket('fire-2'), { tickets: ['fire-2'] });
+  assert.deepEqual(progress.skipTicket('fire-2'), { tickets: ['fire-2'], medals: [] });
   assert.deepEqual(progress.snapshot().profile.tickets.done, ['fire-2']);
 });
 

@@ -81,6 +81,8 @@ export function createSession(build: string, test: boolean, now = performance.no
     unlock(id: string) { log('unlock', undefined, id); },
     ticket(id: string, run?: Run) { log('ticket', run, id); },
     rank(rank: number, run?: Run) { log('rank', run, String(rank)); },
+    medal(id: string, run?: Run) { log('medal', run, id); },
+    stamp(count: number, run?: Run) { log('stamp', run, String(count)); },
     report: () => ({ build, test, attempts: attempt, activeMs: elapsed(), frames, slowFrames, segments,
       fps: frameMs ? Math.round(frames * 1000 / frameMs) : null, events: events.slice() }),
   };

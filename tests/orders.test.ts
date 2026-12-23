@@ -6,7 +6,7 @@ import { achievements } from '../src/achievements.ts';
 import { shiftAward } from '../src/results.ts';
 import { createProgression } from '../src/progression.ts';
 import { BAY_MISS_DISTANCE, BAY_SCORE_START, STEP } from '../src/stage.ts';
-import { challenge, dailyGoal, dailyReward } from '../src/unlocks.ts';
+import { challenge, dailyGoal } from '../src/unlocks.ts';
 import { totalTips } from '../src/tips.ts';
 
 test('order thresholds use raw time, individual halves and current-course counters', () => {
@@ -113,7 +113,7 @@ test('the final crate on the scoring tick counts alongside the daily win, even a
   step(run, { steer: 0 }, cue => progress.record(run, cue));
   assert.equal(run.crateCount, 6);
   assert.equal(run.orderWon, true);
-  assert.equal(progress.snapshot().tips.daily, dailyReward);
+  assert.equal(progress.snapshot().tips.daily, 700); // Bronze, silver and gold land on this one cue.
   assert.equal(progress.snapshot().tips.orders, 25);
   const balance = progress.snapshot().profile.balance;
   const tomorrow = challenge(new Date('2026-12-21T00:00:01Z'));

@@ -4,7 +4,7 @@ import { createRun } from '../src/game.ts';
 import { createProgression } from '../src/progression.ts';
 import { renderResults, renderTips } from '../src/results.ts';
 import { makeCourse, setSliceTrails } from '../src/stage.ts';
-import { challenge, dailyGoal, dailyReward } from '../src/unlocks.ts';
+import { challenge, dailyGoal } from '../src/unlocks.ts';
 
 test('daily results highlight the reward once and clear it on the next shift', (t) => {
   const elements = new Map<string, { textContent: string; hidden: boolean }>();
@@ -25,8 +25,8 @@ test('daily results highlight the reward once and clear it on the next shift', (
   const bonus = getElementById('bonus-tips');
   assert.ok(bonus.textContent.includes('+' + won.tips.tickets + ' ticket tips'));
   assert.equal(bonus.hidden, false);
-  assert.ok(bonus.textContent.includes('+' + dailyReward + ' daily bonus'));
-  assert.equal(getElementById('tip-total').textContent, '+' + (dailyGoal * 50 + won.tips.achievements + won.tips.tickets + dailyReward));
+  assert.ok(bonus.textContent.includes('+700 daily bonus'));
+  assert.equal(getElementById('tip-total').textContent, '+' + (dailyGoal * 50 + won.tips.achievements + won.tips.tickets + 700));
 
   progress.start(run, day);
   renderTips(progress.snapshot(), false);

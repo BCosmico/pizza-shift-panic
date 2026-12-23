@@ -5,8 +5,8 @@ import { emptyShift, readTickets, skipTicket, updateTickets, type TicketState } 
 import { emptyTips, rankTips, ticketTips, totalTips, updateTips, type Tips } from './tips.ts';
 
 import {
-  catalog, dailyGoal, dailyReward, earnedAt, isStarter, type CatalogItem, type Challenge, type DailyRecord, type Gear,
-  type Slot,
+  catalog, dailyGoal, earnedAt, isStarter, medalGoals, medals, stampCount, type CatalogItem, type Challenge,
+  type DailyRecord, type Gear, type Medal, type Slot,
 } from './unlocks.ts';
 
 export interface Profile {
@@ -20,31 +20,35 @@ export interface Profile {
   tickets: TicketState;
 }
 
-/** What one call just finished, for messages and reports. `rank` is the newly reached rank. */
-export interface Finished { tickets: string[]; rank?: number }
+/** What one call just finished, for messages and reports. `rank` is the newly reached rank, and `stamp` the new
+ * stamp total when today's stamp is new. */
+export interface Finished { tickets: string[]; rank?: number; medals: Medal[]; stamp?: number }
 
 export const profileKey = 'pizza-panic-shift:profile:v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-// Starters are free, earned items follow the rank alone, and only priced items come from the save.
-function ownedIds(items: CatalogItem[], saved: unknown, rank: number) {
-  return items.filter(item => isStarter(item) || earnedAt(item, rank)
+type Earned = Parameters<typeof earnedAt>[1];
+
+// Starters are free, earned items follow rank and stamps alone, and only priced items come from the save.
+function ownedIds(items: CatalogItem[], saved: unknown, earned: Earned) {
+  return items.filter(item => isStarter(item) || earnedAt(item, earned)
     || (!item.unlock && Array.isArray(saved) && saved.includes(item.id))).map(item => item.id);
 }
 
-function readGear(rank: number, data?: Partial<Gear>): Gear {
+function readGear(earned: Earned, data?: Partial<Gear>): Gear {
   function load(slot: keyof Gear) {
     const saved = data?.[slot];
-    const owned = ownedIds(catalog[slot], saved?.owned, rank);
+    const owned = ownedIds(catalog[slot], saved?.owned, earned);
     return { owned, equipped: saved && owned.includes(saved.equipped) ? saved.equipped : owned[0] };
   }
   return { helmet: load('helmet'), box: load('box'), jacket: load('jacket') };
 }
 
-/** Adds what the current rank has earned to the owned lists, after a rank change. */
+/** Adds what has been earned to the owned lists, after a new rank or stamp. */
 function withEarned(profile: Profile): Profile {
+  const earned = { rank: profile.tickets.rank, stamps: stampCount(profile.daily) };
   const add = (items: CatalogItem[], owned: string[]) => {
-    const fresh = items.filter(item => earnedAt(item, profile.tickets.rank) && !owned.includes(item.id));
+    const fresh = items.filter(item => earnedAt(item, earned) && !owned.includes(item.id));
     return fresh.length ? owned.concat(fresh.map(item => item.id)) : owned;
   };
   const gear = { ...profile.gear };
@@ -67,7 +71,7 @@ function saved(profile: Profile): Profile {
 function readProfile(store?: Store): Profile {
   const records = emptyRecords();
   const empty = {
-    records, earned: [], balance: 0, owned: ['red'], equipped: 'red', gear: readGear(0), daily: {},
+    records, earned: [], balance: 0, owned: ['red'], equipped: 'red', gear: readGear({ rank: 0, stamps: 0 }), daily: {},
     tickets: readTickets(undefined),
   };
   const raw = store?.getItem(profileKey);
@@ -85,8 +89,6 @@ function readProfile(store?: Store): Profile {
     .map(({ id }) => id);
   const balance = Number.isSafeInteger(data.balance) && data.balance >= 0 ? data.balance : 0;
   const tickets = readTickets(data.tickets);
-  const owned = ownedIds(catalog.paint, data.owned, tickets.rank);
-  const equipped = owned.includes(data.equipped) ? data.equipped : 'red';
   const daily: Profile['daily'] = {};
   for (const [key, value] of Object.entries<DailyRecord>(data.daily ?? {})) {
     if (/^v1-\d{4}-\d{2}-\d{2}$/.test(key) && Number.isSafeInteger(value?.score) && value.score >= 0
@@ -94,7 +96,10 @@ function readProfile(store?: Store): Profile {
       daily[key] = { score: value.score, pizzas: value.pizzas, won: value.won === true };
     }
   }
-  return { records, earned, balance, owned, equipped, gear: readGear(tickets.rank, data.gear), daily, tickets };
+  const unlocked = { rank: tickets.rank, stamps: stampCount(daily) };
+  const owned = ownedIds(catalog.paint, data.owned, unlocked);
+  const equipped = owned.includes(data.equipped) ? data.equipped : 'red';
+  return { records, earned, balance, owned, equipped, gear: readGear(unlocked, data.gear), daily, tickets };
 }
 
 export function createProgression(openStore: () => Store = () => window.localStorage) {
@@ -131,7 +136,7 @@ export function createProgression(openStore: () => Store = () => window.localSto
   function record(run: Run, event: Cue | 'restart'): Finished {
     const ticket = updateTickets(profile.tickets, shift, run, event);
     shift = ticket.shift;
-    const finished: Finished = { tickets: ticket.finished, ...(ticket.rank && { rank: ticket.rank }) };
+    const finished: Finished = { tickets: ticket.finished, ...(ticket.rank && { rank: ticket.rank }), medals: [] };
     const records = updateRecords(profile.records, run, event);
     const earned = updateAchievements(profile.earned, run, event, records);
     let nextTips = updateTips(tips, run, event, earned.length - profile.earned.length,
@@ -140,11 +145,16 @@ export function createProgression(openStore: () => Store = () => window.localSto
     if (daily) {
       const best = history[daily.key] ?? { score: 0, pizzas: 0, won: false };
       const won = best.won || (event === 'deliver' && run.deliveries >= dailyGoal && !run.hits);
-      if (won && !best.won) nextTips = { ...nextTips, daily: dailyReward };
       if (won !== best.won || run.score > best.score || run.deliveries > best.pizzas) {
-        history = { ...history, [daily.key]: {
-          score: Math.max(best.score, run.score), pizzas: Math.max(best.pizzas, run.deliveries), won,
-        } };
+        const next = { score: Math.max(best.score, run.score), pizzas: Math.max(best.pizzas, run.deliveries), won };
+        history = { ...history, [daily.key]: next };
+        // Pay only what the day's record did not already cover, so retries and reloads never pay twice.
+        const had = medals(best);
+        finished.medals = medals(next).filter(id => !had.includes(id));
+        for (const goal of medalGoals) {
+          if (finished.medals.includes(goal.id)) nextTips = { ...nextTips, daily: nextTips.daily + goal.tips };
+        }
+        if (!best.pizzas && next.pizzas) finished.stamp = stampCount(history);
       }
     }
     if (records === profile.records && earned === profile.earned && tips === nextTips && history === profile.daily
@@ -152,7 +162,7 @@ export function createProgression(openStore: () => Store = () => window.localSto
     const balance = profile.balance + banked(nextTips) - banked(tips);
     tips = nextTips;
     profile = { ...profile, records, earned, daily: history, balance, tickets: ticket.state };
-    if (ticket.rank) profile = withEarned(profile);
+    if (ticket.rank || finished.stamp) profile = withEarned(profile);
     save();
     return finished;
   }
@@ -178,7 +188,7 @@ export function createProgression(openStore: () => Store = () => window.localSto
         profile = withEarned({ ...profile, balance: profile.balance + rankTips });
       }
       save();
-      return { tickets: [id], ...(result.completed && { rank: result.state.rank }) };
+      return { tickets: [id], ...(result.completed && { rank: result.state.rank }), medals: [] };
     },
     selectPaint(id: string, slot: Slot = 'paint') {
       if (!Object.hasOwn(catalog, slot)) return false;
