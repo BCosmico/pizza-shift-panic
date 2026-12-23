@@ -50,6 +50,20 @@ The first countdown lasts 2.5 seconds. In ordinary shifts, Play Again, Restart, 
 
 Each delivery earns 50 tips, plus 15 if you used the alley. The first rooftop landing per course pays 15. A truck, flood or helicopter clearance or a collapse escape pays 15, with 25 instead for a perfect escape. Close calls pay 5. Each of the 17 achievements awards 25 once. Tips are banked as you earn them, including before a manual restart. The Garage offers eight scooter paints from 250 to 10,000 tips, two helmets (350 or 900 tips) and two delivery boxes (500 or 1,200 tips). Select a category and preview with the arrows. Buy & Equip saves a choice. Back cancels the preview. Switch owned items for free. Cosmetics never change handling or scoring.
 
+### Courier tickets
+
+Three goals are always open on the main menu. Finish them in any order, in ordinary shifts or the Daily run. They have no timer. A ticket "in a shift" starts from zero each shift, and one "in total" keeps its progress. Each finished ticket pays 30 tips. Finishing all three raises your courier rank, pays 100 more and unlocks an item at once. The next three start counting with your next shift.
+
+| Rank | Tickets | Unlock |
+| --- | --- | --- |
+| 1 | Deliver 1 pizza · 3 close calls in a shift · 3 jumps in a shift | Flame jacket print |
+| 2 | Beat 2 mega events in total · Reach ×2 fire · 15 close calls in total | Lightning bolt jacket print |
+| 3 | Deliver 3 pizzas in total · 15 jumps in total · Beat 5 mega events in total | Helmet |
+| 4 | One delivery without a crash · Reach ×3 fire · Complete 1 special order | Crown jacket print |
+| 5 | Deliver 3 pizzas in a shift · Score 6,000 in a shift · Collect 5 slices in total | Scooter paint |
+
+You can skip one ticket per rank from the main menu. A skipped ticket pays no tips of its own, but the rank bonus and the unlock still count. Ranks start at 0 for everyone, so earlier play is not counted. Jacket prints are in the garage's **Jacket** tab and replace the pizza slice on the rider's back.
+
 From delivery two, look for an optional order on the connector. Deliver without a wipeout (+15), take Market Alley (+10 on top of the usual 15), finish with at least five seconds left (+20), spend three seconds airborne (+20), make four close calls (+25) or smash six individual crates (+25). Only goals demonstrated on a simulated route are offered. Some courses have no offer. A missed bay keeps progress, but the order only pays on delivery. Orders and the daily bonus can both pay. Doubling shift tips includes both.
 
 At timeout the game gives you one title based on this shift. For example, three deliveries without a wipeout earn Flawless Courier. Titles are just for fun and never change your balance.
