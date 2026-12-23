@@ -13,10 +13,8 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import deckUrl from './assets/slice-trail-deck.png';
-import pizzaUrl from './assets/slice-trail-pizza.png';
 import sliceUrl from './assets/slice-trail-slice.png';
 import starUrl from './assets/slice-trail-star.png';
-import sunburstUrl from './assets/slice-trail-sunburst.png';
 import { FX, type Sprites } from './effects.ts';
 import type { Run } from './game.ts';
 import type { Course } from './stage.ts';
@@ -36,7 +34,6 @@ const RIBBON_STEPS = 18;
 /** A missed slice stays, dimmed, until the rider is this far past it. */
 const MISSED_KEPT = 12;
 const CATCH_TIME = 0.5;
-const SET_TIME = 1.6;
 const STARS = 14;
 const SIGN_HEIGHT = 6;
 
@@ -167,8 +164,6 @@ export function createSliceTrails(scene: Scene) {
   const sign = signTexture(scene);
   const signFace = unlit('slice sign', Color3.White(), sign.texture);
   const star = fading(unlit('slice star', Color3.White(), image(starUrl)));
-  const pizza = fading(unlit('slice whole pizza', Color3.White(), image(pizzaUrl)));
-  const sunburst = fading(unlit('slice sunburst', Color3.White(), image(sunburstUrl)));
   // A golden ribbon: pale core, deep edges.
   const ribbonPaint = unlit('slice ribbon', Color3.White(), pixels(scene, 6, 1,
     x => x === 0 || x === 5 ? DEEP_GOLD : x === 1 || x === 4 ? GOLD : PALE_GOLD));
@@ -263,16 +258,6 @@ export function createSliceTrails(scene: Scene) {
       card.setEnabled(false);
       return card;
     });
-    const prize = new TransformNode('slice full set', scene);
-    prize.parent = root;
-    const rays = cards(scene, 'slice sunburst', 1.55, 1.55, [0.04], sunburst, prize);
-    const whole = cards(scene, 'slice whole pizza', 1.05, 1.05, [0], pizza, prize);
-    for (const card of [rays, whole]) {
-      card.billboardMode = Mesh.BILLBOARDMODE_ALL;
-      card.applyFog = false;
-    }
-    prize.setEnabled(false);
-
     const source = new Vector3(), head = new Vector3(), fan = new Vector3();
 
     return {
@@ -334,31 +319,20 @@ export function createSliceTrails(scene: Scene) {
 
         const taken = mine ? run.sliceCatch : undefined;
         const age = taken ? run.totalTime - taken.time : Infinity;
-        const full = !!taken && run.slicesCollected.size === trail.slices.length;
         // The effects ride along with the scooter, which would leave a road-fixed burst behind in a few frames.
         const rx = rider.x - at.x, ry = rider.y - at.y, rz = rider.z - at.z;
-        const ringTime = full ? SET_TIME * 0.6 : CATCH_TIME;
-        const ring = age >= 0 && age < ringTime;
+        // Every catch looks the same here, the fifth included: the full set is celebrated on the HUD counter.
+        const ring = age >= 0 && age < CATCH_TIME;
         for (const [i, card] of stars.entries()) {
           card.setEnabled(ring);
           if (!ring) continue;
-          const u = reduced ? 0.45 : age / ringTime;
+          const u = reduced ? 0.45 : age / CATCH_TIME;
           const out = 1 - (1 - u) ** 2;
           const angle = i * Math.PI * 2 / STARS;
-          const radius = (full ? 1.4 : 0.8) + out * (full ? 3 : 1.5);
+          const radius = 0.8 + out * 1.5;
           card.position.set(rx + Math.cos(angle) * radius, ry + 1.1 + Math.sin(angle) * radius * 0.85, rz - 0.4);
-          card.scaling.setAll((full ? 0.75 : 0.55) * (1 - u * 0.35));
+          card.scaling.setAll(0.55 * (1 - u * 0.35));
           card.visibility = reduced ? 1 : clamp01((1 - u) * 2.5);
-        }
-        const winning = full && age >= 0 && age < SET_TIME;
-        prize.setEnabled(winning);
-        if (winning) {
-          // Pops up with a small overshoot, turns its rays, and fades.
-          const grow = reduced ? 1 : age < 0.18 ? age / 0.18 * 1.2 : 1.2 - 0.2 * clamp01((age - 0.18) / 0.14);
-          prize.position.set(rx, ry + 3.5, rz + 1);
-          prize.scaling.setAll(2.4 * Math.max(0.05, grow));
-          rays.rotation.z = reduced ? 0 : age * 1.6;
-          rays.visibility = whole.visibility = reduced ? 1 : clamp01((SET_TIME - age) / 0.4);
         }
       },
       /** What is drawn, in course coordinates, for browser tests. */
@@ -366,7 +340,6 @@ export function createSliceTrails(scene: Scene) {
         sign: banner.isEnabled(false),
         ribbons: slices.filter(slice => slice.trailing.isEnabled(false)).length,
         stars: stars.filter(card => card.isEnabled(false)).length,
-        prize: prize.isEnabled(false),
         slices: slices.map(({ node, front }) => ({ shown: node.isEnabled(false), x: node.position.x, y: node.position.y,
           z: node.position.z, yaw: node.rotation.y, dim: front.material === dimFace })),
       }),

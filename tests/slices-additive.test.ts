@@ -60,5 +60,5 @@ test('a course with a trail offers the same optional order', () => {
     checked++;
     assert.equal(selectOrder(on, section), selectOrder(off, section), `seed ${seed} delivery ${section + 1}`);
   }
-  assert.ok(checked > 80);
+  assert.ok(checked > 60, String(checked));
 });

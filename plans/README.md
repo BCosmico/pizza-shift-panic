@@ -49,4 +49,4 @@ Bonus ramps, such as the existing `PIZZA RAMP`, are not mega events and can shar
 
 | Plan | Course field | Status |
 | --- | --- | --- |
-| [Slice Trail](SLICE_TRAIL_PLAN.md) | `sliceTrail` | Released as v0.39.0; plan stays open for the owner listening check, a phone check and the gap cap |
+| [Slice Trail](SLICE_TRAIL_PLAN.md) | `sliceTrail` | Released as v0.39.0, adjusted in v0.39.1; plan stays open for the owner listening check, a phone check and the gap cap |

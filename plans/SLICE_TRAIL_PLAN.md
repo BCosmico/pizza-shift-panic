@@ -1,6 +1,6 @@
 # Slice Trail
 
-Status — Released as v0.39.0, 2026-12-23, with final art and sound from the chosen concepts and `main` (Cloud Hop) merged in. Normal-speed clips are in [art/slice-trail/footage](../art/slice-trail/footage). Stays open for the owner listening check, a phone frame-rate check and the gap cap (uncapped). An owner idea.
+Status — Released as v0.39.0, 2026-12-23, with final art and sound from the chosen concepts and `main` (Cloud Hop) merged in. v0.39.1 (same day, after the owner playtest) moves the first slice farther out and moves the full-set celebration to the HUD counter; the clips still show v0.39.0. Normal-speed clips are in [art/slice-trail/footage](../art/slice-trail/footage). Stays open for the owner listening check, a phone frame-rate check and the gap cap (uncapped). An owner idea.
 
 A bonus ramp scatters five pizza slices along the road ahead. Each one collected pays tips, and all five pay a bonus.
 
@@ -39,7 +39,9 @@ Distances count from the trail's `start`.
 - **Optional orders:** each order is proven on the course without the slice ramp, so trails change none. A rider steers around the ramp to ride the proven line.
 - **Reward:** 2 tips per slice and 10 more for all five, so 20 in total. For comparison, a mega event escape pays 15 and a delivery 50. Each slice also gives a flat 50 points. The full set gives 200 points through the normal award path, so it raises the streak once.
 - **No punishment:** a missed slice does not break the streak.
-- **Frequency:** about half of deliveries, from the first one, at most one trail each. Measured on 4,000 courses with Cloud Hop: 49% overall, 46 to 52% on each of deliveries 1 to 8. The seeded roll is 65% on the first delivery and 90% later, because later courses have less room.
+- **Frequency:** a little under half of deliveries, from the first one, at most one trail each: every course with room gets one (more often on the first delivery than on later ones). v0.39.0 rolled for it and measured 49%.
+- **First slice:** 24 to 34 m after the touchdown (owner playtest: v0.39.0's 14 to 26 m was too short). Above about 26 m minimum, trails become much rarer.
+- **First slice:** 30 to 40 m after the touchdown and up to 6 m to either side of the ramp, on a clear line from the touchdown, so there is time to steer to it (owner playtest: the old distance was too short).
 
 ## Placement
 

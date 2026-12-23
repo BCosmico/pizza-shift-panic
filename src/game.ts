@@ -611,12 +611,17 @@ const BAY_CHECKPOINT = 900;
 /** Whether the HUD shows the slice count: from the launch until just past the trail, never after a bay reset. */
 export function sliceCounterShown(run: Run) {
   const trail = run.course.sliceTrail;
-  return !!trail && !!run.sliceLaunch && run.deliveries <= run.section
-    && run.distance < Math.min(trail.end + 40, BAY_CHECKPOINT);
+  if (!trail || !run.sliceLaunch || run.deliveries > run.section) return false;
+  // A full set keeps it up while the celebration plays over it.
+  const celebrating = run.slicesCollected.size === trail.slices.length
+    && run.totalTime - run.sliceCatch!.time < SLICE_SET_SECONDS;
+  return celebrating || run.distance < Math.min(trail.end + 40, BAY_CHECKPOINT);
 }
 
 export const SLICE_POINTS = 50;
 export const SLICE_SET_POINTS = 200;
+/** How long the full-set celebration plays; the CSS animation in style.css matches. */
+export const SLICE_SET_SECONDS = 1.6;
 
 // A slice is taken where the rider crosses its distance, read between the two ticks so no boost can step over it.
 // Each pays flat points; only the full set goes through the award path, and a miss costs nothing.

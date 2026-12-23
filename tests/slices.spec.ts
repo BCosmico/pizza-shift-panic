@@ -11,7 +11,7 @@ import { openRecorded, playRecorded, RECORDINGS } from './support/courses.ts';
 interface SimState { phase: string; section: number; distance: number; offset: number }
 interface DrawnSlice { shown: boolean; x: number; y: number; z: number; yaw: number; dim: boolean }
 interface Rig { meshes: number; slices?: { sign: boolean; slices: DrawnSlice[];
-  ribbons: number; stars: number; prize: boolean } }
+  ribbons: number; stars: number; } }
 type SimWindow = Window & { stepSimulation(steps: number, steer: number): SimState; riderRig: Rig };
 
 const steerToward = (target: number, offset: number) => Math.abs(target - offset) > 0.3 ? Math.sign(target - offset) : 0;
@@ -136,8 +136,8 @@ for (const [name, viewport] of Object.entries(sizes)) {
     await shot(page, `${name}-6-mid-weave`);
 
     await drive(page, trail.slices[4].distance + 0.5);
-    // Part way through the star ring's fade, then through the whole pizza's.
-    await wait(page, 44);
+    // Part way through the star ring's fade; the full set plays on the counter, not over the road.
+    await wait(page, 20);
     expect((await rig(page)).slices!.stars).toBeGreaterThan(0);
     await shot(page, `${name}-7a-star-fade`);
     await expect(counter.locator('#slice-count')).toHaveText('5/5');
@@ -156,8 +156,8 @@ for (const [name, viewport] of Object.entries(sizes)) {
     }
 
     await wait(page, 36);
-    expect((await rig(page)).slices!.prize).toBe(true);
-    await shot(page, `${name}-7b-pizza-fade`);
+    await expect(page.locator('#slice-counter')).toHaveAttribute('data-full', '');
+    await shot(page, `${name}-7b-counter-late`);
     await drive(page, trail.end + 12);
     await shot(page, `${name}-8-full-set-late`);
 
@@ -205,7 +205,7 @@ test('reduced motion puts the slices straight in place and stops the spin', asyn
   await drive(page, trail.slices[0].distance - 8);
   await shot(page, 'landscape-11-reduced-weave');
   await drive(page, trail.slices[4].distance + 8);
-  expect((await rig(page)).slices!.prize).toBe(true);
+  await expect(page.locator('#slice-counter')).toHaveAttribute('data-full', '');
   await shot(page, 'landscape-11b-reduced-full-set');
 });
 

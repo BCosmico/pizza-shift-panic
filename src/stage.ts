@@ -1307,7 +1307,7 @@ export const SLICE_LANDING = 62;
 /** The earliest start a rider boosted to 56 m/s from the other side of the road can still reach the ramp from. */
 export const SLICE_MIN_START = 9;
 /** Ranges the five slices are drawn from: the first after the touchdown, then each after the one before. */
-export const SLICE_FIRST_GAP = { min: 14, max: 26 } as const;
+export const SLICE_FIRST_GAP = { min: 24, max: 34 } as const;
 export const SLICE_GAP = { min: 16, max: 34 } as const;
 /** Largest sideways step between slices, in metres and per metre of road, so a boosted rider can make it. */
 export const SLICE_STEP = 3.5;
@@ -1347,8 +1347,8 @@ export interface SliceTrail {
 }
 
 let sliceMode: 'force' | 'off' | undefined;
-/** Testing aid for `?slices=1`: 'force' puts a trail on every course with room, 'off' on none. Call with nothing to
- * restore the seeded half. */
+/** Testing aid for `?slices=`: 'off' puts a trail on no course. Every course with room gets one anyway, so 'force'
+ * changes nothing. Call with nothing to restore the default. */
 export function setSliceTrails(mode?: 'force' | 'off') {
   sliceMode = mode;
   recentTrails.clear();
@@ -1540,13 +1540,13 @@ function rampClear(road: TrailRoad, lip: number, landing: number, offset: number
     && clearLine(road, Math.max(0, lip - 30), offset, lip - 0.5, offset);
 }
 
-/** The trail for a finished course, or nothing: its own seeded stream rolls (later deliveries have less room, so they
- * are tried more often, for about half of each), then tries starts and lines until one fits around what is there. */
+/** The trail for a finished course, or nothing: its own seeded stream tries starts and lines until one fits around
+ * what is there, which happens on a little under half of courses. */
 function makeSliceTrail(section: number, seed: number, course: Omit<TrailRoad, 'at'>): SliceTrail | undefined {
   if (sliceMode === 'off') return;
   const random = makeRandom(mixSeed(seed, section + 0x736c6963));
   random();
-  if (random() >= (section ? 0.9 : 0.65) && sliceMode !== 'force') return;
+  random();
   const widths = new Array<number | undefined>(TRACK_END).fill(undefined);
   const measured = { ...course, widthAt: (distance: number) => widths[distance] ??= course.widthAt(distance) };
   // The half-metre samples of a line need the exact width between whole metres.

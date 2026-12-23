@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, retryRun, sliceCounterShown, step, SLICE_POINTS, SLICE_SET_POINTS } from '../src/game.ts';
+import { createRun, retryRun, sliceCounterShown, step, SLICE_POINTS, SLICE_SET_POINTS, SLICE_SET_SECONDS } from '../src/game.ts';
 import type { Cue, Run } from '../src/game.ts';
 import {
-  BAY_MISS_DISTANCE, clamp, EVENT_END, makeCourse, setSliceTrails, SLICE_EDGE, SLICE_GAP, SLICE_KICK, SLICE_LANDING,
+  BAY_MISS_DISTANCE, clamp, EVENT_END, makeCourse, setSliceTrails, SLICE_EDGE, SLICE_FIRST_GAP, SLICE_GAP, SLICE_KICK, SLICE_LANDING,
   SLICE_LEAD, SLICE_LIP, SLICE_MAX_OFFSET, SLICE_MIN_START, SLICE_REACH, SLICE_RECOVER, SLICE_SKIP, SLICE_SLOPE,
   SLICE_STEP, TRACK_END, TRUCK_LEAD,
 } from '../src/stage.ts';
@@ -25,14 +25,14 @@ function trailSeeds(count: number) {
   return seeds;
 }
 
-test('about half of courses get a trail from delivery one, the same every time', () => {
+test('a little under half of courses get a trail from delivery one, the same every time', () => {
   const courses = sample(1200).map(({ section, seed }) => ({ section, seed, course: makeCourse(section, seed) }));
   const share = courses.filter(c => c.course.sliceTrail).length / courses.length;
-  assert.ok(share > 0.45 && share < 0.58, `${share}`);
+  assert.ok(share > 0.4 && share < 0.52, `${share}`);
   for (const section of [0, 1, 2, 3]) {
     const own = courses.filter(c => c.section === section);
     const rate = own.filter(c => c.course.sliceTrail).length / own.length;
-    assert.ok(rate > 0.38 && rate < 0.7, `section ${section}: ${rate}`);
+    assert.ok(rate > 0.3 && rate < 0.72, `section ${section}: ${rate}`);
   }
   for (const { section, seed, course } of courses.slice(0, 100)) {
     setSliceTrails(); // forget the last searches
@@ -71,7 +71,7 @@ test('a trail fits the road it is on: five slices to ride to, clear of obstacles
     let from: { distance: number; offset: number } = { distance: ramp.landing!, offset: ramp.offset };
     for (const [index, slice] of slices.entries()) {
       const gap = slice.distance - from.distance;
-      assert.ok(gap >= (index ? SLICE_GAP.min - 1 : 13), `${at}: gap ${gap}`);
+      assert.ok(gap >= (index ? SLICE_GAP.min : SLICE_FIRST_GAP.min) - 1, `${at}: gap ${gap}`);
       if (gap < SLICE_SKIP) {
         assert.ok(Math.abs(slice.offset - from.offset) <= Math.min(SLICE_STEP, SLICE_SLOPE * gap) + 1e-9, `${at}: step`);
       }
@@ -92,7 +92,7 @@ test('a trail fits the road it is on: five slices to ride to, clear of obstacles
     }
     assert.ok(low > high, `${at}: a straight line collects all five`);
   }
-  assert.ok(trails > 400, String(trails));
+  assert.ok(trails > 330, String(trails));
 });
 
 test('a rider who drives onto the slice ramp is not hit by anything they would have missed on the road', () => {
@@ -123,7 +123,7 @@ test('a rider who drives onto the slice ramp is not hit by anything they would h
       }
     }
   }
-  assert.ok(ramps > 300);
+  assert.ok(ramps > 250, String(ramps));
 });
 
 /** A trail that is over before the mega event starts. */
@@ -323,5 +323,17 @@ test('the slice count does not come back after a missed bay sends the rider to 9
   step(run, { steer: 0 }, cue => cues.push(cue));
   assert.ok(cues.includes('recovery'));
   assert.equal(run.distance, 900);
+  assert.ok(!sliceCounterShown(run));
+});
+
+test('a full set keeps the counter up for its celebration, even past the trail', () => {
+  const run = approach();
+  const trail = run.course.sliceTrail!;
+  run.sliceLaunch = { time: 0, distance: run.distance };
+  trail.slices.forEach((_, index) => run.slicesCollected.add(index));
+  run.sliceCatch = { seq: 5, time: run.totalTime, index: 4 };
+  run.distance = trail.end + 60;
+  assert.ok(sliceCounterShown(run));
+  run.totalTime += SLICE_SET_SECONDS;
   assert.ok(!sliceCounterShown(run));
 });

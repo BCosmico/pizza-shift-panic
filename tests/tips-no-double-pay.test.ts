@@ -116,7 +116,7 @@ test('a partial set, a missed bay and the next delivery each pay their own slice
   context.after(() => setSliceTrails());
   const store = memory();
   const progress = createProgression(() => store);
-  const run = createRun('run', 168);
+  const run = createRun('run', 8);
   progress.start(createRun('menu'));
   const cues: Cue[] = [];
   const emit = (cue: Cue) => {

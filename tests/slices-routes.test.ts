@@ -41,7 +41,7 @@ test('no straight line takes all five, and no slice sits in traffic, off the roa
       }
     }
   }
-  assert.ok(trails > 500, String(trails));
+  assert.ok(trails > 420, String(trails));
 });
 
 test('the straight-line check finds a line when one exists', () => {

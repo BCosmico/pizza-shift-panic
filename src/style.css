@@ -236,11 +236,29 @@ kbd + kbd { margin-left: 2px; }
 .hud-left { display: grid; gap: calc(var(--p) * 3); justify-items: start; align-content: start; }
 /* The counter is a pizza of five wedges: frame --count of a six-frame strip (art/slice-trail/build_assets.py). */
 .slice-pie {
-  --size: calc(var(--p) * 48); width: var(--size); height: var(--size); justify-self: start;
+  --size: calc(var(--p) * 48); width: var(--size); height: var(--size); justify-self: start; position: relative;
+}
+.slice-wedges {
+  position: absolute; inset: 0;
   background: url('./assets/slice-trail-counter.png') calc(var(--size) * var(--count, 0) * -1) 0 / calc(var(--size) * 6) var(--size) no-repeat;
   image-rendering: pixelated; filter: drop-shadow(0 var(--p) 0 #18151f);
 }
-.slice-pie[data-full] { filter: drop-shadow(0 0 calc(var(--p) * 3) var(--gold)); }
+/* A full set is celebrated here, clear of the road: rays turn behind the whole pizza as it glows. */
+.slice-pie[data-full] .slice-wedges { filter: drop-shadow(0 0 calc(var(--p) * 3) var(--gold)); }
+.slice-rays {
+  position: absolute; inset: -35%; opacity: 0; image-rendering: pixelated;
+  background: url('./assets/slice-trail-sunburst.png') center / contain no-repeat;
+}
+.slice-pie[data-full] .slice-rays { animation: slice-rays 1.6s linear forwards; }
+@keyframes slice-rays {
+  0% { opacity: 0; transform: scale(.4); }
+  12% { opacity: 1; transform: scale(1.15) rotate(11deg); }
+  75% { opacity: 1; transform: scale(1) rotate(69deg); }
+  100% { opacity: 0; transform: scale(1) rotate(92deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slice-pie[data-full] .slice-rays { animation: none; opacity: 1; }
+}
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Right column: Score with the Tips plate under it. */
 .hud-right { display: grid; gap: calc(var(--p) * 3); justify-items: end; align-content: start; }
