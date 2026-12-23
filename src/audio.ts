@@ -18,8 +18,6 @@ const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarni
 const clipFor: Partial<Record<Sound, keyof typeof clips.effects>> = {
   bridgeWarning: 'floodWarning', bridgeLift: 'tremor', bridgeClear: 'floodClear',
   craneClear: 'heliClear',
-  // Cloud Hop borrows these until it gets its own sounds.
-  cloudWarning: 'floodWarning', cloudLaunch: 'launch', cloudHop: 'ballBoing', cloudMiss: 'fall', cloudClear: 'floodClear',
 };
 const levels: Partial<Record<Sound, number>> = {
   warning: .17, cartBell: .2, awning: .3, truckWarning: .38, near: .22, tremor: .22,
@@ -32,6 +30,7 @@ const levels: Partial<Record<Sound, number>> = {
   trainWarning: .52, trainHorn: .22, trainHit: .365, trainClear: .36,
   // The bus layer sits between the car honk (.17) and the truck blast (.38), under the shared warning.
   busPullout: .26, ballBoing: .22, sand: .45,
+  cloudWarning: .24, cloudLaunch: .34, cloudHop: .3, cloudMiss: .26, cloudClear: .32,
 };
 // Minimum seconds between plays of one cue. Sand is also fired once per drift by the simulation, so this only
 // guards against a quick re-entry stacking grains.
@@ -272,6 +271,8 @@ function mixer(context: AudioContext, muted: boolean) {
       // The bump records its closing speed (0 to 56 m/s) before the cue fires: harder hits boing higher.
       const bump = cue === 'ballBoing' ? currentRun?.ballBump : undefined;
       if (bump) sample.playbackRate.value = .88 + .5 * ramp(bump.speed / 56);
+      // Each cloud rings two semitones higher than the one before.
+      if (cue === 'cloudHop') sample.playbackRate.value = 2 ** ((currentRun?.cloudFlight?.cloud ?? 0) / 6);
       const gain = levels[cue] ?? (priority.has(cue) ? .44 : .32);
       let output: AudioNode = master;
       if (pan && context.createStereoPanner) {

@@ -35,7 +35,7 @@ Each depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md) and the [shared 
 | [Tornado Trouble](TORNADO_TROUBLE_PLAN.md) | `tornado` | 6 of 8 | Planned |
 | [Building Demolition](BUILDING_DEMOLITION_PLAN.md) | `demolition` | 7 of 8 | Planned |
 | [Monster Mayhem](MONSTER_MAYHEM_PLAN.md) | `monster` | 8 of 8 | Planned |
-| [Cloud Hop](CLOUD_HOP_PLAN.md) | `clouds` | Owner idea, order open | Prototype built on `dev-team/cloud-hop-68ba`; waiting on concept choices |
+| [Cloud Hop](CLOUD_HOP_PLAN.md) | `clouds` | Owner idea, order open | Prototype built on `dev-team/cloud-hop-68ba`; art and sound built, waiting on owner review |
 
 ## Planned ramps
 

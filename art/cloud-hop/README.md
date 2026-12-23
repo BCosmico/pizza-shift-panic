@@ -1,13 +1,13 @@
 # Cloud Hop art
 
-Status: owner choices recorded on 2026-12-23 (icon still open); final art not built. The items are listed in [Cloud Hop](../../plans/CLOUD_HOP_PLAN.md). The game still draws greybox shapes.
+Status: built in `src/clouds.ts` from the owner's choices below (2026-12-23); waiting for the owner's review. The items are listed in [Cloud Hop](../../plans/CLOUD_HOP_PLAN.md). Shapes are built in code, with no imported models or textures.
 
 `python art/cloud-hop/generate.py [item ...]` regenerates the concepts (ComfyUI running, see [comfyui.md](../comfyui.md)). Each image has its prompt and seed in the matching `.api.json`. [concepts/overview.png](concepts/overview.png) shows all nine sheets.
 
 | Item | Sheet | Choice |
 | --- | --- | --- |
 | cloud-ramp | [sheet](concepts/sheet-cloud-ramp.png) | A |
-| cloud-icon | [sheet](concepts/sheet-cloud-icon.png) | open |
+| cloud-icon | [sheet](concepts/sheet-cloud-icon.png) | none picked: ramp A's painted and floating clouds are the icon |
 | cloud-body | [sheet](concepts/sheet-cloud-body.png) | B |
 | landing-marker | [sheet](concepts/sheet-landing-marker.png) | C |
 | puff-in | [sheet](concepts/sheet-puff-in.png) | A |
@@ -18,11 +18,16 @@ Status: owner choices recorded on 2026-12-23 (icon still open); final art not bu
 
 The concepts are text-to-image scenes, not composites of the game. Several "in the sky" prompts kept the camera near street level, so judge shape and color rather than framing. `road-landing-b` drew a second scooter by mistake.
 
-## Greybox clips
+## Game clips
 
-Frame-stepped at game speed, without sound. The miss and late-start clips predate the higher hops. Seed 3, `?events=clouds,bridge`.
+Frame-stepped at game speed, without sound. Seed 3, `?events=clouds,bridge`.
 
-- [greybox-clear.mp4](greybox-clear.mp4): start 100, five clouds, landscape.
-- [greybox-clear-portrait.mp4](greybox-clear-portrait.mp4): the same in portrait.
-- [greybox-miss.mp4](greybox-miss.mp4): same course, missing the second cloud.
-- [greybox-late-start.mp4](greybox-late-start.mp4): start 600, three clouds, portrait, then lining up with the bay.
+- [clear-landscape.mp4](clear-landscape.mp4) and [clear-portrait.mp4](clear-portrait.mp4): start 100, five clouds.
+- [miss.mp4](miss.mp4): same course, missing the second cloud.
+- [late-start.mp4](late-start.mp4): start 600, three clouds, portrait, then lining up with the bay.
+
+## Differences from the concepts
+
+- The ramp keeps its straight collision shape, so it does not curve up like ramp A.
+- The clouds use a paler top and blue-grey sides: body B's cream blended into the beach sand.
+- The marker has an amber outline so the yellow reads on a pale cloud.

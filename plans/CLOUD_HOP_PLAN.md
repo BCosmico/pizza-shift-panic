@@ -1,6 +1,6 @@
 # Cloud Hop
 
-Status — In progress, 2026-12-23: C1 to C6 built as a prototype on branch `dev-team/cloud-hop-68ba`; C7 waits for the owner's concept choices; C8 not started. Proposed event ID `clouds`. An owner idea, outside the original eight mega events. Builds on [Mega event placement](EVENT_PLACEMENT_PLAN.md) (released) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Every distance below counts from the event's `start`.
+Status — In progress, 2026-12-23: C1 to C6 built as a prototype on branch `dev-team/cloud-hop-68ba`; C7 art and sound built from the owner's choices, awaiting review; C8 not started. Proposed event ID `clouds`. An owner idea, outside the original eight mega events. Builds on [Mega event placement](EVENT_PLACEMENT_PLAN.md) (released) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Every distance below counts from the event's `start`.
 
 A cloud-marked ramp throws the scooter far above the street. Clouds puff into existence ahead, and the rider steers from one to the next before dropping back to the road.
 
@@ -104,7 +104,7 @@ Balanced setup, per the project-plans routing guide.
 ## Progress (2026-12-23)
 
 - C1 to C6 are built. `clouds` is in `PROTOTYPE_EVENTS`, playable with `?events=clouds,bridge` (add `&eventAt=N` to pin the start). `npm test` 466 pass and 1 todo, `npm run build` passes, Playwright 70 pass and 5 skipped.
-- [Concepts and greybox clips](../art/cloud-hop/README.md). No sound of its own yet: the five cues borrow existing clips.
+- [Concepts, choices and game clips](../art/cloud-hop/README.md). The five cues have their own synthesized sounds; nobody has listened to them yet.
 - A miss applies the normal wipeout: 2 seconds, 75 points and reduced speed. The 32 m/s floor covers made flights only.
 - The bay hint shows on the last drop only when the touchdown is within 230 m of the bay.
 - For C8: add `clouds` to `eventsOf` in `tests/seeds.ts` and to `DISTANCE_FIELDS` in `tests/event-start.test.ts`.
