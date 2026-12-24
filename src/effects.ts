@@ -88,9 +88,9 @@ export function createSprites(scene: Scene, camera: Camera, capacity = 420) {
       for (let i = 0; i < count; i++) {
         const [frame, x, y, z, size, alpha, roll, aspect] = queue.subarray(i * STRIDE, (i + 1) * STRIDE);
         const half = size / 2;
-        // Smoke right in front of the camera would cover the road with big solid pixels, so it thins out up close.
+        // Smoke that looms large on screen would cover the road with big solid pixels, so it thins out up close.
         const depth = x * view[2] + y * view[6] + z * view[10] + view[14];
-        const shown = frame >= FX.smoke && frame < FX.smoke + 6 ? alpha * Math.min(1, Math.max(0, (depth - 2.5) / 4)) : alpha;
+        const shown = frame >= FX.smoke && frame < FX.smoke + 6 ? alpha * Math.min(1, Math.max(0, (depth / size - 1.5) / 3)) : alpha;
         const cos = Math.cos(roll) * half, sin = Math.sin(roll) * half;
         // Corner order: bottom-left, bottom-right, top-right, top-left.
         const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
