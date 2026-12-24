@@ -15,12 +15,12 @@ python art/city/paint.py
 
 [paint.py](paint.py) draws the six 1536 × 128 panorama strips, the sea, sand, awning and lantern art, and the `paving` and `steel` tiles. Walls, windows, shopfronts, signs, road, concrete, barricade, lawn, yard and fence come from [ps1-look/build.py](../ps1-look/build.py), which paint.py never overwrites.
 
+Keep the panorama row order aligned with [atmosphere.ts](../../src/atmosphere.ts). The shader in [city.ts](../../src/city.ts) samples by camera direction, mixes adjacent delivery conditions and fades the skyline into fog. Asphalt repeats every six course units. Other track tiles repeat every three. The UV origin includes the section distance to keep the pattern continuous through the tunnel.
+
 - **Walls** (`brick`, `bigBrick`, `plaster`) repeat about every 7 m. Each facade color has one wall texture (`wallTile` in [scenery.ts](../../src/scenery.ts)), so variety adds no materials.
 - **`windows` and `shop`** are 2 × 2 atlases, 128 × 128 in all. `windows` holds blinds, curtains, shutters and flower box. `shop` holds the lit window, bakery, record shop and pizzeria. Shopfronts go at street level only.
 - **Texture direction** comes from `boxUvs` in [city.ts](../../src/city.ts), so pictures stand upright and unmirrored on every wall.
 - **Land** behind the buildings is paving, a fence and then a lawn or yard (`land` in each district).
-
- Keep the row order aligned with [atmosphere.ts](../../src/atmosphere.ts). The shader in [city.ts](../../src/city.ts) samples by camera direction, mixes adjacent delivery conditions and fades the skyline into fog. Asphalt repeats every six course units. Other track tiles repeat every three. The UV origin includes the section distance to keep the pattern continuous through the tunnel.
 
 [props.py](props.py) regenerates [street.blend](street.blend), the runtime GLB and the [scale preview](preview.png). The preview imports the scooter after export. The four meshes share one matte material with vertex colors. Positive game Z points down the course. The crate and beacon have faces on both sides.
 

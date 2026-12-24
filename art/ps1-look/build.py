@@ -30,8 +30,10 @@ def load(name, crop=None):
 
 def reduce(image, colors=16):
     """15-bit colour and a small palette, as in a PS1 4-bit texture."""
-    steps = image.convert('RGB').point(lambda v: v >> 3 << 3)
-    return steps.quantize(colors, method=Image.MEDIANCUT, dither=Image.FLOYDSTEINBERG).convert('RGB')
+    snap = lambda v: v >> 3 << 3
+    steps = image.convert('RGB').point(snap)
+    # Snapped again because the palette averages its colours.
+    return steps.quantize(colors, method=Image.MEDIANCUT, dither=Image.FLOYDSTEINBERG).convert('RGB').point(snap)
 
 
 def small(image, size, sharp=1.5, contrast=1.12):
@@ -245,7 +247,7 @@ def shop_sign():
     out = reduce(small(panel.crop((4, 4, 508, 508)), (64, 64))).convert('RGBA')
     slice_ = fit(pizza(), 44, 46)
     out.paste(slice_, (10, 10), slice_)
-    return out.convert('RGB')
+    return reduce(out)
 
 
 def ramp_deck():

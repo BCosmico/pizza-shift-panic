@@ -19,7 +19,7 @@ python art/runaway-train/build_textures.py
 | Wheelset, instanced under every axle | [wheelset](train-wheelset.blend) | 300 | 1 |
 | Tunnel mouth (B), placed at both ends of the shed | [portal](train-portal.blend) | 816 | 2 |
 
-Textures: `train-brick.png` (32 px, tinted by the district's facade color), `train-plate.png` (32 px) and `train-chainlink.png` (64 px).
+Textures: `train-brick.png` (64 px, tinted by the district's facade color, built by [ps1-look/build.py](../ps1-look/build.py)), `train-plate.png` (32 px) and `train-chainlink.png` (64 px).
 
 ## Game fit
 

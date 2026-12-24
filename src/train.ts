@@ -177,10 +177,10 @@ export function buildTrain(scene: Scene, root: TransformNode, course: Course, ev
       block(mat, (a, b, c) => at(a ? u1 : u0, b ? y1 : y0, c ? v1 : v0), tile);
     if (gabled) {
       const height = 3.5 + index * 5 % 3 * 0.4;
-      box(brick, -4.1, 4.1, -1.5, height, -3, 3, 2);
+      box(brick, -4.1, 4.1, -1.5, height, -3, 3, 6);
       const peak = height + 2;
       const gable = (v: number) => [at(-4.1, height, v), at(4.1, height, v), at(0, peak, v)];
-      prism(brick, gable(-3), gable(3), 2);
+      prism(brick, gable(-3), gable(3), 6);
       for (const u of [-1, 1]) {
         const slope = (v: number) => [at(u * 4.6, height - 0.15, v), at(u * 4.6, height + 0.18, v), at(0, peak + 0.36, v), at(0, peak + 0.03, v)];
         prism(roofing, slope(-3.3), slope(3.35));
@@ -191,7 +191,7 @@ export function buildTrain(scene: Scene, root: TransformNode, course: Course, ev
       box(trim, -1.9, 1.9, 2.7, 2.95, 3, 3.45);
     } else {
       const height = 7 + index * 5 % 4 * 0.9;
-      box(brick, -4.1, 4.1, -1.5, height, -3, 3, 2);
+      box(brick, -4.1, 4.1, -1.5, height, -3, 3, 6);
       box(trim, -4.14, 4.14, -1.5, 2.6, 2.9, 3.07);
       box(roofing, -4.45, 4.45, height, height + 0.38, -3.3, 3.35);
       for (const u of [-2.35, 0, 2.35]) {

@@ -260,6 +260,8 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   for (const side of [-1, 1] as const) {
     if (open?.side === side) continue;
     fence(side, s => (course.train !== undefined && trainClears(course.train, side, s, 8))
+      // The wrecking crane stands and rolls where the fence would be.
+      || (course.crane?.side === side && s > course.crane.site.start - 3 && s < course.crane.site.end + 3)
       || breaks.some(gap => s > gap.start - 6 && s < (receivingDeck?.end ?? gap.end) + 6)
       || hazards.some(hazard => hazard.crossing && Math.abs(hazard.distance - s) < 9));
   }
