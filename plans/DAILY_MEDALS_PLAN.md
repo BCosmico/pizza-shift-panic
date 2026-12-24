@@ -1,6 +1,6 @@
 # Daily medals and stamp card
 
-Status — In progress on `daily-medals`, 2026-12-23. The owner approved the direction, the reward types and the team setup. D1 and D2 are done and the owner chose the art. D3 and D4 are under way. Builds on the earned items of [Courier Tickets](COURIER_TICKETS_PLAN.md), released in v0.40.0. Related: roadmap R4 and C1.
+Status — Built and verified on `daily-medals`, 2026-12-24, not pushed or released. D1 to D5 are done. Still open: the playtest (C1). Evidence: [Verification](#verification). Builds on the earned items of [Courier Tickets](COURIER_TICKETS_PLAN.md), released in v0.40.0. Related: roadmap R4 and C1.
 
 The Daily run gets three medals instead of one all-or-nothing goal. Any medal also stamps a card, and seven stamps unlock a helmet.
 
@@ -96,24 +96,36 @@ Balanced setup, per the project-plans routing guide.
 | --- | --- | --- | --- | --- | --- | --- |
 | D1 Medals, stamps and payment | mid | src/unlocks.ts, src/progression.ts, src/session.ts, tests/unlocks.test.ts, tests/progression.test.ts, tests/garage.test.ts, tests/orders.test.ts, tests/results.test.ts | Rules above | Each medal once; crash then silver; reload; midnight; old saves; seventh stamp unlocks the helmet | Courier Tickets T1 | done |
 | D2 Concepts and owner choice | planner | art/daily-medals/ (new) | Helmet, medals and card chosen | Choices recorded here | - | done |
-| D3 Helmet drawing | small (raised to mid: checked by eye) | src/courier-atlas.ts, src/unlocks.ts, its tests | Helmet drawn like the others | Seen riding, crashing and in the garage, with each jacket print | D2, Courier Tickets T5 | todo |
-| D4 Menu, HUD, results and garage text | mid | src/menu.ts, src/main.ts, src/results.ts, index.html, src/style.css, tests/unlocks.spec.ts, tests/results.test.ts | Screens above | 360 × 640, 640 × 320 and desktop; keyboard, touch and gamepad | D1, D2 | todo |
-| D5 Docs, footage and release checks | planner | README.md, V1_ROADMAP.md, plans/README.md | Ready for the owner | Full checks below, clips shown | all | todo |
+| D3 Helmet drawing | small (raised to mid: checked by eye) | src/courier-atlas.ts, src/unlocks.ts, its tests | Helmet drawn like the others | Seen riding, crashing and in the garage, with each jacket print | D2, Courier Tickets T5 | done |
+| D4 Menu, HUD, results and garage text | mid | src/menu.ts, src/main.ts, src/results.ts, index.html, src/style.css, tests/unlocks.spec.ts, tests/results.test.ts | Screens above | 360 × 640, 640 × 320 and desktop; keyboard, touch and gamepad | D1, D2 | done |
+| D5 Docs, footage and release checks | planner | README.md, V1_ROADMAP.md, plans/README.md | Ready for the owner | Full checks below, clips shown | all | done |
 
 ## Acceptance
 
 - [ ] A first-time player can earn bronze and see their first stamp.
-- [ ] A crash removes only gold for that attempt. Bronze and silver stay available.
-- [ ] Medals, tips and stamps agree on the menu, HUD, results and saved profile after retries, reload and midnight.
-- [ ] Seven stamps from non-consecutive days unlock the helmet, and missing days changes nothing.
-- [ ] An existing save keeps its history, and its earlier Daily days appear as stamps.
-- [ ] Normal-speed clips of a medal, a stamp and the seventh stamp are shown to the owner.
+- [x] A crash removes only gold for that attempt. Bronze and silver stay available.
+- [x] Medals, tips and stamps agree on the menu, HUD, results and saved profile after retries, reload and midnight.
+- [x] Seven stamps from non-consecutive days unlock the helmet, and missing days changes nothing.
+- [x] An existing save keeps its history, and its earlier Daily days appear as stamps.
+- [x] Normal-speed clips of a medal, a stamp and the seventh stamp are shown to the owner.
 
 ## Checks
 
 On Node 24: `npm test`, `npm run build`, `npm run test:e2e`. Test dates with fixed `Date` values, never the real clock.
 
 **Playtest (C1):** ask players what they need for the next medal and what the stamps lead to. Record medals per attempt and Daily retries. A single session cannot show next-day return. During Basic Launch, compare the portal's day-1 retention with its [published benchmark](https://docs.crazygames.com/resources/basic-launch-metrics/) of 10–15%, and treat small differences as noise.
+
+## Verification
+
+2026-12-24, Node 24, on `daily-medals`.
+
+- **Unit tests:** `npm test` exits 0 with one known todo in `clouds-routes-entry`. The build passes. `src/game.ts`, `src/stage.ts`, `tests/golden` and the recorded courses are unchanged.
+- **Browser suite:** 95 passed, 5 skipped, 0 failed in Chromium and Firefox. `tests/daily-medals.spec.ts` covers the menu at three sizes, the midnight refresh, the HUD, the messages, the stamp, the seventh stamp through the garage and a reload, reduced motion and blocked storage.
+- **Independent review:** about 2,400 random 25-shift histories with retries, reloads, boosts, skips, purchases and date changes matched a separate model of balance, medals, stamps and helmet. One stale unit test and three small points were fixed. The garage camera fix and the fixes after the review were checked by the manager only.
+- **Clips at normal speed:** [medal](../art/daily-medals/footage/medal.mp4), [stamp](../art/daily-medals/footage/stamp.mp4), [seventh stamp](../art/daily-medals/footage/seventh-stamp.mp4) and [the helmet riding](../art/daily-medals/footage/helmet.mp4). Recorded with [record.mjs](../art/daily-medals/record.mjs) on the recorded truck route with seeded profiles. The rest of the shift is skipped before the results.
+- **Also fixed:** the garage opened from the results aimed at the rider's chest, because the helmet's height was measured only after the camera was placed. The camera now also follows the rider's pose on slopes.
+- **Deviations:** the HUD keeps the "Daily" prefix after a crash. The medal line stacks above or below a ticket or rank line, two lines at most, and the seventh stamp reads "Bronze +50 · Extra Cheese unlocked". The results celebrate again after a shift with a medal, as they did for the old daily bonus.
+- **Not verified:** that first-time players reach bronze and understand the stamps (first acceptance item, C1), and how the celebration sounds by ear.
 
 ## Out of scope
 

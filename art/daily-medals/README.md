@@ -11,3 +11,5 @@ Concepts for the Daily run rewards, made with the saved [ComfyUI graph](../comfy
 The concepts are references only, and the final art is drawn by hand. The generator miscounted the card's slots; the game's card has exactly seven.
 
 `python generate.py [server] [name ...]` makes any missing concept, with its prompt and seed in the script. `python make_sheets.py` rebuilds the sheets.
+
+Normal-speed clips are in `footage/`, recorded with [record.mjs](record.mjs) on a recorded truck route with seeded profiles. The medal and stamp pixel art is in [medal-art.ts](../../src/medal-art.ts) and the helmet in [courier-atlas.ts](../../src/courier-atlas.ts).
