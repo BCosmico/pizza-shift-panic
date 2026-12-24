@@ -35,7 +35,7 @@ Reasons to return, chosen by the owner on 2026-12-23. Courier Tickets shipped fi
 
 | Plan | Status | Waiting on |
 | --- | --- | --- |
-| [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | Built on `daily-medals`, not released | Owner decision to push and release, then the playtest |
+| [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | Built on `daily-medals`, pushed, not merged or released | Owner decision to merge and release, then the playtest |
 
 ## Planned mega events
 
