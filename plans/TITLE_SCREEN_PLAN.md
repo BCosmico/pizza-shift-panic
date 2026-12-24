@@ -104,7 +104,7 @@ Balanced setup. S2 needs no file another session is editing.
 
 | Slice | Tier | Files | Goal | Done check | Depends | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| S1 Contract and timing | planner | src/title-scene.ts, tests/title-scene.test.ts (new) | The contract above, with framing for portrait, landscape, square and short windows | Unit tests: reduced motion is still, flicker rate, leave time, framing | - | todo |
+| S1 Contract and timing | planner | src/title-scene.ts, tests/title-scene.test.ts (new) | The contract above, with framing for portrait, landscape, square and short windows | Unit tests: reduced motion is still, flicker rate, leave time, framing | - | done |
 | S2 Pizzeria scene | mid | src/pizzeria.ts (new), src/world.ts | The live scene, equipped gear, motion, painted glow, clean switching | Captures beside the mockup at 390 × 680 and 1280 × 720 in Sharp and Retro, draw calls and frame time | S1 | todo |
 | S3 Menu layout | mid | index.html, src/style.css, src/menu.ts, src/results.ts if shared text moves | The new layout, ticket, rank strip, settings and icons | Every state above at 360 × 640, 390 × 680, 640 × 320, 768 × 1024 and 1280 × 720 | v0.43.1 on main | todo |
 | S4 Wiring and transition | planner | src/main.ts, src/world.ts, src/intro-camera.ts if needed | Show, hide and leave the scene; first-time coach line | Menu → run, daily, garage, records, settings, results → menu, with reduced motion too | S2, S3 | todo |
