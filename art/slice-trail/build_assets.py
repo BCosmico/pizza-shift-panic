@@ -1,7 +1,8 @@
 """Cut the chosen concepts (concepts/*-a.png, counter B) down to the game's pixel textures in src/assets.
 
 Usage: python art/slice-trail/build_assets.py
-deck, star and sunburst come from the concept images. The slice comes from art/ps1-look/build.py.
+deck, star and sunburst come from the concept images. The slice comes from art/ps1-look/build.py, which also repaints
+the deck: the deck written here goes to art/ps1-look/sources/base/ and only its checked rails survive.
  counter.png is drawn here:
 the counter B concept has the wrong wedge count, so the game's pizza has exactly five.
 """
@@ -12,6 +13,7 @@ from PIL import Image, ImageDraw
 HERE = Path(__file__).resolve().parent
 CONCEPTS = HERE / "concepts"
 OUT = HERE.parent.parent / "src" / "assets"
+BASE = HERE.parent / "ps1-look" / "sources" / "base"
 
 
 def load(name):
@@ -119,5 +121,6 @@ if __name__ == "__main__":
     burst = pizza_art()[1]
     for name, image in (("deck", deck_art()), ("star", star_art()),
                         ("sunburst", burst), ("counter", counter_art())):
-        image.save(OUT / f"slice-trail-{name}.png", optimize=True)
-        print(name, image.size, (OUT / f"slice-trail-{name}.png").stat().st_size)
+        path = (BASE if name == "deck" else OUT) / f"slice-trail-{name}.png"
+        image.save(path, optimize=True)
+        print(name, image.size, path.stat().st_size)

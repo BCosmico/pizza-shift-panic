@@ -1,4 +1,6 @@
-// Run node art/dash-pads/bake.mjs to rebuild the 24-frame loop and contact flash.
+// Run node art/dash-pads/bake.mjs to rebuild the 24-frame loop, contact flash and ramp panels.
+// The panels go to art/ps1-look/sources/base/: then run `python art/ps1-look/build.py road-panels`, which paints the
+// pizza slice on them and writes src/assets/road-panels.png.
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 import { paintPad } from './designs.js';
@@ -27,7 +29,7 @@ try {
     paintRoadPanels(canvas.getContext('2d'));
     return canvas.toDataURL();
   });
-  writeFileSync(new URL('../../src/assets/road-panels.png', import.meta.url), Buffer.from(panels.split(',')[1], 'base64'));
+  writeFileSync(new URL('../ps1-look/sources/base/road-panels.png', import.meta.url), Buffer.from(panels.split(',')[1], 'base64'));
 } finally {
   await browser.close();
 }

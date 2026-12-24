@@ -11,6 +11,10 @@ The rider uses an approved image as a visual reference, a scripted Blender scene
 3. For the proportion pass, specify adult limb lengths, shoulders roughly twice helmet width, seat contact, hands at the bars and the whole scooter in frame. Keep the requested geometry and texture budgets in the brief, then measure them in the export. The [approved PNG](../rider-concepts/slice-bolt-adult.png) and [API workflow](../rider-concepts/slice-bolt-adult.api.json) preserve the actual result and complete prompt.
 4. Follow the [ComfyUI quick start](../comfyui.md) to submit the saved graph. The courier image appears under `pizza-courier` in the configured output directory. The original concept PNGs also embed their API graph in the PNG `prompt` metadata.
 
+## The jacket slice
+
+The slice on the back is the same pizza as everywhere else. [ps1-look/build.py](../ps1-look/build.py) makes [jacket-slice.png](jacket-slice.png) (48 x 41, stored mirrored) from [sources/pizza.png](../ps1-look/sources/pizza.png), and the builder paints it into the atlas at x 8, y 12. That box is `SLICE_BOX` in [courier-atlas.ts](../../src/courier-atlas.ts): jacket prints repaint all of it, so the slice must stay inside. After changing the pizza, run `python art/ps1-look/build.py jacket-slice`, then the two Blender commands below.
+
 ## Build the model
 
 Run these commands from the repository root with Blender 5.3.1 or a compatible Blender executable on PATH. On Windows, use the quoted full path to `blender.exe` with PowerShell’s call operator if needed.

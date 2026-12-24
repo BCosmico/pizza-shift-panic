@@ -20,6 +20,7 @@ palette = {
     "cheese": "ffb93d", "red": "b84635",
 }
 atlas = ["rust"] * (SIZE * SIZE)
+NAMED = len(palette)
 
 
 def paint(points, color):
@@ -42,13 +43,18 @@ rect(0,0,64,64,"clay")
 paint([(0,0),(64,0),(64,12),(34,17),(0,12)],"orange")
 rect(0,54,64,5,"rust")
 rect(0,55,64,1,"sand")
-# Screen-printed slice with a crust, a dark keyline and three pepperoni.
-paint([(10,15),(53,13),(34,49),(30,49)],"rust")
-paint([(12,17),(50,15),(32,46)],"ivory")
-paint([(16,20),(46,18),(32,42)],"cheese")
-paint([(11,15),(51,13),(50,18),(13,20)],"sand")
-for x,y in [(22,22),(35,20),(29,30)]:
-    paint([(x,y+1),(x+2,y),(x+5,y+1),(x+5,y+4),(x+1,y+5)],"red")
+# The slice on the back is the game's one pizza, drawn by art/ps1-look/build.py (48 x 41, atlas x 8, y 12).
+slice_art = bpy.data.images.load(str(HERE/"jacket-slice.png"))
+art_w, art_h = slice_art.size
+art_pixels = list(slice_art.pixels)
+for y in range(art_h):
+    for x in range(art_w):
+        r,g,b,a = art_pixels[((art_h-1-y)*art_w+x)*4:][:4]
+        if a > .5:
+            color = "%02x%02x%02x" % (round(r*255), round(g*255), round(b*255))
+            palette[color] = color
+            atlas[(12+y)*SIZE+8+x] = color
+bpy.data.images.remove(slice_art)
 rect(64,0,64,64,"teal")
 paint([(70,4),(107,6),(95,24),(109,23),(82,58),(87,34),(76,35),(84,18)],"ivory")
 rect(64,58,64,6,"deep")
@@ -68,7 +74,7 @@ rect(101,108,1,16,"sand")
 paint([(80,117),(90,121),(89,123),(79,119)],"rust")
 paint([(111,121),(121,117),(122,119),(112,123)],"rust")
 swatch = {}
-for i, color in enumerate(palette):
+for i, color in enumerate(list(palette)[:NAMED]):
     x,y = (i%8)*16, 72+(i//8)*16
     rect(x,y,16,16,color)
     swatch[color] = ((x+8)/SIZE, 1-(y+8)/SIZE)
