@@ -14,6 +14,7 @@ const TOUCH = 44;
 type Hooks = Window & {
   stepSimulation(steps: number, steer: number): { countdown: number; phase: string };
   riderRig?: { phase: string };
+  sceneStats(): { title?: { fov: number; yaw: number; pitch: number } };
 };
 const frames = (page: Page, count = 3) => page.evaluate(async count => {
   for (let i = 0; i < count; i++) await new Promise(resolve => requestAnimationFrame(resolve));
@@ -38,7 +39,7 @@ async function pad(page: Page, index: number) {
 
 // Every visible button, strip summary and radio label, with its smaller side in CSS pixels.
 const touchTargets = (page: Page) => page.evaluate(() =>
-  Array.from(document.querySelectorAll<HTMLElement>('#overlay button, #overlay summary, #settings label'))
+  Array.from(document.querySelectorAll<HTMLElement>('#overlay button, #overlay summary, #settings label, #settings a'))
     .filter(el => el.getClientRects().length > 0)
     .map(el => {
       const box = el.getBoundingClientRect();
@@ -85,6 +86,45 @@ test('DELIVER is the one named, focused button and the phone menu fits without s
   await expect(page.locator('#play')).toBeInViewport({ ratio: 1 });
   await page.setViewportSize(small);
   await expect(page.locator('#play')).toBeInViewport({ ratio: 1 });
+});
+
+test('a short landscape window shows every control without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 320 });
+  await page.goto('/');
+  await expect(page.locator('#daily')).toBeEnabled();
+  for (const control of await page.locator('#overlay button:visible, #overlay summary:visible').all()) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
+  expect(await page.locator('#ticket-next').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expectTargetsTouchable(page, '640x320');
+});
+
+test('the picture stays put behind Settings, the rank strip and the first step of DELIVER', async ({ page }) => {
+  const framing = () => page.evaluate(() => (window as unknown as Hooks).sceneStats().title);
+  // Start asks for fullscreen, which would change the window under the picture.
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { get: () => false }));
+  await page.goto('/?manualClock');
+  for (const size of [{ width: 640, height: 320 }, { width: 1024, height: 768 }, phone]) {
+    await page.setViewportSize(size);
+    await expect(page.locator('#daily')).toBeEnabled();
+    await frames(page, 5);
+    const start = await framing();
+    expect(start).toBeDefined();
+    await page.locator('#open-settings').click();
+    await frames(page, 5);
+    expect(await framing(), `${size.width} settings`).toEqual(start);
+    await page.locator('#exit-settings').click();
+    await toggleStrip(page);
+    await frames(page, 5);
+    expect(await framing(), `${size.width} strip`).toEqual(start);
+    await toggleStrip(page);
+    await frames(page, 5);
+    expect(await framing(), `${size.width} menu`).toEqual(start);
+  }
+  const start = await framing();
+  await page.locator('#play').click();
+  await frames(page, 5);
+  expect(await framing(), 'DELIVER, before the first step').toEqual(start);
 });
 
 test('the phone and desktop menus keep every target at least 44 px', async ({ page }) => {

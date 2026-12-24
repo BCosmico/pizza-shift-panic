@@ -688,8 +688,9 @@ li.done .ticket-value { color: var(--gold); text-transform: uppercase; }
 
 /* Title screen: the main menu and its panels, over the pizzeria. Sizes follow both sides of the window. --m is one
    pixel of the approved mockup: 390 x 680 in portrait, 1280 x 720 in landscape. */
-main:has(#cabinet[data-title]) { grid-template-rows: minmax(0, 1fr); }
-main:has(#cabinet[data-title]) .masthead { display: none; }
+/* The header stays away until the picture cuts to the street, so the push in keeps its window. */
+main:has(#cabinet[data-scene]) { grid-template-rows: minmax(0, 1fr); }
+main:has(#cabinet[data-scene]) .masthead { display: none; }
 #cabinet[data-title] {
   --p: max(1px, round(down, min(100vw / 640, 100dvh / 360), 1px));
   --ps: max(1px, round(down, calc(var(--p) / 2), 1px));
@@ -884,6 +885,8 @@ main:has(#cabinet[data-title]) .masthead { display: none; }
   #daily-medals { gap: 2px; }
   #daily .medal { width: 28px; }
   #daily-stamps { gap: 3px; }
+  #tickets > summary { gap: .4em; }
+  #ticket-pips i { width: 14px; }
   #daily .stamp { width: 18px; }
 }
 /* Narrow phones: the two icons stack, clear of the logo. */
@@ -894,4 +897,15 @@ main:has(#cabinet[data-title]) .masthead { display: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   [data-title] .logo { width: min(100%, 30dvh); }
   [data-title] #headline { margin: 0; }
+}
+/* Too short for the whole column: the logo moves beside DELIVER. */
+@media (orientation: landscape) and (max-height: 430px) {
+  [data-title] .overlay { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  [data-title] #home { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px 10px; }
+  [data-title] #home > * { grid-column: span 2; }
+  [data-title] #home > :is(#headline, #play) { grid-column: auto; }
+  [data-title] .logo { width: 30dvh; }
+  [data-title] #play { margin-bottom: 10px; }
+  #menu-actions { gap: 5px; }
+  .ticket-top { min-height: 0; padding-block: 4px; }
 }

@@ -81,7 +81,6 @@ test('a new player sees three goals on the rank strip at every size', async ({ p
   }
   await page.setViewportSize(sizes[0]);
   for (const row of await page.locator('#ticket-list li').all()) {
-    await row.scrollIntoViewIfNeeded();
     await expect(row).toBeInViewport({ ratio: 1 });
   }
 });

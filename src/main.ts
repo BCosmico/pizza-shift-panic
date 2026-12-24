@@ -203,6 +203,7 @@ async function boot() {
   }
   graphics.disabled = false;
   play.disabled = false;
+  for (const id of ['title-sound', 'open-settings']) element<HTMLButtonElement>(id).disabled = false;
   const audio = createAudio();
   // Browsers require a gesture before the title theme can start.
   window.addEventListener('pointerdown', audio.unlock, { once: true });
@@ -286,15 +287,19 @@ async function boot() {
   const shop = element('shop');
   const home = element('home');
   let freeArea: FreeArea | undefined;
+  let measured = false;
+  let tall = false;
   // The window, the logo and the text size move the menu, so measure again after any of them.
-  const layoutObserver = new ResizeObserver(() => { freeArea = undefined; });
+  const layoutObserver = new ResizeObserver(() => { measured = false; });
   for (const node of [cabinet, element('headline'), home]) layoutObserver.observe(node);
   /** What the menu leaves free for the picture: between the logo and the cards in portrait, right of the column otherwise. */
   function measureMenu() {
     const strip = element('tickets') as HTMLDetailsElement;
+    // Panels, an open strip and a leaving run keep the last picture instead of moving it.
+    if (home.hidden || strip.open) return;
     const frame = cabinet.getBoundingClientRect();
-    // An open strip covers the picture for a moment instead of moving it.
-    if (home.hidden || strip.open || !frame.width || !frame.height) return;
+    if (!frame.width || !frame.height) return;
+    measured = true;
     if (frame.height > frame.width) {
       freeArea = { left: 0.05, right: 0.95, top: (element('headline').getBoundingClientRect().bottom - frame.top) / frame.height + 0.005,
         bottom: (strip.getBoundingClientRect().top - frame.top) / frame.height - 0.012 };
@@ -853,9 +858,16 @@ async function boot() {
     // Before the draw, so the header and the picture change in the same frame. The garage keeps its own background.
     const onTitle = run.phase === 'menu' && shop.hidden === true;
     if (cabinet.hasAttribute('data-title') !== onTitle) cabinet.toggleAttribute('data-title', onTitle);
-    if (onTitle && !freeArea) measureMenu();
+    if (onTitle && !cabinet.hasAttribute('data-scene')) cabinet.toggleAttribute('data-scene', true);
+    if (onTitle && !measured) {
+      // Turned while a panel was open: the last measurement is for the other layout.
+      if (tall !== window.innerHeight > window.innerWidth) freeArea = undefined;
+      tall = window.innerHeight > window.innerWidth;
+      measureMenu();
+    }
     const counting = run.phase === 'countdown' ? run.countdown - accumulator : undefined;
     const scene = title.frame(onTitle, paused ? 0 : delta, reducedMotion.matches, counting === undefined ? undefined : COUNTDOWN - counting);
+    if (!scene && cabinet.hasAttribute('data-scene')) cabinet.removeAttribute('data-scene');
     world.setTitle(scene && { ...scene, area: freeArea });
     const shot = intro.frame(counting, paused ? 0 : delta,
       window.innerHeight > window.innerWidth, reducedMotion.matches);

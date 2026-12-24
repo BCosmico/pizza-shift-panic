@@ -1,6 +1,6 @@
 # Title screen: the pizzeria menu
 
-Status: Approved by the owner on 2026-12-24, ready to implement. Related: roadmap P2.
+Status: Implemented and verified on branch `dev-team/title-screen-d0d5` on 2026-12-24. Not merged or released. Related: roadmap P2.
 
 The main menu becomes a real title screen. The courier waits on the scooter outside a neon pizzeria at night, and the menu gets one dominant button, a daily run ticket and a one-row rank strip.
 
@@ -109,29 +109,48 @@ Balanced setup. S2 needs no file another session is editing.
 | S3 Menu layout | mid | index.html, src/style.css, src/menu.ts, src/results.ts if shared text moves | The new layout, ticket, rank strip, settings and icons | Every state above at 360 × 640, 390 × 680, 640 × 320, 768 × 1024 and 1280 × 720 | v0.43.1 on main | done |
 | S4 Wiring and transition | planner | src/main.ts, src/world.ts, src/intro-camera.ts if needed | Show, hide and leave the scene; first-time coach line | Menu → run, daily, garage, records, settings, results → menu, with reduced motion too | S2, S3 | done |
 | S5 Browser tests | small | tests/*.spec.ts | Existing specs moved to `#play` and the new layout, plus a title screen spec | `npm run test:e2e` | S4 | done |
-| S6 Docs and footage | planner | README.md, AGENTS.md, art/menu-concepts/, plans | Entry points, clips at normal speed | Clips watched | S4 | todo |
-| S7 Independent review | mid | none (read-only) | Diff checked against this plan, focus on the results screen, focus order and leaks when switching scenes | Findings resolved or recorded | S5 | todo |
+| S6 Docs and footage | planner | README.md, AGENTS.md, art/menu-concepts/, plans | Entry points, clips at normal speed | Clips watched | S4 | done |
+| S7 Independent review | mid | none (read-only) | Diff checked against this plan, focus on the results screen, focus order and leaks when switching scenes | Findings resolved or recorded | S5 | done |
 
 **After S2**, show the owner a live capture beside the mockup and continue without waiting. If the glow is clearly weaker than the mockup, improve the painted light before moving on.
 
 ## Acceptance
 
-- [ ] The scene is drawn live and shows the equipped paint, helmet, box and jacket.
-- [ ] On a 390 × 680 screen everything is visible without scrolling, with the rank strip closed. At 360 × 640 DELIVER is fully visible.
-- [ ] Every touch target is at least 44 CSS pixels in its smaller direction.
-- [ ] All daily, stamp and rank states read correctly, including at UTC midnight.
-- [ ] Mouse, touch, keyboard and gamepad reach every control, including Graphics.
-- [ ] Reduced motion shows a still scene and a direct cut.
-- [ ] GO comes at the same time as before, and the simulation goldens do not change.
-- [ ] After leaving the menu nothing of the pizzeria is drawn, and sky, fog and lighting match today's game.
-- [ ] Results, retry and garage look and work as before.
-- [ ] Menu frame time and draw calls are no worse than today's menu on the same machine. Record both. The bundle grows by code only.
+- [x] The scene is drawn live and shows the equipped paint, helmet, box and jacket.
+- [x] On a 390 × 680 screen everything is visible without scrolling, with the rank strip closed. At 360 × 640 DELIVER is fully visible.
+- [x] Every touch target is at least 44 CSS pixels in its smaller direction.
+- [x] All daily, stamp and rank states read correctly, including at UTC midnight.
+- [x] Mouse, touch, keyboard and gamepad reach every control, including Graphics.
+- [x] Reduced motion shows a still scene and a direct cut.
+- [x] GO comes at the same time as before, and the simulation goldens do not change.
+- [x] After leaving the menu nothing of the pizzeria is drawn, and sky, fog and lighting match today's game.
+- [x] Results, retry and garage look and work as before.
+- [x] Menu frame time and draw calls are no worse than today's menu on the same machine. Record both. The bundle grows by code only.
 
 ## Checks
 
 On Node 24: `npm ci`, `npm test`, `npm run build`, `npm run test:e2e`. Record normal-speed clips of the menu idling, DELIVER into the countdown, and a return from the results, in portrait and landscape.
 
 **Owner checks after handoff:** the look on a real phone, and whether the start feels quick.
+
+## Verification (2026-12-24)
+
+- **Tests:** 631 Node tests, 630 passed, with the 1 known Cloud Hop to-do. Full Playwright run in Chromium and Firefox: 122 passed, 5 skipped. No change to the goldens, the simulation or the saved profile.
+- **After the title:** menu, countdown and garage matched v0.43.1 pixel for pixel at 390 × 680. This was not repeated after the last review fixes, which touch only framing and page layout.
+- **Cost, against v0.43.1 on the same PC:** 19 to 25 draw calls instead of 109, and a menu frame of 1.6 ms instead of 4.8 ms.
+- **Start:** button ready in 1,305 ms instead of 1,257 ms, click to GO 2,560 ms instead of 2,590 ms, and slowest frame at the start 50 ms instead of 117 ms.
+- **Bundle:** JS 1,701.5 to 1,725.5 kB, CSS 37.6 to 44.0 kB. No new downloads.
+- **Clips at normal speed:** idle ([phone](../art/menu-concepts/footage/idle-phone.mp4), [desktop](../art/menu-concepts/footage/idle-desktop.mp4)), DELIVER ([phone](../art/menu-concepts/footage/deliver-phone.mp4), [desktop](../art/menu-concepts/footage/deliver-desktop.mp4)), return from results ([phone](../art/menu-concepts/footage/return-phone.mp4), [desktop](../art/menu-concepts/footage/return-desktop.mp4)). Reviewed as frame sheets, not in playback.
+- **Review:** no blockers. The picture jumped when Settings, the strip or DELIVER opened, and short landscape windows needed scrolling. Both are fixed and tested.
+- **Not run:** the recorders and measuring tools in `scripts/`, `art/hud`, `art/turbo` and `art/countdown-camera` were moved to the new button, but only checked for syntax.
+
+## Deviations
+
+- The daily ticket shows the time to the next run, not the UTC date.
+- On phones the open rank strip covers part of the scene. At 1280 × 720 it pushes Garage and Records below the fold until closed.
+- In landscape windows up to 430 px tall the logo sits beside DELIVER, so everything fits.
+- Below 380 px wide the sound and settings icons stack.
+- The passing taxi is drawn at about half size to keep the courier visible, and steam rises from the pizza box.
 
 ## Out of scope
 

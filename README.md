@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) and select **Start delivery**. Line up with the amber-edged ramps and steer through the traffic. Pass close to traffic and the turbo fires at once. Close calls, smashed crates, cleared events, landings and checkered Oven Rush pads all add time to it, and higher landings add more. The mint ring around the speed dial shows how long it will last. A wipeout takes it all away.
+Open [http://localhost:5173](http://localhost:5173) and select **Deliver**. Line up with the amber-edged ramps and steer through the traffic. Pass close to traffic and the turbo fires at once. Close calls, smashed crates, cleared events, landings and checkered Oven Rush pads all add time to it, and higher landings add more. The mint ring around the speed dial shows how long it will last. A wipeout takes it all away.
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
@@ -21,11 +21,13 @@ Open [http://localhost:5173](http://localhost:5173) and select **Start delivery*
 | Restart | R | Start |
 | Switch graphics | G | — |
 
-Preview two graphics modes on the start screen. **Retro** keeps the original chunky pixels and CRT scanlines and can help on slower devices. **Sharp** (default) removes the scanlines and matches the game area in physical display pixels, preserving its aspect ratio up to 1920 × 1080 in landscape or 1080 × 1920 in portrait. The game remembers your choice when browser storage is available.
+The main menu shows your courier waiting outside the pizzeria, drawn live with the paint, helmet, box and jacket you have equipped. The gear icon at the top right opens **Settings**, with Graphics, Controls, Feedback and the version.
+
+Preview two graphics modes in Settings. **Retro** keeps the original chunky pixels and CRT scanlines and can help on slower devices. **Sharp** (default) removes the scanlines and matches the game area in physical display pixels, preserving its aspect ratio up to 1920 × 1080 in landscape or 1080 × 1920 in portrait. The game remembers your choice when browser storage is available.
 
 On high-density touchscreens, Sharp reduces the rendering resolution to one pixel per CSS pixel after two consecutive two-second windows below 28 FPS. Switching modes or reloading resets this temporary limit. Retro remains available manually.
 
-The start screen lists the keyboard, gamepad, and touch controls. Selecting **Start delivery** enters fullscreen where the browser supports it. Otherwise the game fills the browser viewport. The on-screen steering arrows sit along the bottom of the road view. During a delivery, tap **Sharp** or **Retro** next to **Restart** and **Sound** or press **G** to switch graphics while the clock keeps running.
+Settings lists the keyboard, gamepad, and touch controls. Selecting **Deliver** enters fullscreen where the browser supports it. Otherwise the game fills the browser viewport. The on-screen steering arrows sit along the bottom of the road view. During a delivery, tap **Sharp** or **Retro** next to **Restart** and **Sound** or press **G** to switch graphics while the clock keeps running.
 
 The scooter accelerates on its own. On every device, hold either arrow to steer — the keyboard, the on-screen buttons, and a gamepad all work the same way. Acceleration, boost, and delivery braking are automatic.
 
@@ -52,7 +54,7 @@ Each delivery earns 50 tips, plus 15 if you used the alley. The first rooftop la
 
 ### Courier tickets
 
-Three goals are always open on the main menu. Finish them in any order, in ordinary shifts or the Daily run. They have no timer. A ticket "in a shift" starts from zero each shift, and one "in total" keeps its progress. Each finished ticket pays 30 tips. Finishing all three raises your courier rank, pays 100 more and unlocks an item at once. The next three start counting with your next shift.
+Three goals are always open. Tap the rank strip on the main menu to see them. Finish them in any order, in ordinary shifts or the Daily run. They have no timer. A ticket "in a shift" starts from zero each shift, and one "in total" keeps its progress. Each finished ticket pays 30 tips. Finishing all three raises your courier rank, pays 100 more and unlocks an item at once. The next three start counting with your next shift.
 
 | Rank | Tickets | Unlock |
 | --- | --- | --- |
@@ -146,7 +148,7 @@ Wipeouts cost the usual two seconds. The route hint and cue text name the safe s
 
 ## Feedback
 
-The menu and results screen have a **Feedback** link that opens a prefilled GitHub issue on this repository in a new tab, with the game version (and, from results, the shift seed and delivery). Issues are public and need a GitHub account. The game itself sends nothing.
+Settings and the results screen have a **Feedback** link that opens a prefilled GitHub issue on this repository in a new tab, with the game version (and, from results, the shift seed and delivery). Issues are public and need a GitHub account. The game itself sends nothing.
 
 ## Local playtest report
 

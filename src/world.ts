@@ -1266,6 +1266,8 @@ const WEATHER_DEPTH = 46;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   // Test hook (?manualClock or ?debug): scene cost of the last frame, for comparing districts.
   if (rigHook) (window as unknown as { sceneStats?: () => unknown }).sceneStats = () => ({
+    // The pizzeria's picture, while that is what is drawn.
+    title: titleMeshes && { fov: camera.fov, yaw: camera.rotation.y, pitch: camera.rotation.x },
     meshes: scene.meshes.length, enabledMeshes: scene.meshes.filter(mesh => mesh.isEnabled()).length,
     activeMeshes: scene.getActiveMeshes().length, activeIndices: scene.getActiveIndices(),
     drawCalls: (engine as unknown as { _drawCalls: { current: number } })._drawCalls.current,
@@ -1358,6 +1360,7 @@ const WEATHER_DEPTH = 46;
 
   // The title screen: the pizzeria is built on first use and placed around wherever the run parked the scooter.
   let titleFrame: TitleFrame | undefined;
+  let framing: { aspect: number; area?: FreeArea; view: View } | undefined;
   let shop: ReturnType<typeof buildShop> | undefined;
   /** What the title screen changed and no later frame would set again. */
   let beforeTitle: { fov: number; minZ: number; lightFrom: Vector3; up: Vector3; roll: number } | undefined;
@@ -1424,7 +1427,8 @@ const WEATHER_DEPTH = 46;
     light.intensity = TITLE_LIGHT.intensity;
 
     // The view is in the scooter's frame, like the opening shots.
-    const still = titleView(aspect, area);
+    if (!framing || framing.aspect !== aspect || framing.area !== area) framing = { aspect, area, view: titleView(aspect, area) };
+    const still = framing.view;
     const view = leave === undefined ? still : leaveView(still, leave);
     const cos = Math.cos(bike.rotation.y), sin = Math.sin(bike.rotation.y);
     const ex = Math.sin(view.yaw) * view.radius, ez = Math.cos(view.yaw) * view.radius;
