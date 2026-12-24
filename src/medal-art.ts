@@ -3,21 +3,20 @@ import type { Medal } from './unlocks.ts';
 
 // r, w: the ribbon. d: the rim and slice. o: the metal.
 const MEDAL = [
-  '..rwr......rwr..',
-  '..wrwr....rwrw..',
-  '...wrwr..rwrw...',
-  '....wrwrrwrw....',
+  '.rwwrr....rrwwr.',
+  '..rwwrr..rrwwr..',
+  '...rwwrrrrwwr...',
+  '....rwwrrwwr....',
   '.....dddddd.....',
   '...ddoooooodd...',
   '..dooooooooood..',
   '.dooddddddddood.',
-  '.doodoooooodood.',
-  '.dooododdodoood.',
-  '.dooodoooodoood.',
-  '.doooodoodooood.',
-  '..dooodoodoood..',
+  '.dooodoodddoood.',
+  '.doooddddddoood.',
+  '.dooooddodooood.',
+  '..doooddddoood..',
   '..dooooddooood..',
-  '...ddoooooodd...',
+  '...ddooddoodd...',
   '.....dddddd.....',
 ];
 const METAL: Record<Medal, { o: string; d: string }> = {
@@ -27,13 +26,13 @@ const METAL: Record<Medal, { o: string; d: string }> = {
 };
 const RIBBON = { r: '#e0262c', w: '#fffbe8' };
 const STAMP = [
-  '.rrrrrrr.',
   'rrrrrrrrr',
-  '.r.....r.',
-  '.r.rr..r.',
-  '..r..rr..',
-  '..r.r.r..',
-  '...r.r...',
+  'rrrrrrrrr',
+  '.rr..rrr.',
+  '.rr..rrr.',
+  '..rrrrr..',
+  '..rrr.r..',
+  '...rrr...',
   '...rrr...',
   '....r....',
 ];

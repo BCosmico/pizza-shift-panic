@@ -1736,10 +1736,11 @@ const WEATHER_DEPTH = 46;
       const sideZ = (-dirX / flat) * side;
       const lift = (shift ? .42 : -.42) * scale - .3 * close;
       camera.minZ = 0.1;
-      // The shift can end in the air or on a deck, so measure from the scooter and not from the road.
-      const base = y + height;
-      camera.position.set(x + view.eye.x + sideX, Math.max(base + .2, base + view.eye.y), z + view.eye.z + sideZ);
-      target.set(x + view.target.x + sideX, base + view.target.y + lift, z + view.target.z + sideZ);
+      // The shift can end in the air, on a deck or on a slope, so follow the rider's pose and not the road.
+      const item = Vector3.TransformCoordinates(new Vector3(view.target.x, view.target.y, view.target.z), rider.computeWorldMatrix(true));
+      const arm = new Vector3(view.eye.x - view.target.x, view.eye.y - view.target.y, view.eye.z - view.target.z);
+      camera.position.set(item.x + arm.x + sideX, Math.max(y + height + .2, item.y + arm.y), item.z + arm.z + sideZ);
+      target.set(item.x + sideX, item.y + lift, item.z + sideZ);
       camera.setTarget(target);
       camera.fov = lensBase = shift ? .91 : 1.04;
       widening = 0;
