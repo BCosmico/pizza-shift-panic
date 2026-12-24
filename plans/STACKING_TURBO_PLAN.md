@@ -1,6 +1,6 @@
 # Stacking turbo
 
-Status: Implemented and verified on branch `dev-team/stacking-turbo-7c2e`, 2026-12-24. Not merged or released. Waiting for the owner checks below. See [Results](#results).
+Status: Released as v0.43.0, 2026-12-24. The owner checks below are still open. See [Results](#results).
 
 Every close call fires the turbo at once. More close calls, jumps, pads and event clears add time to it, and a wipeout takes it all away. The player should learn this from what they see and hear, with no tutorial text.
 
@@ -131,7 +131,7 @@ No saved data changes. Reverting the branch restores the old charge.
 
 ## Results
 
-**Checks on the final code, 2026-12-24:** unit suite 621 tests, 620 pass, 0 fail, 1 known TODO (cloud edge, below). `npm run build` passes. `npm run test:e2e`: 109 pass, 0 fail, 5 skipped by design in Firefox.
+**Checks on the final code, 2026-12-24:** unit suite 620 tests, 619 pass, 0 fail, 1 known TODO (cloud edge, below). `npm run build` passes. `npm run test:e2e`: 109 pass, 0 fail, 5 skipped by design in Firefox.
 
 **Clips** (normal speed, 30 fps, no sound, in `art/turbo/footage/`). A bot steers unstaged rides, reproduced by `art/turbo/scenes.mjs`. Record again with `node art/turbo/record.mjs --out DIR`.
 
