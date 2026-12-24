@@ -16,81 +16,26 @@ BODY_WIDTH = 1.15
 BODY_DEPTH = 1.20
 DESIGNS = {
     "market-shopper": {
-        "swatches": ("cc6c6d", "a24d5a", "e59187", "49334d", "644058",
-                     "38313d", "594449", "a97456", "d29871", "80523f",
-                     "32262c", "50363a", "e5cda0", "bba37d", "f9e3b5", "93554d"),
         "height": 1.77, "shoulder": .183, "hip": .102, "hem": .83,
     },
     "commuter": {
-        "swatches": ("448e88", "286865", "65a9a0", "a18b68", "bcaa80",
-                     "30353d", "464851", "85523c", "aa7052", "643d33",
-                     "27262b", "42363a", "3e526d", "2e3c56", "e6dcb1", "643b36"),
         "height": 1.89, "shoulder": .203, "hip": .103, "hem": .89,
     },
     "record-shop-regular": {
-        "swatches": ("c39044", "9e6933", "e2ae58", "354565", "506384",
-                     "6b5549", "ece0c8", "b77c60", "d89b77", "8f594e",
-                     "53333a", "764842", "c79a54", "947043", "efc875", "a36960"),
         "height": 1.8, "shoulder": .183, "hip": .104, "hem": .91,
     },
 }
+# The 16 tiles at the bottom of each atlas, in the order art/ps1-look/people.py paints them.
 COLORS = ("coat", "seam", "coat_light", "pants", "pants_light", "sole", "shoe",
           "skin", "face_light", "skin_shadow", "hair", "hair_light", "accessory",
           "accessory_dark", "accent", "lip")
 
 
-def atlas_material(name, colors):
-    """Paint the face, sideburns, jacket and flat palette into one color atlas."""
-    pixels = ["coat"] * (SIZE * SIZE)
-
-    def rect(x, y, width, height, color):
-        for row in range(y, y + height):
-            start = row * SIZE + x
-            pixels[start:start + width] = [color] * width
-
-    # Face spans three consecutive facets. The outer facets carry the eyes
-    # so they stay visible from the side as a pedestrian crosses.
-    rect(0, 0, 96, 48, "skin")
-    rect(19, 3, 58, 38, "face_light")
-    rect(0, 0, 8, 11, "hair")
-    rect(88, 0, 8, 11, "hair")
-    for x in (24, 58):
-        brow_y = 13 if name == "record-shop-regular" else 12
-        rect(x, brow_y, 12 if name == "market-shopper" else 14, 2, "hair_light")
-        rect(x + 2, 20, 10, 3, "skin_shadow")
-        rect(x + (5 if x == 24 else 2), 20, 3, 3, "hair")
-    rect(45, 20, 4, 10, "face_light")
-    rect(51, 26, 3, 6, "skin")
-    rect(44, 31, 7, 1, "skin_shadow")
-    rect(41, 37, 15, 2, "lip")
-    rect(44, 40, 9, 2, "face_light")
-    # Three front jacket panels share a collar, closure and pockets.
-    rect(0, 48, 96, 52, "coat")
-    rect(0, 48, 96, 5, "coat_light")
-    for row in range(10):
-        inset = row * 2
-        rect(26 + inset, 50 + row, 44 - 2 * inset, 1, "accent")
-    rect(46, 59, 3, 37, "seam")
-    for y in (63, 72, 81, 90):
-        rect(46, y, 4, 2, "sole")
-    for x in (15, 66):
-        rect(x, 79, 14, 2, "seam")
-        rect(x + 1, 81, 12, 1, "coat_light")
-    rect(0, 94, 96, 6, "seam")
-    for x, y in ((12, 60), (20, 74), (31, 91), (62, 66), (80, 61), (78, 89), (12, 87)):
-        rect(x, y, 2, 1, "coat_light")
-    swatches = {}
-    for i, color in enumerate(COLORS):
-        x, y = 16 * (i % 8), 104 + 12 * (i // 8)
-        rect(x, y, 16, 12, color)
-        swatches[color] = uv(x + 8, y + 6)
-
-    rgba = {k: [int(v[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1]
-            for k, v in zip(COLORS, colors)}
-    image = bpy.data.images.new(name + " 128", width=SIZE, height=SIZE, alpha=False)
-    image.pixels.foreach_set([component for y in reversed(range(SIZE))
-                              for color in pixels[y * SIZE:(y + 1) * SIZE]
-                              for component in rgba[color]])
+def atlas_material(name):
+    """Load the painted atlas (face, coat front and 16 tiles) made by art/ps1-look/people.py."""
+    image = bpy.data.images.load(str(HERE / (name + ".png")))
+    image.name = name + " 128"
+    tiles = {color: (16 * (i % 8), 104 + 12 * (i // 8)) for i, color in enumerate(COLORS)}
     image.pack()
     material = bpy.data.materials.new(name + " painted atlas")
     material.use_nodes = True
@@ -100,7 +45,7 @@ def atlas_material(name, colors):
     shader = material.node_tree.nodes.get("Principled BSDF")
     shader.inputs["Roughness"].default_value = 1
     material.node_tree.links.new(texture.outputs["Color"], shader.inputs["Base Color"])
-    return material, swatches
+    return material, tiles
 
 
 def uv(x, y):
@@ -127,18 +72,21 @@ def fuller(rings):
 
 
 class MeshPart:
-    def __init__(self, name, pivot, material, swatches):
+    def __init__(self, name, pivot, material, tiles):
         self.name = name
         self.pivot = xyz(*pivot)
         self.material = material
-        self.swatches = swatches
+        self.tiles = tiles
         self.vertices = []
         self.faces = []
         self.uvs = []
 
     def face(self, indices, color, coords=None):
         self.faces.append(indices)
-        self.uvs.append(coords or [self.swatches[color]] * len(indices))
+        x, y = self.tiles[color]
+        if not coords and len(indices) == 4:  # a quad shows its whole tile, a cap only the middle
+            coords = [uv(x + .5, y + 11.5), uv(x + 15.5, y + 11.5), uv(x + 15.5, y + .5), uv(x + .5, y + .5)]
+        self.uvs.append(coords or [uv(x + 8, y + 6)] * len(indices))
 
     def loft(self, rings, sides, colors, paint=None, caps=(True, True)):
         """Join stepped elliptical sections defined by center and two radii."""
@@ -182,21 +130,21 @@ class MeshPart:
 def build(name, design, output):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
-    material, swatches = atlas_material(name, design["swatches"])
+    material, tiles = atlas_material(name)
     height, shoulder, hip, hem = (design[key] for key in ("height", "shoulder", "hip", "hem"))
     tall = height / 1.8
     shopper = name == "market-shopper"
     commuter = name == "commuter"
 
     def part(label, x, y, z=0):
-        return MeshPart(label, (x, y, z), material, swatches)
+        return MeshPart(label, (x, y, z), material, tiles)
 
     body = part("Body", 0, 0)
     coat = [(0, hem, .006, shoulder * (.99 if shopper else .85), .129 if shopper else .113),
             (0, 1.02 * tall, 0, shoulder * .84, .104),
             (0, 1.405 * tall, .008, shoulder, .109)]
     body.loft(fuller(coat) + [(0, 1.489 * tall, .012, .073, .062)], 8,
-              ["seam", "coat", "coat_light"], lambda i, j: panel(i, j, [98, 89, 61, 50]))
+              ["seam", "coat", "coat_light"], lambda i, j: panel(i, j, [98, 89, 61, 50]), caps=(True, False))
     body.loft([(0, 1.466 * tall, .019, .064, .059),
                (0, 1.573 * tall, .023, .056, .054)], 5, ["skin"], caps=(False, False))
     body.loft([(0, 1.525 * tall, .047, .057, .058),
@@ -207,21 +155,54 @@ def build(name, design, output):
     body.loft([(0, 1.616 * tall, .100, .014, .010),
                (0, 1.633 * tall, .104, .017, .017),
                (0, 1.665 * tall, .098, .011, .009)], 4, ["skin", "face_light"], caps=(False, True))
+    # The head's own rings (height before scaling, forward, width, depth), so hair can follow the skull.
+    skull = [(1.58, .033, .087, .083), (1.691, .018, .10, .088), (1.735, .002, .070, .058)]
+
+    def on_skull(j, h, out):
+        """A point on the head at height h, moved out from the skin, or into it if negative."""
+        low, high = skull[:2] if h < skull[1][0] else skull[1:]
+        k = (h - low[0]) / (high[0] - low[0])
+        z, width, depth = (low[n] + (high[n] - low[n]) * k for n in (1, 2, 3))
+        return ring(h, z, width + out, depth + out)(j)
+
+    def ring(h, z, width, depth):
+        return lambda j: (width * sin(tau * (j - .5) / 8), h * tall, z - depth * cos(tau * (j - .5) / 8))
+
+    def hair(rows, colors, cap=True):
+        """Hair around the head, open over the face. Its front edge sinks into the skin, so no gap shows."""
+        start = len(body.vertices)
+        for row in rows:
+            body.vertices += [xyz(*row(j)) - body.pivot for j in range(8)]
+        for i, color in enumerate(colors):
+            for j in range(8):
+                if i > 0 or j not in (3, 4, 5):
+                    a, b = start + i * 8 + j, start + i * 8 + (j + 1) % 8
+                    body.face([a, b, b + 8, a + 8], color)
+        if cap:
+            body.face(list(range(start + len(rows) * 8 - 8, start + len(rows) * 8)), colors[-1])
+
+    front, temple = (4, 5), (3, 6)
     if shopper:
-        body.loft([(0, 1.56 * tall, -.049, .103, .058),
-                   (0, 1.69 * tall, -.047, .105, .062),
-                   (0, 1.779 * tall, -.013, .089, .085)], 6, ["hair", "hair_light"])
-        body.loft([(0, 1.704 * tall, .011, .108, .099),
-                   (0, height, -.012, .078, .077)], 8, ["hair"])
+        # Hair pulled back into a ponytail. The swept fringe is painted on the forehead.
+        hair([lambda j: on_skull(j, 1.60 if j in temple else 1.585, -.004 if j in temple else .005),
+              lambda j: on_skull(j, 1.722 if j in front else 1.708 if j in temple else 1.70,
+                                 -.002 if j in front + temple else .010),
+              ring(1.766, -.004, .087, .078), ring(1.796, -.010, .046, .040)], ["hair", "hair", "hair_light"])
+        body.loft([(0, 1.716 * tall, -.090, .027, .024), (0, 1.748 * tall, -.090, .027, .024)],
+                  4, ["accent"], caps=(False, True))
+        body.loft([(0, 1.500 * tall, -.140, .014, .012), (0, 1.640 * tall, -.150, .040, .032),
+                   (0, 1.738 * tall, -.096, .022, .020)], 4, ["hair", "hair_light"])
         bag_x = -.218 * BODY_WIDTH
         body.loft([(bag_x, .805, .008, .053, .079),
                    (bag_x, 1.077, .012, .062, .087)], 4, ["accessory"])
         body.loft([(bag_x + .003, 1.048, .014, .021, .021),
                    (bag_x + .004, 1.117, .014, .03, .025)], 4, ["accent"], caps=(False, False))
     elif commuter:
-        body.loft([(0, 1.724 * tall, -.004, .095, .081),
-                   (0, 1.778 * tall, -.010, .092, .081),
-                   (0, height, -.010, .077, .073)], 7, ["hair", "hair_light"])
+        # Short curly hair, rounded on top and faded at the sides.
+        hair([lambda j: on_skull(j, 1.655 if j in temple else 1.635, -.004 if j in temple else .003),
+              lambda j: on_skull(j, 1.724 if j in front else 1.706 if j in temple else 1.70,
+                                 -.002 if j in front + temple else .007),
+              ring(1.778, -.002, .090, .080), ring(1.810, -.006, .060, .053)], ["hair_light", "hair", "hair"])
         pack_z = -.156 - .109 * (BODY_DEPTH - 1)
         body.loft([(0, 1.02, pack_z - .008, .108, .06),
                    (0, 1.09, pack_z, .143, .075),
@@ -234,11 +215,14 @@ def build(name, design, output):
                               (x, 1.47, -.026, .035, .12)]), 4, ["accessory", "accessory_dark"],
                       caps=(False, False))
     else:
-        body.loft([(0, 1.58, -.05, .085, .06), (0, 1.72, -.05, .09, .065)],
-                  6, ["hair_light"])
-        body.loft([(0, 1.690, .010, .109, .110), (0, 1.718, .008, .111, .109),
-                   (0, 1.768, -.006, .089, .079), (0, height, -.027, .035, .042)],
-                  8, ["accessory_dark", "accessory", "accent"])
+        # Hair at the back and sides, under a knitted beanie with a folded cuff and a pom-pom.
+        hair([lambda j: on_skull(j, 1.61 if j in temple else 1.595, -.004 if j in temple else .005),
+              lambda j: on_skull(j, 1.70, -.002 if j in temple else .007)], ["hair"], cap=False)
+        body.loft([(0, 1.690, .010, .111, .102), (0, 1.730, .006, .111, .102)], 8, ["accessory_dark"])
+        body.loft([(0, 1.730, .006, .102, .094), (0, 1.798, -.004, .084, .078), (0, 1.836, -.012, .036, .034)],
+                  8, ["accessory", "accessory"], caps=(False, True))
+        body.loft([(0, 1.826, -.012, .018, .018), (0, 1.856, -.012, .038, .036), (0, 1.886, -.012, .018, .018)],
+                  5, ["accent", "accent"], caps=(False, True))
     triangles = body.finish()
 
     for side, label in ((-1, "L"), (1, "R")):

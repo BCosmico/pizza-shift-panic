@@ -185,21 +185,34 @@ export const HELMET_FLAMES = {
 const SHELL_SWATCH = { x: 64, y: 88 };
 const CROWN_SWATCH = { x: 80, y: 88 };
 
-function paintFlames(copy: Uint8Array, style: CatalogItem) {
+/** Ordered dither from 0 to 1, repeating every 4 pixels like the stock helmet's. */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const dither = (x: number, y: number) => (BAYER[(y % 4) * 4 + x % 4] + .5) / 16;
+
+/** The color under the stock helmet's enamel shading, read from its first four columns, which the bolt never reaches. */
+function enamel(stock: Uint8Array, color: number[], x: number, y: number, at = (ATLAS * y + 64 + x % 4) * 4) {
+  const shade = stock[at + 1] / 0x88;
+  return color.map((c, i) => i === 3 ? c : Math.min(255, Math.round(shade > 1 ? c + (255 - c) * (shade - 1) * .8 : c * shade)));
+}
+
+const FLAME = ['#7a1010', '#e8331f', '#ff6a14', '#ff9c18', '#ffd21f', '#fff3a0'].map(rgba);
+
+function paintFlames(copy: Uint8Array, stock: Uint8Array, style: CatalogItem) {
   const base = rgba(style.color);
-  const light = base.map((c, i) => i < 3 ? Math.round(c + (255 - c) * .25) : c);
-  const red = rgba('#e8331f'), orange = rgba('#ff8a14'), yellow = rgba('#ffd21f');
   for (let y = 0; y < 64; y++) for (let x = 64; x < ATLAS; x++) {
     const phase = (x - 65 + 20) % 20;
     const up = 64 - y;
     const outer = HELMET_FLAMES.orange[phase];
-    copy.set(up <= HELMET_FLAMES.yellow[phase] ? yellow : up <= outer - 3 ? orange : up <= outer ? red : base,
-      (ATLAS * y + x) * 4);
+    const core = HELMET_FLAMES.yellow[phase];
+    // Dark at the very edge, red to orange inside it, then a yellow core that turns nearly white at the rim.
+    const heat = up > core ? 1 + 2 * (outer - 2 - up) / Math.max(1, outer - 2 - core) : 3.4 + 1.8 * (core - up) / core;
+    copy.set(up > outer ? enamel(stock, base, x, y) : up > outer - 2 ? FLAME[0]
+      : FLAME[Math.min(5, Math.max(1, Math.floor(heat + dither(x, y))))], (ATLAS * y + x) * 4);
   }
-  paintSwatches(copy, base, light);
+  paintSwatches(copy, base);
 }
 
-function paintSwatches(copy: Uint8Array, shell: number[], crown: number[]) {
+function paintSwatches(copy: Uint8Array, shell: number[], crown = shell.map((c, i) => i < 3 ? Math.round(c + (255 - c) * .25) : c)) {
   for (const [swatch, color] of [[SHELL_SWATCH, shell], [CROWN_SWATCH, crown]] as const) {
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) copy.set(color, (ATLAS * (swatch.y + y) + swatch.x + x) * 4);
   }
@@ -224,30 +237,51 @@ function cheese(x: number, y: number) {
   });
 }
 
-function paintCheese(copy: Uint8Array, style: CatalogItem) {
+function paintCheese(copy: Uint8Array, stock: Uint8Array, style: CatalogItem) {
   const base = rgba(style.color);
-  const melt = rgba('#fff0b0'), shade = rgba('#f2d072');
+  const [shine, melt, warm, rim] = ['#fffbe0', '#fff0b0', '#ffd860', '#d08a20'].map(rgba);
   for (let y = 0; y < 64; y++) for (let x = 64; x < ATLAS; x++) {
-    // The darker rim under each drip edge keeps the shape readable from behind.
-    copy.set(!cheese(x, y) ? base : cheese(x, y + 2) ? melt : shade, (ATLAS * y + x) * 4);
+    let color;
+    if (cheese(x, y)) {
+      // Glossy on the lit side, warmer lower down, with a baked edge that keeps each drip readable from behind.
+      color = !cheese(x, y + 2) || !cheese(x - 1, y) ? rim
+        : !cheese(x + 2, y) && cheese(x + 1, y) ? shine
+          : (y - 8) / 34 > dither(x, y) ? warm : melt;
+    } else {
+      // The cheese throws a small shadow on the shell.
+      const shell = enamel(stock, base, x, y);
+      color = cheese(x, y - 3) ? shell.map((c, i) => i < 3 ? Math.round(c * .6) : c) : shell;
+    }
+    copy.set(color, (ATLAS * y + x) * 4);
   }
   paintSwatches(copy, base, melt);
 }
 
+/** The gold bolt on Hot Rod: the stock bolt's own light and shade, moved to stronger yellows. */
+function goldBolt(green: number) {
+  return rgba(green > 0xf8 ? '#fffbd0' : green > 0xd0 ? '#ffe840' : green > 0xb0 ? '#ffd020' : green > 0x80 ? '#ffa818' : '#c05a10');
+}
+
 function paintHelmet(copy: Uint8Array, stock: Uint8Array, style: CatalogItem) {
-  if (style.id === 'rank3') return paintFlames(copy, style);
-  if (style.id === 'stamps7') return paintCheese(copy, style);
+  if (style.id === 'rank3') return paintFlames(copy, stock, style);
+  if (style.id === 'stamps7') return paintCheese(copy, stock, style);
   const base = rgba(style.color);
-  for (let y = 0; y < 58; y++) for (let x = 64; x < ATLAS; x++) {
+  const [ink, cream] = ['#191521', '#fff9da'].map(rgba);
+  for (let y = 0; y < 64; y++) for (let x = 64; x < ATLAS; x++) {
     const i = (ATLAS * y + x) * 4;
     if (style.id === 'checker') {
       const dark = (Math.floor(x / 8) + Math.floor(y / 8)) % 2;
-      copy.set(y >= 24 && y < 40 ? dark ? [25, 21, 33, 255] : [255, 249, 218, 255] : base, i);
+      const band = y >= 24 && y < 40;
+      // A dark line above and below the checks, and a lit top edge on each one.
+      copy.set(y === 22 || y === 23 || y === 40 || y === 41 ? ink
+        : band ? dark ? y % 8 === 0 ? [74, 66, 92, 255] : ink : y % 8 === 7 ? [214, 196, 160, 255] : cream
+          : enamel(stock, base, x, y), i);
     } else {
-      // Keep the original lightning motif in gold.
-      copy.set(stock[i] > 170 ? [255, 212, 30, 255] : base, i);
+      // The bolt is the only warm color on the stock panel. Its dark outline shades the shell.
+      copy.set(stock[i] > stock[i + 2] ? goldBolt(stock[i + 1]) : enamel(stock, base, x, y, i), i);
     }
   }
+  paintSwatches(copy, base);
 }
 
 function paintPrint(copy: Uint8Array, print: Print) {

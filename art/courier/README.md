@@ -15,6 +15,10 @@ The rider uses an approved image as a visual reference, a scripted Blender scene
 
 The slice on the back is the same pizza as everywhere else. [ps1-look/build.py](../ps1-look/build.py) makes [jacket-slice.png](jacket-slice.png) (48 x 41, stored mirrored) from [sources/pizza.png](../ps1-look/sources/pizza.png), and the builder paints it into the atlas at x 8, y 12. That box is `SLICE_BOX` in [courier-atlas.ts](../../src/courier-atlas.ts): jacket prints repaint all of it, so the slice must stay inside. After changing the pizza, run `python art/ps1-look/build.py jacket-slice`, then the two Blender commands below.
 
+## The face, clothes and helmet
+
+[ps1-look/people.py](../ps1-look/people.py) paints [face.png](face.png) (44 x 24, atlas x 32, y 104) and [clothes.png](clothes.png) (atlas y 72 to 103, twelve 16 x 16 tiles). [ps1-look/build.py](../ps1-look/build.py) `helmet` paints [helmet.png](helmet.png) (64 x 64, atlas x 64, y 0). The first four columns of the helmet must stay free of the bolt: [courier-atlas.ts](../../src/courier-atlas.ts) reads the shading there and gives it to the other helmets, which it paints when the game runs. The helmet's four flat tiles stay flat because the same file recolors them.
+
 ## Build the model
 
 Run these commands from the repository root with Blender 5.3.1 or a compatible Blender executable on PATH. On Windows, use the quoted full path to `blender.exe` with PowerShell’s call operator if needed.

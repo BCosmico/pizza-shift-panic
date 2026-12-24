@@ -1,6 +1,6 @@
 # PS1 art pass
 
-Status: In progress. D1 and S0 to S4 are done, waiting for the owner at Review A. Related: roadmap G3.
+Status: In progress. D1 and S0 to S4b are done, waiting for the owner at Review A. Related: roadmap G3.
 
 Replace the flat, basic artwork with textures that look like a real mid-90s PlayStation game: clean, chunky, colorful and shaded like pre-rendered CGI of the time.
 
@@ -12,10 +12,12 @@ Replace the flat, basic artwork with textures that look like a real mid-90s Play
 - **Where:** branch `dev-team/ps1-street-d406`, based on v0.44.0. One local commit per slice, not pushed or released.
 - **Evidence:** [review-a/](../art/ps1-look/review-a/README.md) has the before and after pictures, a normal-speed clip, test results and measurements. [baseline/](../art/ps1-look/baseline/) has the old look.
 - **Tools:** [capture.mjs](../art/ps1-look/capture.mjs) takes the same views from any built `dist` and measures draw calls and frame time. [build.py](../art/ps1-look/build.py) rebuilds every texture, and [generate.py](../art/ps1-look/generate.py) holds the prompts and seeds. They replace `art/ps1-look/working/`, which can go.
+- **Added at Review A:** new faces (eyes chosen by the owner on 2026-12-24), hair, clothes and all five helmets (for the owner to confirm). [people.jpg](../art/ps1-look/review-a/people.jpg) shows them. [people.py](../art/ps1-look/people.py) paints them.
 - **Decided while building, for the owner to confirm:**
   - The approved pizza sign keeps its frame and red panel, but its pale slice is replaced by the shared pizza.
   - Beach hotels already use plaster (part of item 13).
   - The dark steel door on Downtown shops is gone, because the shopfronts have their own door.
+- **Still flat on the courier:** the three earned jacket prints (flame, bolt and crown).
 - **Old pizza designs that remain:** the light on the delivery shop roof, the HUD pizza counter, the title screen's neon slice and the DELIVER icon. No slice covers them yet.
 - **Blockers:** none.
 - **Approval still needed:** pushing, releasing and starting S5.
@@ -147,7 +149,8 @@ Balanced setup. Each slice ends in a playable game. Slices that edit `src/world.
 | S2 Tiles and direction | planner | src/city.ts, src/world.ts, src/scenery.ts, src/beach.ts, src/market.ts, src/train-assets.ts, textures | Walls, windows, shopfronts, signs, asphalt and train brick | Captures in all four districts. Draw calls match S0 | S0, S1 | done |
 | S3 Pizza and effects | mid | effects, slice, panel and jacket textures, src/courier-atlas.ts | One pizza everywhere, new flame, smoke and dust | Garage tests. Captures of flame, crash, skid, slices and every jacket | S1 | done |
 | S4 Barricade, piers, ground | planner | src/world.ts, src/scenery.ts | Items 1, 4 and 10 | Captures on approach at full speed. No ground over a gap or canal | S2 | done |
-| **Review A** | owner | - | Street before and after | - | S3, S4 | waiting for the owner |
+| S4b People and helmets | planner | art/ps1-look/people.py, art/pedestrians/, art/courier/, src/courier-atlas.ts, four glbs | Added by the owner at Review A: faces, hair, clothes, helmets | Seen up close in the game. Triangle budgets unchanged | S3 | done |
+| **Review A** | owner | - | Street before and after | - | S3, S4, S4b | waiting for the owner |
 | S5 Vehicles | mid | art/vehicles/, art/night-market/, vehicle glbs | Item 2 | Preview renders, then the game. Size, pivots and node names unchanged | S1 | todo |
 | S6 Port | mid | src/scenery.ts, src/world.ts, art/mega-events/, container glb | Item 3 | Port Electric and Helicopter Disaster captures | S4 | todo |
 | **Review B** | owner | - | Vehicles and port before and after | - | S5, S6 | todo |

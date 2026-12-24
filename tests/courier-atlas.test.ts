@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { inflateSync } from 'node:zlib';
 import { ATLAS, composeAtlas, PRINT_CENTER, prints, SLICE_BOX } from '../src/courier-atlas.ts';
-import { catalog, type CatalogItem } from '../src/unlocks.ts';
+import { catalog } from '../src/unlocks.ts';
 
 /** The atlas the game actually loads: the PNG inside courier.glb, as RGBA. */
 function stockAtlas() {
@@ -81,23 +81,34 @@ test('a price of 0 does not make an earned item the original', () => {
   }
 });
 
-/** The helmet loop world.ts used before the atlas moved out, so sold helmets cannot drift. */
-function legacyHelmet(style: CatalogItem) {
-  const copy = stock.slice();
-  const base = [1, 3, 5].map(at => parseInt(style.color.slice(at, at + 2), 16));
-  for (let y = 0; y < 58; y++) for (let x = 64; x < 128; x++) {
-    const i = (128 * y + x) * 4;
-    if (style.id === 'checker') {
-      const dark = (Math.floor(x / 8) + Math.floor(y / 8)) % 2;
-      copy.set(y >= 24 && y < 40 ? dark ? [25, 21, 33] : [255, 249, 218] : base, i);
-    } else copy.set(stock[i] > 170 ? [255, 212, 30] : base, i);
-  }
-  return copy;
-}
+test('checker has a checked band on an enamel shell', () => {
+  const atlas = composeAtlas(stock, helmet('checker'), jacket('slice'));
+  assert.equal(hex(atlas, 76, 28), 'fff9da', 'a light check');
+  assert.equal(hex(atlas, 68, 28), '191521', 'a dark check beside it');
+  assert.equal(hex(atlas, 76, 36), '191521', 'the second row is offset');
+  for (const y of [22, 41]) assert.equal(hex(atlas, 90, y), '191521', `a dark line borders the band at ${y}`);
+});
 
-test('checker and hot rod pixels are unchanged', () => {
-  for (const id of ['checker', 'hotrod']) {
-    assert.deepEqual(composeAtlas(stock, helmet(id), jacket('slice')), legacyHelmet(helmet(id)), id);
+test('hot rod keeps the whole bolt, in gold', () => {
+  const atlas = composeAtlas(stock, helmet('hotrod'), jacket('slice'));
+  const golds = ['fffbd0', 'ffe840', 'ffd020', 'ffa818', 'c05a10'];
+  let bolt = 0;
+  for (let y = 0; y < 64; y++) for (let x = 64; x < 128; x++) {
+    const i = (y * ATLAS + x) * 4;
+    const warm = stock[i] > stock[i + 2];
+    assert.equal(golds.includes(hex(atlas, x, y)), warm, `${x},${y}`);
+    if (warm) bolt++;
+  }
+  assert.ok(bolt > 700, `${bolt} bolt pixels`);
+});
+
+test('every sold or earned helmet repaints the front and leaves no stock teal', () => {
+  const teal = new Set<string>();
+  for (let y = 0; y < 64; y++) for (let x = 64; x < 68; x++) teal.add(hex(stock, x, y));
+  for (const item of catalog.helmet.filter(item => item.id !== 'plain')) {
+    const atlas = composeAtlas(stock, item, jacket('slice'));
+    assert.equal(hex(atlas, 72, 96), item.color.slice(1), `${item.id} front`);
+    for (let y = 0; y < 64; y++) for (let x = 64; x < 128; x++) assert.ok(!teal.has(hex(atlas, x, y)), `${item.id} at ${x},${y}`);
   }
 });
 
@@ -122,8 +133,13 @@ test('a print removes the whole slice and leaves the wedge, hem and everything e
 test('Hot Streak flames sit low on the shell and turn the flat swatches purple', () => {
   const atlas = composeAtlas(stock, helmet('rank3'), jacket('slice'));
   const shell = helmet('rank3').color.slice(1);
-  assert.equal(hex(atlas, 75, 4), shell, 'the top of the shell is plain');
-  assert.equal(hex(atlas, 75, 57), 'ffd21f', 'flames reach the rim');
+  const rgb = (x: number, y: number) => [0, 2, 4].map(at => parseInt(hex(atlas, x, y).slice(at, at + 2), 16));
+  const purple = ([r, g, b]: number[]) => b > r && r > g;
+  const flame = ([r, g, b]: number[]) => r > g && r > b;
+  for (let x = 64; x < 128; x++) {
+    assert.ok(purple(rgb(x, 4)), `the top of the shell is plain at ${x}`);
+    assert.ok(flame(rgb(x, 57)), `flames reach the rim at ${x}`);
+  }
   assert.equal(hex(atlas, 72, 96), shell, 'front and top use the shell color');
   for (const { x, y } of changed(stock, atlas)) assert.ok(x >= 64 && (y < 64 || (x < 96 && y >= 88 && y < 104)), `${x},${y}`);
 });
@@ -131,10 +147,16 @@ test('Hot Streak flames sit low on the shell and turn the flat swatches purple',
 test('Extra Cheese drips down a green shell, the same on every face, and covers the crown', () => {
   const atlas = composeAtlas(stock, helmet('stamps7'), jacket('slice'));
   const shell = helmet('stamps7').color.slice(1);
-  assert.equal(hex(atlas, 75, 4), 'fff0b0', 'cheese on top');
-  assert.equal(hex(atlas, 69, 39), 'fff0b0', 'the long drip');
-  assert.equal(hex(atlas, 75, 39), shell, 'green between drips');
-  assert.equal(hex(atlas, 72, 61), shell, 'green at the rim');
+  const green = (x: number, y: number) => {
+    const [r, g, b] = [0, 2, 4].map(at => parseInt(hex(atlas, x, y).slice(at, at + 2), 16));
+    return g > r && g > b;
+  };
+  for (let x = 64; x < 128; x++) {
+    assert.ok(!green(x, 4), `cheese on top at ${x}`);
+    assert.ok(green(x, 61), `green at the rim at ${x}`);
+  }
+  assert.ok(!green(69, 39), 'the long drip');
+  assert.ok(green(75, 39), 'green between drips');
   assert.equal(hex(atlas, 72, 96), shell, 'front uses the shell color');
   assert.equal(hex(atlas, 88, 96), 'fff0b0', 'the crown is cheese');
   for (let y = 0; y < 64; y++) for (let x = 65; x < 105; x++) assert.equal(hex(atlas, x, y), hex(atlas, x + 20, y));

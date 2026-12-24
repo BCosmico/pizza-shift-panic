@@ -273,6 +273,53 @@ def jacket_slice():
     return out
 
 
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]  # ordered dither, repeats every 4 pixels
+
+
+def helmet():
+    """The stock helmet's painted panel, 64 x 64 at atlas (64, 0): glossy teal enamel with a bevelled bolt.
+
+    The shading depends only on the row and the dither, so src/courier-atlas.ts can read it from the first four
+    columns and give it to the other helmets.
+    """
+    def mix(ramp, t, x, y):
+        """A step of the ramp for t from 0 to 1, dithered between neighbours."""
+        at = max(0, min(1, t)) * (len(ramp) - 1) + (BAYER[y % 4][x % 4] + .5) / 16 - .5
+        return ramp[max(0, min(len(ramp) - 1, round(at)))]
+
+    def rgb(*colors):
+        return [tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) for c in colors]
+
+    shell = rgb('58c8c0', '38a8a0', '208888', '207078', '185860')
+    gold = rgb('fff8d0', 'ffe088', 'ffc048', 'f09828')
+    light, low, outline = rgb('fffff0', 'c86818', '103840')
+    out = Image.new('RGB', (64, 64))
+    for y in range(64):
+        for x in range(64):
+            # Bright by the crown, plain in the middle, darker under the curve and at the rim.
+            t = .5 * min(1, y / 15) if y < 34 else .5 + .5 * (y - 34) / 23
+            out.putpixel((x, y), shell[-1] if y >= 58 else mix(shell, t, x, y))
+    shape = [(6, 4), (43, 6), (31, 24), (45, 23), (18, 58), (23, 34), (12, 35), (20, 18)]
+    big = Image.new('L', (256, 256))
+    ImageDraw.Draw(big).polygon([(x * 4, y * 4) for x, y in shape], fill=255)
+    bolt = big.resize((64, 64), Image.BOX).point(lambda v: 255 if v > 127 else 0)
+    inside = lambda x, y: 0 <= x < 64 and 0 <= y < 58 and bolt.getpixel((x, y)) > 0
+    for y in range(58):
+        for x in range(4, 64):
+            if inside(x, y):
+                # The mesh mirrors the panel, so light from the upper left comes from the right here.
+                if not inside(x + 1, y) or not inside(x + 2, y) or not inside(x, y - 1):
+                    color = light
+                elif not inside(x - 1, y) or not inside(x - 2, y) or not inside(x, y + 1):
+                    color = low
+                else:
+                    color = mix(gold, y / 50, x, y)
+                out.putpixel((x, y), color)
+            elif any(inside(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (2, 0), (-2, 0), (0, 1), (0, -1))):
+                out.putpixel((x, y), outline)
+    return out
+
+
 def road_panels():
     """Replace the slice painted on the third ramp panel (column 2, x 256 to 383)."""
     panels = Image.open(BASE / 'road-panels.png').convert('RGB')
@@ -373,6 +420,7 @@ def outputs():
         'slice': shop_sign,
         'slice-trail-deck': ramp_deck,
         'jacket-slice': jacket_slice,  # for art/courier/build_courier.py
+        'helmet': helmet,  # the same
         'slice-trail-slice': lambda: fit(pizza(), 48, 48),
         'road-panels': road_panels,
         'effects': effects,
@@ -392,7 +440,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     for name in args.names or table:
         # The jacket art is read by the courier's Blender builder, not by the game.
-        folder = HERE.parent / 'courier' if name == 'jacket-slice' and args.out == ASSETS else args.out
+        folder = HERE.parent / 'courier' if name in ('jacket-slice', 'helmet') and args.out == ASSETS else args.out
         table[name]().save(folder / f'{name}.png')
         print(name)
 

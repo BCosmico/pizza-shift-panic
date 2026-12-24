@@ -44,27 +44,26 @@ paint([(0,0),(64,0),(64,12),(34,17),(0,12)],"orange")
 rect(0,54,64,5,"rust")
 rect(0,55,64,1,"sand")
 # The slice on the back is the game's one pizza, drawn by art/ps1-look/build.py (48 x 41, atlas x 8, y 12).
-slice_art = bpy.data.images.load(str(HERE/"jacket-slice.png"))
-art_w, art_h = slice_art.size
-art_pixels = list(slice_art.pixels)
-for y in range(art_h):
-    for x in range(art_w):
-        r,g,b,a = art_pixels[((art_h-1-y)*art_w+x)*4:][:4]
-        if a > .5:
-            color = "%02x%02x%02x" % (round(r*255), round(g*255), round(b*255))
-            palette[color] = color
-            atlas[(12+y)*SIZE+8+x] = color
-bpy.data.images.remove(slice_art)
-rect(64,0,64,64,"teal")
-paint([(70,4),(107,6),(95,24),(109,23),(82,58),(87,34),(76,35),(84,18)],"ivory")
-rect(64,58,64,6,"deep")
-# Frontal face panel under the helmet rim, plus a worn knee panel.
-rect(0,120,32,8,"cheek")
-rect(3,121,7,2,"sole")
-rect(22,121,7,2,"sole")
-rect(12,126,9,1,"skin")
-rect(40,120,32,8,"denim")
-paint([(46,122),(60,120),(66,125),(51,127)],"fade")
+def picture(file, left, top):
+    art = bpy.data.images.load(str(HERE/file))
+    art_w, art_h = art.size
+    art_pixels = list(art.pixels)
+    for y in range(art_h):
+        for x in range(art_w):
+            r,g,b,a = art_pixels[((art_h-1-y)*art_w+x)*4:][:4]
+            if a > .5:
+                color = "%02x%02x%02x" % (round(r*255), round(g*255), round(b*255))
+                palette[color] = color
+                atlas[(top+y)*SIZE+left+x] = color
+    bpy.data.images.remove(art)
+
+
+picture("jacket-slice.png",8,12)
+# The helmet's enamel and bolt, from the same script (64 x 64).
+picture("helmet.png",64,0)
+# A worn knee panel.
+rect(0,120,32,8,"denim")
+paint([(6,122),(20,120),(26,125),(11,127)],"fade")
 # Coat front with a split collar, brass zipper and slanted pocket welts.
 rect(76,104,50,24,"clay")
 paint([(76,104),(97,104),(100,109),(94,108)],"orange")
@@ -78,6 +77,9 @@ for i, color in enumerate(list(palette)[:NAMED]):
     x,y = (i%8)*16, 72+(i//8)*16
     rect(x,y,16,16,color)
     swatch[color] = ((x+8)/SIZE, 1-(y+8)/SIZE)
+# Painted face and clothes from art/ps1-look/people.py, over the flat swatches (the helmet's four stay flat).
+picture("face.png",32,104)
+picture("clothes.png",0,72)
 image = bpy.data.images.new("Courier 128", width=SIZE, height=SIZE, alpha=False)
 rgba = {k: [int(v[i:i+2],16)/255 for i in (0,2,4)] + [1] for k,v in palette.items()}
 image.pixels.foreach_set([v for y in reversed(range(SIZE)) for key in atlas[y*SIZE:(y+1)*SIZE] for v in rgba[key]])
@@ -104,7 +106,12 @@ class Part:
 
     def face(self, inds, color):
         self.faces.append(inds)
-        self.uvs.append([swatch[color]]*len(inds) if isinstance(color,str) else color)
+        if isinstance(color,str):
+            u,v = swatch[color]
+            e = 7.5/SIZE if len(inds) == 4 and color not in ("teal","light","deep","ivory") else 0
+            # A quad shows its whole tile of cloth. A cap and the helmet use only the middle.
+            color = [(u-e,v-e),(u+e,v-e),(u+e,v+e),(u-e,v+e)] if e else [(u,v)]*len(inds)
+        self.uvs.append(color)
 
     def loft(self, rings, sides, colors, panel=None, tilts=None, caps=(True,True)):
         """Join elliptical sections. Each section gives x,height,forward,width/depth radii."""
@@ -165,7 +172,7 @@ body.loft([(0,.99,-.10,.24,.20),(0,1.09,-.09,.29,.21),(0,1.54,.00,.37,.22),
            (0,1.65,.03,.26,.16)],8,["rust","clay","orange"],jacket)
 body.loft([(0,1.62,.04,.14,.12),(0,1.74,.06,.12,.12)],5,["rust"], caps=(False,False))
 body.loft([(0,1.68,.09,.11,.14),(0,1.77,.14,.15,.17),(0,1.95,.11,.16,.18)],6,["skin","cheek"],
-          lambda i,j: panel_uv(1,30,127,120) if i==1 and j==3 else None, caps=(True,False))
+          lambda i,j: panel_uv(32.5,75.5,127.5,104.5) if i==1 and j==3 else None, caps=(True,False))
 # Bridged nose under the open brow and a short rubber peak in profile.
 body.loft([(0,1.81,.278,.032,.024),(0,1.835,.298,.040,.035),
            (0,1.885,.275,.024,.016)],4,["skin","cheek"])
@@ -197,7 +204,7 @@ for sign,side in [(-1,"L"),(1,"R")]:
     leg = Part("Leg."+side,(sign*.20,1.01,-.09))
     leg.loft(mirrored([(.20,1.07,-.12,.15,.17),(.29,.98,.05,.148,.225),
         (.408,.90,.30,.117,.15),(.427,.55,.215,.091,.10),
-        (.43,.50,.21,.098,.097)]),5,["denim","denim","denim","cuff"], panel=lambda i,j: panel_uv(41,70,127,120) if side=="L" and i==2 and j==2 else None,
+        (.43,.50,.21,.098,.097)]),5,["denim","denim","denim","cuff"], panel=lambda i,j: panel_uv(1,30,127,120) if side=="L" and i==2 and j==2 else None,
         tilts=[-80,-80,-43,0,0], caps=(False,False))
     leg.loft(mirrored([(.43,.39,.27,.11,.18),(.43,.425,.27,.114,.183),
                        (.43,.52,.24,.096,.135),(.43,.565,.20,.086,.085)]),5,["sole","boot","boot"])
