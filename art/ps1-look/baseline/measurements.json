@@ -1,0 +1,125 @@
+{
+  "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "gpuBefore": "NVIDIA GeForce RTX 2080 Super with Max-Q Design, 0 %, 345 MiB",
+  "views": [
+    {
+      "name": "downtown-day-a",
+      "webglDrawCallsPerFrame": 80,
+      "babylonDrawCalls": 3710,
+      "frameMedianMs": 16.6,
+      "frameP95Ms": 17.7
+    },
+    {
+      "name": "downtown-day-b",
+      "webglDrawCallsPerFrame": 95.8,
+      "babylonDrawCalls": 5054,
+      "frameMedianMs": 16.6,
+      "frameP95Ms": 20.8
+    },
+    {
+      "name": "port-electric-day-a",
+      "webglDrawCallsPerFrame": 80.3,
+      "babylonDrawCalls": 4665,
+      "frameMedianMs": 16.8,
+      "frameP95Ms": 18.2
+    },
+    {
+      "name": "night-market-day-a",
+      "webglDrawCallsPerFrame": 100.5,
+      "babylonDrawCalls": 4792,
+      "frameMedianMs": 16.7,
+      "frameP95Ms": 21.6
+    },
+    {
+      "name": "beach-boulevard-day-a",
+      "webglDrawCallsPerFrame": 98.2,
+      "babylonDrawCalls": 5042,
+      "frameMedianMs": 16.6,
+      "frameP95Ms": 18.8
+    },
+    {
+      "name": "beach-boulevard-day-b",
+      "webglDrawCallsPerFrame": 108.9,
+      "babylonDrawCalls": 6408,
+      "frameMedianMs": 16.6,
+      "frameP95Ms": 20.5
+    },
+    {
+      "name": "night-market-night",
+      "webglDrawCallsPerFrame": 97,
+      "babylonDrawCalls": 5080,
+      "frameMedianMs": 16.6,
+      "frameP95Ms": 18.6
+    },
+    {
+      "name": "downtown-rain",
+      "webglDrawCallsPerFrame": 93.1,
+      "babylonDrawCalls": 4727,
+      "frameMedianMs": 16.5,
+      "frameP95Ms": 21
+    },
+    {
+      "name": "downtown-snow",
+      "webglDrawCallsPerFrame": 93,
+      "babylonDrawCalls": 4600,
+      "frameMedianMs": 16.6,
+      "frameP95Ms": 20.5
+    }
+  ],
+  "ride": [
+    {
+      "seed": 13511961,
+      "run": 1,
+      "frames": 1525,
+      "over34ms": 33.31,
+      "p50": 33.4,
+      "p95": 83.4
+    },
+    {
+      "seed": 13511961,
+      "run": 2,
+      "frames": 1525,
+      "over34ms": 66.1,
+      "p50": 50.1,
+      "p95": 199.9
+    },
+    {
+      "seed": 13511961,
+      "run": 3,
+      "frames": 1525,
+      "over34ms": 60.98,
+      "p50": 50,
+      "p95": 150
+    },
+    {
+      "seed": 82333370,
+      "run": 1,
+      "frames": 1618,
+      "over34ms": 3.21,
+      "p50": 16.7,
+      "p95": 33.4
+    },
+    {
+      "seed": 82333370,
+      "run": 2,
+      "frames": 1618,
+      "over34ms": 2.72,
+      "p50": 16.7,
+      "p95": 33.4
+    },
+    {
+      "seed": 82333370,
+      "run": 3,
+      "frames": 1618,
+      "over34ms": 2.04,
+      "p50": 16.7,
+      "p95": 33.4
+    }
+  ],
+  "dist": {
+    "total": 8159727,
+    "images": 334175,
+    "count": 139
+  },
+  "gpuAfter": "NVIDIA GeForce RTX 2080 Super with Max-Q Design, 0 %, 345 MiB"
+}
