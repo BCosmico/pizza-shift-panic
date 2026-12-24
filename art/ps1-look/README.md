@@ -18,7 +18,7 @@ python art/ps1-look/build.py shop fence # only these
 | `ribs`, `shutter`, `pipe`, `cloud-ramp` | Drawn in code by build.py, with no source picture: the port's containers and roller doors, shaded tubes, and the Cloud Hop ramp |
 | [candidates.jpg](candidates.jpg), [candidates-events.jpg](candidates-events.jpg), [candidates-touches.jpg](candidates-touches.jpg) | The three candidates for each new picture: street, events, then crate and sand |
 | [capture.mjs](capture.mjs), [baseline/](baseline) | Fixed views for before and after images |
-| [perf.mjs](perf.mjs), [review-a/](review-a/README.md), [review-b/](review-b/README.md), [review-c/](review-c/README.md), [review-d/](review-d/README.md) | Draw calls and frame time of two builds, and the review results |
+| [perf.mjs](perf.mjs), [review-a/](review-a/README.md), [review-b/](review-b/README.md), [review-c/](review-c/README.md), [review-d/](review-d/README.md), [final/](final/README.md) | Draw calls and frame time of two builds, the review results, and the final clips and checks |
 
 ## Paint the people
 

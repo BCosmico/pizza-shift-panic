@@ -1,6 +1,6 @@
 # PS1 art pass
 
-Status: In progress. The street, people, helmets, vehicles, port and events are approved (Reviews A to D, 2026-12-24). S12 to S14 (full check, docs and independent review) are under way. Related: roadmap G3.
+Status: Implemented, not released. Every slice is done and the owner approved Reviews A to D (2026-12-24). The [final check](../art/ps1-look/final/README.md) and independent review are finished. Related: roadmap G3.
 
 Replace the flat, basic artwork with textures that look like a real mid-90s PlayStation game: clean, chunky, colorful and shaded like pre-rendered CGI of the time.
 
@@ -8,9 +8,9 @@ Replace the flat, basic artwork with textures that look like a real mid-90s Play
 
 ## Handoff
 
-- **Next:** finish S12 to S14 (full check, docs and footage, independent review).
+- **Next:** the owner decides on pushing and releasing, and checks look and smoothness on a phone.
 - **Where:** branch `dev-team/ps1-street-d406`, with v0.45.0 merged in. One local commit per slice, not pushed or released.
-- **Evidence:** [review-a/](../art/ps1-look/review-a/README.md) has the before and after pictures, a normal-speed clip, test results and measurements. [review-b/](../art/ps1-look/review-b/README.md) has the same for vehicles and the port, [review-c/](../art/ps1-look/review-c/README.md) for the events, and [review-d/](../art/ps1-look/review-d/README.md) for the smaller touches. [baseline/](../art/ps1-look/baseline/) has the old look.
+- **Evidence:** [review-a/](../art/ps1-look/review-a/README.md) has the before and after pictures, a normal-speed clip, test results and measurements. [review-b/](../art/ps1-look/review-b/README.md) has the same for vehicles and the port, [review-c/](../art/ps1-look/review-c/README.md) for the events, and [review-d/](../art/ps1-look/review-d/README.md) for the smaller touches. [final/](../art/ps1-look/final/README.md) has the clips, every event in every condition, and the final measurements. [baseline/](../art/ps1-look/baseline/) has the old look.
 - **Tools:** [capture.mjs](../art/ps1-look/capture.mjs) takes the same views from any built `dist` and measures draw calls and frame time. [build.py](../art/ps1-look/build.py) rebuilds every texture, and [generate.py](../art/ps1-look/generate.py) holds the prompts and seeds. They replace `art/ps1-look/working/`, kept as a record of the mockup.
 - **Added at Review A:** new faces (eyes chosen by the owner on 2026-12-24), hair, clothes and all five helmets. [people.jpg](../art/ps1-look/review-a/people.jpg) shows them. [people.py](../art/ps1-look/people.py) paints them.
 - **Confirmed at Review B:** vehicles, containers and roller doors are painted in code, not by an image model, because the art must fit each shape exactly. The oncoming truck, tour bus and gates keep their shapes and colors. Still flat: the freight gates downtown, and the crushed taxi of the Wrecking Ball (S9 or later).
@@ -164,9 +164,9 @@ Balanced setup. Each slice ends in a playable game. Slices that edit `src/world.
 | S10 Ramps and props | mid | src/world.ts, road-panels.png, art/city/props.py, street.glb | Items 11 and 12 | All eight ramp panels, barrels and crates | S6 | done |
 | S11 Beach and icons | mid | src/beach.ts, sand and star textures, effects.png | Items 5 and 13, coins, stars and bursts | Beach captures. Tip burst on phone and desktop | S3 | done |
 | **Review D** | owner | - | Smaller touches before and after | - | S10, S11 | approved 2026-12-24 |
-| S12 Full check | mid | tests, `dist` | Every check below, plus readability in every weather and time of day | Results recorded here | Reviews A to D | todo |
-| S13 Docs and footage | planner | art/ps1-look/README.md, TECH_STACK.md, V1_ROADMAP.md, plans | Final clips, results and any doc left from Repo docs | Clips watched at normal speed. No doc describes replaced art | S12 | todo |
-| S14 Independent review | mid | none (read-only) | Diff checked against this plan | Findings resolved or recorded | S12 | todo |
+| S12 Full check | mid | tests, `dist` | Every check below, plus readability in every weather and time of day | Results recorded here | Reviews A to D | done |
+| S13 Docs and footage | planner | art/ps1-look/README.md, TECH_STACK.md, V1_ROADMAP.md, plans | Final clips, results and any doc left from Repo docs | Clips watched at normal speed. No doc describes replaced art | S12 | done |
+| S14 Independent review | mid | none (read-only) | Diff checked against this plan | Findings resolved or recorded | S12 | done |
 
 **For art without an approved picture,** make two or three candidates, put the best one in the game, and show it there. Reviews do not block the next group, but resolve the owner's comments before S12.
 
@@ -235,18 +235,18 @@ The license text and model card do not mention ownership of generated images. Th
 
 ## Acceptance
 
-- [ ] All 13 board items are changed, each with a before and after from the same seed, tick and view.
-- [ ] No window, door or shopfront is sideways or stretched, and no shopfront is above street level.
-- [ ] The same pizza design appears everywhere listed.
-- [ ] Nothing looks dirty, cracked or run-down.
-- [ ] Every barricade, pier, vehicle, ramp and event warning is recognized at least as early as in the baseline clips, by day, dusk, night, rain and snow.
-- [ ] Both graphics modes look right, in portrait and landscape.
-- [ ] Simulation and layout goldens are unchanged, and visible sizes still match collision sizes.
-- [ ] Buildings stand in the same places as before for the same seed.
-- [ ] Draw calls rise by no more than 5% in any S0 view, and frame time is no worse on the same machine.
-- [ ] `dist` grows by no more than 1 MB from about 8.1 MB. Sources stay out of the build.
-- [ ] Every row under Repo docs is done, and the style is defined in one place.
-- [ ] Every new source has its model, prompt and seed recorded.
+- [x] All 13 board items are changed, each with a before and after from the same seed, tick and view.
+- [x] No window, door or shopfront is sideways or stretched, and no shopfront is above street level.
+- [x] The same pizza design appears everywhere listed. Four old designs the plan did not list remain (see Handoff).
+- [x] Nothing looks dirty, cracked or run-down.
+- [x] Every barricade, pier, vehicle, ramp and event warning is recognized at least as early as in the baseline clips, by day, dusk, night, rain and snow.
+- [x] Both graphics modes look right, in portrait and landscape.
+- [x] Simulation and layout goldens are unchanged, and visible sizes still match collision sizes.
+- [x] Buildings stand in the same places as before for the same seed.
+- [x] Draw calls rise by no more than 5% in any S0 view, and frame time is no worse on the same machine. Measured: at most +3%, and frame times within the spread of repeat runs.
+- [x] `dist` grows by no more than 1 MB from about 8.1 MB. Sources stay out of the build.
+- [x] Every row under Repo docs is done, and the style is defined in one place.
+- [x] Every new source has its model, prompt and seed recorded.
 
 The 5% and 1 MB limits are proposals, not owner decisions.
 
