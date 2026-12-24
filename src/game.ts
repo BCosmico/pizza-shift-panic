@@ -370,8 +370,7 @@ function award(run: Run, emit: Emit, cue: Cue, base: number) {
 }
 
 function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' | 'floodHit' | 'heliHit' | 'craneHit' | 'trainHit' | 'cloudMiss' = 'hit', contact: string = cue) {
-  if (run.boost > 0) run.turboLost++;
-  clearTurbo(run);
+  loseTurbo(run);
   if (run.impact > 0) {
     if (cue !== 'hit' && cue !== 'fall') emit(cue);
     return;
@@ -414,14 +413,20 @@ function clearTurbo(run: Run) {
   run.turboWaitingFrom = undefined;
 }
 
+/** Ends the turbo in a wipeout. One lit on this same tick was never seen running, so it is not counted as lost. */
+function loseTurbo(run: Run) {
+  const unseen = run.turboGain?.ignited && run.turboGain.time === run.totalTime;
+  if (run.boost > 0 && !unseen) run.turboLost++;
+  clearTurbo(run);
+}
+
 /** Adds turbo time. Time stacks; speed only rises to the fastest source while the turbo runs. */
 function addTurbo(run: Run, source: TurboSource, seconds: number, speed: number, side = 0) {
-  if (run.impact > 0) return false;
+  if (run.impact > 0) return;
   const ignited = run.boost <= 0;
   run.boostSpeed = ignited ? speed : Math.max(speed, run.boostSpeed);
   run.boost += seconds;
   run.turboGain = { seq: (run.turboGain?.seq ?? 0) + 1, time: run.totalTime, seconds, source, side, ignited };
-  return true;
 }
 
 /** Turbo for a risk taken: at once on the ground, on touchdown in the air, where it would change the jump's distance. */
@@ -432,7 +437,8 @@ function riskTurbo(run: Run, emit: Emit, source: TurboSource, seconds: number, s
     run.turboWaitingFrom = { source, side };
     return;
   }
-  if (addTurbo(run, source, seconds, RISK_SPEED, side) && run.turboGain!.ignited) emit('boost');
+  addTurbo(run, source, seconds, RISK_SPEED, side);
+  if (run.turboGain!.ignited) emit('boost');
 }
 
 function payWaitingTurbo(run: Run, emit: Emit) {
@@ -614,10 +620,9 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     const kick = 4 + height * 1.18;
     const landingSpeed = Math.min(56, TOP_SPEED + kick);
     const kickLimit = Math.max(landingSpeed, run.boost > 0 ? run.boostSpeed : 0);
-    if (addTurbo(run, 'land', run.onRooftop ? ROOFTOP_TURBO : landingTurbo(height), run.onRooftop ? 56 : landingSpeed)) {
-      run.speed = Math.min(kickLimit, run.speed + kick);
-      if (run.onRooftop) run.speed = Math.max(run.speed, 52);
-    }
+    addTurbo(run, 'land', run.onRooftop ? ROOFTOP_TURBO : landingTurbo(height), run.onRooftop ? 56 : landingSpeed);
+    run.speed = Math.min(kickLimit, run.speed + kick);
+    if (run.onRooftop) run.speed = Math.max(run.speed, 52);
     let base = Math.round(height * 45);
     if (run.onRooftop) base += ROOFTOP_POINTS;
     const bridgeClear = bridge && crossingGap && onBridgeDeck(bridge, run.distance, run.offset) && !run.bridgeOutcome;
@@ -772,9 +777,9 @@ function updateBridge(run: Run, previousDistance: number, height: number, emit: 
   const { barrier } = bridge;
   if (height === 0 && crossed(run, previousDistance, barrier.distance)
     && Math.abs(run.offset - barrier.offset) <= barrier.halfWidth) {
-    // The soft gate knocks off speed. Only the canal fall charges a wipeout.
+    // The soft gate knocks off speed and the turbo. Only the canal fall right behind it charges the wipeout.
     run.speed *= 0.65;
-    run.boost = 0;
+    loseTurbo(run);
     run.skid = bridge.side;
   }
   if (height > 0 || run.falling !== undefined || !overBridgeWater(bridge, run.distance, run.offset)) return;
@@ -1210,7 +1215,8 @@ export function step(run: Run, input: Input, emit: Emit) {
     if (height > 0 || run.usedPads.has(index) || run.distance < pad.distance - PAD_HALF_LENGTH || previousDistance > pad.distance + PAD_HALF_LENGTH
       || Math.abs(run.offset - pad.offset) > pad.width) return;
     run.usedPads.add(index);
-    if (addTurbo(run, 'pad', PAD_TURBO, PAD_SPEED)) run.speed = Math.max(run.speed, 38);
+    addTurbo(run, 'pad', PAD_TURBO, PAD_SPEED);
+    run.speed = Math.max(run.speed, 38);
     run.score += 100;
     emit('pad');
   });

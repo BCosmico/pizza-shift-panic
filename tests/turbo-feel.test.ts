@@ -49,6 +49,14 @@ test('two additions on one tick light the turbo and count both', () => {
   assert.deepEqual([read(run)].map(({ ignited, step }) => ({ ignited, step })), [{ ignited: true, step: 1 }]);
 });
 
+test('a turbo lit and lost between two frames is not reported', () => {
+  const run = state();
+  const read = createTurboTrace();
+  read(run);
+  run.turboGain = gain(1);
+  assert.deepEqual(read(run), { gain: undefined, ignited: false, step: 0, lost: false });
+});
+
 test('a lost turbo is reported once, and a retry starts quiet', () => {
   const run = Object.assign(state(4), { turboGain: gain(3) });
   const read = createTurboTrace();

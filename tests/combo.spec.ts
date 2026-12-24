@@ -21,9 +21,9 @@ test.beforeEach(({ browserName }) => {
 
 test('a live chain expires exactly four riding seconds after the last close call', async ({ page }) => {
   await start(page, 'shift-2');
-  // Countdown consumes 151 ticks. The third near miss is riding tick 999.
+  // Countdown consumes 151 ticks. The third near miss is riding tick 971.
   const drive = (steps: number) => page.evaluate(n => (window as Clock).stepSimulation(n, 0), steps);
-  await drive(151 + 999);
+  await drive(151 + 971);
   await expect(page.locator('#combo-label')).toHaveText('3 chain');
   await expect(page.locator('#combo-tier')).toHaveText('×1.5');
   await drive(COMBO_TICKS - 1);
@@ -32,9 +32,9 @@ test('a live chain expires exactly four riding seconds after the last close call
   await expect(page.locator('#combo')).toBeHidden();
 });
 
-test('bank a seven-action chain, reset and multiply the next freight clear', async ({ page }) => {
+test('bank a five-action chain, reset and multiply the next freight clear', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // This route banks a ×3 chain at the first bay, then makes one action in delivery 2 before its freight, so the clear
+  // This route banks a ×2 chain at the first bay, then makes one action in delivery 2 before its freight, so the clear
   // pays at ×1.5.
   await start(page, 'freight-chain');
   // Delivery 2's freight lane: the course's own district decides the obstacle.
@@ -51,37 +51,39 @@ test('bank a seven-action chain, reset and multiply the next freight clear', asy
     }
     return state;
   }, [section, distance, lane]);
+  await driveTo(0, 640);
+  await expect(page.locator('#callout')).toHaveText('CLOSE CALL +225');
   await driveTo(0, 890);
-  await expect(page.locator('#combo-tier')).toHaveText('×3');
+  await expect(page.locator('#combo-tier')).toHaveText('×2');
   await expect(page.locator('.combo-bar')).toBeHidden();
-  await expect(page.locator('#callout')).toHaveText('CLOSE CALL +450');
   await driveTo(0, 928);
   await expect(page.locator('#combo')).toBeHidden();
-  await expect(page.locator('#combo-bonus')).toHaveText('+200');
-  await expect(page.locator('#delivery-total')).toHaveText('2999');
+  await expect(page.locator('#combo-bonus')).toHaveText('+100');
+  // The time bonus of 2 s × 25 has not started counting up yet.
+  await expect(page.locator('#delivery-total')).toHaveText('1999');
   await driveTo(1, 10);
   await expect(page.locator('#combo')).toBeHidden();
   await expect(page.locator('#combo-bank')).toBeHidden();
   await driveTo(1, 390);
   await expect(page.locator('#combo-label')).toHaveText('1 / 2');
-  await expect(page.locator('#score')).toHaveText('2999');
+  await expect(page.locator('#score')).toHaveText('2049');
   await driveTo(1, 425);
   await expect(page.locator('#callout')).toHaveText('CLEAR! +450');
-  await expect(page.locator('#score')).toHaveText('3449');
+  await expect(page.locator('#score')).toHaveText('2499');
   await expect(page.locator('#combo-tier')).toHaveText('×1.5');
 });
 
 test('Inferno appears on entry, survives a pause and gives way to the next award', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await start(page, 'shift-2');
-  // Seed 2, one steering sample every 24 ticks. Close calls ten and eleven occur at 599 and 680.
+  // Seed 2, one steering sample every 24 ticks. Close calls ten and eleven occur at 601 and 670.
   const replay = (from: number, to: number) => page.evaluate(([from, to]) => {
     const { stepSimulation } = window as Clock;
     if (!from) stepSimulation(151, 0);
-    const inputs = '00024421014004411231403012342';
+    const inputs = '3014332003243303131413011214';
     for (let i = from; i < to; i++) stepSimulation(1, [-1, -.4, 0, .4, 1][Number(inputs[Math.floor(i / 24)])]);
   }, [from, to]);
-  await replay(0, 599);
+  await replay(0, 601);
   await expect(page.locator('#combo-tier')).toHaveText('×5');
   await expect(page.locator('#callout')).toHaveText('PIZZA INFERNO! +750');
   const remaining = () => page.locator('#combo').evaluate(el => el.style.getPropertyValue('--life'));
@@ -91,7 +93,7 @@ test('Inferno appears on entry, survives a pause and gives way to the next award
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.locator('#callout')).toHaveText('PIZZA INFERNO! +750');
   expect(await remaining()).toBe(before);
-  await replay(599, 680);
+  await replay(601, 670);
   await expect(page.locator('#callout')).toHaveText('CLOSE CALL +750');
   await expect(page.locator('#combo-label')).toHaveText('11 chain');
 });

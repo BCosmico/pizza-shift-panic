@@ -50,7 +50,8 @@ export function createTurboTrace() {
   return (next: TurboState): TurboFrame => {
     const latest = next.turboGain?.seq ?? 0;
     const known = run === next;
-    const added = known ? latest - seq : 0;
+    // An addition already gone by this frame, as when landing into traffic, was never seen or heard.
+    const added = known && next.boost > 0 ? latest - seq : 0;
     // Two additions on one tick can light and stack at once, so ignition is read from the last frame, not the record.
     const ignited = added > 0 && boost <= 0;
     if (added > 0) step = Math.min(MAX_CHAIN_STEP, ignited ? added - 1 : step + added);

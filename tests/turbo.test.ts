@@ -152,6 +152,47 @@ test('a landing or a pad during a crash earns nothing', () => {
   assert.equal(run.turboGain, undefined);
 });
 
+test('a canal fall loses a running turbo once, and the waiting time with it', () => {
+  const run = createRun('run', 1);
+  const course = { ...makeCourse(0, 1, undefined, 'bridge', 0), hazards: [], pads: [] };
+  const { barrier } = course.bridge!;
+  Object.assign(run, { course, distance: barrier.distance - 5, offset: barrier.offset, speed: TOP_SPEED, boost: 6, boostSpeed: 48 });
+  until(run, r => r.distance >= barrier.distance);
+  assert.deepEqual([run.boost, run.turboWaiting, run.turboLost, run.hits], [0, 0, 1, 0]);
+  until(run, r => r.falling !== undefined);
+  assert.deepEqual([run.boost, run.turboLost, run.hits], [0, 1, 1]);
+});
+
+test('landing straight into traffic does not count a turbo nobody saw', () => {
+  const run = road({}, { airHeight: 0.05, airVelocity: -5, peakHeight: 1 });
+  run.course.hazards = [barrel(601.2, 0)];
+  Object.assign(run, { hazardAges: [-1], hazardGaps: [Infinity], hazardSides: [0] });
+  const cues = until(run, r => r.hits === 1);
+  assert.deepEqual(cues, ['land', 'hit']);
+  assert.deepEqual([run.boost, run.turboLost], [0, 0]);
+});
+
+test('a beach ball bump keeps the turbo', () => {
+  const ball: Hazard = { kind: 'beachball', distance: 605, offset: 9.5, crossing: -19, crossingLead: 60, crossingDuration: 2.5, width: 0.8, length: 0.8 };
+  let bumped = false;
+  for (let age = 1; age < 1.6 && !bumped; age += STEP) {
+    const run = road({ hazards: [ball] }, { boost: 5, boostSpeed: 48, distance: 603 });
+    run.hazardAges[0] = age;
+    for (let tick = 0; tick < 12; tick++) step(run, straight, () => {});
+    bumped = run.ballBumps === 1;
+    if (bumped) near(run.boost, 5 - 12 * STEP);
+  }
+  assert.ok(bumped);
+});
+
+test('a full slice set adds nothing of its own', () => {
+  const slices = [{ distance: 603, offset: 0 }];
+  const run = road({ sliceTrail: { start: 590, ramp: ramp(595), slices, end: 610 } } as unknown as Partial<Course>,
+    { sliceLaunch: { time: 0, distance: 595 } });
+  assert.ok(until(run, r => r.slicesCollected.size === 1).includes('sliceSet'));
+  assert.deepEqual([run.boost, run.turboWaiting, run.turboGain], [0, 0, undefined]);
+});
+
 test('sand keeps the turbo', () => {
   const run = road({ sand: [{ start: 601, end: 640, from: -5, to: 5 }] } as Partial<Course>, { boost: 5, boostSpeed: 48 });
   until(run, r => r.sand !== undefined);
@@ -214,8 +255,11 @@ function ledger(event: MegaEvent, seed: number, aim: (run: Run) => number, boost
       continue;
     }
     const gate = run.course.bridge?.barrier.distance ?? Infinity;
-    // The bridge's soft gate stops the scooter, turbo included, just before the canal. It is not a wipeout.
-    if (distance < gate && run.distance >= gate && run.boost === 0) continue;
+    // The bridge's soft gate ends the turbo a few metres before the canal charges the wipeout.
+    if (distance < gate && run.distance >= gate && run.boost === 0) {
+      assert.equal(run.turboLost - turboLost, Number(boost > STEP), label);
+      continue;
+    }
     let earned = 0;
     for (const cue of cues) {
       if (cue === 'near') earned += 1.5;

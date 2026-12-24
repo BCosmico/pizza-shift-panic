@@ -446,10 +446,10 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   // Steer through the pizza fork and the van ramp, then let go.
   await advanceTo(page, 478);
   await advanceTo(page, 490, -1);
-  // The pizza is tossed at the ramp lip, 505 m, and the hint follows it.
-  await advanceTo(page, 510);
+  // The pizza is tossed at the ramp lip, 505 m, and flies ahead of a boosting rider, so the hint soon follows it.
+  await advanceTo(page, 516);
   await expect(page.locator('#route')).toHaveText('CATCH PIZZA →');
-  await advanceTo(page, 530, 1);
+  await advanceTo(page, 536, 1);
   // The van hint shows for the 30 metres before the vans at 608 m.
   await advanceTo(page, 590);
   await expect(page.locator('#route')).toHaveText('VAN RAMP · LONG LEFT · SHORT RIGHT');

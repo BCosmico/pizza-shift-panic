@@ -30,12 +30,13 @@ interface Planned { steers: number[]; events: PlannedEvent[] }
 
 /**
  * Autopilot used by scripts/record-delivery.mjs and tests/support/replay.ts: follow the collapse detour or truck ramp
- * while on the road, then line up with the delivery bay. Returns the steering applied on every 60 Hz step.
+ * while on the road, then line up with the delivery bay. From `crashFrom` it holds right until it wipes out. Returns the steering applied on every 60 Hz step.
  */
-function plan(seed: number, ticks: number): Planned {
+function plan(seed: number, ticks: number, crashFrom = Infinity): Planned {
   const run = createRun('countdown', seed);
   const steers: number[] = [];
   const events: PlannedEvent[] = [];
+  let crashed = false;
   for (let n = 1; n <= ticks && run.phase !== 'timeout'; n++) {
     const ramp = run.course.truck?.ramp;
     const rampTarget = ramp && run.distance > ramp.lip - 50 && run.distance < ramp.lip ? ramp.offset : undefined;
@@ -43,21 +44,29 @@ function plan(seed: number, ticks: number): Planned {
     const target = run.distance > 900
       ? (jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
       : collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? 0;
-    const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((target - run.offset) * 1.4, -1, 1) : 0;
+    const steer = n >= crashFrom && !crashed ? 1
+      : run.phase === 'run' && run.deliveries <= run.section ? clamp((target - run.offset) * 1.4, -1, 1) : 0;
     steers.push(steer);
+    const { hits } = run;
     step(run, { steer }, (cue, award) => events.push({ n, cue, side: run.nearMiss?.side, points: award?.points }));
+    crashed ||= n >= crashFrom && run.hits > hits;
   }
   return { steers, events };
 }
 
-// Seed 1 route: near 724, boost 725, wipeout 822, CLOSE CALL 916, boost 917, launch 1397, landing 1500, boost 1615,
-// delivery beat 1694. Seed 2 route: CLOSE CALL 786 (left edge) and 1572 (right edge).
+// Seed 1 route: the turbo is on from the landing at 1422, a close call adds to it at 1443, delivery beat 1558.
+// Seed 2 route: cruising, then a CLOSE CALL on the right at 782 lights the turbo, and one on the left follows at 838.
+// The crash route is the same up to 860, then rides into the kerb.
+// Seed 42 route: CLOSE CALL 878, launch 1362, landing 1465 with no turbo running before it.
 // The routes assume the event sits in the opening. The pages get the same pin from ?eventAt=0 (PINNED_QUERY).
 setEventPool(LEGACY_EVENTS);
 setEventStart(0);
-playRecorded('shift-1', 'shift-2');
+playRecorded('shift-1', 'shift-2', 'shift-42');
 const route1 = plan(1, 2000);
 const route2 = plan(2, 1650);
+const crashRoute = plan(2, 960, 860);
+const route42 = plan(42, 1600);
+const CRASH = crashRoute.events.find(({ n, cue }) => n >= 860 && cue === 'hit')!.n;
 playRecorded();
 setEventStart();
 setEventPool();
@@ -112,7 +121,7 @@ async function readGame(page: Page): Promise<Snapshot> {
 }
 
 async function openGame(browser: Browser, options: {
-  seed: 1 | 2; viewport?: { width: number; height: number }; reducedMotion?: 'reduce' | 'no-preference'; path?: string;
+  seed: 1 | 2 | 42; viewport?: { width: number; height: number }; reducedMotion?: 'reduce' | 'no-preference'; path?: string;
 }) {
   const baseURL = String(test.info().project.use.baseURL ?? 'http://localhost:4173').replace(/\/$/, '');
   const context = await browser.newContext({
@@ -126,7 +135,7 @@ async function openGame(browser: Browser, options: {
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await openRecorded(page, `shift-${options.seed}`);
   await page.goto(`${baseURL}/${options.path ?? '?manualClock'}&${PINNED_QUERY}`);
-  await page.clock.pauseAt(new Date('2026-01-01T00:00:05Z'));
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'));
   await page.getByRole('button', { name: 'Start delivery' }).click({ timeout: 15_000 });
   // Warm up a few countdown frames so the engine delta and CSS state settle before stepping.
   for (let i = 0; i < 5; i++) await page.clock.runFor(FRAME_MS);
@@ -159,15 +168,15 @@ test.describe('visual polish', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Scripted fake-clock runs are Chromium-only, like delivery-overhaul.spec.ts.');
   test.describe.configure({ timeout: 180_000 });
 
-  test('speed lines: faint cruise streaks, 90 ms boost rise to full, 180 ms wipeout fade and a cleared delivery beat', async ({ browser }) => {
-    const { context, page, errors } = await openGame(browser, { seed: 1 });
+  test('speed lines: faint cruise streaks, 90 ms boost rise to full, and a 180 ms wipeout fade', async ({ browser }) => {
+    const { context, page, errors } = await openGame(browser, { seed: 2 });
     try {
-      await bulk(page, route1.steers.slice(0, 690));
-      let frames = await scan(page, route1.steers, 691, 850);
+      await bulk(page, crashRoute.steers.slice(0, 749));
+      const frames = await scan(page, crashRoute.steers, 750, CRASH + 30);
       const at = (list: Frame[], n: number) => list.find((f) => f.n === n)!;
 
       // Faint streaks only near top speed before the boost.
-      for (let n = 700; n <= 724; n++) {
+      for (let n = 757; n <= 781; n++) {
         const f = at(frames, n);
         expect(f.phase, `cruise phase ${n}`).toBe('run');
         expect(f.boosting, `cruise not boosting ${n}`).toBe(false);
@@ -178,7 +187,7 @@ test.describe('visual polish', () => {
         expect(f.linesAnims, `cruise visible-span animations ${n}`).toBe(f.spans.filter((span) => span.display !== 'none').length);
       }
       // Four corner elements only; the middle 70% stays clear and visible touch prompts hide the bottom pair.
-      const cruise = at(frames, 710);
+      const cruise = at(frames, 767);
       expect(cruise.spans.length, 'four corner elements').toBe(4);
       const visible = cruise.spans.filter((span) => span.display !== 'none');
       expect(visible.length, 'at least the top pair is visible').toBeGreaterThan(0);
@@ -191,54 +200,62 @@ test.describe('visual polish', () => {
       for (const span of cruise.spans) expect(span.pseudoAnim, 'streak drift keyframes').toBe('boost-streaks');
       expect(cruise.spans.filter((span) => span.display === 'none').length, 'bottom corner spans hidden behind touch prompts').toBeGreaterThan(0);
 
-      // Boost entry at step 725: linear rise from cruise to full, not an instant toggle.
+      // Boost entry at step 782: linear rise from cruise to full, not an instant toggle.
       const boost = frames.filter((f) => f.boosting);
-      expect(boost[0].n, 'boost starts at 725').toBe(725);
-      expect(boost[boost.length - 1].n, 'boost ends on the wipeout at 822').toBe(821);
+      expect(boost[0].n, 'boost starts at 782').toBe(782);
+      expect(boost[boost.length - 1].n, 'boost ends on the wipeout').toBe(CRASH - 1);
       expect(Number(boost[0].lines), 'first boost frame is partially risen').toBeGreaterThan(LINES_CRUISE + 0.05);
       expect(Number(boost[0].lines), 'first boost frame is not full yet').toBeLessThan(0.7);
-      const fullIndex = frames.find((f) => f.n >= 725 && f.lines === '1.000')?.n ?? -1;
-      expect(fullIndex, 'full lines reached').toBeGreaterThanOrEqual(725);
-      expect(fullIndex - 725, 'reach full within 90 ms (+1 frame slack)').toBeLessThanOrEqual(6);
-      for (let n = fullIndex; n <= 821; n++) {
+      const fullIndex = frames.find((f) => f.n >= 782 && f.lines === '1.000')?.n ?? -1;
+      expect(fullIndex, 'full lines reached').toBeGreaterThanOrEqual(782);
+      expect(fullIndex - 782, 'reach full within 90 ms (+1 frame slack)').toBeLessThanOrEqual(6);
+      for (let n = fullIndex; n < CRASH; n++) {
         const f = at(frames, n);
         expect(f.lines, `boost hold --lines ${n}`).toBe('1.000');
         expect(Number(f.linesOpacity), `boost hold opacity ${n}`).toBeCloseTo(1, 2);
         expect(f.dataLines, `boost hold data-lines ${n}`).toBe(true);
       }
-      const rise = frames.filter((f) => f.n >= 725 && f.n <= fullIndex).map((f) => Number(f.lines));
+      const rise = frames.filter((f) => f.n >= 782 && f.n <= fullIndex).map((f) => Number(f.lines));
       for (let i = 1; i < rise.length; i++) expect(rise[i], 'rise is monotonic').toBeGreaterThanOrEqual(rise[i - 1]);
 
-      // Wipeout at step 822 clears boost: linear fade and data-lines removal within 250 ms.
-      const hit = at(frames, 822);
+      // Wipeout at the kerb clears boost: linear fade and data-lines removal within 250 ms.
+      const hit = at(frames, CRASH);
       expect(hit.boosting, 'wipeout ends boost').toBe(false);
       expect(Number(hit.lines), 'fade starts on the hit frame').toBeLessThan(1);
       expect(Number(hit.lines), 'fade is gradual on the first frame').toBeGreaterThan(0.7);
-      const gone = frames.find((f) => f.n >= 822 && f.lines === '0.000')!;
+      const gone = frames.find((f) => f.n >= CRASH && f.lines === '0.000')!;
       expect(gone, 'lines return to zero').toBeTruthy();
-      expect(gone.n - 822, 'cleared within ~0.25 s').toBeLessThanOrEqual(15);
-      expect(gone.n - 822, '180 ms fade is not a snap').toBeGreaterThanOrEqual(6);
+      expect(gone.n - CRASH, 'cleared within ~0.25 s').toBeLessThanOrEqual(15);
+      expect(gone.n - CRASH, '180 ms fade is not a snap').toBeGreaterThanOrEqual(6);
       expect(gone.dataLines, 'data-lines removed at zero').toBe(false);
       expect(gone.linesDisplay, 'container hidden at zero').toBe('none');
       for (const f of frames.filter((x) => x.n >= gone.n)) {
         expect(f.lines, `after fade --lines ${f.n}`).toBe('0.000');
         expect(f.dataLines, `after fade data-lines ${f.n}`).toBe(false);
       }
-      const fade = frames.filter((f) => f.n >= 822 && f.n <= gone.n).map((f) => Number(f.lines));
+      const fade = frames.filter((f) => f.n >= CRASH && f.n <= gone.n).map((f) => Number(f.lines));
       for (let i = 1; i < fade.length; i++) expect(fade[i], 'fade is monotonic').toBeLessThanOrEqual(fade[i - 1]);
 
-      // Later boost and the delivery beat (skip the middle unrecorded stretch).
-      await bulk(page, route1.steers.slice(850, 1590));
-      frames = await scan(page, route1.steers, 1591, 1720);
-      // Boost has been continuous since the landing boost at 1500; the refresh at 1615 must not dip or retrigger the rise.
-      for (const f of frames.filter((x) => x.n >= 1600 && x.n < 1694)) { // renders were skipped before 1591, so the first frames are still rising
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('speed lines stay full while turbo stacks, then clear in the delivery beat', async ({ browser }) => {
+    const { context, page, errors } = await openGame(browser, { seed: 1 });
+    try {
+      await bulk(page, route1.steers.slice(0, 1424));
+      const frames = await scan(page, route1.steers, 1425, 1584);
+      // The turbo has run since the landing at 1422; the close call at 1443 must not dip or retrigger the rise.
+      for (const f of frames.filter((x) => x.n >= 1434 && x.n < 1558)) { // renders were skipped before 1425, so the first frames are still rising
         expect(f.boosting, `landing boost still active ${f.n}`).toBe(true);
         expect(f.lines, `boost refresh keeps --lines at full ${f.n}`).toBe('1.000');
         expect(f.dataLines, `data-lines present ${f.n}`).toBe(true);
         expect(f.phase, `still running ${f.n}`).toBe('run');
       }
       const delivery = frames.find((f) => f.phase === 'delivery')!;
-      expect(delivery.n, 'delivery beat starts at 1694').toBe(1694);
+      expect(delivery.n, 'delivery beat starts at 1558').toBe(1558);
       expect(delivery.boosting, 'boost ends with the delivery brake').toBe(false);
       expect(delivery.dataLines, 'fade out begins at braking').toBe(true);
       expect(Number(delivery.lines), 'delivery fade starts from full strength').toBeLessThan(1);
@@ -262,13 +279,13 @@ test.describe('visual polish', () => {
 
   test('reduced motion: no streaks, constant riding FOV and only a static landing mark', async ({ browser }) => {
     // Landscape: cruise, near miss, boost and landing.
-    const land = await openGame(browser, { seed: 1, reducedMotion: 'reduce' });
+    const land = await openGame(browser, { seed: 42, reducedMotion: 'reduce' });
     try {
       const reducedFov = cruiseFov(false, 0, true);
-      await bulk(land.page, route1.steers.slice(0, 640));
-      let frames = await scan(land.page, route1.steers, 641, 740);
-      expect(frames.some((f) => f.n >= 725 && f.boosting), 'boost is active under reduced motion').toBe(true);
-      for (const f of frames.filter((x) => x.n >= 660)) {
+      await bulk(land.page, route42.steers.slice(0, 799));
+      let frames = await scan(land.page, route42.steers, 800, 870);
+      expect(frames.some((f) => f.boosting), 'cruising').toBe(false);
+      for (const f of frames.filter((x) => x.n >= 815)) {
         expect(f.lines, `lines ${f.n}`).toBe('0.000');
         expect(f.dataLines, `data-lines ${f.n}`).toBe(false);
         expect(f.linesDisplay, `speed-lines hidden ${f.n}`).toBe('none');
@@ -278,16 +295,16 @@ test.describe('visual polish', () => {
         expect(f.streakAnims, `near-streak animations ${f.n}`).toBe(0);
         expect(f.streakOpacity, `near-streak opacity ${f.n}`).toBe('0');
       }
-      const settled = frames.filter((f) => f.n >= 700);
-      expect(Math.max(...settled.map((f) => f.fov)) - Math.min(...settled.map((f) => f.fov)), 'FOV stable through boost').toBeLessThan(0.001);
+      const settled = frames.filter((f) => f.n >= 840);
+      expect(Math.max(...settled.map((f) => f.fov)) - Math.min(...settled.map((f) => f.fov)), 'FOV stable while cruising').toBeLessThan(0.001);
       for (const f of settled) expect(Math.abs(f.fov - reducedFov), `reduced FOV ${f.n}`).toBeLessThan(0.001);
 
-      // Close call at 916: callout and side-less, unanimated suppression.
-      await bulk(land.page, route1.steers.slice(740, 905));
-      frames = await scan(land.page, route1.steers, 906, 930);
-      const near = frames.find((f) => f.n === 916)!;
+      // Close call at 878: callout and side-less, unanimated suppression.
+      await bulk(land.page, route42.steers.slice(870, 875));
+      frames = await scan(land.page, route42.steers, 876, 905);
+      const near = frames.find((f) => f.n === 878)!;
       expect(near.callout, 'close call callout still appears').toMatch(/^CLOSE CALL( \+\d+)?$/);
-      for (const f of frames.filter((x) => x.n >= 916)) {
+      for (const f of frames.filter((x) => x.n >= 878)) {
         expect(f.streakSide, `no streak side ${f.n}`).toBeNull();
         expect(f.streakAnims, `no streak animation ${f.n}`).toBe(0);
         expect(f.streakOpacity, `streak stays invisible ${f.n}`).toBe('0');
@@ -295,13 +312,13 @@ test.describe('visual polish', () => {
         expect(f.dataLines).toBe(false);
         expect(Math.abs(f.fov - reducedFov), `FOV stays fixed ${f.n}`).toBeLessThan(0.001);
       }
-      expect(frames.filter((f) => f.n >= 917).every((f) => f.boosting), 'boost holds through the checked frames').toBe(true);
+      expect(frames.filter((f) => f.n >= 878).every((f) => f.boosting), 'boost holds through the checked frames').toBe(true);
       expect(Math.max(...frames.map((f) => f.fov)) - Math.min(...frames.map((f) => f.fov)), 'FOV constant across near/boost').toBeLessThan(0.001);
 
-      // Landing at 1500: no body/box oscillation, no dust, one static contact mark.
-      await bulk(land.page, route1.steers.slice(930, 1495));
-      frames = await scan(land.page, route1.steers, 1496, 1525);
-      expect(frames.find((f) => f.n === 1500)!.callout, 'landing callout').toMatch(/LANDING BOOST/);
+      // Landing at 1465: no body/box oscillation, no dust, one static contact mark.
+      await bulk(land.page, route42.steers.slice(905, 1460));
+      frames = await scan(land.page, route42.steers, 1461, 1490);
+      expect(frames.find((f) => f.n === 1465)!.callout, 'landing callout').toMatch(/LANDING BOOST/);
       for (const f of frames) {
         expect(f.spring, `spring ${f.n}`).toBe(0);
         expect(f.packY, `packY ${f.n}`).toBe(0);
@@ -310,11 +327,11 @@ test.describe('visual polish', () => {
         expect(f.meshes, `meshes ${f.n}`).toBe(frames[0].meshes);
         expect(Math.abs(f.fov - reducedFov), `FOV at landing ${f.n}`).toBeLessThan(0.001);
       }
-      for (const f of frames.filter((x) => x.n < 1500)) expect(f.marks, `no mark before landing ${f.n}`).toBe(0);
+      for (const f of frames.filter((x) => x.n < 1465)) expect(f.marks, `no mark before landing ${f.n}`).toBe(0);
       const firstMark = frames.find((f) => f.marks > 0)!;
       expect(firstMark, 'static mark is stamped').toBeTruthy();
-      expect(firstMark.n - 1500, 'mark stamped on landing').toBeLessThanOrEqual(2);
-      for (const f of frames.filter((x) => x.n >= 1502)) expect(f.marks, `static mark stays ${f.n}`).toBeGreaterThanOrEqual(1);
+      expect(firstMark.n - 1465, 'mark stamped on landing').toBeLessThanOrEqual(2);
+      for (const f of frames.filter((x) => x.n >= 1467)) expect(f.marks, `static mark stays ${f.n}`).toBeGreaterThanOrEqual(1);
       expect(land.errors).toEqual([]);
     } finally {
       await land.context.close();
@@ -324,8 +341,8 @@ test.describe('visual polish', () => {
     const portrait = await openGame(browser, { seed: 1, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     try {
       const reducedFov = cruiseFov(true, 0, true);
-      await bulk(portrait.page, route1.steers.slice(0, 640));
-      const frames = await scan(portrait.page, route1.steers, 641, 740);
+      await bulk(portrait.page, route42.steers.slice(0, 640));
+      const frames = await scan(portrait.page, route42.steers, 641, 740);
       expect(frames.some((f) => f.n >= 725 && f.boosting), 'portrait boost is active').toBe(true);
       const settled = frames.filter((f) => f.n >= 700);
       expect(Math.max(...settled.map((f) => f.fov)) - Math.min(...settled.map((f) => f.fov)), 'portrait reduced FOV constant').toBeLessThan(0.001);
@@ -350,28 +367,28 @@ test.describe('visual polish', () => {
       { name: 'portrait', viewport: { width: 390, height: 844 }, portrait: true },
     ] as const;
     for (const { name, viewport, portrait } of cases) {
-      const { context, page, errors } = await openGame(browser, { seed: 1, viewport });
+      const { context, page, errors } = await openGame(browser, { seed: 2, viewport });
       try {
-        await bulk(page, route1.steers.slice(0, 659));
-        const frames = await scan(page, route1.steers, 660, 850);
+        await bulk(page, crashRoute.steers.slice(0, 716));
+        const frames = await scan(page, crashRoute.steers, 717, CRASH + 30);
         const cruise = (speed: number) => cruiseFov(portrait, speed, false);
         const excess = (f: Frame) => f.fov - cruise(f.speed);
 
-        // Cruising FOV settled before the boost; seed 1's helicopter framing is zero this far into the course.
-        for (const f of frames.filter((x) => x.n >= 705 && x.n <= 724)) {
+        // Cruising FOV settled before the boost; this course has no helicopter to frame.
+        for (const f of frames.filter((x) => x.n >= 762 && x.n <= 781)) {
           expect(f.boosting, `${name} cruising ${f.n}`).toBe(false);
           expect(Math.abs(excess(f)), `${name} cruising excess ${f.n}`).toBeLessThan(0.003);
         }
         const boost = frames.filter((f) => f.boosting);
-        expect(boost[0].n, `${name} boost starts at 725`).toBe(725);
-        expect(boost[boost.length - 1].n, `${name} boost ends at 821`).toBe(821);
+        expect(boost[0].n, `${name} boost starts at 782`).toBe(782);
+        expect(boost[boost.length - 1].n, `${name} boost ends in the kerb`).toBe(CRASH - 1);
 
         // The lens smoothing lags one render frame behind the boost edge; from the second boost frame the widening is
         // visible but far from full (smoothing, not a snap).
         expect(excess(boost[0]), `${name} entry frame is not a snap`).toBeLessThan(0.06);
         expect(excess(boost[1]), `${name} widening is visible on the second boost frame`).toBeGreaterThan(0.008);
         expect(excess(boost[1]), `${name} second boost frame is not full`).toBeLessThan(0.06);
-        // Capped at BOOST_FOV above the cruising target and approaches it during the 1.6 s boost.
+        // Capped at BOOST_FOV above the cruising target and approaches it during the boost.
         const excesses = boost.map(excess);
         expect(Math.max(...excesses), `${name} boost expansion cap`).toBeLessThanOrEqual(BOOST_FOV + 0.001);
         expect(Math.max(...excesses), `${name} boost expansion reaches full width`).toBeGreaterThanOrEqual(0.098);
@@ -383,11 +400,11 @@ test.describe('visual polish', () => {
         expect(Math.max(...frames.map((f) => f.fov)), `${name} max FOV`).toBeLessThanOrEqual(cruise(36) + BOOST_FOV + 0.001);
 
         // Settles after the wipeout ends boost (back within ~300 ms).
-        const hit = frames.find((f) => f.n === 822)!;
+        const hit = frames.find((f) => f.n === CRASH)!;
         const hitIndex = frames.indexOf(hit);
         expect(hit.boosting, `${name} wipeout ends boost`).toBe(false);
         expect(frames[hitIndex + 10].fov, `${name} FOV falling after hit`).toBeLessThan(hit.fov - 0.05);
-        for (const f of frames.filter((x) => x.n >= 822 + 19)) {
+        for (const f of frames.filter((x) => x.n >= CRASH + 19)) {
           expect(excess(f), `${name} settled excess ${f.n}`).toBeLessThan(0.025);
         }
         expect(errors, `${name} errors`).toEqual([]);
@@ -398,15 +415,15 @@ test.describe('visual polish', () => {
   });
 
   test('a scored landing gives one suspension dip and rebound, a box tilt, six dust sprites and a mark with no mesh growth', async ({ browser }) => {
-    const { context, page, errors } = await openGame(browser, { seed: 1 });
+    const { context, page, errors } = await openGame(browser, { seed: 42 });
     try {
-      // Render across the launch (1397) so takeoff box motion settles before touchdown; skipping renders over the
+      // Render across the launch (1362) so takeoff box motion settles before touchdown; skipping renders over the
       // launch would leave the packed box mid-oscillation.
-      await bulk(page, route1.steers.slice(0, 1389));
-      const scanned = await scan(page, route1.steers, 1390, 1565);
-      const frames = scanned.filter((f) => f.n >= 1488);
+      await bulk(page, route42.steers.slice(0, 1354));
+      const scanned = await scan(page, route42.steers, 1355, 1530);
+      const frames = scanned.filter((f) => f.n >= 1453);
       const baseMeshes = frames[0].meshes;
-      for (const f of frames.filter((x) => x.n < 1500)) {
+      for (const f of frames.filter((x) => x.n < 1465)) {
         expect(f.spring, `spring before landing ${f.n}`).toBe(0);
         expect(f.particles, `particles before landing ${f.n}`).toBe(0);
         expect(f.marks, `marks before landing ${f.n}`).toBe(0);
@@ -415,8 +432,8 @@ test.describe('visual polish', () => {
         expect(f.meshes, `meshes before landing ${f.n}`).toBe(baseMeshes);
       }
       const landing = frames.find((f) => f.spring !== 0 || f.particles > 0)!;
-      expect(landing.n, 'landing response starts on touchdown').toBe(1500);
-      const after = frames.filter((f) => f.n >= 1500);
+      expect(landing.n, 'landing response starts on touchdown').toBe(1465);
+      const after = frames.filter((f) => f.n >= 1465);
 
       // Suspension: one dip (bounded by MAX_COMPRESSION, at least 10 cm on this 18.9 m/s landing), one rebound of at most 30%, settled by 240 ms.
       const springs = after.map((f) => f.spring);
@@ -425,8 +442,8 @@ test.describe('visual polish', () => {
       expect(Math.max(...springs), 'single small rebound').toBeLessThanOrEqual(MAX_COMPRESSION * 0.3 + 1e-3);
       expect(Math.max(...springs), 'rebound is above rest').toBeGreaterThan(0);
       const lastNonZero = after.filter((f) => f.spring !== 0).at(-1)!;
-      expect(lastNonZero.n - 1500, 'settled by 240 ms (+ frame slack)').toBeLessThanOrEqual(16);
-      expect(lastNonZero.n - 1500, 'settle takes most of 240 ms').toBeGreaterThanOrEqual(12);
+      expect(lastNonZero.n - 1465, 'settled by 240 ms (+ frame slack)').toBeLessThanOrEqual(16);
+      expect(lastNonZero.n - 1465, 'settle takes most of 240 ms').toBeGreaterThanOrEqual(12);
       for (const f of after.filter((x) => x.n > lastNonZero.n)) expect(f.spring, `spring at rest ${f.n}`).toBe(0);
       const response = after.filter((f) => f.n <= lastNonZero.n);
       expect(response.filter((f) => f.spring === 0).length, 'one contiguous response (at most a zero crossing)').toBeLessThanOrEqual(2);
@@ -438,7 +455,7 @@ test.describe('visual polish', () => {
       expect(Math.max(...packYs.map(Math.abs)), 'box lift within 3 cm').toBeLessThanOrEqual(PACK_LIMIT + 1e-4);
       expect(Math.max(...packTilts), 'box tilts on landing').toBeGreaterThanOrEqual(0.02);
       expect(Math.max(...packTilts.map(Math.abs)), 'box tilt within limit').toBeLessThanOrEqual(PACK_TILT_LIMIT + 1e-4);
-      for (const f of after.filter((x) => x.n >= 1500 + 60)) {
+      for (const f of after.filter((x) => x.n >= 1465 + 60)) {
         expect(f.packY, `box y at rest ${f.n}`).toBe(0);
         expect(f.packTilt, `box tilt at rest ${f.n}`).toBe(0);
       }
@@ -447,16 +464,16 @@ test.describe('visual polish', () => {
       const particleCounts = after.map((f) => f.particles);
       expect(Math.max(...particleCounts), 'six landing dust sprites').toBe(6);
       const lastParticle = after.filter((f) => f.particles > 0).at(-1)!;
-      expect(lastParticle.n - 1500, 'dust lives for a fraction of a second').toBeGreaterThanOrEqual(15);
-      expect(lastParticle.n - 1500, 'dust clears well before 1 s').toBeLessThanOrEqual(48);
+      expect(lastParticle.n - 1465, 'dust lives for a fraction of a second').toBeGreaterThanOrEqual(15);
+      expect(lastParticle.n - 1465, 'dust clears well before 1 s').toBeLessThanOrEqual(48);
       for (const f of after.filter((x) => x.n > lastParticle.n)) expect(f.particles, `no dust ${f.n}`).toBe(0);
 
       // Landing callout, contact mark and constant mesh count.
       expect(after[0].callout, 'landing callout').toMatch(/LANDING BOOST/);
       const firstMark = after.find((f) => f.marks > 0)!;
       expect(firstMark, 'tyre mark stamped').toBeTruthy();
-      expect(firstMark.n - 1500, 'mark appears on landing').toBeLessThanOrEqual(2);
-      for (const f of after.filter((x) => x.n >= 1502)) expect(f.marks, `mark stays live ${f.n}`).toBeGreaterThanOrEqual(1);
+      expect(firstMark.n - 1465, 'mark appears on landing').toBeLessThanOrEqual(2);
+      for (const f of after.filter((x) => x.n >= 1467)) expect(f.marks, `mark stays live ${f.n}`).toBeGreaterThanOrEqual(1);
       for (const f of after) {
         expect(f.meshes, `no mesh growth ${f.n}`).toBe(baseMeshes);
         expect(f.phase, `still running ${f.n}`).toBe('run');
@@ -544,15 +561,15 @@ test.describe('visual polish', () => {
         }
       }
 
-      // Left edge: seed 2 route near miss at step 786 (CLOSE CALL +225, hazard passed on the left).
-      await bulk(page, route2.steers.slice(0, 780));
+      // Right edge first: this close call also lights the turbo, which must not touch its callout or streak.
+      await bulk(page, route2.steers.slice(0, 776));
       await settleStreak();
-      await scanCue(781, 792, 786, '-1');
+      await scanCue(777, 788, 782, '1');
 
-      // Right edge: seed 2 route near miss at step 1572 (CLOSE CALL +150, hazard passed on the right).
-      await bulk(page, route2.steers.slice(792, 1566));
+      // Left edge, stacking on the running turbo.
+      await bulk(page, route2.steers.slice(788, 832));
       await settleStreak();
-      await scanCue(1567, 1578, 1572, '1');
+      await scanCue(833, 844, 838, '-1');
 
       await page.waitForTimeout(220);
       const final = await readGame(page);
@@ -581,7 +598,7 @@ test.describe('visual polish', () => {
         await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
         await openRecorded(page, 'shift-1');
         await page.goto(`${baseURL}/${path ? `${path}&` : '?'}${PINNED_QUERY}`);
-        await page.clock.pauseAt(new Date('2026-01-01T00:00:05Z'));
+        await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'));
         for (let i = 0; i < 3; i++) await page.clock.runFor(FRAME_MS);
         await page.getByRole('button', { name: 'Start delivery' }).click({ timeout: 15_000 });
         for (let i = 0; i < 420; i++) {

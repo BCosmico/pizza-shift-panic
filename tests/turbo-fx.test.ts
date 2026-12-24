@@ -21,7 +21,7 @@ function scene() {
   const fx = createTurboFx({ add: frame => { drawn.push(frame); }, free: () => 400 }, frames);
   const run = createRun('run', 1);
   fx.frame(run, DT, 0, riding);
-  const draw = () => { drawn.length = 0; fx.draw((x, y, z) => ({ x, y, z })); return [...drawn]; };
+  const draw = () => { drawn.length = 0; const place = (x: number, y: number, z: number) => ({ x, y, z }); fx.draw(place, place); return [...drawn]; };
   return { fx, run, draw };
 }
 const add = (run: Run, source: TurboSource = 'near', side = 1) => {

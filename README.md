@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) and select **Start delivery**. Line up with the amber-edged ramps and steer through the traffic. High landings give stronger and longer boosts. Close calls and smashed crates charge a boost that fires automatically. Ride over the white chevrons on a checkered Oven Rush pad for another burst of speed.
+Open [http://localhost:5173](http://localhost:5173) and select **Start delivery**. Line up with the amber-edged ramps and steer through the traffic. Pass close to traffic and the turbo fires at once. Close calls, smashed crates, cleared events, landings and checkered Oven Rush pads all add time to it, and higher landings add more. The mint ring around the speed dial shows how long it will last. A wipeout takes it all away.
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |

@@ -1523,8 +1523,12 @@ const WEATHER_DEPTH = 46;
     const exhaust = flameHold > 0 ? { entry: false, backfire: 0, ignition: 0 } : exhaustFx.frame(run, step);
     // The turbo's flame, sparks, road ring and wipeout puff (src/turbo-fx.ts). Its size carries the stacking.
     const flame = turboFx.frame(run, step, run.totalTime, { held: flameHold > 0, reduced: reducedMotion.matches });
-    if (!preview && !cutting) turboFx.draw(emit);
-    turboRing(cutting ? undefined : turboFx.ring, bike.position, y + height, gradePitch, bike.rotation.y);
+    if (!preview && !cutting) turboFx.draw(emit, (px, py, pz) => {
+      const { x: bx, y: by, z: bz } = bike.position;
+      const sin = Math.sin(bike.rotation.y), cos = Math.cos(bike.rotation.y);
+      return { x: bx + px * cos + pz * sin, y: by + py, z: bz - px * sin + pz * cos };
+    });
+    turboRing(cutting || run.airHeight > 0 ? undefined : turboFx.ring, bike.position, y + height, gradePitch, bike.rotation.y);
     // Turbo: stacked flame sprites behind the rack, plus smoke that stays where it was left.
     if (flame > 0 && !cutting) {
       const frame = Math.floor(run.elapsed * 18);

@@ -90,8 +90,9 @@ export function createTurboFx(sprites: Pick<Sprites, 'add' | 'free'>, frames: Tu
       level = held ? 0 : steady * (1 + (step / MAX_CHAIN_STEP) * 0.4 + pop);
       return level;
     },
-    /** Queues the sparks and the wipeout puff. `place` turns rider space into world space. */
-    draw(place: Place) {
+    /** Queues the sparks and the wipeout puff. `place` turns rider space into world space, and `placeSmoke` the same
+     * for the scooter as a whole, since a crash shrinks and hides the rider. */
+    draw(place: Place, placeSmoke: Place) {
       for (const { side, index, age } of sparks) {
         const t = age / SPARK_LIFE;
         // A short tail of three makes a streak that shows its direction even in one frame.
@@ -106,7 +107,7 @@ export function createTurboFx(sprites: Pick<Sprites, 'add' | 'free'>, frames: Tu
         const t = 1 - puff / PUFF_LIFE;
         for (let i = 0; i < PUFFS; i++) {
           const spread = (i / (PUFFS - 1) - 0.5) * 2;
-          const at = place(spread * (0.4 + t * 1.5), 0.6 + (i % 3) * 0.35 + t * 1.7, -1.8 - (i % 2) * 0.5 - t);
+          const at = placeSmoke(spread * (0.4 + t * 1.5), 0.6 + (i % 3) * 0.35 + t * 1.7, -1.8 - (i % 2) * 0.5 - t);
           const size = 1.1 + t * 1.5;
           const alpha = clamp(1.5 - t * 1.5, 0, 1);
           // A soot core inside each puff. The first smoke cells are the dark ones.

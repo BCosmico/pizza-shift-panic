@@ -75,6 +75,7 @@ export function createSprites(scene: Scene, camera: Camera, capacity = 420) {
 
   const texture = new DynamicTexture('effect sprites', { width: COLUMNS * CELL, height: ROWS * CELL }, scene, false, Texture.NEAREST_SAMPLINGMODE);
   const image = new Image();
+  image.crossOrigin = 'anonymous'; // As Babylon loads textures, so the pixels stay readable from another host.
   image.onload = () => {
     const context = texture.getContext() as CanvasRenderingContext2D;
     context.drawImage(image, 0, 0);
