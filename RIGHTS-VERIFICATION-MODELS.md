@@ -13,6 +13,18 @@ Checked 2026-12-15 with web fetch. Quotes come from a summarising fetch of each 
 | Freesound 272203, "ZUR_pfx_Truck_Horns_different_MS.wav", markuse | "Creative Commons 0", linked to CC0 1.0 deed | Yes, per page | https://freesound.org/people/markuse/sounds/272203/ | "You can copy, modify, distribute and perform the sound, even for commercial purposes" | VERIFIED: CC0 1.0 link and uploader. No music or voices mentioned. |
 | Freesound 104026, "Tires Squeaking.aif", RutgerMuller | "Creative Commons 0", linked to CC0 1.0 deed | Yes, per page | https://freesound.org/people/RutgerMuller/sounds/104026/ | "You can copy, modify, distribute and perform the sound, even for commercial purposes" | VERIFIED: CC0 1.0 link and uploader. No music or voices mentioned. |
 
+## FLUX.2 klein 4B
+
+Checked on 2026-12-24 at the official sources, for the PS1 art pass. Result: commercial use is allowed.
+
+| File | Source | License | Evidence |
+| --- | --- | --- | --- |
+| `flux-2-klein-4b-fp8.safetensors` | [black-forest-labs/FLUX.2-klein-4B-fp8](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B-fp8) | Apache 2.0 | Local SHA-256 `97ed34fe…ccb6` matches. The [4B model card](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) says "Open weights available for commercial use under the Apache 2.0 license" |
+| `flux2-vae.safetensors` | Downloaded from Comfy-Org/flux2-dev, a repo tagged non-commercial | Apache 2.0 | [Black Forest Labs](https://github.com/black-forest-labs/flux2) releases the autoencoder under Apache 2.0. All 250 weight tensors are byte-identical to the copy in the Apache-tagged [Comfy-Org/flux2-klein-4B](https://huggingface.co/Comfy-Org/flux2-klein-4B). Only tensor names and an unused training counter differ |
+| `qwen_3_4b.safetensors` | Already installed | Apache 2.0 | Already in the rights files. Local SHA-256 `6c671498…fc5a` matches the copy in the same klein repo |
+
+The license text and model card do not mention ownership of generated images, the same accepted gap as Z-Image Turbo. FLUX.2 klein 9B and FLUX.2 dev have non-commercial licenses and are not used.
+
 ## Notes
 
 - Freesound: the page's licence label is "Creative Commons 0"; the linked deed is CC0 1.0. The repo's README calls these "CC0 1.0" pages, which matches the link target.

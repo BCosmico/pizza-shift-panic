@@ -28,6 +28,8 @@ Feature plans and their status are indexed in [plans/README.md](plans/README.md)
 
 Simulation uses distance along the course and lateral offset from the road center. Keep visible ramps, hazards, and bay markings aligned with the course data used for collisions. When editing course generation, check both section 0 and a later section, including the flat connector where the renderer joins stretches.
 
+Art is clean mid-1990s PlayStation style: chunky, colorful and shaded like pre-rendered CGI, with no flat clip art and no grime. Read [Art direction](art/README.md#art-direction) before making or changing any texture, model or effect.
+
 Start art changes with the [game art quick start](art/README.md#quick-start-for-a-3d-asset). It links to the [Windows ComfyUI setup](art/comfyui.md) and the courier, scooter and traffic vehicle examples.
 
 ## Adding a mega event

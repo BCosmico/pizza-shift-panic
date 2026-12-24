@@ -291,7 +291,7 @@ Crashes scrub speed and send the rider, wheels, and pizza flying. The scooter sn
 
 Steering is the only control. Lean into the bends, thread the gaps, and let the automatic throttle carry you through the shift.
 
-Build the stage with chunky geometry, flat lighting, high-contrast road markings, low-resolution textures, and a few bright shop signs. Keep the timer and route cues crisp. Lower the music during warnings and delivery jingles so players can hear them over the scooter.
+Build the stage with chunky geometry, high-contrast road markings and clean low-resolution textures shaded like pre-rendered 1990s console art. Keep walls and road quiet so hazards and signs stand out. The full style is in [Art direction](art/README.md#art-direction). Keep the timer and route cues crisp. Lower the music during warnings and delivery jingles so players can hear them over the scooter.
 
 The first slice is a single-player browser game with keyboard, gamepad, and touch controls. The generated stretches rotate between four districts. Vehicles, campaign progression, multiplayer, and advanced retro shaders are deferred.
 

@@ -2,7 +2,24 @@
 
 For music, sound effects, Audacity projects and local ACE-Step concepts, use the [audio workflow](audio/README.md). For recorded effects, follow the [Freesound sourcing and mixing steps](audio/README.md#freesound-workflow).
 
-Use this workflow for characters, vehicles, buildings, props, road surfaces, signs, effects and interface art. The game uses a late-1990s arcade look. Start with a clear silhouette, broad color groups and a few details that survive the game’s low render resolution. Use faceted geometry and small painted textures where they suit the asset. Take cues from references and design original assets for this game.
+Use this workflow for characters, vehicles, buildings, props, road surfaces, signs, effects and interface art. The look is defined in [Art direction](#art-direction). Start with a clear silhouette, broad color groups and a few details that survive the game’s low render resolution. Use faceted geometry and small painted textures where they suit the asset. Take cues from references and design original assets for this game.
+
+## Art direction
+
+**Clean mid-1990s PlayStation art: chunky, colorful and shaded like pre-rendered CGI of the time.** Crash Bandicoot first, with a hint of Radikal Bikers, Moto Racer and Crazy Taxi. This section is the one home for the style. Other docs link here.
+
+![Before and after in the approved mockup](ps1-look/clean-before-after.jpg)
+
+- **Clean and fun.** Freshly painted and spotless. No grime, stains, cracks, rust or run-down buildings.
+- **Shaded, never flat.** Two-tone clip art and plain color swatches look wrong here. Light comes from the top left, with bright bevelled top edges, soft darker lower edges and no black outlines.
+- **Texture size.** 64 × 64 pixels, 15-bit color, 16 colors. Windows and shopfronts may use up to 64 colors. An atlas follows the same limit per cell.
+- **Quiet walls and road.** Wall and asphalt textures stay light and nearly neutral, because the game multiplies them by the district color. Save bright, glossy color for what the player must see.
+- **Hazards read first.** A new hazard texture must be recognized at least as early as the one it replaces. Gold stays the delivery color and cyan stays the escape color.
+- **Smoke and dust** fake transparency with a dither pattern, as PlayStation games did.
+- **Lettering** is drawn with the game's own fonts, never by an image model. No real brands or characters.
+- **Upright textures.** Windows, doors and shopfronts must never be sideways or stretched. Generate them at the shape shown in the game (windows are about 5:2), then squash them to the texture size.
+
+For image models, prompts and the models that may not be used, see [Choose a model](comfyui.md#choose-a-model).
 
 ## Quick start for a 3D asset
 
@@ -35,7 +52,7 @@ Find the code that owns placement and behavior before choosing dimensions. Recor
 
 ## 3. Explore and produce
 
-Use a sketch, a blockout or a few concept images when the silhouette, palette or composition needs exploration. For ComfyUI, prompt for the asset’s purpose, proportions, view and the details that must read in-game. Compare variants at approximate gameplay size. Keep the chosen reference, and save the API graph, model filenames, seed and settings when generation materially informs the result. The [ComfyUI quick start](comfyui.md) covers the Z-Image-Turbo model files, server launch and graph submission. Other tools can produce the same deliverables.
+Use a sketch, a blockout or a few concept images when the silhouette, palette or composition needs exploration. For ComfyUI, prompt for the asset’s purpose, proportions, view and the details that must read in-game. Compare variants at approximate gameplay size. Keep the chosen reference, and save the API graph, model filenames, seed and settings when generation materially informs the result. The [ComfyUI quick start](comfyui.md) covers the model files, server launch and graph submission. Other tools can produce the same deliverables.
 
 Build the asset against the measurements from step 1. Use geometry for the outline and moving pieces. Put surface detail into paint. Check a texture in place for scale, seams and readability. Check the exported model for triangle count, material count, texture dimensions, orientation and pivots. Keep editable source, any required build script, and regeneration instructions under `art/`. Put new runtime files under `src/assets/` where appropriate and reference them through Vite so the production bundle works under the GitHub Pages subpath.
 
