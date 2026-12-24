@@ -18,8 +18,8 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | [Courier Tickets](COURIER_TICKETS_PLAN.md) | v0.40.0 | R3, R5, R6, C1 | Five-player playtest, listening check |
 | [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | v0.41.0 | R4, C1 | Player playtest, listening check |
 | [Countdown camera](COUNTDOWN_CAMERA_PLAN.md) | v0.42.0 | G4 | Listening check of the engine revs |
-| [Stacking turbo](STACKING_TURBO_PLAN.md) | v0.43.0 | G1 | Feel, listening check of the whoosh, new-player playtest |
-| [Title screen: the pizzeria menu](TITLE_SCREEN_PLAN.md) | v0.44.0 | P2 | Owner's look on a real phone |
+| [Title screen: the pizzeria menu](TITLE_SCREEN_PLAN.md) | v0.44.0 (new icons in v0.44.1) | P2 | Owner's look on a real phone |
+| [Stacking turbo](STACKING_TURBO_PLAN.md) | v0.43.0 (event obstacles in v0.45.0) | G1 | Feel, listening check of the whoosh, new-player playtest |
 
 ## Test infrastructure
 
@@ -31,7 +31,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 
 | Plan | Status | Why first |
 | --- | --- | --- |
-| [PS1 art pass](PS1_ART_PLAN.md) | Waiting for the owner: Review A (street before and after) | Owner approved the clean mockup on 2026-12-24. Edits `src/world.ts`, so take turns with other work there |
+| [PS1 art pass](PS1_ART_PLAN.md) | In progress: street and people approved, vehicles and port next | Owner approved the clean mockup on 2026-12-24. Edits `src/world.ts`, so take turns with other work there |
 | [Mega event placement](EVENT_PLACEMENT_PLAN.md) | Released as v0.35.1 | Separates course from mega events and places events anywhere before the bay. Planned events build on it |
 
 ## Planned mega events

@@ -33,7 +33,9 @@ The scooter accelerates on its own. On every device, hold either arrow to steer 
 
 ## Pizza on Fire
 
-Link close calls, crate smashes, scored landings and freight or mega-event clears less than four seconds apart. Each action refills the meter under the score. A rooftop landing or collapse escape counts once. Clearing a truck builds the chain even though the pass itself pays zero.
+Link close calls, crate smashes, scored landings and freight or mega-event clears less than four seconds apart. Each action refills the meter under the score. A rooftop landing or collapse escape counts once. Clearing a truck builds the chain even though the clear itself pays zero.
+
+Close calls are not only for traffic. Skim a falling container, the wrecking ball, a freight gate, cargo, a market awning or the tour bus without touching it and it counts too. So does every clean jump over the oncoming truck or the runaway train, on top of the clear.
 
 | Chain | Action points | Extra at the gold bay |
 | --- | --- | --- |
@@ -117,6 +119,10 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Wrecking Ball.** A crane beside the road hauls its ball back, smashes a breakaway facade, then swings it across the street. Follow the arrows out of the glowing red zone into the opposite lane and pass behind it. Clearing both passes adds 300 points. Touching the ball costs two seconds.
 - **Cloud Hop.** A ramp across the whole road throws you high above the street, and clouds puff into being ahead. Steer from one to the next as each bounces you on. Every cloud is worth 50 points, and landing them all adds 300. Missing one drops you to the road and costs two seconds.
 - **Slice Trail.** On a little under half of deliveries a SLICE RAMP scatters five pizza slices down the road. Each one you ride through pays 2 tips and 50 points; all five pay 10 more tips and 200 points. A missed slice costs nothing, and the trail takes nothing away from the course.
+
+**v0.45.0** pays close calls for event obstacles too. Skim a falling container, the wrecking ball, a freight gate, cargo, a market awning or the tour bus and you get the points, tips and turbo that traffic gives. Every clean jump over the oncoming truck or the runaway train counts as well, with its turbo added when you land. Scores run a little higher. Roads, clocks and saves do not change. [Container](art/turbo/footage/container.mp4) · [Wrecking ball](art/turbo/footage/ball.mp4) · [Cargo](art/turbo/footage/freight.mp4) · [Truck](art/turbo/footage/truck.mp4)
+
+**v0.44.1** polishes the menu and HUD. The scooter, trophy, helmet, medal, stamp, sound and settings icons are now glossy 90s-style renders, the neon sign is made of bent tubes, and **Deliver**, **Play again**, Tips and the Pizza on Fire chain use the lettering of the big messages. Small text is easier to read, and the shift title above "Time's up!" is gone. Gameplay is unchanged.
 
 **v0.44.0** turns the main menu into a title screen. Your courier waits on the scooter outside a neon pizzeria at night, wearing whatever you have equipped, and the camera pushes in when you hit **Deliver**. The Daily run is now a paper ticket with its medals, stamps and the time to the next route, the ticket goals fold into one rank strip, and sound and settings sit at the top right.
 

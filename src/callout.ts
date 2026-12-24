@@ -3,6 +3,7 @@ import type { Award, Cue } from './game.ts';
 export function createCallout() {
   let priority = 0;
   let until = 0;
+  let clearedAt = -1;
   let text = '';
   const accents: number[] = [];
   return {
@@ -10,6 +11,7 @@ export function createCallout() {
     get text() { return text; },
     reset() {
       priority = until = accents.length = 0;
+      clearedAt = -1;
       text = '';
     },
     show(now: number, cue: Cue, label: string, impact: boolean, award?: Award) {
@@ -19,9 +21,13 @@ export function createCallout() {
         || cue === 'floodSurge';
       const next = warning || impact || cue === 'recovery' ? 2 : award ? 1 : 0;
       if (now < until && next < priority) return;
-      priority = next;
       const promoted = award && award.tier > award.previousTier;
       if (promoted) accents.push(award.tier);
+      // Skimming the last obstacle also clears its event on that tick. The clear keeps the callout; the close call still
+      // has its streak, sound and sparks.
+      if (cue === 'near' && now === clearedAt && priority === 1 && !(promoted && award.tier === 5)) return;
+      priority = next;
+      clearedAt = cue.endsWith('Clear') ? now : -1;
       if (promoted && award.tier === 5) label = 'PIZZA INFERNO!';
       text = award?.points ? label + ' +' + award.points : label;
       until = now + (cue === 'truckWarning' || cue === 'floodWarning' || cue === 'heliWarning' ? 2

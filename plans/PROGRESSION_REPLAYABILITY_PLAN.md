@@ -48,6 +48,8 @@ Give the first expansion two independently equippable categories alongside the e
 
 ## 3. End-of-shift awards
 
+Removed in v0.44.1 at the owner's request, together with the retry hint beside them.
+
 Show one title with the numbers that earned it above the results breakdown. Example — **Reckless Professional · 7 deliveries · 23 close calls · 2 wipeouts**. Keep restart visible. These are repeatable summaries with no payout, permanent unlock or achievement entry.
 
 Evaluate the first matching row in a pure function from the frozen shift snapshot in `src/results.ts`. Track completed orders and alley deliveries separately from tip amounts. Count riding statistics through timeout, including the final unfinished attempt. Never recompute from lifetime records.

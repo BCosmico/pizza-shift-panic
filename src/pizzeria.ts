@@ -119,28 +119,38 @@ function batch() {
 }
 type Batch = ReturnType<typeof batch>;
 
-/** The sign's letters on their pixel grid, top row first. */
-const Z_PIXELS = ['11111111', '11111111', '00000111', '00001110', '00011100', '00111000', '01110000', '11100000', '11111111', '11111111'];
-const LETTERS = [
-  ['1111110', '1111111', '1100011', '1100011', '1100011', '1111111', '1111110', '1100000', '1100000', '1100000'],
-  Array.from({ length: 10 }, () => '11'),
-  Z_PIXELS,
-  Z_PIXELS,
-  ['0001000', '0011100', '0111110', '1110111', '1100011', '1111111', '1111111', '1100011', '1100011', '1100011'],
-];
-const PIXEL = 0.089;
-/** Lower left corner of every lit pixel of PIZZA. */
-function letterPixels() {
-  const pixels: [number, number][] = [];
-  let x = -2.12;
-  for (const letter of LETTERS) {
-    letter.forEach((row, j) => Array.from(row).forEach((bit, i) => {
-      if (bit === '1') pixels.push([x + i * PIXEL, 4.0 + (letter.length - 1 - j) * PIXEL]);
-    }));
-    x += (letter[0].length + 1) * PIXEL;
-  }
-  return pixels;
+type Stroke = [x: number, y: number][];
+/** A bent glass tube through these corners: every turn is an arc, as neon cannot fold. */
+function bend(corners: Stroke, radius = 0.11): Stroke {
+  return corners.flatMap(([x, y], i): Stroke => {
+    const before = corners[i - 1], after = corners[i + 1];
+    if (!before || !after) return [[x, y]];
+    const toward = ([px, py]: [number, number]): [number, number] => {
+      const length = Math.hypot(px - x, py - y), k = Math.min(radius, length / 2) / length;
+      return [x + (px - x) * k, y + (py - y) * k];
+    };
+    const [ax, ay] = toward(before), [bx, by] = toward(after);
+    return Array.from({ length: 7 }, (_, n): [number, number] => {
+      const t = n / 6, u = 1 - t;
+      return [u * u * ax + 2 * u * t * x + t * t * bx, u * u * ay + 2 * u * t * y + t * t * by];
+    });
+  });
 }
+const ring = (x: number, y: number, r: number): Stroke =>
+  Array.from({ length: 13 }, (_, i) => [x + r * Math.cos(i * Math.PI / 6), y + r * Math.sin(i * Math.PI / 6)]);
+
+/** The sign says PIZZA in single strokes, each from its lower left corner. */
+const LETTERS = ((): Stroke[] => {
+  const low = 4.08, high = 4.98, z: Stroke = [[0, high], [0.56, high], [0, low], [0.56, low]];
+  const letters: [at: number, strokes: Stroke[]][] = [
+    [-2.1, [[[0, low], [0, high], [0.52, high], [0.52, 4.48], [0, 4.48]]]],
+    [-1.33, [[[0, low], [0, high]]]],
+    [-1.08, [z]],
+    [-0.27, [z]],
+    [0.53, [[[0, low], [0.34, high], [0.68, low]], [[0.13, 4.38], [0.55, 4.38]]]],
+  ];
+  return letters.flatMap(([at, strokes]) => strokes.map(stroke => bend(stroke.map(([x, y]) => [x + at, y]))));
+})();
 
 function shopShell(b: Batch) {
   // The brick front: plum, redder where the sign and awning light it.
@@ -331,18 +341,22 @@ function warmGlow(b: Batch) {
 }
 
 /** The sign's own light: halos, the pink wash on wall, awning and pavement, and its reflection. Scales with the neon. */
-function neonGlow(b: Batch, pixels: [number, number][]) {
+function neonGlow(b: Batch) {
   // Frame: cyan hugging the tube on both sides.
   const frame = (x: number, y: number) => {
     const dx = Math.abs(x) - 3.05, dy = Math.abs(y - 4.55) - 0.75;
     return dx > 0 || dy > 0 ? Math.hypot(Math.max(0, dx), Math.max(0, dy)) : Math.min(-dx, -dy);
   };
   b.wall(-3.65, 3.65, 3.25, 5.85, 3.57, '#35e8ff', (x, y) => 0.55 * Math.max(0, Math.exp(-frame(x, y) / 0.13) - 0.03), 0.075);
-  // Letters: brightness by distance to the nearest lit pixel.
+  // Letters: brightness by distance to the nearest tube.
   b.wall(-2.45, 1.5, 3.75, 5.15, 3.575, '#ff3da0', (x, y) => {
     let near = 1;
-    for (const [px, py] of pixels) near = Math.min(near, Math.hypot(Math.max(0, px - x, x - px - PIXEL), Math.max(0, py - y, y - py - PIXEL)));
-    return 0.55 * Math.max(0, Math.exp(-near / 0.1) - 0.03);
+    for (const stroke of LETTERS) for (let i = 1; i < stroke.length; i++) {
+      const [ax, ay] = stroke[i - 1], dx = stroke[i][0] - ax, dy = stroke[i][1] - ay;
+      const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+      near = Math.min(near, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+    }
+    return 0.75 * Math.max(0, Math.exp(-Math.max(0, near - 0.05) / 0.12) - 0.03);
   }, 0.05);
   b.wall(1.4, 3.1, 3.7, 5.4, 3.565, '#ffb020', (x, y) => 0.24 * spot(x - 2.25, y - 4.6, 0.55, 0.55), 0.09);
   // On the shop front.
@@ -398,14 +412,30 @@ export function createPizzeria(scene: Scene, root: TransformNode, kit: PizzeriaK
 
   // The tubes themselves, in one mesh so a flicker dims them together.
   const tubes = batch();
-  const pixels = letterPixels();
-  for (const [x, y] of pixels) tubes.box(x + PIXEL / 2, y + PIXEL / 2, F - 0.42, PIXEL, PIXEL, 0.05, () => rgb('#ff8cf0'));
+  /** A colored tube with a pale core. The ribbons face the street and miter at every joint. */
+  const tube = (stroke: Stroke, width: number, color: string, core: string) => {
+    const last = stroke.length - 1;
+    const closed = Math.hypot(stroke[0][0] - stroke[last][0], stroke[0][1] - stroke[last][1]) < 1e-6;
+    const side = stroke.map(([x, y], i): [number, number] => {
+      const from = stroke[i ? i - 1 : closed ? last - 1 : 0], to = stroke[i < last ? i + 1 : closed ? 1 : last];
+      const direction = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      return [-(to[1] - from[1]) / direction, (to[0] - from[0]) / direction];
+    });
+    for (const [size, paint, depth] of [[width, color, 0.42], [width * 0.42, core, 0.44]] as const) {
+      const flat = rgb(paint);
+      tubes.sheet(last, 1, (u, v) => {
+        const i = Math.round(u * last), k = (v - 0.5) * size;
+        return [stroke[i][0] + side[i][0] * k, stroke[i][1] + side[i][1] * k, F - depth];
+      }, () => flat);
+    }
+  };
+  for (const letter of LETTERS) tube(letter, 0.135, '#ff4fd0', '#ffe0fa');
   for (const y of [3.8, 5.3]) tubes.box(0, y, F - 0.42, 6.17, 0.085, 0.06, () => rgb('#80ffff'), 0, 2);
   for (const x of [-3.05, 3.05]) tubes.box(x, 4.55, F - 0.42, 0.085, 1.55, 0.06, () => rgb('#80ffff'), 0, 2);
-  // The slice: a triangle, its crust and three toppings.
-  tubes.sheet(1, 1, (u, v) => [1.75 + v * 0.5 + u * (1 - v), 4.98 - v * 0.96, F - 0.45], () => rgb('#fff76c'));
-  tubes.box(2.25, 5.03, F - 0.46, 1.16, 0.13, 0.08, () => rgb('#ffd95a'), 0, 2);
-  for (const [x, y] of [[2.05, 4.78], [2.42, 4.72], [2.23, 4.42]]) tubes.box(x, y, F - 0.5, 0.15, 0.15, 0.04, () => rgb('#ff5a5a'));
+  // The slice: cheese, crust and three rings of pepperoni.
+  tube(bend([[1.78, 4.9], [2.25, 3.98], [2.72, 4.9]], 0.09), 0.09, '#ffc21a', '#fff8c0');
+  tube(bend([[1.66, 4.93], [1.95, 5.07], [2.55, 5.07], [2.84, 4.93]], 0.2), 0.15, '#ff8a1f', '#ffe2a0');
+  for (const [x, y] of [[2.09, 4.74], [2.42, 4.7], [2.24, 4.4]]) tube(ring(x, y, 0.075), 0.06, '#ff3b3b', '#ffc0b0');
   const tubeMaterial = material('title neon');
   tubes.mesh('title neon', tubeMaterial, root);
 
@@ -413,7 +443,7 @@ export function createPizzeria(scene: Scene, root: TransformNode, kit: PizzeriaK
   warmGlow(warm);
   warm.mesh('title warm glow', additive('title warm glow'), root, true, 2);
   const pink = batch();
-  neonGlow(pink, pixels);
+  neonGlow(pink);
   const pinkMaterial = additive('title neon glow');
   pink.mesh('title neon glow', pinkMaterial, root, true, 3);
 

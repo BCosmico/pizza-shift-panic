@@ -167,3 +167,23 @@ These were measured while the last review fixes were landing, so they are not ti
 - Two older balance tests changed: the alley must be faster on every clean road and by 1 s on average, and the rooftop must keep up with the street within 0.7 s.
 
 **Review (S6):** no blockers. An independent pass over 1,290 fuzzed shifts found no accounting errors. Its findings on the canal loss, puff shape, floating ring, crash speed kicks and same-tick loss were fixed, and tests were added.
+
+## Follow-up: event obstacles, 2026-12-24
+
+Status: Released as v0.45.0, 2026-12-24.
+
+Owner decisions: containers, the wrecking ball and freight count as close calls when skimmed, and every clean jump over the truck or train counts too. Distances and rewards are the ones traffic uses. See the close-call entry in [GAME_SYNTAX.md](../GAME_SYNTAX.md).
+
+- **Checks:** 643 Node tests, 642 pass, 0 fail, 1 known Cloud Hop to-do. Build passes. `npm run test:e2e`: 122 pass, 0 fail, 5 skipped by design in Firefox.
+- **Balance** (bots, v0.44.0 → now): good riders, 60 shifts, 10.4 → 12.6 close calls a minute, score up 12%, deliveries unchanged at 17.5. Casual riders, 100 shifts, 9.2 → 10.5 a minute.
+- **Alley:** it now saves 1.35 s on average over the 20 test roads, down from 1.61 s, and is 0.07 s slower on one of them. The truck and train jumps help the street more.
+- **Stall Squeeze:** at turbo speed, following the guide line already passes within 1.8 m of the second awning, so it pays. At normal speed it does not.
+- **Golden replays 2, 3 and 42** changed, each first at a truck clear that now adds a close call.
+- **Review:** an independent pass over 1,110 fuzzed shifts found one bug, fixed with a test: a wrecking ball further along the road stopped freight from paying.
+
+| Clip | Seed | Delivery | Metres |
+| --- | --- | --- | --- |
+| container | 1013904226 | 2 | 557 to 709 |
+| ball | 2619514552 | 1 | 536 to 687 |
+| freight | 2654435761 | 2 | 343 to 494 |
+| truck | 2654435761 | 1 | 458 to 597 |

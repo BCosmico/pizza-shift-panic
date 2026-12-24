@@ -1,69 +1,8 @@
-/** The medal and stamp pixel art as inline SVG, after the owner's chosen concepts (art/daily-medals). */
+/** The medal and stamp pictures. The style sheet holds the images, built by art/menu-icons/build.py, and fades an unearned medal. */
 import type { Medal } from './unlocks.ts';
 
-// r, w: the ribbon. d: the rim and slice. o: the metal.
-const MEDAL = [
-  '.rwwrr....rrwwr.',
-  '..rwwrr..rrwwr..',
-  '...rwwrrrrwwr...',
-  '....rwwrrwwr....',
-  '.....dddddd.....',
-  '...ddoooooodd...',
-  '..dooooooooood..',
-  '.dooddddddddood.',
-  '.dooodoodddoood.',
-  '.doooddddddoood.',
-  '.dooooddodooood.',
-  '..doooddddoood..',
-  '..dooooddooood..',
-  '...ddooddoodd...',
-  '.....dddddd.....',
-];
-const METAL: Record<Medal, { o: string; d: string }> = {
-  bronze: { o: '#c97b33', d: '#6f3b0c' },
-  silver: { o: '#dde2e6', d: '#6f7880' },
-  gold: { o: '#ffe23a', d: '#a9760a' },
-};
-const RIBBON = { r: '#e0262c', w: '#fffbe8' };
-const STAMP = [
-  'rrrrrrrrr',
-  'rrrrrrrrr',
-  '.rr..rrr.',
-  '.rr..rrr.',
-  '..rrrrr..',
-  '..rrr.r..',
-  '...rrr...',
-  '...rrr...',
-  '....r....',
-];
+export const medalArt = (id: Medal) => `<span class="medal" data-medal="${id}" aria-hidden="true"></span>`;
 
-type Pixel = [x: number, y: number, color: string];
-const pixels = (rows: string[], color: (char: string, x: number, y: number) => string | undefined, dx = 0, dy = 0) =>
-  rows.flatMap((row, y) => [...row].flatMap((char, x): Pixel[] => {
-    const fill = char === '.' ? undefined : color(char, x, y);
-    return fill ? [[x + dx, y + dy, fill]] : [];
-  }));
-function svg(name: string, width: number, height: number, list: Pixel[]) {
-  const rects = list.map(([x, y, fill]) => `<rect x="${x}" y="${y}" width="1" height="1" fill="${fill}"/>`).join('');
-  return `<svg class="${name}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
-}
-
-/** An unearned medal is only its outline, so it differs by shape as well as by color. */
-export function medalSvg(id: Medal, earned: boolean) {
-  const colors: Record<string, string> = { ...METAL[id], ...RIBBON };
-  const empty = (x: number, y: number) => (MEDAL[y]?.[x] ?? '.') === '.';
-  const edge = (x: number, y: number) => empty(x - 1, y) || empty(x + 1, y) || empty(x, y - 1) || empty(x, y + 1);
-  return svg('medal', 16, MEDAL.length, pixels(MEDAL, (char, x, y) =>
-    earned ? colors[char] : edge(x, y) ? '#b497a2' : undefined));
-}
-
-/** One slot of the stamp card: a dashed ring when empty, a ring with a pizza slice when stamped. */
-export function stampSvg(filled: boolean) {
-  const ring: Pixel[] = [];
-  for (let y = 0; y < 15; y++) for (let x = 0; x < 15; x++) {
-    const radius = Math.hypot(x - 7, y - 7);
-    const dash = Math.floor((Math.atan2(y - 7, x - 7) / Math.PI + 1) * 10) % 2;
-    if (radius >= 6.3 && radius < 7.4 && (filled || dash)) ring.push([x, y, '#d0141c']);
-  }
-  return svg('stamp', 15, 15, filled ? ring.concat(pixels(STAMP, () => '#d0141c', 3, 3)) : ring);
-}
+/** One slot of the stamp card: a dashed ring when empty, a wax seal with a pizza slice when stamped. */
+export const stampArt = (filled: boolean) => filled ? '<span class="stamp" data-filled aria-hidden="true"></span>'
+  : '<svg class="stamp" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13.5" fill="#c4242c1f" stroke="#c4242c" stroke-width="2.6" stroke-dasharray="6 4.6"/></svg>';

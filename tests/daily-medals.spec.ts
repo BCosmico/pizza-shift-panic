@@ -88,6 +88,8 @@ test('the menu shows the medals and stamps at every size and rolls over at UTC m
   await expect(page.locator('#daily-stamps .sr-only')).toHaveText('3 of 7 stamps. A full card gives the Extra Cheese helmet.');
   await expect(page.locator('#daily-medals .sr-only')).toHaveText('Medals earned: Bronze, Silver.');
   await expect(page.locator('#daily-medals .medal')).toHaveCount(3);
+  // Earned medals carry a check mark, so they never differ by color alone.
+  await expect(page.locator('#daily-medals .check')).toHaveCount(2);
   for (const size of sizes) {
     await page.setViewportSize(size);
     await expect(page.locator('#play')).toBeInViewport({ ratio: 1 });

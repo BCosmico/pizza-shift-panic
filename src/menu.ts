@@ -1,7 +1,7 @@
 import {
   challenge, catalog, medalGoals, medals, stampCard, stampCount, stampItem, type Slot, type Challenge,
 } from './unlocks.ts';
-import { medalSvg, stampSvg } from './medal-art.ts';
+import { medalArt, stampArt } from './medal-art.ts';
 import { checkIcon, drawMenuIcons, helmetIcon } from './menu-icons.ts';
 import { dailyGoal, goalsDone, newRunIn, shortUnlock } from './menu-text.ts';
 import { allRanksEarned, canSkip, menuTickets } from './tickets.ts';
@@ -180,13 +180,13 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     node('daily-pay').textContent = pay;
     node('daily-score').textContent = record ? 'Best ' + record.score : '';
     node('daily-medals').innerHTML = medalGoals.map(({ id }) => `<span class="medal-slot" data-earned="${earned.includes(id)}">`
-      + medalSvg(id, true) + (earned.includes(id) ? checkIcon : '') + '</span>').join('')
+      + medalArt(id) + (earned.includes(id) ? checkIcon : '') + '</span>').join('')
       + `<span class="sr-only">Medals earned: ${medalGoals.filter(item => earned.includes(item.id))
         .map(item => item.name).join(', ') || 'none'}.</span>`;
     const full = stamps >= stampCard;
     const prize = stampItem()!.item.name;
     node('daily-stamps').dataset.full = String(full);
-    node('daily-stamps').innerHTML = Array.from({ length: stampCard }, (_, i) => stampSvg(i < stamps)).join('')
+    node('daily-stamps').innerHTML = Array.from({ length: stampCard }, (_, i) => stampArt(i < stamps)).join('')
       + `<span class="prize">${helmetIcon}${full ? checkIcon : ''}</span><span class="sr-only">`
       + (full ? `Stamp card complete. ${prize} helmet unlocked.`
         : `${stamps} of ${stampCard} stamps. A full card gives the ${prize} helmet.`) + '</span>';
@@ -371,10 +371,9 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   function reset() {
     node('headline').innerHTML = headline;
     node('summary').textContent = summary;
-    node('eyebrow').textContent = 'Market Mile';
     node('results').hidden = true;
     node('menu-actions').hidden = false;
-    button('play').firstChild!.textContent = 'Deliver ';
+    button('play').firstChild!.textContent = 'Deliver';
     confirming = undefined;
     tickets.open = false;
     node('ticket-note').textContent = '';

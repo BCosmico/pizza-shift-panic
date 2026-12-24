@@ -150,6 +150,7 @@ On Node 24: `npm ci`, `npm test`, `npm run build`, `npm run test:e2e`. Record no
 - On phones the open rank strip covers part of the scene. At 1280 × 720 it pushes Garage and Records below the fold until closed.
 - In landscape windows up to 430 px tall the logo sits beside DELIVER, so everything fits.
 - Below 380 px wide the sound and settings icons stack.
+- v0.44.1: the owner found the pixel icons too 8-bit. The menu icons, medals, stamps and neon sign were redrawn, and DELIVER lost its slice icon and took the lettering of the game's big messages. See [art/menu-icons](../art/menu-icons/README.md).
 - The passing taxi is drawn at about half size to keep the courier visible, and steam rises from the pizza box.
 
 ## Out of scope
