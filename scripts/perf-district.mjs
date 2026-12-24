@@ -13,10 +13,10 @@ for (const seed of seeds) {
     const page = await context.newPage();
     await page.addInitScript((s) => { Math.random = () => s / 2 ** 32; }, Number(seed));
     await page.goto(url + '/?manualClock');
-    await page.getByRole('radio', { name: 'Retro' }).check().catch(() => {});
+    await page.keyboard.press('KeyG'); // Sharp is the default: this picks Retro.
     const cdp = await context.newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    await page.getByRole('button', { name: 'Start delivery' }).click();
+    await page.locator('#play').click();
     const res = await page.evaluate(async () => {
       const frame = () => new Promise(r => requestAnimationFrame(r));
       for (let n = 0; n < 152; n++) window.stepSimulation(1, 0);

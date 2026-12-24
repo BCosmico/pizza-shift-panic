@@ -53,7 +53,7 @@ async function openRun(browser, viewport) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${baseUrl}/?manualClock`);
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.locator('#play').click();
   // The manual clock does not advance on its own, so the countdown starts only when the test steps it.
   await page.locator('#cabinet[data-phase="countdown"]').waitFor({ timeout: 30_000 });
   return { context, page, errors, s: stepper(page) };

@@ -41,11 +41,11 @@ async function record(name) {
     Object.defineProperty(document, 'fullscreenEnabled', { value: false });
   }, scene.seed);
   await page.goto(`http://localhost:${port}/?manualClock`);
-  await page.getByRole('button', { name: 'Start delivery' }).waitFor({ timeout: 30_000 });
+  await page.locator('#play').waitFor({ timeout: 30_000 });
   // The scooter model needs real time to load before the clock stops.
   await page.waitForTimeout(1500);
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.locator('#play').click();
   // A key press fades the touch buttons, as for anyone riding with a keyboard.
   if (!portrait) await page.keyboard.press('ArrowLeft');
   // Skip ahead without drawing, then let the camera and the effects settle over the last second.

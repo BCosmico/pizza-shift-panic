@@ -1361,7 +1361,9 @@ const WEATHER_DEPTH = 46;
   let shop: ReturnType<typeof buildShop> | undefined;
   /** What the title screen changed and no later frame would set again. */
   let beforeTitle: { fov: number; minZ: number; lightFrom: Vector3; up: Vector3; roll: number } | undefined;
+  /** The street whose meshes were queued for warming, and those still to do. */
   let warmed: Stretch | undefined;
+  let cold: typeof scene.meshes = [];
   function setTitle(frame?: TitleFrame) { titleFrame = frame; }
 
   function buildShop() {
@@ -1379,21 +1381,9 @@ const WEATHER_DEPTH = 46;
     shop ??= buildShop();
     const { center, elevation } = active.course;
     const light = scene.getLightByName('sky light') as HemisphericLight;
-    const shown = beforeTitle !== undefined;
+    // The first frame has the shop to build.
+    const warm = beforeTitle !== undefined && leave === undefined;
     beforeTitle ??= { fov: camera.fov, minZ: camera.minZ, lightFrom: light.direction.clone(), up: camera.upVector.clone(), roll: camera.rotation.z };
-    // Compile the shaders of the hidden street and sky, so the countdown does not start with parts missing. Not on the
-    // first frame, which has the shop to build.
-    if (shown && warmed !== active) {
-      warmed = active;
-      const seen = new Set<unknown>();
-      for (const mesh of scene.meshes) {
-        if (mesh.material && !seen.has(mesh.material)) {
-          seen.add(mesh.material);
-          mesh.material.forceCompilation(mesh);
-        }
-      }
-    }
-
     // The scooter stays where the run put it, level and still.
     const x = active.origin.x + center(distance) + offset;
     const y = active.origin.y + elevation(distance) + surfaceHeight;
@@ -1446,9 +1436,32 @@ const WEATHER_DEPTH = 46;
     camera.setTarget(target);
     camera.rotation.z = view.roll;
     camera.fov = view.fov;
+    if (warm) warmStreet(shop.meshes);
     titleMeshes = shop.meshes;
     sprites.draw();
     scene.render();
+  }
+
+  /**
+   * Compiles and draws the hidden street a few meshes at a time, under the title frame that covers it. Otherwise the cut
+   * to the countdown would do it all at once: a long stutter, with parts missing. At most a few milliseconds a frame.
+   */
+  function warmStreet(shown: typeof scene.meshes) {
+    if (warmed !== active) {
+      warmed = active;
+      cold = scene.meshes.filter(mesh => mesh.material && mesh.isEnabled() && !shown.includes(mesh));
+    }
+    const deadline = performance.now() + 4;
+    for (let left = cold.length; left > 0 && performance.now() < deadline; left--) {
+      const mesh = cold.shift()!;
+      // Its shader is still compiling: come back to it on a later frame.
+      if (!mesh.isReady(true)) { cold.push(mesh); continue; }
+      const always = mesh.alwaysSelectAsActiveMesh;
+      mesh.alwaysSelectAsActiveMesh = true;
+      titleMeshes = [mesh];
+      scene.render();
+      mesh.alwaysSelectAsActiveMesh = always;
+    }
   }
 
   /** Puts back what drawTitle changed. True on the first frame after the title screen. */

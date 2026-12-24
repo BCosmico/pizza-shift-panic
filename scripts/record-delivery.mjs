@@ -116,7 +116,7 @@ const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 await page.addInitScript((s) => { Math.random = () => s / 2 ** 32; }, seed);
 await page.goto(`${url}/?manualClock${eventsOpt ? `&events=${eventsOpt}` : ''}${eventAt ? `&eventAt=${eventAt}` : ''}`);
-await page.getByRole('radio', { name: 'Retro' }).check().catch(() => {});
+await page.keyboard.press('KeyG'); // Sharp is the default: this picks Retro.
 await page.waitForTimeout(500);
 
 // Plan the route headlessly with the real simulation: the game is deterministic, so the same steering replayed in
@@ -235,7 +235,7 @@ function plan() {
 const { steers, sectionStart, trig, afterAt, collected, hits } = plan();
 if (slicesMode) console.log(JSON.stringify({ plannedSlices: collected, plannedHits: hits }));
 
-await page.getByRole('button', { name: 'Start delivery' }).click();
+await page.locator('#play').click();
 // Earlier deliveries run unpaced and unrecorded; the clip starts when the target course begins.
 const replay = (from, to, paced) => page.evaluate(async ([steers, from, to, paced]) => {
   const w = window;

@@ -33,10 +33,10 @@ async function record(shot) {
     Object.defineProperty(document, 'fullscreenEnabled', { value: false });
   }, seed);
   await page.goto(`http://localhost:${opt('port', 4187)}/?manualClock&intro=${shot}`);
-  await page.getByRole('button', { name: 'Start delivery' }).waitFor({ timeout: 30_000 });
+  await page.locator('#play').waitFor({ timeout: 30_000 });
   await page.waitForTimeout(1500);
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.locator('#play').click();
   const tick = async n => {
     await page.evaluate(() => window.stepSimulation(1, 0));
     await page.clock.runFor(FRAME);

@@ -27,7 +27,7 @@ export async function openGame(browser, url, options = {}) {
   const page = await context.newPage();
   await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, SEED);
   await page.goto(url + '/?manualClock');
-  await page.getByRole('radio', { name: 'Retro' }).check();
+  await page.keyboard.press('KeyG'); // Sharp is the default: this picks Retro.
   return { context, page };
 }
 
@@ -72,7 +72,7 @@ export function lineUp(page) {
 }
 
 export async function startShift(page) {
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.locator('#play').click();
   await run(page, 152); // countdown
 }
 
