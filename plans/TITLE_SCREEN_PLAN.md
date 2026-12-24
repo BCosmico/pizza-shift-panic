@@ -1,0 +1,148 @@
+# Title screen: the pizzeria menu
+
+Status: Approved by the owner on 2026-12-24, ready to implement. Related: roadmap P2.
+
+The main menu becomes a real title screen. The courier waits on the scooter outside a neon pizzeria at night, and the menu gets one dominant button, a daily run ticket and a one-row rank strip.
+
+**Why:** every block on today's menu is the same dark box, so nothing stands out. The start button is plain, the Daily run button packs date, medal, requirement, tips and stamps into three misaligned lines, the tagline is corny, and Graphics falls below the fold on phones.
+
+## Approved mockup
+
+- Images: [phone](../art/menu-concepts/phone.png) (390 × 680) and [desktop](../art/menu-concepts/desktop.png) (1280 × 720).
+- [Interactive page](../art/menu-concepts/mockup.html), with hover, press, the open rank strip, neon flicker and steam. Its markup and CSS are in [build.mjs](../art/menu-concepts/build.mjs).
+- [scene.py](../art/menu-concepts/scene.py) holds every position, size and color of the shop. Blender axes: X right, Y away from the camera, Z up, units match the game.
+
+The mockup scene is a Blender render. The owner knows the live version has flatter light and faked reflections, and wants it **drawn live by the game engine**, not shown as a picture or video.
+
+## Owner decisions
+
+1. Scene: the pizzeria at night. The courier wears the equipped paint, helmet, box and jacket.
+2. Label: **DELIVER**.
+3. The logo and the PIZZA sign both stay, on phone and desktop.
+4. The tagline goes. No replacement slogan.
+5. The painted CrazyGames covers are not used here.
+
+Decisions 2 and 3 were the proposed defaults. The owner approved the mockup showing them without asking for a change.
+
+## What the player sees
+
+**Order.** Phone: logo, scene, rank strip, daily ticket, Garage and Records, DELIVER at the bottom. Desktop: a left column with logo, DELIVER, rank strip, daily ticket, Garage and Records, and the scene on the right. Focus order follows the visual order, and DELIVER has initial focus.
+
+**DELIVER (`#play`).** Banded gold face, thick red bottom edge, slice icon. It sinks when pressed. A light sweep crosses it every few seconds. No effect makes the label hard to read.
+
+**Rank strip.** Rank, three progress pips, "Next: Bolt print" and an arrow. Opening it shows the three goals with their counts and Skip. Keep the inline skip question, the ticket note and the focus rules. With all ranks earned it reads "All ranks earned" and does not open.
+
+**Daily run ticket (`#daily`).** Cream paper with a perforation:
+
+| Place | Content |
+| --- | --- |
+| Left | "Daily run", then the next goal on one line and its medal and tips on the next |
+| Right | Three medals: full color when earned, faded and solid when not |
+| Bottom left | Seven stamp slots, then the helmet |
+| Bottom right | "New in 5h", in minutes under one hour, counting to UTC midnight |
+
+- Today's best score, if any, stays visible on the ticket.
+- States to cover: nothing earned, some medals, all medals ("All medals earned"), 0 to 7 stamps, card complete.
+- The screen-reader text names the medals earned and the stamp count. Never rely on color alone.
+- The date changes at UTC midnight without a reload, as today.
+
+**Garage and Records.** Side by side, with icons, tips and best score.
+
+**Sound and settings.** Two icon buttons at the top right replace the masthead while the main menu shows. Settings opens a panel with Graphics (Retro, Sharp), Controls, Feedback and the version. Escape and gamepad back close it and return focus to the icon. The masthead stays as it is during a run and in the results.
+
+**First-time players.** The tagline was the only menu text naming the goal. In the first countdown of a new profile, `#coach` shows "Steer to the gold bay" unless an existing coach message already says it.
+
+## Scene
+
+- Shop front with warm window, oven, counter and pizza boxes, striped awning, PIZZA neon with a slice, string lights, neighbours, curb, pavement and road. Shapes follow `scene.py`.
+- Built from merged boxes in code. No new model, image or font downloads.
+- The **existing** scooter and courier are used, not copies, so equipped gear shows with no extra work.
+- Glow is painted, not lit: warm light from the window, pink from the sign, on pavement, road and walls, with additive patches as in [src/night-lights.ts](../src/night-lights.ts). Wet-road reflections are soft vertical streaks of the sign and window colors.
+- Motion: the courier breathes and looks around, the neon flickers briefly now and then, steam rises, and a vehicle passes occasionally behind the camera side of the road without hiding the courier for more than a moment. The flicker stays below three flashes per second.
+- Reduced motion: a still scene, steady neon, no sweep, no steam and no traffic.
+- Framing: portrait puts the courier between the sign and the rank strip. Landscape puts courier and shop right of the menu column. Check wide, square and short windows.
+
+**Leaving the menu.** On DELIVER or Daily run, the camera pushes in on the scooter and cuts on that motion to the existing countdown shot. It happens inside the current countdown, takes at most 0.35 s, and never delays GO or changes the simulation. Steering or tapping skips it. Reduced motion cuts directly. `?intro=` must still work.
+
+**Elsewhere.** The scene shows only on the main menu and its Settings and Records panels. The garage, results and retry keep today's backgrounds. Returning to the menu brings the scene back.
+
+## Architecture
+
+Scene code goes in a new `src/pizzeria.ts`, with timing and framing as pure functions in `src/title-scene.ts`, so Node tests can cover them. Freeze this contract in S1, adjusting names only if the code demands it:
+
+```ts
+// title-scene.ts: no Babylon or DOM imports
+interface TitlePose { neon: number; steam: number[]; look: number; breathe: number; traffic?: number }
+function titlePose(time: number, reduced: boolean): TitlePose;
+function titleView(aspect: number): View;            // View from intro-camera.ts, in the scooter's frame
+const LEAVE_TIME = 0.35;
+// pizzeria.ts
+function createPizzeria(scene: Scene, root: TransformNode): { setEnabled(on: boolean): void; draw(pose: TitlePose): void };
+```
+
+- [src/world.ts](../src/world.ts) owns switching: while the title shows, course stretches, sky, fog and run-only effects are hidden and restored exactly after. The desktop framing needs an off-centre courier, which `View.aim` gives.
+- [src/main.ts](../src/main.ts) decides when the title shows, from phase and the open panel.
+- [src/menu.ts](../src/menu.ts) keeps one owner for menu state. Medal and stamp art comes from [src/medal-art.ts](../src/medal-art.ts).
+- No change to the simulation, saved profile, prices, rewards or daily seed.
+
+## Gotchas
+
+- **Another session is changing the same files.** On 2026-12-24 the thread "Improve ticket tips display" had uncommitted v0.43.1 work in `index.html`, `src/style.css`, `src/main.ts`, `src/results.ts`, `src/tickets.ts` and ticket and medal tests. Do S2 first. Before S3, wait until that work is on `main` and rebase. Never copy or commit its edits.
+- `#play`, `#headline`, `#summary`, `#eyebrow`, `#graphics` and `.controls` are shared with the results screen. `menu.ts` `reset()` restores them. The results must look the same as before.
+- `reset()` and the results write the button label through `#play`'s first child text node. New markup must keep that working.
+- About 15 browser tests find the button by the name "Start delivery". Move them to `#play` and assert the new name once.
+- `menu.navigate` steps through buttons, links and `summary` only, so the Graphics radios cannot be reached with a gamepad. Settings must be fully usable with one.
+- The rider stays frozen in some phases. Read what is drawn from `window.riderRig`, not from `Run`.
+- `text` with the class `shade` is copied by `main.ts` into `data-text`.
+- Text sizes use the pixel scale variables `--p` and `--ps`. The mockup's `--u` unit is not for the game.
+- `scene.py` imports `kit.py` from the uncommitted `crazygames-covers` worktree. It is only a reference, and nothing here needs to run it.
+- Fieldnotes #76, #81, #82, #83: browser tests flake while another session runs them, the first frame after Start is slow, only one Vite preview can run per project, and recordings need about 1.5 s of real time before pausing the clock.
+
+## Execution slices
+
+Balanced setup. S2 needs no file another session is editing.
+
+| Slice | Tier | Files | Goal | Done check | Depends | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| S1 Contract and timing | planner | src/title-scene.ts, tests/title-scene.test.ts (new) | The contract above, with framing for portrait, landscape, square and short windows | Unit tests: reduced motion is still, flicker rate, leave time, framing | - | todo |
+| S2 Pizzeria scene | mid | src/pizzeria.ts (new), src/world.ts | The live scene, equipped gear, motion, painted glow, clean switching | Captures beside the mockup at 390 × 680 and 1280 × 720 in Sharp and Retro, draw calls and frame time | S1 | todo |
+| S3 Menu layout | mid | index.html, src/style.css, src/menu.ts, src/results.ts if shared text moves | The new layout, ticket, rank strip, settings and icons | Every state above at 360 × 640, 390 × 680, 640 × 320, 768 × 1024 and 1280 × 720 | v0.43.1 on main | todo |
+| S4 Wiring and transition | planner | src/main.ts, src/world.ts, src/intro-camera.ts if needed | Show, hide and leave the scene; first-time coach line | Menu → run, daily, garage, records, settings, results → menu, with reduced motion too | S2, S3 | todo |
+| S5 Browser tests | small | tests/*.spec.ts | Existing specs moved to `#play` and the new layout, plus a title screen spec | `npm run test:e2e` | S4 | todo |
+| S6 Docs and footage | planner | README.md, AGENTS.md, art/menu-concepts/, plans | Entry points, clips at normal speed | Clips watched | S4 | todo |
+| S7 Independent review | mid | none (read-only) | Diff checked against this plan, focus on the results screen, focus order and leaks when switching scenes | Findings resolved or recorded | S5 | todo |
+
+**After S2**, show the owner a live capture beside the mockup and continue without waiting. If the glow is clearly weaker than the mockup, improve the painted light before moving on.
+
+## Acceptance
+
+- [ ] The scene is drawn live and shows the equipped paint, helmet, box and jacket.
+- [ ] On a 390 × 680 screen everything is visible without scrolling, with the rank strip closed. At 360 × 640 DELIVER is fully visible.
+- [ ] Every touch target is at least 44 CSS pixels in its smaller direction.
+- [ ] All daily, stamp and rank states read correctly, including at UTC midnight.
+- [ ] Mouse, touch, keyboard and gamepad reach every control, including Graphics.
+- [ ] Reduced motion shows a still scene and a direct cut.
+- [ ] GO comes at the same time as before, and the simulation goldens do not change.
+- [ ] After leaving the menu nothing of the pizzeria is drawn, and sky, fog and lighting match today's game.
+- [ ] Results, retry and garage look and work as before.
+- [ ] Menu frame time and draw calls are no worse than today's menu on the same machine. Record both. The bundle grows by code only.
+
+## Checks
+
+On Node 24: `npm ci`, `npm test`, `npm run build`, `npm run test:e2e`. Record normal-speed clips of the menu idling, DELIVER into the countdown, and a return from the results, in portrait and landscape.
+
+**Owner checks after handoff:** the look on a real phone, and whether the start feels quick.
+
+## Out of scope
+
+New music or sounds, new garage or results designs, changes to rewards or medals, CrazyGames covers, and a release or version bump.
+
+## Risks
+
+- **The night glow may look flat** without the render's lighting. It is the main visual risk, so S2 is judged on it first.
+- **Startup time.** The scene must not delay the first menu frame noticeably. Compare before and after.
+- **A longer path to the first run** if the transition feels slow. Shorten or drop it before touching the countdown.
+
+## Rollback
+
+No saved data changes. Reverting the branch restores the old menu.

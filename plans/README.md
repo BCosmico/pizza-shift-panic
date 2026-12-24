@@ -30,6 +30,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 
 | Plan | Status | Why first |
 | --- | --- | --- |
+| [Title screen: the pizzeria menu](TITLE_SCREEN_PLAN.md) | Approved, ready to implement | Owner approved the mockup on 2026-12-24. The menu slice waits for v0.43.1 |
 | [Mega event placement](EVENT_PLACEMENT_PLAN.md) | Released as v0.35.1 | Separates course from mega events and places events anywhere before the bay. Planned events build on it |
 
 ## Planned mega events
