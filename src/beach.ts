@@ -544,7 +544,8 @@ export const beachScenery: DistrictScenery = {
   height: (random, sign, course) => (course && sign === seawardSide(course) ? 0.02 : 8 + random() * 8),
   lot: hotelLot,
   street: beachStreet,
-  ground: BEACH_GROUND,
+  land: { kind: 'lawn', color: '#a4d468', fence: '#ffffff' },
+  open: course => ({ side: seawardSide(course), color: BEACH_GROUND }),
   reserved: (course, sign, z, depth) => {
     const bay = busBay(course);
     return bay !== undefined && bay.side === sign && Math.abs(z - bay.z) < 12 + depth / 2;

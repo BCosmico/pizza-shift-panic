@@ -106,6 +106,9 @@ function boxMesh(scene: Scene, material: StandardMaterial, width: number, height
   return mesh;
 }
 
+/** How far the fence behind the buildings stands from the road edge: just past the deepest lot. */
+const FENCE = 13.6;
+
 function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => StandardMaterial,
   course: Course, origin: Vector3, root: TransformNode,
   streetlight: StandardMaterial, headlight: StandardMaterial, neon: StandardMaterial[],
@@ -190,17 +193,58 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const bridgeEvent = course.bridge;
   const receivingDeck = bridgeEvent?.receivingDeck;
   const district = SCENERY[course.districtId];
-  const ground = district.ground ?? '#282437';
+  /** The low fence at the back of the lots, seen between the buildings. Left out wherever something crosses it. */
+  function fence(side: -1 | 1, crossed: (s: number) => boolean) {
+    const step = 4, height = 1.15, mat = material(district.land.fence, 'fence');
+    for (let block = Math.floor(from / 120); block * 120 < TRACK_END; block++) {
+      const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
+      for (let s = Math.max(from, block * 120); s < Math.min(TRACK_END, (block + 1) * 120); s += step) {
+        if (crossed(s) || crossed(s + step)) continue;
+        const first = positions.length / 3;
+        for (const z of [s, s + step]) {
+          const x = center(z) + side * (roadWidth(z) + FENCE);
+          positions.push(x, roadHeight(z) - 0.06, z, x, roadHeight(z) + height, z);
+          normals.push(-side, 0, 0, -side, 0, 0);
+          uvs.push(z / 2.4, 0, z / 2.4, 1);
+        }
+        if (side > 0) indices.push(first, first + 1, first + 2, first + 1, first + 3, first + 2);
+        else indices.push(first, first + 2, first + 1, first + 1, first + 2, first + 3);
+      }
+      if (!indices.length) continue;
+      const mesh = new Mesh('fence', scene);
+      const data = new VertexData();
+      Object.assign(data, { positions, normals, uvs, indices });
+      data.applyToMesh(mesh);
+      mesh.material = mat;
+      mesh.isPickable = false;
+      mesh.parent = root;
+      batchMesh(mesh, mat, block * 120 + 60);
+    }
+  }
+  const open = district.open?.(course);
+  /** The land beside the road: paving under and between the buildings, then a lawn or yard. Level with the sidewalk. */
+  function land(start: number, end: number) {
+    for (const side of [-1, 1] as const) {
+      const span = (name: string, near: Width, far: Width, color: string, lift: number) => side < 0
+        ? strip(name, start, end, s => -offsetAt(far, s), s => -offsetAt(near, s), color, lift)
+        : strip(name, start, end, near, far, color, lift);
+      if (open?.side === side) {
+        span('ground', roadWidth, 110, open.color, -0.44);
+        continue;
+      }
+      span('sidewalk', roadWidth, s => roadWidth(s) + FENCE, '#62526e', -0.02);
+      span(district.land.kind, s => roadWidth(s) + FENCE, 110, district.land.color, -0.06);
+    }
+  }
   function pavement(start: number, end: number) {
-    strip('ground', start, end, -110, 110, ground, -0.44);
+    land(start, end);
     strip('road', start, end, (s) => -roadWidth(s), roadWidth, '#454356');
   }
   let cursor = from;
   for (const gap of breaks) {
     pavement(cursor, gap.start);
     cursor = receivingDeck?.end ?? gap.end;
-    strip('ground', gap.start, cursor, -110, s => -roadWidth(s), ground, -0.44);
-    strip('ground', gap.start, cursor, roadWidth, 110, ground, -0.44);
+    land(gap.start, cursor);
     if (gap.safe) {
       strip('road', gap.start, gap.end, gap.safe > 0 ? 0 : s => -roadWidth(s),
         gap.safe > 0 ? roadWidth : 0, '#454356');
@@ -213,6 +257,12 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const helicopter = course.helicopter && buildHelicopter(scene, root, course, course.helicopter, vehicles, sprites, material);
   const crane = course.crane && buildCrane(scene, root, course, course.crane, vehicles, sprites, material);
   const clouds = course.clouds && buildClouds(scene, root, course, course.clouds, { strip, box });
+  for (const side of [-1, 1] as const) {
+    if (open?.side === side) continue;
+    fence(side, s => (course.train !== undefined && trainClears(course.train, side, s, 8))
+      || breaks.some(gap => s > gap.start - 6 && s < (receivingDeck?.end ?? gap.end) + 6)
+      || hazards.some(hazard => hazard.crossing && Math.abs(hazard.distance - s) < 9));
+  }
   const canal = course.bridge?.gap;
   const sidewalkSpans = canal && receivingDeck ? [[from, canal.start], [receivingDeck.end, TRACK_END]] : [[from, TRACK_END]];
   for (const [start, end] of sidewalkSpans) {
@@ -259,7 +309,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       const x = center(distance);
       const y = elevation(distance);
       box('#42455c', right - left, 0.85, 5, x + (left + right) / 2, y + 7.55, distance);
-      box('#57566c', 0.8, 7.2, 1.3, x + left, y + 3.6, distance, undefined, 'paving');
+      box('#a9a5b6', 0.8, 7.2, 1.3, x + left, y + 3.6, distance, undefined, 'concrete');
       box('#f9c286', 2.1, 0.1, 0.36, x + (i === 0 ? 2 : -2), y + 7.08, distance - 1.5);
       for (let s = distance - 10; s <= distance + 2; s += 4) {
         const lane = i === 0 ? 2 : -2;
@@ -393,7 +443,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     const width = 2 * (roadWidth(seam) + 3 + 0.275);
     box('#343247', width + 1, 0.6, 40, x, y + 6.5, seam);
     for (const side of [-1, 1]) {
-      box('#4b445a', 0.55, 6.3, 40, x + side * width / 2, y + 3.05, seam, undefined, 'paving');
+      box('#8a8598', 0.55, 6.3, 40, x + side * width / 2, y + 3.05, seam, undefined, 'concrete');
       box('#aa7768', 0.1, 0.17, 40, x + side * (width / 2 - 0.29), y + 1.05, seam);
     }
     for (const offset of [-16, -8, 0, 8, 16]) {
@@ -488,26 +538,6 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     yield;
   }
   facadesByBlock.clear();
-
-  const glyphs: Record<string, readonly string[]> = {
-    A: ['01110', '10001', '11111', '10001', '10001'],
-    B: ['11110', '10001', '11110', '10001', '11110'],
-    D: ['1110', '1001', '1001', '1001', '1110'],
-    E: ['11111', '10000', '11110', '10000', '11111'],
-    F: ['11111', '10000', '11110', '10000', '10000'],
-    I: ['111', '010', '010', '010', '111'],
-    K: ['10001', '10010', '11100', '10010', '10001'],
-    L: ['10000', '10000', '10000', '10000', '11111'],
-    P: ['11110', '10001', '11110', '10000', '10000'],
-    R: ['11110', '10001', '11110', '10010', '10001'],
-    T: ['11111', '00100', '00100', '00100', '00100'],
-    V: ['10001', '10001', '10001', '01010', '00100'],
-    Y: ['10001', '01010', '00100', '00100', '00100'],
-    Z: ['11111', '00010', '00100', '01000', '11111'],
-    '>': ['100', '010', '001', '010', '100'],
-    '<': ['001', '010', '100', '010', '001'],
-    ' ': ['00', '00', '00', '00', '00'],
-  };
 
   function arch(s: number, color: string, width: number, kind: SignKind) {
     const x = center(s);
@@ -616,16 +646,11 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     node.position.set(center(hazard.distance) + hazard.offset, elevation(hazard.distance), hazard.distance);
     if (hazard.crossing) node.rotation.y = Math.sign(hazard.crossing) * Math.PI / 2;
     if (hazard.kind === 'barricade') {
-      box('#71424a', hazard.width * 2, 0.27, hazard.length * 2, 0, 0.14, 0, node);
-      box('#fb894c', hazard.width * 2, 0.82, 0.4, 0, 0.66, 0, node, 'steel');
-      for (const x of [-3, -1.5, 0, 1.5, 3]) {
-        box('#ffd2a1', 0.46, 0.62, 0.06, x, 0.66, -0.22, node).rotation.z = -0.45;
-      }
-      box('#312b42', 2, 1.25, 0.28, 0, 1.72, 0, node);
-      const arrow = glyphs[hazard.offset > 0 ? '<' : '>'];
-      arrow.forEach((row, y) => Array.from(row).forEach((pixel, x) => {
-        if (pixel === '1') box('#ffd45e', 0.22, 0.21, 0.05, (x - 1) * 0.22, 2.15 - y * 0.21, -0.16, node);
-      }));
+      // A low concrete plinth over the whole footprint, two striped boards on solid feet and the arrow board.
+      box('#c9c4d2', hazard.width * 2, 0.27, hazard.length * 2, 0, 0.14, 0, node, 'concrete');
+      for (const y of [0.55, 1.06]) box('#ffffff', hazard.width * 2, 0.42, 0.3, 0, y, 0, node, 'stripes');
+      for (const x of [-hazard.width * 0.66, hazard.width * 0.66]) box('#ffc23e', 0.34, 1.1, 0.72, x, 0.72, 0.1, node);
+      box('#ffffff', 2, 1.25, 0.28, 0, 1.78, -0.04, node, 'arrow', hazard.offset > 0 ? 1 : 0);
       for (const x of [-0.75, 0.75]) {
         roadworkLights.push(box('#fff4ab', 0.25, 0.14, 0.12, x, 2.19, -0.16, node));
       }
@@ -633,8 +658,10 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         prop('Cone', node).position.set(x, 0.2, -1.55);
       }
     } else if (hazard.kind === 'pier') {
-      box('#6e6577', hazard.width * 2, 7.2, hazard.length * 2, 0, 3.6, 0, node, 'paving');
-      box('#d7a47a', hazard.width * 2, 0.38, 0.04, 0, 0.93, -hazard.length - 0.02, node);
+      // Pale concrete inside the collision box: a wider base and one painted warning band.
+      box('#c4bfce', hazard.width * 2 - 0.14, 7.2, hazard.length * 2 - 0.14, 0, 3.6, 0, node, 'concrete');
+      box('#dedae6', hazard.width * 2, 0.62, hazard.length * 2, 0, 0.31, 0, node, 'concrete');
+      box('#ffffff', hazard.width * 2, 0.6, hazard.length * 2, 0, 1.5, 0, node, 'stripes');
     } else if (hazard.kind === 'island') {
       box('#ddab87', hazard.width * 2, 0.35, hazard.length * 2, 0, 0.16, 0, node, 'paving');
       box('#6d5268', hazard.width * 1.65, 0.62, hazard.length * 1.68, 0, 0.55, 0, node);
@@ -1108,7 +1135,9 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent: TransformNode) {
     return boxMesh(scene, material(color), width, height, depth, x, y, z, parent);
   }
-  const roofs = ['#a4473b', '#30283e', BEACH_GROUND].map(color => ({ mat: material(color), base: Color3.FromHexString(color) }));
+  const snowy: [color: string, tile?: Tile][] = [['#a4473b'], ['#30283e'], [BEACH_GROUND],
+    ...Object.values(SCENERY).map(({ land }): [string, Tile] => [land.color, land.kind === 'lawn' ? 'grass' : 'slabs'])];
+  const roofs = snowy.map(([color, tile]) => ({ mat: material(color, tile), base: Color3.FromHexString(color) }));
   const snowColor = Color3.FromHexString('#d8efff');
   const road = material('#454356', 'asphalt');
   const dryRoad = road.diffuseColor.clone();

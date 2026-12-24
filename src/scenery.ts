@@ -87,14 +87,17 @@ export interface DistrictScenery {
   height(random: () => number, sign?: -1 | 1, course?: Course): number;
   lot: LotBuilder;
   street?: StreetBuilder;
-  /** Colour of the ground plane under the road and the lots (default: the dark city ground). */
-  ground?: string;
+  /** The land behind the buildings: a lawn or a paved yard, and the paint on its fence. */
+  land: { kind: 'lawn' | 'yard'; color: string; fence: string };
+  /** A side with its own land, which the district draws itself (the beach's sand and sea), and its ground colour. */
+  open?(course: Course): { side: -1 | 1; color: string };
   /** True where a lot must be left out because the district builds something else there (e.g. a hotel bay). */
   reserved?(course: Course, sign: -1 | 1, z: number, depth: number): boolean;
 }
 
 const downtown: DistrictScenery = {
   facades: ['#d87864', '#90769e', '#e7aa7b', '#c95958', '#459293', '#efbe85'],
+  land: { kind: 'lawn', color: '#8fce62', fence: '#ffffff' },
   wallTile: color => color === '#90769e' || color === '#efbe85' ? 'plaster' : color === '#c95958' || color === '#e7aa7b' ? 'bigBrick' : 'brick',
   height: random => 4 + random() * 15,
   lot(kit, { s, block, sign, z, y, depth, width, height, wall, x, front }) {
@@ -138,6 +141,7 @@ const downtown: DistrictScenery = {
 
 const docks: DistrictScenery = {
   facades: ['#23526b', '#396d7a', '#446581', '#27475c'],
+  land: { kind: 'yard', color: '#7f9aa8', fence: '#b9dbe4' },
   wallTile: color => color === '#396d7a' ? 'bigBrick' : 'brick',
   height: random => 5 + random() * 4,
   lot(kit, { block, sign, z, y, depth, width, height, wall, x, front }) {

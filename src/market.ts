@@ -455,6 +455,7 @@ function marketStreet(kit: SceneryKit) {
 
 export const marketScenery: DistrictScenery = {
   facades: FACADES,
+  land: { kind: 'yard', color: '#7d6a96', fence: '#d9b6e6' },
   wallTile: color => color === '#27747c' || color === '#9b3d49' ? 'bigBrick' : color === '#3b2b5c' ? 'plaster' : 'brick',
   height: random => 7.5 + random() * 6,
   lot: marketLot,
