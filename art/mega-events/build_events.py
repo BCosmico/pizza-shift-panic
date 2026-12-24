@@ -7,6 +7,7 @@ Run from the repository root:
 
 from math import cos, radians, sin, tau
 from pathlib import Path
+import sys
 
 import bpy
 import bmesh
@@ -15,6 +16,7 @@ from mathutils import Quaternion, Vector
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE.parents[1] / "src" / "assets"
 SIZE = 64
+SHEET = 128  # the container adds the port's ribs and doors (src/assets/ribs.png) above the 64 x 64 palette
 
 COLORS = {
     "rust": "b8402f", "rust_light": "d85a3f", "rust_dark": "7d2a28",
@@ -40,7 +42,7 @@ def xyz(point):
     return Vector((x, -z, y))
 
 
-def paint_atlas(name):
+def paint_atlas(name, ribs=False):
     pixels = [COLORS["steel_dark"]] * (SIZE * SIZE)
     uv = {}
 
@@ -94,9 +96,28 @@ def paint_atlas(name):
     rect(x0, y0, x1, y1, "orange")
     rect(x0, y0 + 3, x1, y0 + 5, "white")
 
-    image = bpy.data.images.new(name + " paint", width=SIZE, height=SIZE, alpha=False)
     rgba = {c: [int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1] for c in COLORS.values()}
-    image.pixels.foreach_set([channel for pixel in pixels for channel in rgba[pixel]])
+    if ribs:
+        art = bpy.data.images.load(str(ASSETS / "ribs.png"))
+        paint, band = (.98, .42, .30), (1, .96, .84)
+        picture = []
+        for i, value in enumerate(art.pixels[:]):
+            x, y = i // 4 % SHEET, i // 4 // SHEET
+            # A pale band across the ribbed sides, so the hazard is recognized from far away.
+            striped = 4 <= x < 60 and 25 <= y < 38
+            color, value = (band, .5 + value / 2) if striped else (paint, value)
+            picture.append(value * color[i % 4] if i % 4 < 3 else 1)
+        bpy.data.images.remove(art)
+        rows = [pixels[y * SIZE:(y + 1) * SIZE] + [COLORS["steel_dark"]] * (SHEET - SIZE) for y in range(SIZE)]
+        channels = [channel for row in rows for pixel in row for channel in rgba[pixel]] + picture
+        uv = {key: tuple(value / 2 for value in values) for key, values in uv.items()}
+        for key, left in (("corr", 0), ("door", 64)):
+            uv[key] = ((left + .5) / SHEET, 64.5 / SHEET, (left + 63.5) / SHEET, 127.5 / SHEET)
+        side = SHEET
+    else:
+        channels, side = [channel for pixel in pixels for channel in rgba[pixel]], SIZE
+    image = bpy.data.images.new(name + " paint", width=side, height=side, alpha=False)
+    image.pixels.foreach_set(channels)
     image.pack()
     material = bpy.data.materials.new(name + " atlas")
     material.use_nodes = True
@@ -255,7 +276,7 @@ def container(make):
     """Twenty-foot box: origin at the base centre, long axis along X, apex of the slings 5.6 up."""
     body = make()
     W, H, D = 6.0, 2.9, 2.6
-    body.box(0, H / 2, 0, W, H, D, "rust", {"+z": "corr", "-z": "corr", "+x": "door", "-x": "door", "+y": "rust_dark", "-y": "steel_dark"})
+    body.box(0, H / 2, 0, W, H, D, "rust", {"+z": "corr", "-z": "corr", "+x": "door", "-x": "door", "+y": "rust", "-y": "steel_dark"})
     for sx in (-1, 1):
         for sz in (-1, 1):
             body.box(sx * (W / 2 - .09), H / 2, sz * (D / 2 - .09), .22, H + .02, .22, "steel_dark")
@@ -327,11 +348,13 @@ ASSET_BUILDS = [
 ]
 
 
-def build():
+def build(only=()):
     for filename, name, builder, budget in ASSET_BUILDS:
+        if only and filename not in only:
+            continue
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.preferences.filepaths.save_version = 0
-        material, uv = paint_atlas(name)
+        material, uv = paint_atlas(name, filename == "shipping-container")
         builder(lambda: Part(material, uv))
         triangles = sum(len(o.data.loop_triangles) for o in bpy.context.scene.objects if o.type == "MESH")
         assert triangles <= budget, (filename, triangles, budget)
@@ -341,4 +364,4 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    build(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ())

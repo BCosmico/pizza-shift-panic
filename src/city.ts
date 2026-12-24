@@ -18,6 +18,8 @@ import arrow from './assets/arrow-board.png';
 import grass from './assets/grass.png';
 import slabs from './assets/slabs.png';
 import fence from './assets/fence.png';
+import ribs from './assets/ribs.png';
+import shutter from './assets/shutter.png';
 import windows from './assets/windows.png';
 import shop from './assets/shop.png';
 import bolt from './assets/bolt.png';
@@ -25,7 +27,7 @@ import disc from './assets/disc.png';
 import slice from './assets/slice.png';
 import panels from './assets/road-panels.png';
 
-export const tiles = { asphalt, paving, steel, brick, bigBrick, plaster, concrete, stripes, arrow, grass, slabs, fence,
+export const tiles = { asphalt, paving, steel, brick, bigBrick, plaster, concrete, stripes, arrow, grass, slabs, fence, ribs, shutter,
   windows, shop, bolt, disc, slice, panels };
 export const roadPanels = { jump: 0, escape: 1, pizza: 2, elevated: 3, delivery: 4, long: 5, short: 6, alley: 7 };
 export type RoadPanel = keyof typeof roadPanels;
@@ -33,10 +35,10 @@ export type Tile = keyof typeof tiles;
 
 /** Metres per repeat, across and up, on a box. Every other tile is stretched once over its face. */
 const REPEAT: Partial<Record<Tile, readonly [number, number]>> = {
-  brick: [7, 7], bigBrick: [7, 7], plaster: [7, 7], concrete: [2.4, 2.4], stripes: [2.6, Infinity],
+  brick: [7, 7], bigBrick: [7, 7], plaster: [7, 7], concrete: [2.4, 2.4], stripes: [2.6, Infinity], shutter: [4, Infinity],
 };
 /** Big plain surfaces that go dark at night, unlike windows and signs. */
-export const dimsAtNight = (tile: Tile) => ['brick', 'bigBrick', 'plaster', 'concrete', 'grass', 'slabs', 'fence'].includes(tile);
+export const dimsAtNight = (tile: Tile) => ['brick', 'bigBrick', 'plaster', 'concrete', 'grass', 'slabs', 'fence', 'shutter'].includes(tile);
 /** The cells of the two 2 x 2 atlases. A lit window may go on any floor, a shopfront only at street level. */
 export const WINDOW = { blinds: 0, curtains: 1, shutters: 2, flowers: 3 };
 export const SHOP = { lit: 0, bakery: 1, records: 2, pizzeria: 3 };
@@ -49,7 +51,8 @@ export const shopCell = (block: number, sign: number) => 1 + mod(block * 2 + (si
  * UVs for a unit box scaled to w x h x d, from each corner's position and face direction, so pictures stand upright and
  * unmirrored on every wall. CreateBox turns them sideways on the walls that face the street.
 
- * `cell` picks an atlas picture. On the roadworks arrow 0 points right and 1 left.
+ * `cell` picks an atlas picture. On the roadworks arrow 0 points right and 1 left. A container (`ribs`) gets its doors on
+ * the ends and ribs on the long sides and the roof.
  */
 export function boxUvs(positions: ArrayLike<number>, normals: ArrayLike<number>, w: number, h: number, d: number, tile?: Tile, cell = 0) {
   const uvs: number[] = [];
@@ -61,7 +64,10 @@ export function boxUvs(positions: ArrayLike<number>, normals: ArrayLike<number>,
     const side = Math.abs(normals[i]) > 0.5, flat = Math.abs(normals[i + 1]) > 0.5;
     let u = (side ? z * Math.sign(normals[i]) : flat ? x : -x * Math.sign(normals[i + 2])) + 0.5;
     let v = (flat ? z : y) + 0.5;
-    if (atlas) {
+    if (tile === 'ribs') {
+      const doors = !flat && (side ? d : w) <= Math.min(3.1, (side ? w : d) - 0.1);
+      u = ((doors ? 64.5 : 0.5) + 63 * u) / 128;
+    } else if (atlas) {
       // Inside the cell's border of repeated pixels.
       u = ((cell % 2) * 64 + 1 + 62 * u) / 128;
       v = 1 - (Math.floor(cell / 2) * 64 + 1 + 62 * (1 - v)) / 128;

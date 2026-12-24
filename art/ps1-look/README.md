@@ -15,9 +15,10 @@ python art/ps1-look/build.py shop fence # only these
 | --- | --- |
 | [sources/](sources) | The original pictures. `base/` has the drawn cells and panels that build.py fills in. `rejected/` is kept as a record |
 | [generate.py](generate.py) | Every prompt, model and seed, and both ComfyUI graphs. `--list` shows them, `--dry-run` prints a graph |
+| `ribs`, `shutter` | Drawn in code by build.py, with no source picture: the port's containers and roller doors |
 | [candidates.jpg](candidates.jpg) | The three candidates for each new street picture |
 | [capture.mjs](capture.mjs), [baseline/](baseline) | Fixed views for before and after images |
-| [perf.mjs](perf.mjs), [review-a/](review-a/README.md) | Draw calls and frame time of two builds, and the Review A results |
+| [perf.mjs](perf.mjs), [review-a/](review-a/README.md), [review-b/](review-b/README.md) | Draw calls and frame time of two builds, and the review results |
 
 ## Paint the people
 

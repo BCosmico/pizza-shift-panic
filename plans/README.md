@@ -31,7 +31,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 
 | Plan | Status | Why first |
 | --- | --- | --- |
-| [PS1 art pass](PS1_ART_PLAN.md) | In progress: street and people approved, vehicles and port next | Owner approved the clean mockup on 2026-12-24. Edits `src/world.ts`, so take turns with other work there |
+| [PS1 art pass](PS1_ART_PLAN.md) | Waiting for the owner: Review B (vehicles and port) | Owner approved the clean mockup on 2026-12-24. Edits `src/world.ts`, so take turns with other work there |
 | [Mega event placement](EVENT_PLACEMENT_PLAN.md) | Released as v0.35.1 | Separates course from mega events and places events anywhere before the bay. Planned events build on it |
 
 ## Planned mega events

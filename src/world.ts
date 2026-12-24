@@ -798,7 +798,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       busRigs.push({ indicator: near, other: far });
       return node;
     }
-    box(event.kind === 'cargo' ? '#dc5537' : '#f59934', width, height, depth, 0, height / 2, 0, node, 'steel');
+    box(event.kind === 'cargo' ? '#ff6f4a' : '#f59934', width, height, depth, 0, height / 2, 0, node, event.kind === 'cargo' ? 'ribs' : 'steel');
     for (const edge of [-1, 1]) {
       box('#ffedac', .18, height, depth + .08, edge * (width / 2 - .13), height / 2, 0, node);
     }

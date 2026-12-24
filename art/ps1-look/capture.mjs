@@ -223,6 +223,16 @@ export const VIEWS = [
   close('land-beach', SEED.beachDayB, 0, () => ({ d: 500, u: 0, y: 0, eye: [0, 22, -34], aim: [0, 0, 8] })),
   close('train-depots', SEED.train, 0, () => ({ d: 174, u: 0, y: 0, eye: [0, 6, -14], aim: [12, 2, 14] })),
 
+  // ---- Vehicles and port: containers, roller doors, the freight gate, the tour bus, the truck and the hanging container.
+  close('port-containers', SEED.portDayB, 0, (c) => ({ d: 360, u: 0, y: 0, eye: [-3, 3, -14], aim: [9, 2, 12] })),
+  close('port-doors', SEED.portDayB, 0, (c) => ({ d: 480, u: 0, y: 0, eye: [-4, 2.6, 0], aim: [10, 2.4, 3] })),
+  chase('port-freight', SEED.downtownPizza, 1, (c) => ({ d: c.freight.distance - 26 })),
+  chase('gates-approach', SEED.portDayB, 1, (c) => ({ d: c.freight.distance - 26 })),
+  chase('tour-bus-approach', SEED.downtownNight, 1, (c) => ({ d: c.freight.distance - 26 })),
+  ...[20, 45, 70].map((after) => chase(`truck-${after}`, SEED.downtownPizza, 0, (c) => ({ d: c.eventSpan.start + after }))),
+  ...[30, 90, 115, 125].map((after) => chase(`collapse-${after}`, SEED.collapse, 0, (c) => ({ d: c.eventSpan.start + after }))),
+  ...[15, 45, 75].map((after) => chase(`helicopter-${after}`, SEED.portDayA, 0, (c) => ({ d: c.eventSpan.start + after }))),
+
   // ---- Ground behind the buildings: an elevated side view on section 0, and just past the seam on section 1.
   close('ground-section0', SEED.downtownPizza, 0, (c) => ({ d: 520, u: 0, y: 0.6, eye: [9, 14, -3], aim: [60, 2, 6] })),
   close('ground-seam-section1', SEED.downtownPizza, 1, (c) => ({ d: 14, u: 0, y: 0.6, eye: [9, 14, -3], aim: [60, 2, 6] })),

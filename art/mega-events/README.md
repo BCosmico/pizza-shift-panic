@@ -11,7 +11,7 @@ Concepts came from the local Z-Image-Turbo graph described in the [ComfyUI guide
 
 ## Models
 
-Built by [build_events.py](build_events.py), one 64 x 64 nearest-filtered atlas per GLB, faceted boxes only. Rebuild from the repository root with Blender 5.3.
+Built by [build_events.py](build_events.py), one nearest-filtered atlas per GLB (64 x 64, or 128 x 128 for the container), faceted boxes only. The container uses the ribbed side and doors of [ribs.png](../../src/assets/ribs.png), drawn by [art/ps1-look/build.py](../ps1-look/build.py). Rebuild from the repository root with Blender 5.3. Add `-- shipping-container` to build one asset.
 
 ```sh
 blender -b --python-exit-code 1 --python art/mega-events/build_events.py

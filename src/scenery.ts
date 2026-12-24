@@ -148,15 +148,14 @@ const docks: DistrictScenery = {
     const { facade, streetlight, truckRamp } = kit;
     // Ribbed warehouses, stacked shipping containers and quayside cranes.
     const paint = block % 2 ? '#f37540' : '#2ab9bc';
-    facade('#30283e', .2, 3.8, depth - 1, front, y + 1.9, z, 'steel');
+    facade('#9db4c6', .2, 3.8, depth - 1, front, y + 1.9, z, 'shutter');
     facade('#64ffed', .3, .18, depth, front, y + 4, z);
     facade('#bdcbdf', width * .8, 1.15, .12, x, y + 3.5, z - depth / 2, 'windows', 0, WINDOW.blinds);
     if (block % 4 === 0) kit.glow(streetlight, wall - sign * 3.8, z);
     facade(paint, width + .2, .4, depth + .2, x, y + height - .45, z);
     if (block % 3 === 0) {
       for (let tier = 0; tier < 2; tier++) {
-        facade(tier ? '#c75743' : paint, 2.2, 2, 5, wall - sign * 1.15, y + 1 + tier * 2, z, 'steel');
-        facade('#ffe290', 2.2, .13, 5.1, wall - sign * 1.15, y + .25 + tier * 2, z);
+        facade(tier ? '#c75743' : paint, 2.2, 2, 5, wall - sign * 1.15, y + 1 + tier * 2, z, 'ribs');
       }
     }
     // A crane jib hangs across the street, where a Cloud Hop flies.
@@ -167,7 +166,7 @@ const docks: DistrictScenery = {
       facade('#ff9b39', 13, .8, .9, mast - sign * 3, y + 13, z);
       facade('#29263e', 2.8, 2.1, 2, mast - sign * 1.5, y + 11.6, z, 'windows');
       for (const cable of [-.6, .6]) facade('#30283e', .08, 3, .08, mast - sign * 8 + cable, y + 11.5, z);
-      facade(paint, 3.3, 1.5, 1.7, mast - sign * 8, y + 9.6, z, 'steel');
+      facade(paint, 3.3, 1.5, 1.7, mast - sign * 8, y + 9.6, z, 'ribs');
     }
     if (truckRamp) kit.scrapeWall(wall, z - depth / 2, z + depth / 2);
   },
