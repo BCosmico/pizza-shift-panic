@@ -18,6 +18,8 @@ LAYOUTS = {
     "car": {"side": (0, 0, 128, 64), "top": (0, 64, 128, 64), "front": (128, 0, 64, 64), "rear": (192, 0, 64, 64)},
     # Long: the side is what the player rides past. Wide: the front is what comes at the player.
     "long": {"side": (0, 0, 192, 64), "top": (0, 64, 128, 32), "front": (192, 0, 64, 64), "rear": (0, 96, 64, 32)},
+    # Portal: a gate seen from behind the player's shoulder, almost flat.
+    "portal": {"rear": (0, 0, 128, 128), "side": (128, 0, 64, 64), "front": (192, 0, 64, 64), "top": (128, 80, 128, 16)},
     "wide": {"front": (0, 0, 192, 64), "side": (0, 64, 80, 64), "rear": (192, 0, 64, 64), "top": (80, 64, 48, 64)},
 }
 CHIPS = (128, 64)  # 16 chips of 8 x 8 per row

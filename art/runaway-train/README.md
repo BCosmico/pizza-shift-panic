@@ -9,17 +9,20 @@ Run from the repository root with Blender 5.3.1 or a compatible version, and Pyt
 ```sh
 blender -b --python-exit-code 1 --python art/runaway-train/build_train.py
 python art/runaway-train/build_textures.py
+python art/ps1-look/build.py train-plate train-brick
 ```
 
 | Model (`src/assets/train-*.glb`) | Source | Triangles | Materials |
 | --- | --- | ---: | ---: |
 | Locomotive (A) | [engine](train-engine.blend) | 1,588 | 3 |
-| Boxcar (B), two color orders | [boxcar](train-boxcar.blend), [alt](train-boxcar-alt.blend) | 1,664 each | 1 |
+| Boxcar (B), two color orders | [boxcar](train-boxcar.blend), [alt](train-boxcar-alt.blend) | 1,040 each | 1 |
 | Flatbed (C) | [flatbed](train-flatbed.blend) | 380 | 1 |
 | Wheelset, instanced under every axle | [wheelset](train-wheelset.blend) | 300 | 1 |
 | Tunnel mouth (B), placed at both ends of the shed | [portal](train-portal.blend) | 816 | 2 |
 
-Textures: `train-brick.png` (64 px, tinted by the district's facade color, built by [ps1-look/build.py](../ps1-look/build.py)), `train-plate.png` (32 px) and `train-chainlink.png` (64 px).
+Textures: `train-brick.png` (tinted by the district's facade color) and `train-plate.png`, both 64 px from [ps1-look/build.py](../ps1-look/build.py), and `train-chainlink.png` (64 px).
+
+Each model has its own 256 x 128 painted atlas from [skin.py](../vehicles/skin.py), like the traffic: ribs, doors and a cream stripe on the boxcars, a cream and gold band on the locomotive, planks on the flatbed. The `paint_` functions at the end of [build_train.py](build_train.py) draw them. Add `-- engine` to build one model. Do not name a body color `red`: skin.py treats that name as a tail lamp.
 
 ## Game fit
 

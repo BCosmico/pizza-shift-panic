@@ -33,6 +33,6 @@ Two rounds of the new build ran at about 13 ms: one in Port Electric (in an earl
 - Frame time on a phone or on the RTX card
 - The coral and teal vans up close in the game. They share the cream van's painting
 
-## Found, not changed
+## Found, fixed after this review
 
-The tour bus's blinking lamps sit under the middle of the bus, so nobody sees them. `tour_bus_indicators` in [build_vehicles.py](../../vehicles/build_vehicles.py) measures them from the lamp node instead of the ground. This was so before the art pass.
+The tour bus's blinking lamps sat under the middle of the bus, so nobody saw them. `tour_bus_indicators` in [build_vehicles.py](../../vehicles/build_vehicles.py) measured them from the lamp node instead of the ground. This was so before the art pass.

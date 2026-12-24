@@ -85,6 +85,31 @@ PROMPTS = {
         CLEAN + 'Neatly trimmed dense green garden hedge wall, chunky rounded leaves, lighter at the top, darker at the bottom.' + FLAT_SIGNS),
     'plaster-panel': (REJECTED, 'klein', 512, 512, 5103, 'street/plaster-panel',
         CLEAN + 'Smooth pale cream painted plaster wall, very faint soft shading, almost completely even colour, evenly lit, no bricks, no pattern.' + FLAT_SIGNS),
+    # Events (S7 to S9). Three candidates each, seeds 5201 to 5203, art/ps1-look/candidates-events.jpg.
+    'cloud-sky': (REJECTED, 'klein', 768, 512, 5201, 'events/cloud-sky',
+        CLEAN + 'Painted summer sky panel, deep clean blue at the bottom fading to pale cyan at the top, a few plump white rounded cartoon clouds with soft lilac shading underneath, bold simple shapes.' + FLAT_SIGNS),
+    'cloud-top': (REJECTED, 'klein', 512, 512, 5201, 'events/cloud-top',
+        CLEAN + 'The top of a soft plump white cloud seen from directly above, many even rounded puffs side by side like whipped cream, gentle pale lilac-blue shade between the puffs, spread evenly from edge to edge.' + FLAT_SIGNS),
+    # sources/cloud.png
+    'cloud-cushion': (SHIPPED, 'klein', 512, 512, 5203, 'events/cloud-cushion',
+        CLEAN + 'Extreme close-up of fluffy white cloud surface filling the whole picture, plump soft rounded billows packed tightly together in every direction like popcorn, white highlights and gentle pale blue-lilac shade in the folds, no gaps, no background visible, cropped by all four edges.' + FLAT_SIGNS),
+    'cloud-item': (REJECTED, 'klein', 768, 512, 5201, 'events/cloud-item',
+        'Glossy pre-rendered 1990s 3D game item: one plump cartoon cloud with a big round middle puff, smaller round puffs on both sides and a flat bottom, bright white lit from the top left, soft lilac-blue shading underneath, seen straight from the front, isolated on plain pure black background.'),
+    # sources/star-coin.png
+    'star-coin': (SHIPPED, 'klein', 512, 512, 5201, 'events/star-coin',
+        'Glossy pre-rendered 1990s 3D game item: one big round gold medal coin with a thick bevelled rim and a large raised five-pointed star in the middle, one point straight up, strong highlight at the top left, warm orange shading at the bottom right, seen straight from the front, perfectly round, isolated on plain pure black background.'),
+    # sources/water.png
+    'flood-water': (SHIPPED, 'klein', 512, 512, 5203, 'events/flood-water',
+        CLEAN + 'Stylized rushing river water seen from directly above, pale grey-blue, smooth flowing horizontal waves with crisp white foam lines and small bright highlights, even from edge to edge, no rocks, no shore.' + FLAT_SIGNS),
+    # sources/planks.png
+    'planks': (SHIPPED, 'klein', 512, 512, 5202, 'events/planks',
+        CLEAN + 'Six wide smooth light honey-coloured wooden scaffold planks lying side by side horizontally, thin dark gaps between them, soft wood grain, two round steel screws at both ends of every plank.' + FLAT_SIGNS),
+    # sources/deck-plate.png
+    'deck-plate': (SHIPPED, 'klein', 512, 512, 5203, 'events/deck-plate',
+        CLEAN + 'Drawbridge deck of four large square painted steel plates, two by two, light blue-grey paint, raised bevelled edges, a neat row of shiny round rivets along every plate edge, no rust.' + FLAT_SIGNS),
+    # sources/chequer.png
+    'chequer': (SHIPPED, 'klein', 512, 512, 5202, 'events/chequer',
+        CLEAN + 'Silver steel chequer plate floor seen from directly above, large raised diamond treads in a regular alternating pattern, four by four, each with a bright highlight on its upper left edge.' + FLAT_SIGNS),
     # sources/asphalt.png
     'asphalt': (SHIPPED, 'zit', 512, 512, 2100, 'zit2/asphalt',
         'Texture photograph of worn grey city asphalt from directly above, coarse gravel speckle, two slightly darker vertical tyre-polished bands, fine cracks, a tar repair patch, even light, no markings, fills the entire square frame.'),

@@ -1,14 +1,15 @@
-// node perf.mjs <repo> <before dist> <after dist> <rounds>: uncapped frame time and draw calls, builds alternating.
+// node perf.mjs <repo> <before dist> <after dist> <rounds> [events]: uncapped frame time and draw calls, builds alternating.
 import { createRequire } from 'node:module';import { createServer } from 'node:http';import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';import { pathToFileURL } from 'node:url';
-const [,,ROOT,A,B,rounds]=process.argv,R=resolve(ROOT);
+const [,,ROOT,A,B,rounds,set]=process.argv,R=resolve(ROOT);
 const { chromium }=createRequire(join(R,'package.json'))('@playwright/test');
 const g=await import(pathToFileURL(join(R,'src/game.ts')).href),st=await import(pathToFileURL(join(R,'src/stage.ts')).href);
 const M={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.json':'application/json'};
 const serve=async d=>{const s=createServer((q,r)=>{let f=join(resolve(d),decodeURIComponent(new URL(q.url,'http://x').pathname));if(existsSync(f)&&statSync(f).isDirectory())f=join(f,'index.html');if(!existsSync(f)){r.statusCode=404;return r.end();}r.setHeader('content-type',M[extname(f)]??'application/octet-stream');createReadStream(f).pipe(r);});await new Promise(k=>s.listen(0,'127.0.0.1',k));return `http://127.0.0.1:${s.address().port}/?manualClock`;};
 const urls={before:await serve(A),after:await serve(B)};
-const views={downtown:[290420901,500],port:[578468705,500],market:[82333370,500],beach:[224037359,500]};
-const plan=(S,to)=>{const rnd=Math.random;Math.random=()=>S/2**32;const run=g.createRun('countdown',S),out=[];while(run.distance<to&&out.length<4000){const c=run.course;let t=st.collapseTarget(c,run.distance)?.offset??0;for(const h of c.hazards)if(!h.crossing&&h.distance>run.distance-2&&h.distance<run.distance+42&&Math.abs(h.offset-t)<h.width+1.5)t=h.offset>0?h.offset-h.width-2.2:h.offset+h.width+2.2;const s=run.phase==='run'?st.clamp((t-run.offset)*1.4,-1,1):0;out.push(s);g.step(run,{steer:s},()=>{});}Math.random=rnd;return out;};
+// With `events`, each view stops inside one event, steered along its lane.
+const views=set==='events'?{clouds:[86025130,508],flood:[553212399,606],bridge:[612593731,470],train:[705019760,212]}:{downtown:[290420901,500],port:[578468705,500],market:[82333370,500],beach:[224037359,500]};
+const plan=(S,to)=>{const rnd=Math.random;Math.random=()=>S/2**32;const run=g.createRun('countdown',S),out=[];while(run.distance<to&&out.length<4000){const c=run.course;let t=(set==='events'?st.eventTarget:st.collapseTarget)(c,run.distance)?.offset??0;for(const h of c.hazards)if(!h.crossing&&h.distance>run.distance-2&&h.distance<run.distance+42&&Math.abs(h.offset-t)<h.width+1.5)t=h.offset>0?h.offset-h.width-2.2:h.offset+h.width+2.2;const s=run.phase==='run'?st.clamp((t-run.offset)*1.4,-1,1):0;out.push(s);g.step(run,{steer:s},()=>{});}Math.random=rnd;return out;};
 const b=await chromium.launch({args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--disable-gpu-vsync','--disable-frame-rate-limit']});
 const res={};
 for(let n=0;n<+rounds;n++)for(const [name,[S,to]] of Object.entries(views))for(const which of n%2?['after','before']:['before','after']){

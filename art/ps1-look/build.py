@@ -80,6 +80,33 @@ def panel(picture, mean, saturation, contrast):
     return reduce(tint(small(picture, (64, 64)), mean, saturation, contrast))
 
 
+def even(picture):
+    """Take out the light falling across the whole picture, so a repeated tile shows no pattern of bright corners."""
+    grey = picture.convert('L')
+    wide = grey.filter(ImageFilter.GaussianBlur(picture.width / 6))
+    flat = ImageChops.add(ImageChops.subtract(grey, wide, 1, 128), Image.new('L', grey.size, 40))
+    return Image.merge('RGB', [flat] * 3)
+
+
+def plate(picture, mean, contrast, across, shifted):
+    """Painted steel: one stud or panel repeated `across` times each way, every other row shifted by half."""
+    size = 64 // across
+    one = small(picture.convert('L').convert('RGB'), (size, size), 1.5, 1)
+    if shifted:  # keep only the stud: its surroundings would show as squares
+        mask, middle, gap = Image.new('L', (size, size)), size / 2 - .5, size // 8
+        one = one.resize((size - 2 * gap,) * 2, Image.LANCZOS)
+        one = ImageOps.expand(one, gap, (128,) * 3)
+        ImageDraw.Draw(mask).polygon([(middle, gap), (size - 1 - gap, middle), (middle, size - 1 - gap), (gap, middle)], 255)
+        one = Image.composite(one, Image.new('RGB', one.size, (128,) * 3), mask)
+    out = Image.new('RGB', (64, 64))
+    for row in range(across):
+        line = Image.new('RGB', (64, size))
+        for column in range(across):
+            line.paste(one, (column * size, 0))
+        out.paste(ImageChops.offset(line, size // 2 if shifted and row % 2 else 0, 0), (0, row * size))
+    return reduce(tint(out, mean, 0, contrast))
+
+
 def item(picture):
     return reduce(small(picture, (64, 64)))
 
@@ -115,6 +142,8 @@ TILES = {
     'grass': ('grass', (200, 260, 440, 500), surface, (205, .5, .32)),
     'slabs': ('slabs', (18, 18, 496, 496), panel, (212, .3, .4)),
     'fence': ('fence', (303, 46, 632, 292), item, ()),
+    'deck-plate': ('deck-plate', (260, 262, 484, 484), plate, (214, .7, 2, False)),
+    'train-plate': ('chequer', (133, 131, 251, 249), plate, (184, .28, 2, True)),
 }
 
 
@@ -362,6 +391,79 @@ def ribs():
     return out
 
 
+def tones(image, colors, count=16):
+    """Recolor a picture by its brightness, from the darkest to the brightest of the given colors."""
+    light = ImageOps.autocontrast(image.convert('L'), cutoff=1)
+    ramp = [tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) for c in colors]
+    steps = [min(len(ramp) - 2, v * (len(ramp) - 1) // 255) for v in range(256)]
+    table = [round(ramp[s][k] + (ramp[s + 1][k] - ramp[s][k]) * (v * (len(ramp) - 1) / 255 - s))
+             for k in range(3) for v, s in enumerate(steps)]
+    return reduce(Image.merge('RGB', [light] * 3).point(table), count)
+
+
+def water(*colors):
+    """Waves across the street with foam on their crests."""
+    return tones(small(seamless(even(load('water', (60, 190, 380, 510)))), (64, 64), 1.3, 1.3), colors)
+
+
+def planks():
+    """Six scaffold boards across the deck, cut from two boards of the picture. They repeat along the deck."""
+    out = Image.new('RGB', (64, 64), (104, 72, 48))
+    for i in range(6):
+        y0, y1 = round(i * 64 / 6), round((i + 1) * 64 / 6)
+        top, bottom = ((30, 126), (376, 474))[i % 2]
+        board = small(load('planks', (12, top, 496, bottom)), (64, y1 - y0 - 1), 1.3, 1.1)
+        out.paste(ImageEnhance.Brightness(board).enhance((.98, .9, 1, .92, .96, .88)[i]), (0, y0))
+    return reduce(out)
+
+
+def star_coin():
+    """The landing coin of the Cloud Hop. The game cuts it out with a round mesh, so the corners never show."""
+    coin = load('star-coin')
+    box = coin.convert('L').point(lambda v: 255 if v > 40 else 0).getbbox()
+    coin = ImageEnhance.Brightness(ImageEnhance.Color(coin.crop(box)).enhance(1.15)).enhance(1.35)
+    return reduce(small(coin, (64, 64), 1.6, 1.1))
+
+
+def pipe():
+    """A round painted tube, lit from above. Neutral, because the game multiplies it by the paint color."""
+    out = Image.new('RGB', (8, 16))
+    for y in range(16):
+        value = (214, 240, 255, 255, 248, 236, 226, 214, 202, 190, 178, 166, 152, 140, 132, 146)[y]
+        for x in range(8):
+            out.putpixel((x, y), (max(0, min(255, value + (BAYER[y % 4][x % 4] - 8) // 8 * 8)),) * 3)
+    return out
+
+
+def cloud_ramp():
+    """The Cloud Hop ramp, 128 x 128 over the whole deck: a painted sky with two shaded clouds, seen from the bottom edge."""
+    def step(ramp, t, x, y):
+        at = max(0, min(1, t)) * (len(ramp) - 1) + (BAYER[y % 4][x % 4] + .5) / 16 - .5
+        return ramp[max(0, min(len(ramp) - 1, round(at)))]
+
+    def rgb(*colors):
+        return [tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) for c in colors]
+
+    sky = rgb('b0f0f8', '88dcf8', '60c0f8', '40a0f0', '2880e0', '2068c8')
+    cloud = rgb('ffffff', 'f8f8ff', 'e0e4fc', 'b8c0f0', '9098d8')
+    out = Image.new('RGB', (128, 128))
+    # Puffs of one cloud: across, up, radius. A cloud is drawn twice as long as wide, against the low view.
+    puffs = [(-2.9, .75, .75), (-1.75, 1.15, 1.25), (0, 1.75, 1.8), (1.85, 1.2, 1.3), (3, .75, .75)]
+    for y in range(128):
+        for x in range(128):
+            color = step(sky, y / 127, x, y)
+            for cx, base, size in ((64, 47, 7), (64, 116, 11.5), (17, 92, 5), (112, 84, 5)):
+                a, b = (x - cx) / size, (base - y) / (size * 1.75)
+                hits = [(b - py + r * .2, a - px, b - py, r) for px, py, r in puffs if (a - px) ** 2 + (b - py) ** 2 < r * r]
+                if b >= 0 and hits:
+                    _, dx, dy, r = max(hits, key=lambda h: h[3] - (h[1] ** 2 + h[2] ** 2) ** .5)
+                    # Lit from the top left, shaded along the flat bottom.
+                    shade = .42 + .4 * (dx * .5 - dy * .8) / r + max(0, .55 - b) * .7
+                    color = step(cloud, shade, x, y)
+            out.putpixel((x, y), color)
+    return out
+
+
 def shutter():
     """One slatted roller door, 64 x 64, neutral like the walls. It repeats sideways, so its posts join up."""
     out = Image.new('RGB', (64, 64))
@@ -488,6 +590,14 @@ def outputs():
         'slice-trail-slice': lambda: fit(pizza(), 48, 48),
         'ribs': ribs,
         'shutter': shutter,
+        'cloud': lambda: tones(small(seamless(load('cloud', (120, 90, 440, 410))), (64, 64), 1, 1),
+                               ('b0b8e8', 'd0d8f8', 'e8ecff', 'f8f8ff', 'ffffff')),
+        'flood-water': lambda: water('186878', '208898', '38a8b0', '78d0d0', 'f8fff8'),
+        'canal-water': lambda: water('186090', '2878a8', '3890c0', '58b0d8', 'e8f8f8'),
+        'planks': planks,
+        'star-coin': star_coin,
+        'pipe': pipe,
+        'cloud-ramp': cloud_ramp,
         'road-panels': road_panels,
         'effects': effects,
     })

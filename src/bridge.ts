@@ -7,7 +7,7 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { bridgeLeaf } from './stage.ts';
 import type { Course } from './stage.ts';
-import type { RoadPanel } from './city.ts';
+import type { RoadPanel, Tile } from './city.ts';
 import { FX, type Sprites } from './effects.ts';
 import type { Run } from './game.ts';
 
@@ -15,7 +15,7 @@ type Edge = number | ((s: number) => number);
 type Strip = (name: string, from: number, to: number, left: Edge, right: Edge, color: string | { panel: RoadPanel },
   lift?: Edge, rightLift?: Edge, parent?: TransformNode) => void;
 type Box = (color: string, width: number, height: number, depth: number, x: number, y: number,
-  z: number, parent?: TransformNode) => Mesh;
+  z: number, parent?: TransformNode, tile?: Tile) => Mesh;
 
 export const FALL_DROP = 31;
 const WATER_DEPTH = 2;
@@ -95,18 +95,19 @@ export function buildBridge(scene: Scene, root: TransformNode, course: Course,
   };
 
   // Carry the canal under the fixed leaf so the landing reads as a span above the water.
-  strip('canal water', gap.start, receivingDeck.end, s => -roadWidth(s) - 8, s => roadWidth(s) + 8, '#2c6f9c', -WATER_DEPTH);
+  strip('canal water', gap.start, receivingDeck.end, s => -roadWidth(s) - 8, s => roadWidth(s) + 8, '#ffffff', -WATER_DEPTH);
   for (const sign of [-1, 1]) {
     strip('canal wall', gap.start, receivingDeck.end, s => sign * roadWidth(s), s => sign * roadWidth(s),
-      '#3b3550', sign < 0 ? 0 : -2, sign < 0 ? -2 : 0);
+      '#8c86a4', sign < 0 ? 0 : -2, sign < 0 ? -2 : 0);
   }
   for (const z of [gap.start, receivingDeck.end]) {
-    box('#3b3550', 2 * roadWidth(z), 2, 0.3, center(z), elevation(z) - 1, z);
+    box('#8c86a4', 2 * roadWidth(z), 2, 0.3, center(z), elevation(z) - 1, z, undefined, 'concrete');
   }
 
   const { start: deckStart, end: deckEnd, halfWidth: deckHalfWidth } = receivingDeck;
-  strip('far bridge deck', deckStart, deckEnd, -deckHalfWidth, deckHalfWidth, '#456582');
-  strip('landing lane', deckStart + 0.6, deckEnd - 0.8, -2.35, 2.35, '#60b2c4', 0.024);
+  strip('bridge plates', deckStart, deckEnd, -deckHalfWidth, deckHalfWidth, '#5c84a8');
+  strip('bridge plates', deckStart + 0.6, deckEnd - 0.8, -2.25, 2.25, '#6cd0dc', 0.024);
+  for (const x of [-2.25, 2.25]) strip('landing lane edge', deckStart + 0.6, deckEnd - 0.8, x - 0.11, x + 0.11, '#d8fbff', 0.032);
   for (const z of [deckStart + 0.35, deckEnd - 0.55]) {
     strip('far leaf expansion joint', z, z + 0.22, -deckHalfWidth, deckHalfWidth, '#202d43', 0.035);
   }
@@ -115,7 +116,7 @@ export function buildBridge(scene: Scene, root: TransformNode, course: Course,
     strip('far leaf upper rail', deckStart, deckEnd, edge - 0.24, edge + 0.24, steel, 1.08);
     strip('far leaf side girder', deckStart, deckEnd, edge, edge, steel, sign < 0 ? -0.55 : 1.08, sign < 0 ? 1.08 : -0.55);
     for (const z of [deckStart + 0.45, deckStart + 5.9, deckEnd - 0.4]) {
-      box(steel, 0.56, 1.44, 0.64, center(z) + edge, elevation(z) + 0.68, z);
+      box('#3c6490', 0.56, 1.44, 0.64, center(z) + edge, elevation(z) + 0.68, z, undefined, 'deckPlate');
       box(yellow, 0.34, 0.21, 0.37, center(z) + edge, elevation(z) + 1.48, z);
     }
   }
@@ -173,20 +174,16 @@ export function buildBridge(scene: Scene, root: TransformNode, course: Course,
   });
 
   // Unraised leaf: stays flat and ends at a soft striped barrier.
-  strip('unraised leaf', hinge, barrier.distance, barrier.offset - barrier.halfWidth, barrier.offset + barrier.halfWidth,
-    '#52505f', 0.05);
-  for (let i = 0; i < 6; i++) {
-    box(i % 2 ? '#fff0cc' : '#e0443e', barrier.halfWidth / 3, 0.9, 0.35,
-      center(barrier.distance) + barrier.offset - barrier.halfWidth + (i + 0.5) * barrier.halfWidth / 3,
-      elevation(barrier.distance) + 0.5,
-      barrier.distance, root);
-  }
+  strip('bridge plates', hinge, barrier.distance, barrier.offset - barrier.halfWidth, barrier.offset + barrier.halfWidth,
+    '#7c7a90', 0.05);
+  box('#ffffff', barrier.halfWidth * 2, 0.9, 0.35, center(barrier.distance) + barrier.offset,
+    elevation(barrier.distance) + 0.5, barrier.distance, undefined, 'stripes');
   // Twin warning posts before the canal.
   const warningPost = gap.start - 6;
   for (const sign of [-1, 1]) {
     const x = center(warningPost) + sign * (roadWidth(warningPost) - 0.42);
     const y = elevation(warningPost);
-    box(steel, 0.32, 1.8, 0.32, x, y + 0.9, warningPost);
+    box('#3c6490', 0.32, 1.8, 0.32, x, y + 0.9, warningPost, undefined, 'pipe');
     box('#e88729', 0.54, 0.31, 0.56, x, y + 1.93, warningPost);
     box(yellow, 0.35, 0.13, 0.37, x, y + 2.13, warningPost);
   }

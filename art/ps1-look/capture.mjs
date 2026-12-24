@@ -58,6 +58,11 @@ const SEED = {
   collapse: 561742255, // Port Electric, day, Street Collapse, barricade
   train: 3426404072, // Downtown, rain, Rail crossing (Runaway Train)
   clouds: 1471971549, // Downtown, night, Cloud Hop
+  cloudsDay: 86025130, // Downtown, day, Cloud Hop
+  cloudsBeach: 150778427, // Beach Boulevard, day, Cloud Hop
+  floodDay: 553212399, // Downtown, day, Flood
+  bridgeBeach: 612593731, // Beach Boulevard, day, Bridge Opening
+  trainDay: 705019760, // Downtown, day, Runaway Train
   bridgeMarket: 294754698, // Neon Night Market, day, Bridge Opening, underpass, pier, food cart, slice ramp
 };
 const BAY_SCORE_START = 928; // src/stage.ts: where the gold bay's score zone starts
@@ -202,6 +207,24 @@ export const VIEWS = [
   chase('event-runaway-train', SEED.train, 0, (c) => ({ d: Math.max(0, c.eventSpan.start - 20) })),
   chase('event-cloud-hop', SEED.clouds, 0, (c) => ({ d: Math.max(0, c.eventSpan.start - 25) })),
 
+  // ---- Inside the events, steered along the event's own lane.
+  ...[['ramp', (e) => e.ramp.lip - 24], ['first', (e) => e.clouds[0].touchdown - 9], ['second', (e) => e.clouds[1].touchdown - 7],
+    ['on', (e) => e.clouds[1].touchdown + 2]].flatMap(([at, d]) => [
+    chase(`clouds-${at}`, SEED.cloudsDay, 0, (c) => ({ d: d(c.clouds) }), { pilot: true }),
+    chase(`clouds-beach-${at}`, SEED.cloudsBeach, 0, (c) => ({ d: d(c.clouds) }), { pilot: true })]),
+  ...[['wave', (e) => e.start - 45], ['foot', (e) => e.start - 12], ['climb', (e) => e.start + 14], ['top', (e) => e.top + 10], ['down', (e) => e.descent + 4]]
+    .map(([at, d]) => chase(`flood-${at}`, SEED.floodDay, 0, (c) => ({ d: d(c.flood.scaffold) }), { pilot: true })),
+  ...[['approach', (e) => e.hinge - 34], ['leaf', (e) => e.hinge - 5], ['air', (e) => e.gap.start + 3], ['landing', (e) => e.receivingDeck.start - 3]]
+    .map(([at, d]) => chase(`bridge-${at}`, SEED.bridgeBeach, 0, (c) => ({ d: d(c.bridge) }), { pilot: true })),
+  ...[['approach', (e) => e.ramp.lip - 60], ['ramp', (e) => e.ramp.lip - 14], ['air', (e) => e.ramp.lip + 6], ['over', (e) => e.crossing - 2]]
+    .map(([at, d]) => chase(`train-${at}`, SEED.trainDay, 0, (c) => ({ d: d(c.train) }), { pilot: true })),
+
+  chase('clouds-night', SEED.clouds, 0, (c) => ({ d: c.clouds.clouds[0].touchdown - 9 }), { pilot: true }),
+  chase('clouds-night-ramp', SEED.clouds, 0, (c) => ({ d: c.clouds.ramp.lip - 24 }), { pilot: true }),
+  chase('bridge-night', SEED.marketNight, 0, (c) => ({ d: c.bridge.receivingDeck.start - 3 }), { pilot: true }),
+  chase('train-rain', SEED.train, 0, (c) => ({ d: c.train.ramp.lip - 14 }), { pilot: true }),
+  chase('flood-retro', SEED.floodDay, 0, (c) => ({ d: c.flood.scaffold.start + 14 }), { pilot: true, retro: true }),
+
   // ---- Road gaps: the bridge canal, the street collapse, the rail crossing and the beach's seaward side.
   close('gap-bridge-canal', SEED.bridgeMarket, 0, (c) => {
     const mid = (c.bridge.gap.start + c.bridge.gap.end) / 2;
@@ -285,9 +308,10 @@ const FIND = {
  * Plans a ride in Node with the same steering as working/cap2.mjs and the browser's fixed step.
  * Returns the steer for each step, the state after each step, and the step count at which each mark is reached
  * (undefined when it is not reached within MAX_TICKS). A { d } mark is reached when the rider first gets there in
- * the section; a { find, plus } mark is reached `plus` steps after the first matching cue.
+ * the section; a { find, plus } mark is reached `plus` steps after the first matching cue. `pilot` follows the event's
+ * own lane, so the ride clears it.
  */
-function planRide(seed, section, marks) {
+function planRide(seed, section, marks, pilot) {
   return withSeedRandom(seed, () => {
     const run = game.createRun('countdown', seed);
     const steers = [];
@@ -300,7 +324,7 @@ function planRide(seed, section, marks) {
       const jump = run.course.jumps.delivery;
       const target = run.distance > 900
         ? (jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
-        : stage.collapseTarget(run.course, run.distance)?.offset ?? rampTarget ?? 0;
+        : (pilot ? stage.eventTarget : stage.collapseTarget)(run.course, run.distance)?.offset ?? rampTarget ?? 0;
       const steer = run.phase === 'run' && run.deliveries <= run.section
         ? stage.clamp((target - run.offset) * 1.4, -1, 1)
         : 0;
@@ -468,9 +492,9 @@ async function shoot(page, file) {
 // One ride per (seed, section, mode). Every view in the ride is captured at its tick, in order.
 // ---------------------------------------------------------------------------------------------------------------
 async function captureRide(browser, group, out, base, manifest) {
-  const { seed, section, retro, portrait } = group.key;
+  const { seed, section, retro, portrait, pilot } = group.key;
   const marks = group.views.map((v) => v.mark);
-  const plan = planRide(seed, section, marks);
+  const plan = planRide(seed, section, marks, pilot);
   const reached = [];
   group.views.forEach((view, i) => {
     if (plan.ticks[i] === undefined) {
@@ -566,8 +590,8 @@ function groupViews(views) {
   const groups = new Map();
   for (const view of views) {
     if (view.kind) continue;
-    const key = `${view.seed}/${view.section}/${view.retro ? 'retro' : 'sharp'}/${view.portrait ? 'portrait' : 'land'}`;
-    if (!groups.has(key)) groups.set(key, { key: { seed: view.seed, section: view.section, retro: view.retro, portrait: view.portrait }, views: [] });
+    const key = `${view.seed}/${view.section}/${view.retro ? 'retro' : 'sharp'}/${view.portrait ? 'portrait' : 'land'}/${view.pilot ?? false}`;
+    if (!groups.has(key)) groups.set(key, { key: { seed: view.seed, section: view.section, retro: view.retro, portrait: view.portrait, pilot: view.pilot }, views: [] });
     groups.get(key).views.push(view);
   }
   return [...groups.values()];

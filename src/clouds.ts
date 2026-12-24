@@ -3,8 +3,8 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js'
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilder.js';
-import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder.js';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
@@ -12,6 +12,8 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import type { Run } from './game.ts';
 import { clamp, CLOUD_ROLL } from './stage.ts';
 import type { Course } from './stage.ts';
+import { boxUvs } from './city.ts';
+import type { Tile } from './city.ts';
 
 type CloudEvent = NonNullable<Course['clouds']>;
 
@@ -59,18 +61,41 @@ const SIGN_TOP: readonly Puff[] = [
 ];
 const SIGN_UNDER: readonly Puff[] = [[-0.6, -0.85, 0.2, 1.7, 0.7, 1.4, 0.1], [1, -0.9, -0.1, 1.5, 0.65, 1.3, 0.3]];
 
-/** A flat five-pointed star of radius 1, point facing down the road. */
-function starMesh(scene: Scene) {
-  const positions = [0, 0, 0], indices: number[] = [], normals: number[] = [];
-  for (let i = 0; i < 10; i++) {
-    const angle = i * Math.PI / 5, radius = i % 2 ? 0.45 : 1;
-    positions.push(Math.sin(angle) * radius, 0, Math.cos(angle) * radius);
-    indices.push(0, 1 + (i + 1) % 10, 1 + i);
+/** A flat round coin of radius 1. Its picture's top points down the road. */
+function coinMesh(scene: Scene) {
+  const positions = [0, 0, 0], uvs = [0.5, 0.5], indices: number[] = [], normals = [0, 1, 0];
+  const sides = 24;
+  for (let i = 0; i < sides; i++) {
+    const angle = i * 2 * Math.PI / sides, x = Math.sin(angle), z = Math.cos(angle);
+    positions.push(x, 0, z);
+    normals.push(0, 1, 0);
+    // Just inside the drawn rim, so no background shows.
+    uvs.push(0.5 + 0.485 * x, 0.5 + 0.485 * z);
+    indices.push(0, 1 + (i + 1) % sides, 1 + i);
   }
-  VertexData.ComputeNormals(positions, indices, normals);
-  const mesh = new Mesh('cloud star', scene);
-  Object.assign(new VertexData(), { positions, indices, normals }).applyToMesh(mesh);
+  const mesh = new Mesh('cloud coin', scene);
+  Object.assign(new VertexData(), { positions, indices, normals, uvs }).applyToMesh(mesh);
   return mesh;
+}
+
+/** Soft shading baked into a cloud shape: white on top, a little lilac on the sides, more underneath and on the right. */
+function shade(mesh: Mesh) {
+  const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, normals = mesh.getVerticesData(VertexBuffer.NormalKind)!;
+  const colors: number[] = [];
+  for (let i = 0; i < positions.length; i += 3) {
+    const light = clamp(0.62 + 0.38 * normals[i + 1] - 0.1 * normals[i] + 0.14 * positions[i + 1], 0, 1);
+    colors.push(0.6 + 0.4 * light, 0.66 + 0.34 * light, 0.9 + 0.1 * light, 1);
+  }
+  mesh.setVerticesData(VertexBuffer.ColorKind, colors);
+  return mesh;
+}
+
+/** A 2 m block to scale, with the cloud picture sized for a finished block of w x h x d metres. */
+function blockMesh(scene: Scene, w: number, h: number, d: number) {
+  const mesh = CreateBox('cloud block', { size: 2 }, scene);
+  mesh.setVerticesData(VertexBuffer.UVKind, boxUvs(mesh.getVerticesData(VertexBuffer.PositionKind)!,
+    mesh.getVerticesData(VertexBuffer.NormalKind)!, w, h, d, 'cloud'));
+  return shade(mesh);
 }
 
 /** Level of the cloud under the flight, above the road: the camera treats it as its ground. */
@@ -87,23 +112,27 @@ export function cloudFloor(event: CloudEvent, distance: number) {
   return last.height * (1 - smooth(last.leave + 6, landing - 2, distance));
 }
 
-interface Kit { top: StandardMaterial; under: StandardMaterial; side: StandardMaterial; puff: StandardMaterial; marker: StandardMaterial; rim: StandardMaterial }
+interface Kit { body: StandardMaterial; under: StandardMaterial; puff: StandardMaterial; coin: StandardMaterial; rim: StandardMaterial }
+type Paint = (color: string, tile?: Tile) => StandardMaterial;
 const kits = new WeakMap<Scene, Kit>();
-function materials(scene: Scene) {
+function materials(scene: Scene, paint: Paint) {
   let kit = kits.get(scene);
   if (!kit) {
-    const make = (name: string, color: string, glow: number) => {
+    const make = (name: string, color: string, glow: number, tile?: Tile) => {
       const mat = new StandardMaterial(name, scene);
       mat.diffuseColor = Color3.FromHexString(color);
       mat.emissiveColor = mat.diffuseColor.scale(glow);
       mat.specularColor = Color3.Black();
+      if (tile) mat.diffuseTexture = paint('#ffffff', tile).diffuseTexture;
       return mat;
     };
+    const coin = make('cloud coin', '#000000', 0);
+    // Drawn as painted, by day and by night.
+    coin.disableLighting = true;
+    coin.emissiveTexture = paint('#ffffff', 'starCoin').diffuseTexture;
     kits.set(scene, kit = {
-      top: make('cloud top', '#fffaea', 0.2), under: make('cloud underside', '#8c9ccc', 0.2),
-      side: make('cloud side', '#c3cff0', 0.15),
-      puff: make('cloud puff', '#f7f7fb', 0.25), marker: make('cloud marker', '#ffd21f', 0.6),
-      rim: make('cloud marker rim', '#d9820c', 0.45),
+      body: make('cloud body', '#dcdce4', 0.15, 'cloud'), under: make('cloud underside', '#98a4d4', 0.18, 'cloud'),
+      puff: make('cloud puff', '#dcdce4', 0.18), coin, rim: make('cloud coin rim', '#d9820c', 0.45),
     });
   }
   return kit;
@@ -115,20 +144,21 @@ interface Kit3d {
     parent?: TransformNode): void;
   box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number,
     parent?: TransformNode): unknown;
+  material: Paint;
 }
 
 export function buildClouds(scene: Scene, root: TransformNode, course: Course, event: CloudEvent, kit: Kit3d) {
   const { center, elevation, roadWidth } = course;
   const { ramp, clouds } = event;
   const { strip, box } = kit;
-  const mats = materials(scene);
+  const mats = materials(scene, kit.material);
 
   // Shared low-poly shapes. Each cloud clones them (same geometry) so it can fade on its own, and instances the clones.
   const shapes = {
-    puff: CreateIcoSphere('cloud puff', { radius: 1, subdivisions: 2, flat: true }, scene),
-    block: CreateBox('cloud block', { size: 2 }, scene),
-    ring: CreateTorus('cloud ring', { diameter: 2, thickness: 0.2, tessellation: 24 }, scene),
-    star: starMesh(scene),
+    puff: shade(CreateIcoSphere('cloud puff', { radius: 1, subdivisions: 2, flat: true }, scene)),
+    block: blockMesh(scene, 1.5, 0.6, 2.5),
+    slab: blockMesh(scene, 2 * event.halfWidth, 0.6, 8.8),
+    coin: coinMesh(scene),
   };
   for (const mesh of Object.values(shapes)) {
     mesh.parent = root;
@@ -180,8 +210,8 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
 
   const tops = clouds.map(cloud => {
     const middle = cloud.touchdown + CLOUD_ROLL / 2;
-    const entry = body('hop cloud', shapes.block, SLAB_TOP, SLAB_UNDER, mats.side);
-    // The flat slab is the landable width. The star marker sits on it.
+    const entry = body('hop cloud', shapes.block, SLAB_TOP, SLAB_UNDER, mats.body);
+    // The flat slab is the landable width. The star coin sits on it.
     const add = (shape: Mesh, material: StandardMaterial, puff: Puff) => {
       const from = source(shape, material);
       entry.sources.push(from);
@@ -191,12 +221,10 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
       entry.parts.push({ mesh, puff });
       return mesh;
     };
-    add(shapes.block, mats.top, [0, -0.3, 0, event.halfWidth, 0.3, 4.4, 0.2]);
-    // The ring and star are stretched along the road against the low view from behind.
-    add(shapes.ring, mats.rim, [0, 0.03, 0, 1.75, 0.5, 3.1, 0.35]);
-    add(shapes.ring, mats.marker, [0, 0.07, 0, 1.7, 0.6, 3.02, 0.35]);
-    add(shapes.star, mats.rim, [0, 0.03, 0, 1.4, 1, 2.5, 0.4]);
-    add(shapes.star, mats.marker, [0, 0.06, 0, 1.18, 1, 2.1, 0.4]);
+    add(shapes.slab, mats.body, [0, -0.3, 0, event.halfWidth, 0.3, 4.4, 0.2]);
+    // The coin is stretched along the road against the low view from behind. An amber edge sets it off from the cloud.
+    add(shapes.coin, mats.rim, [0, 0.03, 0, 2, 1, 3.55, 0.35]);
+    add(shapes.coin, mats.coin, [0, 0.07, 0, 1.88, 1, 3.35, 0.4]);
     const top = elevation(middle) + cloud.height;
     entry.node.position.set(center(middle) + cloud.offset, top, middle);
     entry.node.rotation.y = Math.atan2(center(middle + 3) - center(middle - 3), 6);
@@ -215,7 +243,7 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
   const start = ramp.lip - ramp.length;
   const left = (s: number) => -roadWidth(s);
   const surface = (s: number) => 0.045 + (s - start) / ramp.length * ramp.rise;
-  strip('cloud ramp deck', start, ramp.lip, left, roadWidth, '#5a9fe0', surface, surface, deck);
+  strip('cloud ramp deck', start, ramp.lip, left, roadWidth, '#ffffff', surface, surface, deck);
   for (const side of [-1, 1]) {
     const edge = (s: number) => side * roadWidth(s);
     strip('cloud ramp wall', start, ramp.lip, edge, edge, '#2b6f9e', side < 0 ? -0.02 : surface, side < 0 ? surface : -0.02, deck);
@@ -227,40 +255,6 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
   }
   box('#2b6f9e', roadWidth(ramp.lip) * 2, ramp.rise, 0.33, center(ramp.lip), elevation(ramp.lip) + ramp.rise / 2, ramp.lip, deck);
   strip('cloud ramp lip', ramp.lip - 0.5, ramp.lip, left, roadWidth, '#bfeaff', s => surface(s) + 0.04, s => surface(s) + 0.04, deck);
-
-  // The cloud icon painted on the deck: a flat cloud outline, stretched along the road against the low view.
-  function icon(name: string, material: StandardMaterial, grow: number, lift: number, at: number, width: number) {
-    const circles = [[-1.9, 0.9, 1.3], [0, 1.7, 1.9], [2, 0.95, 1.35]];
-    const half = 3.3 + grow, steps = 48;
-    const positions: number[] = [], indices: number[] = [];
-    for (let i = 0; i <= steps; i++) {
-      const x = -half + 2 * half * i / steps;
-      let high = 0.45 - Math.max(0, Math.abs(x) - 3);
-      for (const [cx, cy, r] of circles) {
-        const reach = (r + grow) ** 2 - (x - cx) ** 2;
-        if (reach > 0) high = Math.max(high, cy + Math.sqrt(reach));
-      }
-      for (const y of [-grow, Math.max(high, -grow)]) {
-        const s = at + y * width * 1.9;
-        positions.push(center(s) + x * width, elevation(s) + surface(s) + lift, s);
-      }
-      if (i < steps) indices.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
-    }
-    const data = new VertexData();
-    const normals: number[] = [];
-    VertexData.ComputeNormals(positions, indices, normals);
-    Object.assign(data, { positions, indices, normals });
-    const mesh = new Mesh(name, scene);
-    data.applyToMesh(mesh);
-    mesh.material = material;
-    mesh.parent = deck;
-    mesh.isPickable = false;
-  }
-  // Two painted clouds, one behind the other.
-  for (const [at, width] of [[ramp.lip - 10, 0.7], [ramp.lip - 4, 0.45]]) {
-    icon('cloud ramp icon rim', mats.under, 0.25, 0.05, at, width);
-    icon('cloud ramp icon', mats.puff, 0, 0.075, at, width);
-  }
 
   /** `grown` 0 to 1 while appearing, `gone` 0 to 1 while breaking up. */
   function shape(entry: Body, grown: number, gone: number, reducedMotion: boolean, lingering = false) {

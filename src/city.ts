@@ -20,6 +20,14 @@ import slabs from './assets/slabs.png';
 import fence from './assets/fence.png';
 import ribs from './assets/ribs.png';
 import shutter from './assets/shutter.png';
+import cloud from './assets/cloud.png';
+import cloudRamp from './assets/cloud-ramp.png';
+import planks from './assets/planks.png';
+import pipe from './assets/pipe.png';
+import deckPlate from './assets/deck-plate.png';
+import canalWater from './assets/canal-water.png';
+import floodWater from './assets/flood-water.png';
+import starCoin from './assets/star-coin.png';
 import windows from './assets/windows.png';
 import shop from './assets/shop.png';
 import bolt from './assets/bolt.png';
@@ -28,7 +36,7 @@ import slice from './assets/slice.png';
 import panels from './assets/road-panels.png';
 
 export const tiles = { asphalt, paving, steel, brick, bigBrick, plaster, concrete, stripes, arrow, grass, slabs, fence, ribs, shutter,
-  windows, shop, bolt, disc, slice, panels };
+  cloud, cloudRamp, planks, pipe, deckPlate, canalWater, floodWater, starCoin, windows, shop, bolt, disc, slice, panels };
 export const roadPanels = { jump: 0, escape: 1, pizza: 2, elevated: 3, delivery: 4, long: 5, short: 6, alley: 7 };
 export type RoadPanel = keyof typeof roadPanels;
 export type Tile = keyof typeof tiles;
@@ -36,6 +44,7 @@ export type Tile = keyof typeof tiles;
 /** Metres per repeat, across and up, on a box. Every other tile is stretched once over its face. */
 const REPEAT: Partial<Record<Tile, readonly [number, number]>> = {
   brick: [7, 7], bigBrick: [7, 7], plaster: [7, 7], concrete: [2.4, 2.4], stripes: [2.6, Infinity], shutter: [4, Infinity],
+  cloud: [3, 3], planks: [3, 3], deckPlate: [1.4, 1.4],
 };
 /** Big plain surfaces that go dark at night, unlike windows and signs. */
 export const dimsAtNight = (tile: Tile) => ['brick', 'bigBrick', 'plaster', 'concrete', 'grass', 'slabs', 'fence', 'shutter'].includes(tile);
@@ -52,7 +61,7 @@ export const shopCell = (block: number, sign: number) => 1 + mod(block * 2 + (si
  * unmirrored on every wall. CreateBox turns them sideways on the walls that face the street.
 
  * `cell` picks an atlas picture. On the roadworks arrow 0 points right and 1 left. A container (`ribs`) gets its doors on
- * the ends and ribs on the long sides and the roof.
+ * the ends and ribs on the long sides and the roof. A `pipe` is lit along its length, whichever way it lies.
  */
 export function boxUvs(positions: ArrayLike<number>, normals: ArrayLike<number>, w: number, h: number, d: number, tile?: Tile, cell = 0) {
   const uvs: number[] = [];
@@ -67,6 +76,8 @@ export function boxUvs(positions: ArrayLike<number>, normals: ArrayLike<number>,
     if (tile === 'ribs') {
       const doors = !flat && (side ? d : w) <= Math.min(3.1, (side ? w : d) - 0.1);
       u = ((doors ? 64.5 : 0.5) + 63 * u) / 128;
+    } else if (tile === 'pipe') {
+      if ((flat ? d : h) > (side ? d : w)) [u, v] = [v, u];
     } else if (atlas) {
       // Inside the cell's border of repeated pixels.
       u = ((cell % 2) * 64 + 1 + 62 * u) / 128;
@@ -87,9 +98,17 @@ export function surface(name: string): Tile | undefined {
     case 'sidewalk': case 'court paving': case 'drainage concrete': return 'paving';
     case 'lawn': return 'grass';
     case 'yard': return 'slabs';
+    case 'canal water': return 'canalWater';
+    case 'canal wall': return 'concrete';
+    case 'scaffold deck': return 'planks';
+    case 'bridge plates': return 'deckPlate';
+    case 'cloud ramp deck': return 'cloudRamp';
     case 'rooftop deck': case 'rooftop descent': return 'steel';
   }
 }
+
+/** Metres per repeat of a strip's texture. The Cloud Hop ramp is one picture over its whole deck. */
+export const stripScale = (tile: Tile) => ({ asphalt: 6, grass: 6, canalWater: 7, deckPlate: 2.25, concrete: 2.4 } as Partial<Record<Tile, number>>)[tile] ?? 3;
 
 export async function loadProps(scene: Scene) {
   const { meshes } = await ImportMeshAsync(street, scene, { pluginExtension: '.glb' });

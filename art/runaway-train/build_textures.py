@@ -1,6 +1,6 @@
-"""Paint the two small Runaway Train textures. Run: python art/runaway-train/build_textures.py (needs Pillow).
+"""Paint the Runaway Train fence. Run: python art/runaway-train/build_textures.py (needs Pillow).
 
-The back row's brick, train-brick.png, comes from art/ps1-look/build.py.
+The back row's brick and the ramp's chequer plate come from art/ps1-look/build.py.
 """
 
 from pathlib import Path
@@ -9,18 +9,6 @@ from PIL import Image, ImageDraw
 
 ASSETS = Path(__file__).resolve().parents[2] / "src" / "assets"
 SIZE = 32
-
-
-def plate():
-    """Chequer plate for the loading ramp deck (concept A)."""
-    image = Image.new("RGB", (SIZE, SIZE), (112, 116, 128))
-    draw = ImageDraw.Draw(image)
-    for row in range(4):
-        for column in range(4):
-            x, y = column * 8 + (row % 2) * 4, row * 8
-            draw.rectangle((x + 1, y + 2, x + 3, y + 4), fill=(188, 193, 204))
-            draw.point((x + 3, y + 4), fill=(70, 73, 84))
-    return image
 
 
 def chainlink():
@@ -35,5 +23,4 @@ def chainlink():
 
 
 if __name__ == "__main__":
-    plate().save(ASSETS / "train-plate.png")
     chainlink().save(ASSETS / "train-chainlink.png")

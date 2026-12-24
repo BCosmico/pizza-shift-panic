@@ -9,6 +9,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { clamp, floodDeck } from './stage.ts';
 import type { Course } from './stage.ts';
+import type { Tile } from './city.ts';
 import { FX } from './effects.ts';
 import type { Sprites } from './effects.ts';
 import type { loadVehicles } from './vehicles.ts';
@@ -17,15 +18,15 @@ type Edge = number | ((s: number) => number);
 type Strip = (name: string, from: number, to: number, left: Edge, right: Edge, color: string,
   lift?: Edge, rightLift?: Edge, parent?: TransformNode) => void;
 type Box = (color: string, width: number, height: number, depth: number, x: number, y: number,
-  z: number, parent?: TransformNode) => Mesh;
-type Material = (color: string) => StandardMaterial;
+  z: number, parent?: TransformNode, tile?: Tile) => Mesh;
+type Material = (color: string, tile?: Tile) => StandardMaterial;
 
 const smooth = (from: number, to: number, value: number) => {
   const t = clamp((value - from) / (to - from), 0, 1);
   return t * t * (3 - 2 * t);
 };
 
-/** Flash Flood: manhole geysers, a surge of brown water, tumbling debris and the scaffold ramp. */
+/** Flash Flood: manhole geysers, a surge of water, tumbling debris and the scaffold ramp. */
 export function buildFlood(scene: Scene, root: TransformNode, course: Course,
   event: NonNullable<Course['flood']>, vehicles: Awaited<ReturnType<typeof loadVehicles>>,
   sprites: Sprites, strip: Strip, box: Box, material: Material) {
@@ -40,7 +41,7 @@ export function buildFlood(scene: Scene, root: TransformNode, course: Course,
   // --- Scaffold: the walkable surface is floodDeck(), sampled on its three straight pieces. ---
   const lift = (s: number) => deck(s) + 0.012;
   for (const [from, to] of [[start, top], [top, descent], [descent, end]]) {
-    strip('ramp deck', from, to, offset - halfWidth, offset + halfWidth, '#8a8798', lift);
+    strip('scaffold deck', from, to, offset - halfWidth, offset + halfWidth, '#d8d0cc', lift);
     for (const sign of [-1, 1]) {
       const edge = offset + sign * (halfWidth - 0.09);
       strip('scaffold edge', from, to, edge - 0.09, edge + 0.09, '#ff8c35', s => deck(s) + 0.03);
@@ -59,13 +60,13 @@ export function buildFlood(scene: Scene, root: TransformNode, course: Course,
   // A beam from point a to point b in stretch space.
   function beam(color: string, thick: number, a: Vector3, b: Vector3) {
     const length = Vector3.Distance(a, b);
-    const mesh = box(color, thick, thick, length, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    const mesh = box(color, thick, thick, length, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, undefined, 'pipe');
     mesh.lookAt(b);
     return mesh;
   }
   const point = (s: number, lateral: number, height: number) =>
     new Vector3(center(s) + lateral, elevation(s) + height, s);
-  const frame = '#e0722e';
+  const frame = '#f08038';
   const bents: number[] = [];
   for (let s = start + 6; s < end - 3; s += 8) bents.push(s);
   bents.forEach((s, index) => {
@@ -73,15 +74,15 @@ export function buildFlood(scene: Scene, root: TransformNode, course: Course,
     if (height < 0.4) return;
     for (const sign of [-1, 1]) {
       const lateral = offset + sign * (halfWidth - 0.15);
-      box('#b9602b', 0.22, height, 0.22, center(s) + lateral, elevation(s) + height / 2 - 0.05, s);
-      box('#e0722e', 0.2, 0.2, 0.9, center(s) + lateral, elevation(s) + 0.1, s);
+      box(frame, 0.22, height, 0.22, center(s) + lateral, elevation(s) + height / 2 - 0.05, s, undefined, 'pipe');
+      box(frame, 0.2, 0.2, 0.9, center(s) + lateral, elevation(s) + 0.1, s, undefined, 'pipe');
       const next = bents[index + 1];
       if (next !== undefined && deck(next) > 0.4) {
         beam(frame, 0.12, point(s, lateral, 0.3), point(next, lateral, deck(next) - 0.35));
         beam(frame, 0.12, point(s, lateral, deck(s) - 0.35), point(next, lateral, 0.3));
       }
     }
-    box('#e0722e', halfWidth * 2 + 0.3, 0.2, 0.3, center(s) + offset, elevation(s) + height - 0.2, s);
+    box(frame, halfWidth * 2 + 0.3, 0.2, 0.3, center(s) + offset, elevation(s) + height - 0.2, s, undefined, 'pipe');
     beam(frame, 0.11, point(s, offset - halfWidth + 0.15, 0.3), point(s, offset + halfWidth - 0.15, height - 0.35));
     beam(frame, 0.11, point(s, offset + halfWidth - 0.15, 0.3), point(s, offset - halfWidth + 0.15, height - 0.35));
   });
@@ -91,14 +92,14 @@ export function buildFlood(scene: Scene, root: TransformNode, course: Course,
       const to = Math.min(s + 2, end);
       const rise = deck(to) - deck(s);
       const mid = point((s + to) / 2, lateral, (deck(s) + deck(to)) / 2 + 0.2);
-      const kick = box(Math.round((s - start) / 2) % 2 ? '#27222f' : '#ffcf3a', 0.1, 0.28, to - s + 0.02,
-        mid.x, mid.y, mid.z);
+      const kick = box(Math.round((s - start) / 2) % 2 ? '#3c3648' : '#ffd84a', 0.1, 0.28, to - s + 0.02,
+        mid.x, mid.y, mid.z, undefined, 'pipe');
       kick.rotation.x = -Math.atan2(rise, to - s);
     }
     const posts: number[] = [];
     for (let s = start + 2; s < end - 1; s += 4) posts.push(s);
     posts.forEach((s, index) => {
-      box('#ff8c35', 0.08, 0.7, 0.08, center(s) + lateral, elevation(s) + deck(s) + 0.37, s);
+      box('#ff8c35', 0.08, 0.7, 0.08, center(s) + lateral, elevation(s) + deck(s) + 0.37, s, undefined, 'pipe');
       const next = posts[index + 1];
       if (next !== undefined) beam('#ff8c35', 0.09, point(s, lateral, deck(s) + 0.7), point(next, lateral, deck(next) + 0.7));
     });
@@ -137,16 +138,18 @@ export function buildFlood(scene: Scene, root: TransformNode, course: Course,
   const COLUMNS = 6;
   const ROWS = 22;
   const waterMaterial = new StandardMaterial('flood water', scene);
-  waterMaterial.diffuseColor = Color3.FromHexString('#8b6a47');
-  waterMaterial.emissiveColor = waterMaterial.diffuseColor.scale(0.5);
+  waterMaterial.diffuseColor = Color3.White();
+  waterMaterial.diffuseTexture = material('#ffffff', 'floodWater').diffuseTexture;
+  waterMaterial.emissiveColor = waterMaterial.diffuseColor.scale(0.3);
   waterMaterial.specularColor = Color3.Black();
-  waterMaterial.alpha = 0.86;
+  waterMaterial.alpha = 0.93;
   waterMaterial.backFaceCulling = false;
   owned.push(waterMaterial);
   const positions = new Float32Array((ROWS + 1) * (COLUMNS + 1) * 3);
   const colors = new Float32Array((ROWS + 1) * (COLUMNS + 1) * 4).fill(1);
   const normals = new Float32Array(positions.length);
   for (let i = 0; i < normals.length; i += 3) normals[i + 1] = 1;
+  const uvs = new Float32Array((ROWS + 1) * (COLUMNS + 1) * 2);
   const indices: number[] = [];
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLUMNS; c++) {
@@ -159,6 +162,7 @@ export function buildFlood(scene: Scene, root: TransformNode, course: Course,
   data.positions = Array.from(positions);
   data.normals = Array.from(normals);
   data.colors = Array.from(colors);
+  data.uvs = Array.from(uvs);
   data.indices = indices;
   data.applyToMesh(surface, true);
   surface.material = waterMaterial;
@@ -185,12 +189,15 @@ export function buildFlood(scene: Scene, root: TransformNode, course: Course,
       const x = center(s);
       const wide = roadWidth(s) + 3.3;
       const y = elevation(s) + Math.max(0.05, level);
-      const shade = clamp(0.8 + ripple * 2.2 + crest * 0.45, 0.6, 1.3);
+      const shade = clamp(0.92 + ripple * 1.6 + crest * 0.4, 0.75, 1.3);
       for (let c = 0; c <= COLUMNS; c++) {
         const v = r * (COLUMNS + 1) + c;
         positions[v * 3] = x + (c / COLUMNS * 2 - 1) * wide;
         positions[v * 3 + 1] = y + (reduced ? 0 : Math.sin(c * 2.1 + s * 0.6 + time * 2.4) * 0.04);
         positions[v * 3 + 2] = s;
+        uvs[v * 2] = positions[v * 3] / 5;
+        // The waves run toward the rider.
+        uvs[v * 2 + 1] = s / 5 + (reduced ? 0 : time * 0.9 % 1);
         const foam = clamp(1 - along / 4.5, 0, 1);
         colors[v * 4] = Math.min(1, shade + foam * 0.25);
         colors[v * 4 + 1] = Math.min(1, shade + foam * 0.22);
@@ -199,6 +206,7 @@ export function buildFlood(scene: Scene, root: TransformNode, course: Course,
     }
     surface.updateVerticesData(VertexBuffer.PositionKind, positions);
     surface.updateVerticesData(VertexBuffer.ColorKind, colors);
+    surface.updateVerticesData(VertexBuffer.UVKind, uvs);
   }
 
   // --- Debris carried by the flood. ---

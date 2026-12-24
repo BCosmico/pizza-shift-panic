@@ -10,7 +10,7 @@ import { buildCrane } from './crane.ts';
 import { buildTrain, trainClears, trainFraming } from './train.ts';
 import { loadTrain } from './train-assets.ts';
 import { buildClouds, cloudFloor } from './clouds.ts';
-import { boxUvs, dimsAtNight, loadProps, roadPanels, SHOP, surface, tiles } from './city.ts';
+import { boxUvs, dimsAtNight, loadProps, roadPanels, SHOP, stripScale, surface, tiles } from './city.ts';
 import type { RoadPanel, Tile } from './city.ts';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -156,9 +156,13 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         const v = (s - from) / (paint.panel === 'alley' ? 8 : to - from);
         uvs.push((column + 0.015) / 8, v, (column + 0.985) / 8, v);
       } else if (tile) {
-        const scale = tile === 'asphalt' || tile === 'grass' ? 6 : 3;
+        const scale = stripScale(tile);
         const v = (s + course.section * TRACK_END) / scale;
-        uvs.push(offsetAt(left, s) / scale, v, offsetAt(right, s) / scale, v);
+        // An upright strip runs from its lower to its upper edge.
+        const upright = offsetAt(left, s) === offsetAt(right, s);
+        if (tile === 'cloudRamp') uvs.push(0, index / segments, 1, index / segments);
+        else if (upright) uvs.push(offsetAt(lift, s) / scale, v, offsetAt(rightLift, s) / scale, v);
+        else uvs.push(offsetAt(left, s) / scale, v, offsetAt(right, s) / scale, v);
       }
       if (index < segments) {
         const i = index * 2;
@@ -256,7 +260,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const flood = course.flood && buildFlood(scene, root, course, course.flood, vehicles, sprites, strip, box, material);
   const helicopter = course.helicopter && buildHelicopter(scene, root, course, course.helicopter, vehicles, sprites, material);
   const crane = course.crane && buildCrane(scene, root, course, course.crane, vehicles, sprites, material);
-  const clouds = course.clouds && buildClouds(scene, root, course, course.clouds, { strip, box });
+  const clouds = course.clouds && buildClouds(scene, root, course, course.clouds, { strip, box, material });
   for (const side of [-1, 1] as const) {
     if (open?.side === side) continue;
     fence(side, s => (course.train !== undefined && trainClears(course.train, side, s, 8))
