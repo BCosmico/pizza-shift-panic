@@ -12,7 +12,7 @@ const button = (id: string) => node(id) as HTMLButtonElement;
 export function createMenu(progress: ReturnType<typeof createProgression>,
   paint: (look: { paint: string; helmet: string; box: string; jacket: string; garage: boolean }) => void, begin: (daily: Challenge) => void,
   session: ReturnType<typeof import('./session.ts').createSession>,
-  garage: { focus(slot: Slot): void; orbit(dx: number, dy: number): void; release(): void; reset(): void } = { focus() {}, orbit() {}, release() {}, reset() {} },
+  garage: { focus(slot: Slot): void; orbit(dx: number, dy: number): void; release(): void; reset(): void; park(): void } = { focus() {}, orbit() {}, release() {}, reset() {}, park() {} },
   celebrate: () => void = () => {}) {
   const home = node('home');
   const shop = node('shop');
@@ -221,6 +221,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     shop.hidden = false;
     pad.hidden = false;
     garage.reset();
+    garage.park();
     browse(category, show);
     button('next').focus();
   }

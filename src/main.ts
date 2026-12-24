@@ -12,6 +12,7 @@ import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
 import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, sliceCounterShown, step, WIPEOUT_PENALTY } from './game.ts';
+import type { Run } from './game.ts';
 import type { Award, Cue, Input, Phase } from './game.ts';
 import { eventTarget, setEventPool, setEventStart, setSliceTrails, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createWorld } from './world.ts';
@@ -297,10 +298,19 @@ async function boot() {
   }
   const milestone = element('milestone');
   const coach = element('coach');
+  // The garage opened from the results shows the scooter at the start of the next course, wherever the shift ended:
+  // mid-air, falling or crashed. It stays behind the results afterwards, and Play Again rides the same course. The
+  // finished `run` is untouched, because the results still read it.
+  let parked: Run | undefined;
+  function park() {
+    if (run.phase !== 'timeout' || parked) return;
+    parked = retryRun(run, daily?.seed ?? newSeed(), !!daily);
+    parked.phase = 'menu';
+  }
   const menu = createMenu(progression, world.paint, challenge => launch(challenge), session,
-    { focus: world.setGarageFocus, orbit: world.orbitGarage, release: world.releaseGarage, reset: world.resetGarage }, () => audio.celebrate());
+    { focus: world.setGarageFocus, orbit: world.orbitGarage, release: world.releaseGarage, reset: world.resetGarage, park }, () => audio.celebrate());
   element('home-button').onclick = () => {
-    daily = undefined;
+    daily = parked = undefined;
     run = createRun('menu', newSeed());
     previousDistance = previousOffset = previousHeight = accumulator = 0;
     hold.clear();
@@ -410,8 +420,9 @@ async function boot() {
     setText(milestone, '');
     audio.unlock();
     clearTouch();
-    const seed = daily?.seed ?? (run.phase === 'menu' ? run.course.seed : newSeed());
+    const seed = daily?.seed ?? (run.phase === 'menu' ? run : parked)?.course.seed ?? newSeed();
     run = run.phase === 'menu' ? createRun('countdown', seed) : retryRun(run, seed, !!daily);
+    parked = undefined;
     session.start(run, previous, !!daily);
     cabinet.dataset.seed = String(run.course.seed);
     cabinet.dataset.mode = daily ? 'daily' : 'regular';
@@ -763,7 +774,8 @@ async function boot() {
     audio.update(run, paused);
     const fraction = accumulator / STEP;
     // Presentation freezes with the simulation during an impact hold.
-    world.draw(run, hold.holding ? 0 : delta, previousDistance + (run.distance - previousDistance) * fraction,
+    if (parked) world.draw(parked, delta);
+    else world.draw(run, hold.holding ? 0 : delta, previousDistance + (run.distance - previousDistance) * fraction,
       previousOffset + (run.offset - previousOffset) * fraction,
       previousHeight + (riderHeight(run) - previousHeight) * fraction);
     tipsView.render(world.riderScreenPosition);

@@ -14,7 +14,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | [Neon Night Market](NIGHT_MARKET_PLAN.md) | v0.30.0 | G3 | Listening check of the new cues |
 | [Beach Boulevard](BEACH_BOULEVARD_PLAN.md) | v0.31.0 | G3 | Frame budget, listening check, ball shadow playtest |
 | [Bridge Opening](BRIDGE_OPENING_PLAN.md) | v0.32.0 | G2 | Custom audio. Also owns the shared integration work and release checks for all eight events |
-| [Garage free camera](GARAGE_FREE_CAMERA_PLAN.md) | v0.33.0 | P2 | Gamepad re-drive |
+| [Garage free camera](GARAGE_FREE_CAMERA_PLAN.md) | v0.33.0 (fix in v0.41.1) | P2 | Gamepad re-drive |
 | [Courier Tickets](COURIER_TICKETS_PLAN.md) | v0.40.0 | R3, R5, R6, C1 | Five-player playtest, listening check |
 | [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | v0.41.0 | R4, C1 | Player playtest, listening check |
 
