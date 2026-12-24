@@ -247,7 +247,7 @@ export function buildFlood(scene: Scene, root: TransformNode, course: Course,
       }
       for (let k = 0; k < (reduced ? 2 : 4); k++) {
         const phase = reduced ? 0.6 + k * 0.1 : (time * 1.3 + k * 0.25 + i * 0.21) % 1;
-        sprites.add(FX.smoke + 3 + Math.min(2, Math.floor(phase * 3)), x + Math.cos(k * 2.2 + i) * (0.5 + phase),
+        sprites.add(FX.steam + 3 + Math.min(2, Math.floor(phase * 3)), x + Math.cos(k * 2.2 + i) * (0.5 + phase),
           ground + height * (0.6 + phase * 0.5), z, 1.2 + burst * 1.8 * (0.5 + phase), burst * 0.75 * (1 - phase * 0.6));
       }
       if (!reduced) {
