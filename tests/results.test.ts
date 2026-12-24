@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRun } from '../src/game.ts';
 import { createProgression } from '../src/progression.ts';
 import {
-  dailyStatus, garageOffer, medalGap, medalMessage, nextGoal, renderResults, renderTickets, renderTips, stampLine,
+  dailyStatus, garageOffer, medalGap, medalMessage, renderResults, renderTickets, renderTips, stampLine,
 } from '../src/results.ts';
 import { medalSvg, stampSvg } from '../src/medal-art.ts';
 import { makeCourse, setSliceTrails } from '../src/stage.ts';
@@ -143,11 +143,7 @@ test('tickets show what they paid this shift, and the amounts double with the ti
 
 const day = (pizzas: number, won = false) => ({ score: 0, pizzas, won });
 
-test('the menu and results name the next medal and the distance to it', () => {
-  assert.equal(nextGoal(), 'Bronze · 1 pizza · +50 tips');
-  assert.equal(nextGoal(day(1)), 'Silver · 3 pizzas · +150 tips');
-  assert.equal(nextGoal(day(4)), 'Gold · 5 pizzas without a crash · +500 tips');
-  assert.equal(nextGoal(day(5, true)), 'All medals earned');
+test('the results name the distance to the next medal', () => {
   assert.equal(medalGap(day(0)), 'Bronze: 1 more pizza');
   assert.equal(medalGap(day(1)), 'Silver: 2 more pizzas');
   assert.equal(medalGap(day(2)), 'Silver: 1 more pizza');

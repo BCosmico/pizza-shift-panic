@@ -1,13 +1,19 @@
-import { challenge, catalog, medalGoals, medals, stampCard, stampCount, type Slot, type Challenge } from './unlocks.ts';
-import { medalSvg } from './medal-art.ts';
+import {
+  challenge, catalog, medalGoals, medals, stampCard, stampCount, stampItem, type Slot, type Challenge,
+} from './unlocks.ts';
+import { medalSvg, stampSvg } from './medal-art.ts';
+import { checkIcon, drawMenuIcons, helmetIcon } from './menu-icons.ts';
+import { dailyGoal, goalsDone, newRunIn, shortUnlock } from './menu-text.ts';
 import { allRanksEarned, canSkip, menuTickets } from './tickets.ts';
-import { count, garageOffer, nextGoal, rankMessage, renderGarageOffer, stampLine, unlockName } from './results.ts';
+import { count, garageOffer, rankMessage, renderGarageOffer, unlockName } from './results.ts';
 import { rankTips } from './tips.ts';
 import { createDragTracker } from './garage-camera.ts';
 import type { createProgression } from './progression.ts';
 
 const node = (id: string) => document.getElementById(id)!;
 const button = (id: string) => node(id) as HTMLButtonElement;
+// On import, so the icons are there even when the 3D game fails to load and no menu is created.
+drawMenuIcons();
 
 export function createMenu(progress: ReturnType<typeof createProgression>,
   paint: (look: { paint: string; helmet: string; box: string; jacket: string; garage: boolean }) => void, begin: (daily: Challenge) => void,
@@ -17,6 +23,10 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   const home = node('home');
   const shop = node('shop');
   const history = node('history');
+  const settings = node('settings');
+  const results = node('results');
+  const tickets = node('tickets') as HTMLDetailsElement;
+  const summaryRow = tickets.querySelector('summary')!;
   const pad = node('orbit-pad');
   const hint = node('orbit-hint');
   let hinted = false;
@@ -69,12 +79,18 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     return element;
   }
   function drawTickets() {
-    const { tickets } = progress.snapshot().profile;
-    node('tickets').hidden = !node('results').hidden;
-    node('ticket-rank').textContent = 'Courier rank ' + tickets.rank;
-    node('ticket-next').textContent = allRanksEarned(tickets) ? 'All ranks earned'
-      : 'Finish all 3 to unlock ' + unlockName(tickets.rank + 1);
-    node('ticket-list').replaceChildren(...menuTickets(tickets).map(({ id, label, value, target, done, skipped }) => {
+    const { tickets: saved } = progress.snapshot().profile;
+    const top = allRanksEarned(saved);
+    const views = menuTickets(saved);
+    tickets.hidden = !results.hidden;
+    node('ticket-rank').textContent = top ? 'All ranks earned' : 'Rank ' + saved.rank;
+    node('ticket-next').textContent = top ? '' : 'Next: ' + shortUnlock(unlockName(saved.rank + 1)!);
+    const pips = node('ticket-pips');
+    pips.hidden = summaryRow.querySelector<HTMLElement>('.more')!.hidden = top;
+    pips.innerHTML = views.map(({ value, target }) => `<i style="--fill:${Math.round(value / target * 100)}%"></i>`).join('');
+    pips.setAttribute('aria-label', goalsDone(views.filter(view => view.done).length, views.length));
+    lockStrip();
+    node('ticket-list').replaceChildren(...views.map(({ id, label, value, target, done, skipped }) => {
       const row = document.createElement('li');
       row.dataset.ticket = id;
       const text = document.createElement('span');
@@ -101,7 +117,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
       state.textContent = skipped ? 'Skipped' : done ? 'Done' : `${count(value)}/${count(target)}`;
       row.append(text, state);
       if (done) row.className = 'done';
-      else if (canSkip(tickets)) {
+      else if (canSkip(saved)) {
         const button = control('Skip', () => askSkip(id), 'Skip ticket: ' + label);
         button.className = 'skip';
         row.append(button);
@@ -109,6 +125,20 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
       return row;
     }));
   }
+  // With every rank earned there is nothing to open, apart from the note about the last one.
+  const locked = () => allRanksEarned(progress.snapshot().profile.tickets) && !node('ticket-note').textContent;
+  function lockStrip() {
+    const shut = locked() && !tickets.open;
+    if (shut) summaryRow.setAttribute('tabindex', '-1');
+    else summaryRow.removeAttribute('tabindex');
+    summaryRow.setAttribute('aria-disabled', String(shut));
+  }
+  summaryRow.onclick = event => { if (locked() && !tickets.open) event.preventDefault(); };
+  tickets.addEventListener('toggle', () => {
+    lockStrip();
+    // Closing the strip also withdraws an open skip question.
+    if (!tickets.open) leave();
+  });
   const inRow = (id: string, selector: string) => node('ticket-list').querySelector<HTMLElement>(`[data-ticket="${id}"] ${selector}`)!;
   function askSkip(id: string) {
     confirming = id;
@@ -139,16 +169,34 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     button('play').focus();
   }
 
+  function drawCountdown() {
+    node('daily-new').textContent = newRunIn(new Date());
+  }
+  function drawDaily(record: Parameters<typeof medals>[0], stamps: number) {
+    const earned = medals(record);
+    const { goal, pay } = dailyGoal(record);
+    button('daily').dataset.day = today.day;
+    node('daily-info').textContent = goal;
+    node('daily-pay').textContent = pay;
+    node('daily-score').textContent = record ? 'Best ' + record.score : '';
+    node('daily-medals').innerHTML = medalGoals.map(({ id }) => `<span class="medal-slot" data-earned="${earned.includes(id)}">`
+      + medalSvg(id, true) + (earned.includes(id) ? checkIcon : '') + '</span>').join('')
+      + `<span class="sr-only">Medals earned: ${medalGoals.filter(item => earned.includes(item.id))
+        .map(item => item.name).join(', ') || 'none'}.</span>`;
+    const full = stamps >= stampCard;
+    const prize = stampItem()!.item.name;
+    node('daily-stamps').dataset.full = String(full);
+    node('daily-stamps').innerHTML = Array.from({ length: stampCard }, (_, i) => stampSvg(i < stamps)).join('')
+      + `<span class="prize">${helmetIcon}${full ? checkIcon : ''}</span><span class="sr-only">`
+      + (full ? `Stamp card complete. ${prize} helmet unlocked.`
+        : `${stamps} of ${stampCard} stamps. A full card gives the ${prize} helmet.`) + '</span>';
+    drawCountdown();
+  }
+
   function refresh() {
     const { profile } = progress.snapshot();
     today = challenge();
-    const best = profile.daily[today.key];
-    const earned = medals(best);
-    node('daily-medals').innerHTML = medalGoals.map(({ id }) => medalSvg(id, earned.includes(id))).join('')
-      + `<span class="sr-only">Medals earned: ${medalGoals.filter(goal => earned.includes(goal.id))
-        .map(goal => goal.name).join(', ') || 'none'}.</span>`;
-    node('daily-info').textContent = today.day + ' UTC · ' + nextGoal(best) + (best ? ' · Best ' + best.score : '');
-    node('daily-stamps').textContent = stampLine(stampCount(profile.daily));
+    drawDaily(profile.daily[today.key], stampCount(profile.daily));
     node('wallet').textContent = profile.balance + ' tips';
     node('high-score').textContent = profile.records.score + ' pts';
     paint({ paint: profile.equipped, helmet: profile.gear.helmet.equipped, box: profile.gear.box.equipped,
@@ -158,15 +206,38 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   refresh();
   for (const id of ['garage', 'daily', 'bests']) button(id).disabled = false;
   window.setInterval(() => {
-    if (!home.hidden && node('cabinet').dataset.phase === 'menu' && challenge().day !== today.day) refresh();
+    if (home.hidden || node('cabinet').dataset.phase !== 'menu') return;
+    if (challenge().day !== today.day) refresh();
+    else drawCountdown();
   }, 10000);
+
+  // DELIVER sits at the bottom in portrait and under the logo otherwise. It moves in the page too, so that Tab and the
+  // gamepad follow what is on screen. The results keep it above their panel.
+  const portrait = matchMedia('(orientation: portrait)');
+  function placePlay() {
+    const play = button('play');
+    const next = portrait.matches && results.hidden ? results : tickets;
+    if (play.nextElementSibling === next) return;
+    const focused = document.activeElement === play;
+    const focusVisible = focused && play.matches(':focus-visible');
+    home.insertBefore(play, next);
+    if (focused) play.focus({ preventScroll: true, focusVisible } as FocusOptions);
+  }
+  portrait.addEventListener('change', placePlay);
+  new MutationObserver(placePlay).observe(results, { attributes: true, attributeFilter: ['hidden'] });
+  placePlay();
+  // No ring on load, so a mouse or touch player never sees one. Tab and the gamepad bring it up.
+  button('play').focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+  // A press on a button that already holds focus is no new focus to the browser, and the results would then ring
+  // Play Again for a mouse player. Letting go first makes the press count.
+  button('play').addEventListener('pointerdown', () => button('play').blur());
 
   // Where the results were scrolled to when their Open garage button left them.
   let resultsScroll = 0;
   function back() {
-    const from = shop.hidden ? 'bests' : 'garage';
-    const toResults = !node('results').hidden;
-    shop.hidden = history.hidden = true;
+    const from = !shop.hidden ? 'garage' : !history.hidden ? 'bests' : 'open-settings';
+    const toResults = !results.hidden;
+    shop.hidden = history.hidden = settings.hidden = true;
     pad.hidden = true;
     garage.reset();
     home.hidden = false;
@@ -273,48 +344,66 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     }
     button('exit-history').focus();
   };
-  button('exit-shop').onclick = button('exit-history').onclick = back;
+  button('open-settings').onclick = () => {
+    home.hidden = true;
+    settings.hidden = false;
+    settings.querySelector<HTMLInputElement>('input:checked')!.focus();
+  };
+  button('exit-shop').onclick = button('exit-history').onclick = button('exit-settings').onclick = back;
   button('daily').onclick = () => begin(challenge());
   window.addEventListener('keydown', event => {
     if (event.code === 'Escape') {
       if (home.hidden) back();
-      else cancelSkip();
+      else dismiss();
     }
     if (!shop.hidden && ['ArrowLeft', 'ArrowRight'].includes(event.code)) preview(event.code === 'ArrowRight' ? 1 : -1);
   });
+
+  // The skip question goes first, then the open strip.
+  function dismiss() {
+    if (confirming) cancelSkip();
+    else if (tickets.open) {
+      tickets.open = false;
+      summaryRow.focus();
+    }
+  }
 
   function reset() {
     node('headline').innerHTML = headline;
     node('summary').textContent = summary;
     node('eyebrow').textContent = 'Market Mile';
     node('results').hidden = true;
-    node('graphics').hidden = node('menu-actions').hidden = false;
-    document.querySelector<HTMLElement>('.controls')!.hidden = false;
-    button('play').firstChild!.textContent = 'Start delivery ';
+    node('menu-actions').hidden = false;
+    button('play').firstChild!.textContent = 'Deliver ';
     confirming = undefined;
+    tickets.open = false;
     node('ticket-note').textContent = '';
     refresh();
+    placePlay();
     button('play').focus();
     node('overlay').scrollTop = 0;
   }
   function navigate(action: string) {
     if (action === 'back') {
       if (home.hidden) back();
-      else if (!node('results').hidden) button('home-button').click();
-      else cancelSkip();
+      else if (!results.hidden) button('home-button').click();
+      else dismiss();
       return;
     }
     if (!shop.hidden && (action === 'left' || action === 'right')) {
       preview(action === 'left' ? -1 : 1);
       return;
     }
-    const items = Array.from(node('overlay').querySelectorAll<HTMLElement>('button:enabled, a[href], summary'))
-      .filter(el => el.getClientRects().length);
+    const items = Array.from(node('overlay')
+      .querySelectorAll<HTMLElement>('button:enabled, a[href], summary:not([tabindex="-1"]), input:enabled'))
+      // A closed strip or results section keeps boxes for what it hides.
+      .filter(el => el.getClientRects().length && !el.closest('details:not([open]) > :not(summary)'));
     const current = items.findIndex(el => el === document.activeElement);
-    if (action === 'select') (items[current] ?? items[0])?.click();
+    // With nothing focused, select starts the game and not the settings icon above it.
+    if (action === 'select') (items[current] ?? items.find(el => el.id === 'play') ?? items[0])?.click();
     else {
       const delta = action === 'up' || action === 'left' ? -1 : 1;
-      items[current < 0 ? 0 : (current + delta + items.length) % items.length]?.focus();
+      items[current < 0 ? 0 : (current + delta + items.length) % items.length]?.focus({ focusVisible: true } as FocusOptions);
     }
   }
   // A shift can start with the skip question still open. It is not carried into the ride or the results.

@@ -93,8 +93,8 @@ test('leaving takes at most 0.35 s, pushes in from the still view and never outl
   assert.equal(title.frame(true, 0.1, false)?.leave, undefined);
   title.leave();
   let shown = 0;
-  while (title.frame(false, 1 / 60, false)) shown += 1 / 60;
-  assert.ok(shown > 0.25 && shown <= LEAVE_TIME, `shown for ${shown}`);
+  while (title.frame(false, 1 / 60, false, shown)?.leave === shown) shown += 1 / 60;
+  assert.ok(shown > 0.3 && shown <= LEAVE_TIME + 1 / 60, `shown for ${shown}`);
 });
 
 test('a skip or reduced motion cuts straight to the countdown shot, and the menu opens afresh', () => {
@@ -102,8 +102,10 @@ test('a skip or reduced motion cuts straight to the countdown shot, and the menu
   title.frame(true, 7, false);
   title.leave();
   title.skip();
-  assert.equal(title.frame(false, 0.01, false), undefined);
+  assert.equal(title.frame(false, 0.01, false, 0.01), undefined);
   assert.equal(title.frame(true, 0, false)?.pose.breathe, titlePose(0, false).breathe);
   title.leave();
-  assert.equal(title.frame(false, 0.01, true), undefined);
+  assert.equal(title.frame(false, 0.01, true, 0.01), undefined);
+  title.leave();
+  assert.equal(title.frame(false, 0.01, false), undefined, 'the countdown is over');
 });

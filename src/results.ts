@@ -39,12 +39,6 @@ const openGoals = (record?: DailyRecord) => {
   return medalGoals.filter(goal => !earned.includes(goal.id));
 };
 
-/** The menu's next goal for today. */
-export function nextGoal(record?: DailyRecord) {
-  const goal = openGoals(record)[0];
-  return goal ? `${goal.name} · ${goalText(goal)} · +${goal.tips} tips` : 'All medals earned';
-}
-
 /** The results' distance to the next medal, from the day's best attempt. */
 export function medalGap(record?: DailyRecord) {
   const goal = openGoals(record)[0];
@@ -206,9 +200,8 @@ export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boole
   byId('eyebrow').textContent = shiftAward(run);
   byId('headline').textContent = 'Time’s up!';
   byId('summary').textContent = `Time ${seconds(run.totalTime)} · Hits ${run.hits}`;
-  byId('graphics').hidden = byId('menu-actions').hidden = byId('tickets').hidden = true;
+  byId('menu-actions').hidden = byId('tickets').hidden = true;
   renderDaily(progress);
-  document.querySelector<HTMLElement>('.controls')!.hidden = true;
   const play = byId('play');
   play.firstChild!.textContent = 'Play Again ';
   const results = byId('results');

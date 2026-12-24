@@ -12,11 +12,12 @@ import { dailyStatus, medalMessage, rankMessage, renderGarageOffer, renderResult
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
-import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, sliceCounterShown, step, WIPEOUT_PENALTY } from './game.ts';
+import { comboTier, COMBO_TICKS, COUNTDOWN, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, sliceCounterShown, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Run } from './game.ts';
 import type { Award, Cue, Input, Phase } from './game.ts';
 import { eventTarget, setEventPool, setEventStart, setSliceTrails, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
 import { createIntro } from './intro-camera.ts';
+import { createTitle, type FreeArea } from './title-scene.ts';
 import { createWorld } from './world.ts';
 import { useRecordedCourses, type CourseRecording } from './course-fixture.ts';
 import { rampToward, speedLinesTarget } from './speed-feel.ts';
@@ -31,14 +32,14 @@ function element<T extends HTMLElement>(id: string) {
   return found as T;
 }
 
-element('version').textContent = `v${version}`;
+for (const node of document.querySelectorAll('.version')) node.textContent = `v${version}`;
 
 function feedbackUrl(route = '') {
   const url = new URL('https://github.com/BCosmico/pizza-shift-panic/issues/new');
   url.searchParams.set('body', `What happened, or what would you change?\n\n\nGame version: v${version}${route}`);
   return url.href;
 }
-document.querySelector<HTMLAnchorElement>('#menu-actions .feedback')!.href = feedbackUrl();
+document.querySelector<HTMLAnchorElement>('#settings .feedback')!.href = feedbackUrl();
 
 const cabinet = element('cabinet');
 const gameSurface = cabinet.closest('main');
@@ -280,6 +281,27 @@ async function boot() {
   let countdownFrame = 0;
   // ?intro=swoop|slam|crane|cuts repeats one opening shot for recordings and tests.
   const intro = createIntro(search.has('manualClock') || search.has('debug') ? search.get('intro') : undefined);
+  // The pizzeria behind the main menu, and the push in when a run leaves it (title-scene.ts).
+  const title = createTitle();
+  const shop = element('shop');
+  const home = element('home');
+  let freeArea: FreeArea | undefined;
+  // The window, the logo and the text size move the menu, so measure again after any of them.
+  const layoutObserver = new ResizeObserver(() => { freeArea = undefined; });
+  for (const node of [cabinet, element('headline'), home]) layoutObserver.observe(node);
+  /** What the menu leaves free for the picture: between the logo and the cards in portrait, right of the column otherwise. */
+  function measureMenu() {
+    const strip = element('tickets') as HTMLDetailsElement;
+    const frame = cabinet.getBoundingClientRect();
+    // An open strip covers the picture for a moment instead of moving it.
+    if (home.hidden || strip.open || !frame.width || !frame.height) return;
+    if (frame.height > frame.width) {
+      freeArea = { left: 0.05, right: 0.95, top: (element('headline').getBoundingClientRect().bottom - frame.top) / frame.height + 0.005,
+        bottom: (strip.getBoundingClientRect().top - frame.top) / frame.height - 0.012 };
+    } else {
+      freeArea = { left: (home.getBoundingClientRect().right - frame.left) / frame.width + 0.02, right: 0.98, top: 0.11, bottom: 0.97 };
+    }
+  }
   let padStartHeld = false;
   let padDirection = 0;
   let paused = document.hidden;
@@ -334,11 +356,15 @@ async function boot() {
     start();
   }
   restart.addEventListener('click', start);
-  sound.addEventListener('click', () => {
+  // The header's button, and its icon on the title screen.
+  const soundIcon = element<HTMLButtonElement>('title-sound');
+  for (const control of [sound, soundIcon]) control.addEventListener('click', () => {
     audio.unlock();
     const muted = audio.toggle();
-    sound.setAttribute('aria-pressed', String(muted));
-    setText(sound, muted ? 'Sound off' : 'Sound on');
+    const label = muted ? 'Sound off' : 'Sound on';
+    for (const node of [sound, soundIcon]) node.setAttribute('aria-pressed', String(muted));
+    setText(sound, label);
+    soundIcon.setAttribute('aria-label', label);
   });
 
   window.addEventListener('keydown', (event) => {
@@ -351,13 +377,17 @@ async function boot() {
     if (!acceptedKeys.has(event.code)) return;
     event.preventDefault();
     held.add(event.code);
-    if (!event.repeat && event.code !== 'KeyR') intro.skip();
+    if (!event.repeat && event.code !== 'KeyR') skipIntro();
     if (!event.repeat) fadeTouchControls(true);
     // The garage opened from the results owns the screen, as Start on a gamepad already respects.
     if (event.code === 'KeyR' && !event.repeat && run.phase !== 'menu' && !menu.inPanel()) start();
   });
   window.addEventListener('keyup', (event) => held.delete(event.code));
-  window.addEventListener('pointerdown', () => intro.skip());
+  function skipIntro() {
+    title.skip();
+    intro.skip();
+  }
+  window.addEventListener('pointerdown', skipIntro);
   // A hidden tab, or an embedding page that takes focus away (iframe portals), pauses the run.
   // Regaining visibility or focus resumes it, and the first frame after resuming does not advance.
   let unfocused = false;
@@ -432,6 +462,8 @@ async function boot() {
     run = run.phase === 'menu' ? createRun('countdown', seed) : retryRun(run, seed, !!daily);
     parked = undefined;
     intro.start(run.course.seed, run.countdown, previous !== 'menu');
+    if (previous === 'menu') title.leave();
+    else title.skip();
     session.start(run, previous, !!daily);
     cabinet.dataset.seed = String(run.course.seed);
     cabinet.dataset.mode = daily ? 'daily' : 'regular';
@@ -709,7 +741,8 @@ async function boot() {
     if (performance.now() >= celebrationUntil) setText(milestone, '');
     const lesson = !firstDelivery || run.section ? ''
       : continuing ? 'Next stop · Fresh clock, same score'
-      : run.phase === 'countdown' || run.elapsed < 2 ? 'Auto gas · Steer left or right'
+      : run.phase === 'countdown' ? 'Steer to the gold bay'
+      : run.elapsed < 2 ? 'Auto gas · Steer left or right'
       : truckHint ? 'Take cyan to jump the truck'
       : target && run.course.event === 'flood' ? 'Ride the scaffold above the water'
       : target && run.course.event === 'helicopter' ? 'Ride the lane without the container'
@@ -740,7 +773,7 @@ async function boot() {
   // One fixed simulation step, with the interpolation anchors the renderer uses between steps.
   function advanceStep(input: Input) {
     const { section, phase } = run;
-    if (phase === 'countdown' && Math.abs(input.steer) > 0.2) intro.skip();
+    if (phase === 'countdown' && Math.abs(input.steer) > 0.2) skipIntro();
     previousDistance = run.distance;
     previousOffset = run.offset;
     previousHeight = riderHeight(run);
@@ -784,7 +817,6 @@ async function boot() {
   }
 
   cabinet.dataset.phase = 'menu';
-  world.draw(run, 1);
   world.engine.runRenderLoop(() => {
     const seconds = world.engine.getDeltaTime() / 1000;
     const delta = Math.min(seconds, 0.1);
@@ -818,7 +850,14 @@ async function boot() {
       cabinet.style.setProperty('--lines', lines.toFixed(3));
       cabinet.toggleAttribute('data-lines', lines > 0);
     }
-    const shot = intro.frame(run.phase === 'countdown' ? run.countdown - accumulator : undefined, paused ? 0 : delta,
+    // Before the draw, so the header and the picture change in the same frame. The garage keeps its own background.
+    const onTitle = run.phase === 'menu' && shop.hidden === true;
+    if (cabinet.hasAttribute('data-title') !== onTitle) cabinet.toggleAttribute('data-title', onTitle);
+    if (onTitle && !freeArea) measureMenu();
+    const counting = run.phase === 'countdown' ? run.countdown - accumulator : undefined;
+    const scene = title.frame(onTitle, paused ? 0 : delta, reducedMotion.matches, counting === undefined ? undefined : COUNTDOWN - counting);
+    world.setTitle(scene && { ...scene, area: freeArea });
+    const shot = intro.frame(counting, paused ? 0 : delta,
       window.innerHeight > window.innerWidth, reducedMotion.matches);
     if (shot?.slammed) audio.play('land');
     audio.update(run, paused, shot?.rev);

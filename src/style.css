@@ -141,19 +141,7 @@ h1 { font: 400 calc(var(--p) * 41)/.85 'Pizza Pixel 25'; text-transform: upperca
 .play { display: flex; align-items: center; gap: 20px; border: 0; background: var(--gold); color: #271823; padding: .56em .9em; box-shadow: 4px 4px #a7474c; font: 400 calc(var(--ps) * 34)/1 'Pizza Pixel 20'; text-transform: uppercase; }
 .play:hover { background: #ffe59d; }
 .controls { display: grid; gap: 5px; margin: 0 0 1rem; color: var(--muted); }
-.controls h2 { font-size: 1em; margin: 0; color: var(--cream); text-transform: uppercase; }
 .controls strong { color: var(--cream); }
-#graphics { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; margin: 0 0 .8rem; text-transform: uppercase; }
-#graphics legend { float: left; padding: 0 .55em 0 0; }
-#graphics label { position: relative; padding: .5em .7em; background: #312634; border: 2px solid #866071; }
-#graphics input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-#graphics label:hover { border-color: var(--cream); }
-#graphics label:has(:checked) { background: var(--mint); border-color: var(--mint); color: var(--ink); }
-#graphics label:has(:focus-visible) { outline: 2px solid var(--cream); outline-offset: 2px; }
-@media (max-width: 380px) {
-  #graphics legend { padding-right: .25em; }
-  #graphics label { padding-inline: .35em; }
-}
 kbd { display: inline-block; font: 400 1em var(--mono); background: #312634; border: 1px solid #725866; padding: 1px 4px; min-width: 19px; text-align: center; color: var(--cream); }
 kbd + kbd { margin-left: 2px; }
 .touch-controls {
@@ -435,12 +423,11 @@ kbd + kbd { margin-left: 2px; }
   }
 }
 
-/* Keep the title on two lines and both menu actions visible on wide screens. */
+/* Keep the title on two lines on wide screens. */
 @media (min-width: 1440px) and (orientation: landscape) {
   .panel { width: 42vw; font-size: clamp(18.667px, 2.3dvh, 1rem); }
   .panel > p:not(.eyebrow) { margin-block: 1em; }
   .controls { margin-bottom: 1em; }
-  #graphics { margin-bottom: .8em; }
   .play { font-size: 1.82em; }
 }
 @media (max-width: 620px) {
@@ -583,47 +570,22 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
 }
 
 /* Dispatch desk and paint preview */
-[data-phase="menu"] #home { display: flex; flex-direction: column; align-items: stretch; max-width: 29em; }
-[data-phase="menu"] #headline { margin-bottom: 0; }
-[data-phase="menu"] #eyebrow { display: none; }
-.logo { display: block; width: min(100%, 46dvh); height: auto; filter: drop-shadow(0 6px 0 #0008); }
-@media (orientation: portrait) { .logo { width: min(100%, 48dvh); margin-inline: auto; } }
-/* Tighter desktop menu so the logo still leaves the actions on screen at 720p. */
-@media (orientation: landscape) and (min-height: 601px) {
-  [data-phase="menu"] .overlay { padding-block: 14px; }
-  [data-phase="menu"] #summary { max-width: none; margin: .5em 0 .7em; text-shadow: 2px 2px #160f1e; }
-  [data-phase="menu"] .play { min-height: 44px; padding-block: .3em; }
-  [data-phase="menu"] #menu-actions { grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
-  [data-phase="menu"] #menu-actions #daily { grid-column: span 3; }
-  [data-phase="menu"] #menu-actions :is(button, .feedback) { padding-block: 5px; }
-  [data-phase="menu"] #menu-actions .feedback { grid-column: auto; align-content: center; }
-  [data-phase="menu"] #graphics { margin-top: 10px; }
-}
-[data-phase="menu"] .controls { order: 4; font-size: .91em; margin: .7em 0; gap: .12em; }
-[data-phase="menu"] #graphics { order: 3; margin: .85em 0 0; }
-[data-phase="menu"] .play { justify-content: space-between; min-height: 48px; }
-/* Keep the start button on one line on narrow phones, so the graphics choice stays on the first screen. */
-@media (max-width: 359px) {
-  [data-phase="menu"] .play { gap: 8px; padding-inline: .5em; font: 400 calc(var(--ps) * 27)/1 'Pizza Pixel 15'; white-space: nowrap; }
-}
-#menu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .45em; margin-top: .8em; }
-:is(#menu-actions, #history, #shop) button, #home-button, #open-garage, #ticket-list button, .feedback {
+.logo { display: block; width: min(100%, 48.6dvh); height: auto; margin-inline: auto; filter: drop-shadow(0 6px 0 #0008); }
+:is(#history, #shop, #settings) button, #home-button, #open-garage, #ticket-list button, .feedback {
   min-height: 44px; padding: .38em .7em; color: var(--cream); border: 1px solid #87627b;
   background: #302036f2; font-size: 1em;
 }
-#menu-actions button { text-align: left; border-left: 4px solid var(--heat); }
-#menu-actions small, .feedback small { display: block; color: var(--muted); font-size: .9em; text-transform: none; }
+.feedback small { display: block; color: var(--muted); font-size: .9em; text-transform: none; }
 .feedback {
   grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
   gap: .15em .5em; flex-wrap: wrap; text-transform: uppercase; text-decoration: none;
 }
-#menu-actions #daily { grid-column: span 2; border-left-color: var(--mint); }
-#daily small, #shop .eyebrow { color: var(--mint); }
-:is(#menu-actions, #history, #shop) button:enabled:hover, #home-button:hover, #open-garage:hover, #ticket-list button:hover, .feedback:hover { background: #59374a; }
-#history, #shop { margin: auto 0; background: #1c1323f5; padding: .9em; width: min(22em, 100%); border-top: 4px solid var(--gold); }
+#shop .eyebrow { color: var(--mint); }
+:is(#history, #shop, #settings) button:enabled:hover, #home-button:hover, #open-garage:hover, #ticket-list button:hover, .feedback:hover { background: #59374a; }
+#history, #shop, #settings { margin: auto 0; background: #1c1323f5; padding: .9em; width: min(22em, 100%); border-top: 4px solid var(--gold); }
 #history dl { display: grid; grid-template-columns: 1fr auto; gap: .4em; }
 #history dd { margin: 0; text-align: right; color: var(--mint); }
-#history h2, #shop h2 { margin: 0 0 .45em; text-transform: uppercase; }
+#history h2, #shop h2, #settings h2 { margin: 0 0 .45em; text-transform: uppercase; }
 .overlay:has(#shop:not([hidden])) { background: linear-gradient(transparent 62%, #160f1ec9); justify-content: center; padding: 8px; }
 #orbit-pad { position: absolute; inset: 0; touch-action: none; }
 #orbit-pad[hidden] { display: none; }
@@ -657,10 +619,6 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
 }
 @media (max-height: 600px) and (orientation: landscape) {
   #shop h2 { font-size: 1.2em; }
-  [data-phase="menu"] #home { display: grid; grid-template-columns: 1fr 1fr; gap: .5em 1em; max-width: none; width: 100%; }
-  #menu-actions { grid-column: 2; grid-row: 1 / 5; margin: 0; align-self: start; }
-  [data-phase="menu"] .controls { grid-column: span 2; }
-  [data-phase="menu"] #summary, [data-phase="menu"] #graphics { margin: 0; }
 }
 
 .garage-tabs { display: flex; gap: .3em; margin-bottom: .45em; }
@@ -672,35 +630,12 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
   #shop .eyebrow { margin: 0 0 .3em; }
 }
 
-/* Courier tickets: a compact plate under Start delivery and, on the results, under the shift stats. */
-#tickets { margin-top: .8em; padding: .35em .6em .15em; background: #302036f2; border-top: 3px solid var(--gold); }
-:is(#tickets, #result-tickets) :is(h2, p, ul) { margin: 0; padding: 0; }
-:is(#tickets, #result-tickets) h2 { font-size: 1em; text-transform: uppercase; color: var(--gold); }
-:is(#tickets, #result-tickets) ul { list-style: none; }
-#tickets > p { max-width: none; margin: 0; line-height: 1.2; }
-#ticket-note:not(:empty) { color: var(--mint); margin-bottom: .3em; }
-#ticket-next { color: var(--muted); }
-#ticket-list li { display: flex; align-items: center; gap: .5em; min-height: 30px; border-top: 1px dashed #846475; }
-#ticket-list li > span:first-child { flex: 1; line-height: 1.1; }
+/* Courier tickets: on the results, under the shift stats. */
+#result-tickets :is(h2, p, ul) { margin: 0; padding: 0; }
+#result-tickets h2 { font-size: 1em; text-transform: uppercase; color: var(--gold); }
+#result-tickets ul { list-style: none; }
 .ticket-value { color: var(--mint); white-space: nowrap; font-variant-numeric: tabular-nums; }
 li.done .ticket-value { color: var(--gold); text-transform: uppercase; }
-/* A small button with the full touch height. */
-#ticket-list button { flex: none; min-width: 44px; padding: .1em .45em; font-size: .85em; }
-#ticket-list .skip { min-height: 44px; }
-#ticket-list li.confirm { flex-wrap: wrap; justify-content: flex-end; padding: .25em 0; }
-#ticket-list li.confirm > span { flex-basis: 100%; }
-#ticket-list li.confirm div { display: flex; gap: .5em; }
-#ticket-list .yes { border-color: var(--gold); color: var(--gold); }
-@media (pointer: fine) { #ticket-list .skip { min-height: 30px; } }
-@media (max-height: 600px) and (orientation: landscape) {
-  /* The goals take the top of the second column, so all three are on the first screen. */
-  [data-phase="menu"] #tickets { grid-column: 2; grid-row: 1 / 3; margin: 0; align-self: start; }
-  [data-phase="menu"] #menu-actions { grid-row: 3 / 6; }
-}
-@media (min-height: 601px) and (max-height: 800px) and (orientation: landscape) {
-  /* Leaves room for the goals, so Graphics stays on the first screen of a 720 px window. */
-  .logo { width: min(100%, 33dvh); }
-}
 #result-tickets { padding: .35em .75em .45em; border-top: 1px dashed #846475; }
 #result-ticket-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5em; padding-top: .2em; }
 #result-ticket-list li > span:first-child { flex: 1; }
@@ -724,13 +659,7 @@ li.done .ticket-value { color: var(--gold); text-transform: uppercase; }
 #unlock-name { color: var(--gold); margin-top: .35em; text-transform: uppercase; }
 #open-garage { width: 100%; margin-top: .35em; border-color: var(--gold); }
 
-/* Daily medals: on the menu button, then with the stamp card in the results. */
-/* Name and medals, then the stamps beside them where there is room, then the next goal. */
-#menu-actions #daily { display: flex; flex-wrap: wrap; align-items: center; column-gap: .8em; line-height: 1.15; }
-.daily-title, #daily-medals { display: flex; align-items: center; gap: .25em; }
-.daily-title { gap: .6em; }
-#daily-info { order: 1; flex-basis: 100%; }
-#daily-stamps { flex: 1 0 auto; text-align: right; }
+/* Daily medals: with the stamp card in the results. */
 .medal { display: block; width: 1.25em; height: 1.25em; }
 #daily-result { padding: .4em .75em .55em; border-top: 1px dashed #846475; text-align: center; }
 #daily-result p { margin: 0; }
@@ -755,4 +684,214 @@ li.done .ticket-value { color: var(--gold); text-transform: uppercase; }
     60% { opacity: 1; transform: scale(.82) rotate(3deg); }
     to { opacity: 1; transform: none; }
   }
+}
+
+/* Title screen: the main menu and its panels, over the pizzeria. Sizes follow both sides of the window. --m is one
+   pixel of the approved mockup: 390 x 680 in portrait, 1280 x 720 in landscape. */
+main:has(#cabinet[data-title]) { grid-template-rows: minmax(0, 1fr); }
+main:has(#cabinet[data-title]) .masthead { display: none; }
+#cabinet[data-title] {
+  --p: max(1px, round(down, min(100vw / 640, 100dvh / 360), 1px));
+  --ps: max(1px, round(down, calc(var(--p) / 2), 1px));
+  --m: max(1px, calc(var(--p) / 2));
+  --safe-top: max(8px, env(safe-area-inset-top));
+  font-size: calc(var(--ps) * 18.667);
+  line-height: 1.15;
+}
+[data-title] .overlay {
+  padding: var(--safe-top) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+    max(env(safe-area-inset-left), min(var(--m) * 56, 4.4vw), 10px);
+  background: linear-gradient(90deg, #160f1ef0, #160f1ed0 27%, #160f1e00 46%);
+}
+.tools { display: none; }
+[data-title] .overlay:has(> #home:not([hidden])) > .tools {
+  position: absolute; z-index: 5; top: var(--safe-top); right: max(10px, env(safe-area-inset-right)); display: flex; gap: 6px;
+}
+.tools button {
+  width: max(44px, var(--m) * 40); height: max(44px, var(--m) * 40); display: grid; place-items: center;
+  padding: 0; border: 0; background: #241e2ad0;
+}
+.tools svg { width: max(20px, var(--m) * 20); }
+.icon, .helmet, .check { display: block; }
+#title-sound[aria-pressed="false"] .sound-off, #title-sound[aria-pressed="true"] .sound-on { display: none; }
+.play .slice-icon { display: none; }
+
+[data-title] #home {
+  display: flex; flex: none; flex-direction: column; gap: calc(var(--m) * 8);
+  width: min(var(--m) * 420, 46vw); padding: 0; font-size: max(var(--ps) * 18.667, var(--m) * 16);
+  /* Centred for the closed height of the column, so opening the rank strip moves nothing above it. */
+  margin: max(0px, (100dvh - var(--safe-top) * 2 - var(--m) * 544) / 2) 0 auto;
+}
+[data-title] #eyebrow, [data-title] #summary:empty { display: none; }
+/* Only a failed load writes here. */
+[data-title] #summary {
+  max-width: none; margin: 0; padding: .5em .7em; color: var(--cream); background: #241a30f8; border-left: 4px solid var(--heat);
+}
+/* Nothing else works without the game. */
+[data-title] #home:has(> #summary:not(:empty)) > #menu-actions, .overlay:has(#summary:not(:empty)) > .tools { visibility: hidden; }
+[data-title] #summary:not(:empty) ~ #play { filter: grayscale(.8); cursor: default; }
+[data-title] #headline { margin: 0 0 calc(var(--m) * 10); }
+[data-title] .logo { width: min(100%, var(--m) * 350, 48.6dvh); }
+
+[data-title] #play {
+  position: relative; isolation: isolate; overflow: hidden; flex: none; justify-content: center; gap: calc(var(--m) * 16);
+  width: 100%; min-height: max(52px, var(--m) * 66); margin: 0 0 calc(var(--m) * 17); padding: 4px 8px; border: 0;
+  background: linear-gradient(#ffe88a 0 12%, #ffc93f 12% 55%, #ff9d2b 55%); color: #3a1420;
+  box-shadow: 0 calc(var(--m) * 7) #b0343f, 0 calc(var(--m) * 10) #18151f;
+  font: 400 calc(var(--m) * 46)/1 'Pizza Pixel 20'; letter-spacing: .03em;
+}
+[data-title] .play .arrow { display: none; }
+[data-title] .play .slice-icon { display: block; width: calc(var(--m) * 36); }
+[data-title] #play:active { transform: translateY(calc(var(--m) * 6)); box-shadow: 0 var(--m) #b0343f, 0 calc(var(--m) * 4) #18151f; }
+@media (hover: hover) and (pointer: fine) { [data-title] #play:hover:enabled { filter: brightness(1.08); } }
+/* The sweep passes behind the lettering, so it never washes it out. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-title] #play::after {
+    content: ''; position: absolute; z-index: -1; inset: 0 auto 0 0; width: 16%; background: #fff8;
+    transform: translateX(-200%) skewX(-20deg); animation: title-sweep 4s linear infinite;
+  }
+  @keyframes title-sweep {
+    0%, 70% { transform: translateX(-200%) skewX(-20deg); }
+    100% { transform: translateX(800%) skewX(-20deg); }
+  }
+}
+
+/* Rank strip. In portrait its goals open upward over the scene, so nothing below moves. */
+#tickets { position: relative; flex: none; background: #241a30f0; }
+#tickets > summary {
+  display: flex; align-items: center; gap: .6em; min-height: max(44px, var(--m) * 42); padding: 4px calc(var(--m) * 12);
+  list-style: none; cursor: pointer; white-space: nowrap;
+}
+#tickets > summary::-webkit-details-marker { display: none; }
+#tickets > summary[aria-disabled="true"] { cursor: default; }
+#tickets > summary:focus-visible { outline: 3px solid var(--mint); outline-offset: -3px; }
+#ticket-rank { color: var(--gold); text-transform: uppercase; }
+#ticket-pips { display: flex; gap: 4px; }
+#ticket-pips i { width: max(18px, var(--m) * 22); height: max(10px, var(--m) * 10); background: linear-gradient(90deg, var(--mint) var(--fill), #57445f 0); }
+#ticket-next { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; color: var(--muted); }
+#tickets .more { width: 0; height: 0; border: 5px solid transparent; border-top-color: var(--cream); transform: translateY(3px); }
+#tickets[open] .more { transform: translateY(-3px) rotate(180deg); }
+.rank-body { padding: 0 calc(var(--m) * 12) 4px; }
+#ticket-note { margin: 0; }
+#ticket-note:not(:empty) { padding: .5em 0; color: var(--mint); }
+#ticket-list { list-style: none; margin: 0; padding: 0; }
+#ticket-list li { display: flex; align-items: center; gap: .6em; min-height: 48px; padding: 2px 0; border-top: 1px solid #57445f; }
+#ticket-list li > span:first-child { flex: 1; }
+#ticket-list button { flex: none; min-width: 44px; background: #493547; border: 0; }
+#ticket-list li.confirm { flex-wrap: wrap; justify-content: flex-end; gap: .3em; padding: .35em 0; }
+#ticket-list li.confirm > span { flex-basis: 100%; }
+#ticket-list li.confirm div { display: flex; gap: .5em; }
+#ticket-list .yes { border: 1px solid var(--gold); color: var(--gold); }
+
+/* Daily run ticket: cream paper, notched at the perforation. The paper is a layer of its own, so the notches do not
+   clip the focus ring. */
+#menu-actions { display: grid; grid-template-columns: 1fr 1fr; flex: none; gap: calc(var(--m) * 8); }
+#menu-actions button { border: 0; padding: 0; font-size: 1em; text-align: left; }
+#menu-actions small { display: block; font-size: inherit; text-transform: none; }
+#menu-actions small:empty { display: none; }
+#menu-actions #daily {
+  --foot: max(40px, var(--m) * 38); --notch: calc(var(--m) * 5);
+  grid-column: span 2; position: relative; isolation: isolate; display: flex; flex-direction: column;
+  background: none; color: #3a1f2c;
+}
+#daily::before {
+  content: ''; position: absolute; z-index: -1; inset: 0; background: #ffecc4;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--foot) - var(--notch)), calc(100% - var(--notch)) calc(100% - var(--foot)),
+    100% calc(100% - var(--foot) + var(--notch)), 100% 100%, 0 100%, 0 calc(100% - var(--foot) + var(--notch)),
+    var(--notch) calc(100% - var(--foot)), 0 calc(100% - var(--foot) - var(--notch)));
+}
+@media (hover: hover) and (pointer: fine) {
+  #daily:hover:enabled::before { background: #fff6de; }
+  #menu-actions :is(#garage, #bests):hover:enabled, .tools button:hover { background: #59374a; }
+}
+.ticket-top {
+  display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  min-height: calc(var(--m) * 74); padding: calc(var(--m) * 8) calc(var(--m) * 14);
+}
+.ticket-what { display: grid; gap: calc(var(--m) * 2); }
+.daily-title { font: 400 max(24px, var(--m) * 24)/1 'Pizza Pixel 15'; text-transform: uppercase; color: #b4262f; }
+#daily-pay { color: #8a4a10; }
+.ticket-prize { display: grid; justify-items: center; gap: calc(var(--m) * 2); flex: none; }
+#daily-score { color: #6a4356; }
+#daily-medals { display: flex; gap: calc(var(--m) * 5); }
+.medal-slot { position: relative; }
+#daily .medal { width: max(32px, var(--m) * 42); height: auto; }
+.medal-slot[data-earned="false"] .medal { filter: grayscale(.75) brightness(.62); opacity: .5; }
+.medal-slot .check { position: absolute; right: -2px; bottom: -3px; width: 45%; }
+.ticket-foot {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2px 8px;
+  min-height: var(--foot); padding: 0 calc(var(--m) * 14); border-top: 1px dashed #b98d6a;
+}
+#daily-stamps { display: flex; align-items: center; gap: calc(var(--m) * 5); }
+#daily .stamp { width: max(18px, var(--m) * 22); }
+.prize { position: relative; margin-left: calc(var(--m) * 4); }
+.prize .helmet { width: max(22px, var(--m) * 24); }
+.prize .check { position: absolute; right: -5px; bottom: -4px; width: 60%; }
+#daily-stamps[data-full="true"] .prize { padding: 2px; background: var(--gold); }
+#daily-new { margin-left: auto; }
+#menu-actions :is(#garage, #bests) {
+  display: flex; align-items: center; gap: calc(var(--m) * 12); min-height: max(48px, var(--m) * 50);
+  padding: 4px calc(var(--m) * 12); background: #241a30f0; color: var(--cream);
+}
+#menu-actions :is(#garage, #bests) small { color: var(--muted); }
+#menu-actions .icon { width: max(26px, var(--m) * 30); flex: none; }
+
+/* Panels over the pizzeria. */
+[data-title] :is(#history, #settings) { flex: none; margin: auto 0; }
+#settings { width: min(26em, 100%); }
+#graphics { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; margin: 0 0 .8em; text-transform: uppercase; }
+#graphics legend { float: left; padding: 0 .55em 0 0; }
+#graphics label {
+  position: relative; display: grid; place-items: center; min-width: 4.5em; min-height: 44px; padding: .3em .7em;
+  background: #312634; border: 2px solid #866071;
+}
+#graphics input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#graphics label:hover { border-color: var(--cream); }
+#graphics label:has(:checked) { background: var(--mint); border-color: var(--mint); color: var(--ink); }
+#graphics label:has(:focus-visible) { outline: 3px solid var(--cream); outline-offset: 2px; }
+.controls h3 { font-size: 1em; margin: 0; color: var(--cream); text-transform: uppercase; }
+#settings .feedback { margin-bottom: .2em; }
+.about { margin: .4em 0; color: var(--muted); }
+#exit-settings { width: 100%; }
+
+@media (orientation: portrait) {
+  #cabinet[data-title] {
+    --p: max(1px, round(down, min(100vw / 360, 100dvh / 640), 1px));
+    --m: var(--p);
+  }
+  [data-title] .overlay {
+    padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    background: linear-gradient(#160f1e90, #160f1e00 20%, #160f1e00 50%, #160f1ec0 60%, #160f1ee8);
+  }
+  [data-title] #home { align-self: stretch; width: min(100%, var(--m) * 420); min-height: min-content; margin: 0 auto; }
+  [data-title] #headline { margin: 0; }
+  [data-title] .logo { width: min(100%, 28.8dvh); }
+  [data-title] #tickets { margin-top: auto; }
+  [data-title] #play { margin: 0 0 calc(var(--m) * 7); }
+  .rank-body {
+    position: absolute; z-index: 6; inset: auto 0 100%; max-height: 40dvh; overflow: auto;
+    background: #241a30f8; border-top: 3px solid var(--gold);
+  }
+  #ticket-note:empty + #ticket-list li:first-child { border-top: 0; }
+  .rank-body:not(:has(li, #ticket-note:not(:empty))) { display: none; }
+  [data-title] :is(#history, #settings) { margin: auto; }
+}
+/* A narrow column: smaller medals and stamps keep the goal and the countdown on their lines. */
+@media (orientation: portrait) and (max-width: 359px), (orientation: landscape) and (max-width: 739px) {
+  .ticket-top { gap: 4px; padding-inline: 10px; }
+  .ticket-foot { padding-inline: 10px; }
+  #daily-medals { gap: 2px; }
+  #daily .medal { width: 28px; }
+  #daily-stamps { gap: 3px; }
+  #daily .stamp { width: 18px; }
+}
+/* Narrow phones: the two icons stack, clear of the logo. */
+@media (orientation: portrait) and (max-width: 379px) {
+  [data-title] .overlay:has(> #home:not([hidden])) > .tools { flex-direction: column; }
+  [data-title] .overlay { padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right)); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  [data-title] .logo { width: min(100%, 30dvh); }
+  [data-title] #headline { margin: 0; }
 }

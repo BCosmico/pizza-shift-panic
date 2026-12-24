@@ -139,22 +139,21 @@ export function leaveView(view: View, t: number): View {
 /** Ages the title screen. main.ts owns one: it says when the screen is open and when a run leaves it. */
 export function createTitle() {
   let time = 0;
-  let leaving = -1;
+  let leaving = false;
   return {
     /** Starts the push in. Call it when the countdown starts from the menu. */
-    leave() { leaving = 0; },
+    leave() { leaving = true; },
     /** Steering or tapping cuts straight to the countdown shot. */
-    skip() { leaving = -1; },
-    get leaving() { return leaving >= 0; },
-    /** Once per drawn frame. Undefined when the shop is not on screen; `leave` is seconds into the push in. */
-    frame(open: boolean, delta: number, reduced: boolean): { pose: TitlePose; leave?: number } | undefined {
-      if (leaving >= 0) {
-        leaving += delta;
-        if (reduced || leaving >= LEAVE_TIME) leaving = -1;
-      }
-      if (!open && leaving < 0) { time = 0; return undefined; }
+    skip() { leaving = false; },
+    /**
+     * Once per drawn frame. Undefined when the shop is not on screen. `counted` is how much of the countdown has passed,
+     * so the push in follows the countdown's own clock and can never outlast it. `leave` is seconds into the push in.
+     */
+    frame(open: boolean, delta: number, reduced: boolean, counted?: number): { pose: TitlePose; leave?: number } | undefined {
+      if (counted === undefined || counted >= LEAVE_TIME || reduced) leaving = false;
+      if (!open && !leaving) { time = 0; return undefined; }
       time += delta;
-      return { pose: titlePose(time, reduced), leave: leaving >= 0 ? leaving : undefined };
+      return { pose: titlePose(time, reduced), leave: leaving ? counted : undefined };
     },
   };
 }

@@ -1065,7 +1065,12 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     graphicsMode = mode;
     resize(canvas.clientWidth, canvas.clientHeight);
   }
-  const displayObserver = new ResizeObserver(([entry]) => resize(entry.contentRect.width, entry.contentRect.height));
+  const displayObserver = new ResizeObserver(([entry]) => {
+    resize(entry.contentRect.width, entry.contentRect.height);
+    // Resizing clears the canvas after this frame was drawn. The header comes back as a run leaves the title screen, so
+    // draw again or the game blinks.
+    if (scene.activeCamera && scene.getFrameId()) scene.render();
+  });
   resize(canvas.clientWidth, canvas.clientHeight);
   displayObserver.observe(canvas);
   scene.onDisposeObservable.addOnce(() => displayObserver.disconnect());
