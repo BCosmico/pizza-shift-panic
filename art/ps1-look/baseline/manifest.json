@@ -865,9 +865,10 @@
   },
   {
     "name": "night-market-day-b",
+    "seed": 294754698,
     "section": 0,
-    "tick": 1198,
-    "distance": 600.17,
+    "tick": 1305,
+    "distance": 600.11,
     "phase": "run",
     "cam": "chase",
     "retro": false,
@@ -875,12 +876,12 @@
     "cue": null,
     "syncOk": true,
     "conditionOk": true,
-    "district": "Beach Boulevard",
+    "district": "Neon Night Market",
     "condition": "day",
-    "event": "wreckingBall",
-    "drawCalls": 45049,
-    "enabledMeshes": 354,
-    "seconds": 3.4
+    "event": "bridge",
+    "drawCalls": 44933,
+    "enabledMeshes": 403,
+    "seconds": 1.9
   },
   {
     "name": "night-market-night",

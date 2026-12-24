@@ -15,7 +15,7 @@
 - Trigger crossing traffic as the player approaches and reset vehicle phase, timer, and bike state on each retry. Keep timer, collisions, and finish rules in a pure simulation that can run in Node.js.
 - Share ramp locations and profiles between the simulation and renderer. Integrate the jump at the same fixed rate as the bike. Peak height controls the landing speed kick and the turbo time a landing adds, and obstacle checks use the rider’s height above the road.
 - Generate each new stretch from its delivery number. Build and batch its geometry across frames during scoring, then render it beyond the existing connector in the same scene. Keep one chase camera and release the outgoing geometry once the rider clears the tunnel.
-- Start the 3D canvas at 480 × 270 and scale it with CSS pixelated filtering. Preserve the aspect ratio and render the HTML HUD independently. Tune resolution against hazard readability. Revisit vertex jitter or dithering after the stage passes playtesting.
+- Start the 3D canvas at 480 × 270 and scale it with CSS pixelated filtering. Preserve the aspect ratio and render the HTML HUD independently. Tune resolution against hazard readability. The renderer has no vertex jitter or dithering pass. The PS1 look comes from the [textures](art/ps1-look/README.md), and smoke and dust carry their dither pattern in the art.
 - Report finish time, route choice, and hits on the results screen. Use deterministic inputs in simulation tests to compare route timings when handling changes.
 
 ## References

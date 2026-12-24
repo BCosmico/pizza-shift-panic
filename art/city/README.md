@@ -15,7 +15,7 @@ python art/city/paint.py
 
 [paint.py](paint.py) draws the six 1536 × 128 panorama strips, the sea, awning and lantern art, and the `paving` and `steel` tiles. Walls, windows, shopfronts, signs, road, concrete, barricade, lawn, yard, fence, sand and ramp sides come from [ps1-look/build.py](../ps1-look/build.py), which paint.py never overwrites.
 
-Keep the panorama row order aligned with [atmosphere.ts](../../src/atmosphere.ts). The shader in [city.ts](../../src/city.ts) samples by camera direction, mixes adjacent delivery conditions and fades the skyline into fog. Asphalt repeats every six course units. Other track tiles repeat every three. The UV origin includes the section distance to keep the pattern continuous through the tunnel.
+Keep the panorama row order aligned with [atmosphere.ts](../../src/atmosphere.ts). The shader in [city.ts](../../src/city.ts) samples by camera direction, mixes adjacent delivery conditions and fades the skyline into fog. Asphalt, grass and sand repeat every six course units, and most other track tiles every three (`stripScale` in [city.ts](../../src/city.ts) has the exceptions). The UV origin includes the section distance to keep the pattern continuous through the tunnel.
 
 - **Walls** (`brick`, `bigBrick`, `plaster`) repeat about every 7 m. Each facade color has one wall texture (`wallTile` in [scenery.ts](../../src/scenery.ts)), so variety adds no materials.
 - **`windows` and `shop`** are 2 × 2 atlases, 128 × 128 in all. `windows` holds blinds, curtains, shutters and flower box. `shop` holds the lit window, bakery, record shop and pizzeria. Shopfronts go at street level only.

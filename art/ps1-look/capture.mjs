@@ -144,7 +144,7 @@ export const VIEWS = [
   chase('port-electric-day-a', SEED.portDayA, 0, { d: 420 }, { cond: 'day', district: 'Port Electric' }),
   chase('port-electric-day-b', SEED.portDayB, 0, { d: 600 }, { cond: 'day', district: 'Port Electric' }),
   chase('night-market-day-a', SEED.marketDayA, 0, { d: 420 }, { cond: 'day', district: 'Neon Night Market' }),
-  chase('night-market-day-b', SEED.marketDayB, 0, { d: 600 }, { cond: 'day', district: 'Neon Night Market' }),
+  chase('night-market-day-b', SEED.bridgeMarket, 0, { d: 600 }, { cond: 'day', district: 'Neon Night Market' }),
   chase('beach-boulevard-day-a', SEED.beachDayA, 0, { d: 420 }, { cond: 'day', district: 'Beach Boulevard' }),
   chase('beach-boulevard-day-b', SEED.beachDayB, 0, { d: 600 }, { cond: 'day', district: 'Beach Boulevard' }),
   // ---- Night, rain and snow.
@@ -434,7 +434,7 @@ function prepare(views) {
 /** Describes what a view's seed actually gives, so a wrong seed shows up in the manifest and the run stops. */
 function describe(view, course) {
   const condition = CONDITIONS[Math.floor((view.seed >>> 0) * CONDITIONS.length / 2 ** 32)];
-  return { district: course.district, condition, event: course.event, conditionOk: view.cond === undefined || view.cond === condition };
+  return { district: course.district, condition, event: course.event, conditionOk: (view.cond ?? condition) === condition && (view.district ?? course.district) === course.district };
 }
 
 /** Counts WebGL2 draw calls, for --measure. Runs before the page's own scripts. */

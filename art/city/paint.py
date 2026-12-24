@@ -131,9 +131,7 @@ lantern.save(OUT/'lantern.png')
 
 # Beach Boulevard textures. Appended last with their own random streams, so every PNG above is unchanged.
 # sea.png: a 64 px tile of turquoise water with pale wave crests, built from whole-number sine waves so it wraps on
-# both axes (the game scrolls it along the road). sand.png: the beach itself. sand-drift.png: sand blown over
-# asphalt, lighter and warmer than the road, with wind ripples and a few dark grains of road showing through; it is
-# painted with a darker border row so the drifts read as patches with an edge, even where the road is wet.
+# both axes (the game scrolls it along the road). The sand comes from art/ps1-look/build.py.
 def wrap_tile(size, fn):
     im = Image.new('RGB', (size, size))
     px = im.load()

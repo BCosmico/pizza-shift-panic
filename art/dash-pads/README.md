@@ -4,7 +4,7 @@
 
 Run `node art/dash-pads/bake.mjs` from the repository root with Playwright Chromium installed. It draws the 24 frames of the one-second loop and the contact frame into a 5 × 5 sheet. Each frame is 128 × 128 pixels. The game loads [the sheet](../../src/assets/oven-rush.png) once and selects frames using shift time. Reduced motion uses the first frame throughout.
 
-The same command bakes [the road panels](../../src/assets/road-panels.png) from [road-panels.js](road-panels.js). Each ramp face uses a full arrow. The fast lane repeats a teal chevron pattern every eight meters. Keep the eight columns in the order defined by `roadPanels` in [city.ts](../../src/city.ts).
+The same command bakes the road panels from [road-panels.js](road-panels.js) into [ps1-look/sources/base](../ps1-look/sources/base/road-panels.png). Then run `python art/ps1-look/build.py road-panels`, which repaints the arrows, adds the pizza and writes [the shipped file](../../src/assets/road-panels.png). Each ramp face uses a full arrow. The fast lane repeats a teal chevron pattern every eight meters. Keep the eight columns in the order defined by `roadPanels` in [city.ts](../../src/city.ts).
 
 Run `node art/capture-markers.mjs` with FFmpeg on the path to refresh the production clips. The capture build starts at the approach, steps the simulation at 60 Hz and records every second frame. It suppresses unrelated callouts from skipped road sections. The close-ups use a fixed camera.
 

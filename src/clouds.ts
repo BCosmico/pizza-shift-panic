@@ -42,11 +42,11 @@ const overshoot = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 
 /** Centre, radii and growth delay (share of the growth) of one puff, in metres from the middle of the cloud's top. */
 type Puff = readonly [x: number, y: number, z: number, rx: number, ry: number, rz: number, delay: number];
-/** Round puffs around a landing cloud's cushion. Only those beside the landable width rise a little above its top. */
+/** Round puffs around a landing cloud's cushion. Those at the sides stay 0.32 below its top, so they never look like ground to land on. */
 const RIM: readonly Puff[] = [
-  [-2.75, -0.75, -3.1, 1.15, 0.85, 1.2, 0], [2.7, -0.95, -3.2, 0.95, 0.75, 0.95, 0.1], [-3, -0.95, -1.5, 0.75, 0.7, 0.9, 0.15],
-  [2.95, -0.75, -1.5, 1.25, 1.05, 1.5, 0.05], [-2.95, -0.72, 0.4, 1.2, 1.08, 1.6, 0.3], [2.85, -0.95, 0.6, 0.8, 0.75, 1, 0.2],
-  [2.75, -0.72, 2.4, 1.2, 0.98, 1.5, 0.25], [-2.75, -0.95, 2.6, 0.95, 0.8, 1.1, 0.1],
+  [-2.75, -1.17, -3.1, 1.15, 0.85, 1.2, 0], [2.7, -1.07, -3.2, 0.95, 0.75, 0.95, 0.1], [-3, -1.02, -1.5, 0.75, 0.7, 0.9, 0.15],
+  [2.95, -1.37, -1.5, 1.25, 1.05, 1.5, 0.05], [-2.95, -1.4, 0.4, 1.2, 1.08, 1.6, 0.3], [2.85, -1.07, 0.6, 0.8, 0.75, 1, 0.2],
+  [2.75, -1.3, 2.4, 1.2, 0.98, 1.5, 0.25], [-2.75, -1.12, 2.6, 0.95, 0.8, 1.1, 0.1],
   [-1.5, -1.05, -4.1, 1.5, 0.9, 1.15, 0.2], [0.35, -1.25, -4.5, 0.95, 0.75, 0.75, 0], [1.75, -1.02, -4, 1.25, 0.85, 1.05, 0.3],
   [-1.6, -0.9, 3.8, 1.3, 0.8, 1.05, 0.35], [0.5, -0.92, 4.2, 1.5, 0.88, 1, 0.15], [2.1, -1.05, 3.8, 0.9, 0.75, 0.9, 0.4],
 ];
@@ -101,18 +101,19 @@ function puffMesh(scene: Scene) {
 
 /** Rings of the cushion from its flat top down: share of the outline, height. */
 const CUSHION: readonly (readonly [number, number])[] = [
-  [0, 0], [0.86, 0], [0.95, -0.12], [1, -0.4], [0.96, -0.85], [0.75, -1.2], [0, -1.35]];
-/** The landable top: a rounded cushion, flat across `halfWidth`, with a scalloped edge. */
+  [0, 0], [0.86, 0], [0.93, -0.14], [1, -0.5], [0.96, -0.85], [0.75, -1.2], [0, -1.35]];
+/** The landable top: a rounded cushion with a scalloped edge. Its flat part ends at `halfWidth`, where a landing starts to miss. */
 function cushionMesh(scene: Scene, halfWidth: number) {
   const positions: number[] = [], uvs: number[] = [], indices: number[] = [], normals: number[] = [];
-  const sides = 40, lobes = 10;
+  const sides = 40, lobes = 10, scallop = 0.07;
+  const reachX = halfWidth / (CUSHION[1][0] * (1 + scallop));
   for (const [share, y] of CUSHION) {
     for (let i = 0; i <= sides; i++) {
       const angle = i * 2 * Math.PI / sides, sin = Math.sin(angle), cos = Math.cos(angle);
-      const bulge = 1 + 0.07 * Math.abs(Math.sin(angle * lobes / 2));
+      const bulge = 1 + scallop * Math.abs(Math.sin(angle * lobes / 2));
       // Between an ellipse and a rectangle, so the corners of the landable width stay on it.
       const reach = share * bulge / (Math.abs(sin) ** 3.2 + Math.abs(cos) ** 3.2) ** (1 / 3.2);
-      const x = sin * reach * (halfWidth + 0.45), z = cos * reach * 4.6;
+      const x = sin * reach * reachX, z = cos * reach * 4.6;
       positions.push(x, y, z);
       uvs.push(x / 3, (z + y) / 3);
     }

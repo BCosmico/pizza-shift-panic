@@ -195,6 +195,7 @@ export async function loadBeach(scene: Scene): Promise<BeachAssets> {
       const floor = (0.34 - 0.24 * night) * (1 - 0.45 * wet);
       sea.emissiveColor.set(floor * 0.9, floor, floor);
       drift.diffuseColor.set(1 - 0.25 * wet, 1 - 0.25 * wet, 1 - 0.28 * wet);
+      fringe.diffuseColor.copyFrom(drift.diffuseColor);
       const glow = (0.34 - 0.2 * night) * (1 - 0.4 * wet);
       drift.emissiveColor.set(glow, glow * 0.92, glow * 0.7);
       const lit = 0.2 - 0.14 * night;

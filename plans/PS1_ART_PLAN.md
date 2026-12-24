@@ -11,7 +11,7 @@ Replace the flat, basic artwork with textures that look like a real mid-90s Play
 - **Next:** finish S12 to S14 (full check, docs and footage, independent review).
 - **Where:** branch `dev-team/ps1-street-d406`, with v0.45.0 merged in. One local commit per slice, not pushed or released.
 - **Evidence:** [review-a/](../art/ps1-look/review-a/README.md) has the before and after pictures, a normal-speed clip, test results and measurements. [review-b/](../art/ps1-look/review-b/README.md) has the same for vehicles and the port, [review-c/](../art/ps1-look/review-c/README.md) for the events, and [review-d/](../art/ps1-look/review-d/README.md) for the smaller touches. [baseline/](../art/ps1-look/baseline/) has the old look.
-- **Tools:** [capture.mjs](../art/ps1-look/capture.mjs) takes the same views from any built `dist` and measures draw calls and frame time. [build.py](../art/ps1-look/build.py) rebuilds every texture, and [generate.py](../art/ps1-look/generate.py) holds the prompts and seeds. They replace `art/ps1-look/working/`, which can go.
+- **Tools:** [capture.mjs](../art/ps1-look/capture.mjs) takes the same views from any built `dist` and measures draw calls and frame time. [build.py](../art/ps1-look/build.py) rebuilds every texture, and [generate.py](../art/ps1-look/generate.py) holds the prompts and seeds. They replace `art/ps1-look/working/`, kept as a record of the mockup.
 - **Added at Review A:** new faces (eyes chosen by the owner on 2026-12-24), hair, clothes and all five helmets. [people.jpg](../art/ps1-look/review-a/people.jpg) shows them. [people.py](../art/ps1-look/people.py) paints them.
 - **Confirmed at Review B:** vehicles, containers and roller doors are painted in code, not by an image model, because the art must fit each shape exactly. The oncoming truck, tour bus and gates keep their shapes and colors. Still flat: the freight gates downtown, and the crushed taxi of the Wrecking Ball (S9 or later).
 - **Decided while building, confirmed at Review A:**
@@ -41,7 +41,7 @@ The mockup covers only the textures in those two folders. Barricade, vehicles, g
 3. Smoke and dust fake transparency with a dither pattern, as PS1 games did.
 4. Keep the mockup's new flame for now.
 5. The dusk sky and Retro mode stay as they are.
-6. The train event's painted landing marker is removed. Done on 2026-12-24 in `src/train.ts`, not committed yet.
+6. The train event's painted landing marker is removed. Done on 2026-12-24 in `src/train.ts`.
 7. All 13 items on the board are in scope, in this order: street, vehicles and containers, events, smaller touches. The owner gets a before and after for each step.
 
 **Stays unchanged:** palms, sea, street lamps, awnings, lanterns, rider and scooter models, HUD layout and score display, logo, skyline. No change to simulation, collisions, course layout, scoring or saved data.

@@ -31,4 +31,4 @@ Frame-stepped at game speed, without sound. Seed 3, `?events=clouds,bridge`.
 - The ramp keeps its straight collision shape, so it does not curve up like ramp A.
 - The clouds use a paler top and blue-grey sides: body B's cream blended into the beach sand.
 - The marker has an amber outline so the yellow reads on a pale cloud.
-- The landing clouds are no longer square-cut like body B. At Review C (2026-12-24) the owner asked for a better model, so each one is a rounded cushion with a scalloped edge and soft puffs. Its flat top keeps the same landable width.
+- The landing clouds are no longer square-cut like body B. At Review C (2026-12-24) the owner asked for a better model, so each one is a rounded cushion with a scalloped edge and soft puffs. Its flat top ends where a landing starts to miss (2.2 m from the middle), and the puffs beside it stay lower.
