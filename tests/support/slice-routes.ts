@@ -11,7 +11,7 @@ import type { Lane } from './placement-driver.ts';
 
 /** Deliveries 1, 2, 4 and 6 (the last two are at or near the 29 s clock). */
 export const SECTIONS = [0, 1, 3, 5];
-/** 32: no boost on the way in. 48: a charge boost. 56: the fastest the game goes. */
+/** 32: no boost on the way in. 48: a close-call turbo. 56: the fastest the game goes. */
 export type Speed = 32 | 48 | 56;
 export type Half = -1 | 1;
 
@@ -63,8 +63,7 @@ function lane(speed: Speed, half: Half, plan: Plan, seen: Seen): Lane {
     if (slices.some(s => Math.abs(s.distance - d) < 1)) seen.slowest = Math.min(seen.slowest ?? Infinity, run.speed);
     if (seen.staged && speed !== 32) run.boost = d < last.distance ? Math.max(run.boost, 0.1) : run.boost;
     if (d >= start - HOLD_UNTIL && d < ramp.lip && !seen.staged) {
-      // The state the rider arrives in: no boost, a charge boost, or the fastest the game goes.
-      run.charge = speed === 56 ? run.charge : 0;
+      // The state the rider arrives in: no boost, a close-call turbo, or the fastest the game goes.
       run.boost = speed === 32 ? 0 : 2.05;
       run.boostSpeed = speed === 32 ? run.boostSpeed : speed;
       run.speed = speed === 32 ? Math.min(run.speed, 32) : speed;

@@ -168,6 +168,22 @@ export interface BallBump {
   hazard: number;
 }
 
+/** What added turbo time. */
+export type TurboSource = 'near' | 'smash' | 'clear' | 'land' | 'pad';
+
+/**
+ * Presentation record of the latest turbo addition. `seq` rises by one per addition in the run, so a consumer reacts
+ * once. `side` is the hazard's side for a close call and 0 otherwise. `ignited` when no turbo was running before it.
+ */
+export interface TurboGain {
+  seq: number;
+  time: number;
+  seconds: number;
+  source: TurboSource;
+  side: number;
+  ignited: boolean;
+}
+
 export function loosePizzaPose(pizza: LoosePizza) {
   const drift = clamp(pizza.age / 0.62, 0, 1);
   return {
@@ -194,9 +210,17 @@ export interface Run {
   lateral: number;
   elapsed: number;
   countdown: number;
-  charge: number;
+  /** Turbo seconds left. Every source adds to it, with no cap, and a wipeout empties it. */
   boost: number;
   boostSpeed: number;
+  /** Turbo seconds earned in the air, added on touchdown. A wipeout empties it too. */
+  turboWaiting: number;
+  /** What earned the latest waiting seconds, for `turboGain` on touchdown. */
+  turboWaitingFrom?: { source: TurboSource; side: number };
+  /** Latest turbo addition (presentation only). */
+  turboGain?: TurboGain;
+  /** Wipeouts that ended a running turbo (presentation only). */
+  turboLost: number;
   airHeight: number;
   airVelocity: number;
   truckJump: boolean;
@@ -289,7 +313,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
   return {
     phase, section: 0, course, deliveries: 0, deliveryTime: 0, tallySkipped: false, skipArmed: false, totalTime: 0, skid: 0,
     distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: COUNTDOWN,
-    charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, truckJump: false,
+    boost: 0, boostSpeed: PAD_SPEED, turboWaiting: 0, turboLost: 0, airHeight: 0, airVelocity: 0, truckJump: false,
     peakHeight: 0, onRooftop: false, sliceJump: false, slicesCollected: new Set(),
     comboCount: 0, comboTicks: 0, comboBonus: 0,
     completedOrders: 0, alleyDeliveries: 0, orderWon: false, startHits: 0, startNear: 0,
@@ -346,6 +370,8 @@ function award(run: Run, emit: Emit, cue: Cue, base: number) {
 }
 
 function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | 'truckHit' | 'fall' | 'freightHit' | 'floodHit' | 'heliHit' | 'craneHit' | 'trainHit' | 'cloudMiss' = 'hit', contact: string = cue) {
+  if (run.boost > 0) run.turboLost++;
+  clearTurbo(run);
   if (run.impact > 0) {
     if (cue !== 'hit' && cue !== 'fall') emit(cue);
     return;
@@ -359,7 +385,6 @@ function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | '
   run.impact = 0.65;
   run.loosePizza = undefined;
   run.speed *= 0.65;
-  run.boost = 0;
   if (run.course.collapse && (run.collapseJump || (run.distance >= run.course.collapse.start && run.distance <= run.course.collapse.ramp.lip)) && !run.collapseOutcome) {
     run.collapseOutcome = 'miss';
   }
@@ -371,10 +396,64 @@ function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | '
   emit(cue);
 }
 
-function startBoost(run: Run, speed: number, duration: number) {
-  const carriedSpeed = run.boost > 0 ? run.boostSpeed : 0;
-  run.boostSpeed = Math.max(speed, carriedSpeed);
-  run.boost = Math.max(duration, run.boost);
+/** Turbo seconds each source adds. Landings and pads pass their own. */
+export const NEAR_TURBO = 1.5;
+export const SMASH_TURBO = 0.5;
+export const CLEAR_TURBO = 2;
+export const ROOFTOP_TURBO = 2.45;
+export const PAD_TURBO = 1.45;
+/** The speed close calls, crates and event clears run at. */
+export const RISK_SPEED = PAD_SPEED + 4;
+/** Close calls, crates and clears add nothing this close to the bay, so the rider can line up. */
+export const TURBO_BAY_CUTOFF = BAY_SCORE_START - 55;
+/** Seconds an ordinary landing adds, from the jump's peak height in metres. */
+export const landingTurbo = (height: number) => 0.55 + height * 0.15;
+
+function clearTurbo(run: Run) {
+  run.boost = run.turboWaiting = 0;
+  run.turboWaitingFrom = undefined;
+}
+
+/** Adds turbo time. Time stacks; speed only rises to the fastest source while the turbo runs. */
+function addTurbo(run: Run, source: TurboSource, seconds: number, speed: number, side = 0) {
+  if (run.impact > 0) return false;
+  const ignited = run.boost <= 0;
+  run.boostSpeed = ignited ? speed : Math.max(speed, run.boostSpeed);
+  run.boost += seconds;
+  run.turboGain = { seq: (run.turboGain?.seq ?? 0) + 1, time: run.totalTime, seconds, source, side, ignited };
+  return true;
+}
+
+/** Turbo for a risk taken: at once on the ground, on touchdown in the air, where it would change the jump's distance. */
+function riskTurbo(run: Run, emit: Emit, source: TurboSource, seconds: number, side = 0) {
+  if (run.impact > 0 || run.deliveries > run.section || run.distance >= TURBO_BAY_CUTOFF) return;
+  if (run.airHeight > 0) {
+    run.turboWaiting += seconds;
+    run.turboWaitingFrom = { source, side };
+    return;
+  }
+  if (addTurbo(run, source, seconds, RISK_SPEED, side) && run.turboGain!.ignited) emit('boost');
+}
+
+function payWaitingTurbo(run: Run, emit: Emit) {
+  if (!run.turboWaiting || run.airHeight > 0) return;
+  const { turboWaiting, turboWaitingFrom } = run;
+  run.turboWaiting = 0;
+  run.turboWaitingFrom = undefined;
+  riskTurbo(run, emit, turboWaitingFrom!.source, turboWaiting, turboWaitingFrom!.side);
+}
+
+/** A mega event or freight cleared: its points, then its turbo time. */
+function clearEvent(run: Run, emit: Emit, cue: Cue, base: number) {
+  award(run, emit, cue, base);
+  riskTurbo(run, emit, 'clear', CLEAR_TURBO);
+}
+
+function closeCall(run: Run, side: number, emit: Emit) {
+  run.closeCalls++;
+  run.nearMiss = { seq: run.closeCalls, time: run.totalTime, side };
+  award(run, emit, 'near', 150);
+  riskTurbo(run, emit, 'near', NEAR_TURBO, side);
 }
 
 function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
@@ -479,7 +558,7 @@ function updateClouds(run: Run, previousDistance: number, emit: Emit) {
   recordTouchdown(run, 'land', impact, fall?.height ?? event.clouds[event.clouds.length - 1].height);
   if (!fall) {
     run.cloudOutcome = 'clear';
-    award(run, emit, 'cloudClear', CLOUD_CLEAR_POINTS);
+    clearEvent(run, emit, 'cloudClear', CLOUD_CLEAR_POINTS);
   }
   return true;
 }
@@ -533,15 +612,14 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     run.jumps++;
     // Both the immediate speed kick and the time it lasts scale with peak height.
     const kick = 4 + height * 1.18;
-    startBoost(run, Math.min(56, TOP_SPEED + kick), 0.55 + height * 0.15);
-    run.speed = Math.min(run.boostSpeed, run.speed + kick);
-    run.charge = Math.min(100, run.charge + height * 2.4);
-    let base = Math.round(height * 45);
-    if (run.onRooftop) {
-      startBoost(run, 56, 2.45);
-      run.speed = Math.max(run.speed, 52);
-      base += ROOFTOP_POINTS;
+    const landingSpeed = Math.min(56, TOP_SPEED + kick);
+    const kickLimit = Math.max(landingSpeed, run.boost > 0 ? run.boostSpeed : 0);
+    if (addTurbo(run, 'land', run.onRooftop ? ROOFTOP_TURBO : landingTurbo(height), run.onRooftop ? 56 : landingSpeed)) {
+      run.speed = Math.min(kickLimit, run.speed + kick);
+      if (run.onRooftop) run.speed = Math.max(run.speed, 52);
     }
+    let base = Math.round(height * 45);
+    if (run.onRooftop) base += ROOFTOP_POINTS;
     const bridgeClear = bridge && crossingGap && onBridgeDeck(bridge, run.distance, run.offset) && !run.bridgeOutcome;
     const train = run.course.train;
     const trainClear = train && crossingGap && run.distance > train.crossing && !run.trainOutcome;
@@ -551,17 +629,19 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     if (kind === 'escape' || kind === 'perfect') {
       base += kind === 'perfect' ? 500 : 250;
       run.collapseOutcome = 'clear';
+      clearEvent(run, emit, kind, base);
+      return;
     }
     if (bridgeClear) {
       // The clear rides on the touchdown award, so the combo advances once.
       run.bridgeOutcome = 'clear';
       base += BRIDGE_CLEAR_POINTS;
-      award(run, emit, 'bridgeClear', base);
+      clearEvent(run, emit, 'bridgeClear', base);
       return;
     }
     if (trainClear) {
       run.trainOutcome = 'clear';
-      award(run, emit, 'trainClear', base + TRAIN_CLEAR_POINTS);
+      clearEvent(run, emit, 'trainClear', base + TRAIN_CLEAR_POINTS);
       return;
     }
     award(run, emit, kind, base);
@@ -676,7 +756,7 @@ function updateTruck(run: Run, previousDistance: number, height: number, emit: E
     hit(run, run.offset, emit, 'truckHit');
   } else if (forward > TRUCK_HALF_LENGTH + 0.75) {
     run.truckOutcome = 'clear';
-    award(run, emit, 'truckClear', 0);
+    clearEvent(run, emit, 'truckClear', 0);
   }
 }
 
@@ -718,7 +798,7 @@ function updateFlood(run: Run, previousDistance: number, height: number, emit: E
     hit(run, run.offset - scaffold.offset, emit, 'floodHit', 'flood');
   } else if (crossed(run, previousDistance, scaffold.end)) {
     run.floodOutcome = 'clear';
-    award(run, emit, 'floodClear', 300);
+    clearEvent(run, emit, 'floodClear', 300);
   }
 }
 
@@ -756,7 +836,7 @@ function updateCrane(run: Run, previousDistance: number, previousOffset: number,
   const last = crane.passes[crane.passes.length - 1];
   if (crossed(run, previousDistance, last.distance + CRANE_RETURN)) {
     run.craneOutcome = 'clear';
-    award(run, emit, 'craneClear', CRANE_CLEAR_POINTS);
+    clearEvent(run, emit, 'craneClear', CRANE_CLEAR_POINTS);
   }
 }
 
@@ -777,7 +857,7 @@ function updateHelicopter(run: Run, previousDistance: number, height: number, em
   const last = heli.swings[heli.swings.length - 1];
   if (!run.heliOutcome && crossed(run, previousDistance, last.distance + depth)) {
     run.heliOutcome = 'clear';
-    award(run, emit, 'heliClear', 300);
+    clearEvent(run, emit, 'heliClear', 300);
   }
   if (crossed(run, previousDistance, heli.crash.distance + 6)) emit('heliCrash');
 }
@@ -882,10 +962,7 @@ function updateBall(run: Run, index: number, gap: number, offset: number, height
     run.passedHazards.add(index);
     // A ball resting on the pavement is not a close call.
     if (run.hazardGaps[index] < 1.8 && run.speed > 12 && Math.abs(offset) < run.course.roadWidth(hazard.distance)) {
-      run.closeCalls++;
-      run.charge = Math.min(100, run.charge + 22);
-      run.nearMiss = { seq: run.closeCalls, time: run.totalTime, side: run.hazardSides[index] ?? 0 };
-      award(run, emit, 'near', 150);
+      closeCall(run, run.hazardSides[index] ?? 0, emit);
     }
   }
 }
@@ -941,6 +1018,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     if (deliverySecondsLeft(run) === 0) {
       breakCombo(run);
       run.order = undefined;
+      clearTurbo(run);
       run.phase = 'timeout';
       emit('timeout');
     } else if (run.falling >= 0.5) {
@@ -958,6 +1036,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     if (deliverySecondsLeft(run) === 0) {
       breakCombo(run);
       run.order = undefined;
+      clearTurbo(run);
       run.phase = 'timeout';
       emit('timeout');
     } else if (run.trainBeat >= TRAIN_BEAT) {
@@ -974,11 +1053,6 @@ export function step(run: Run, input: Input, emit: Emit) {
   run.alley ||= alley;
   const skidDirection = Math.sign(input.steer || run.skid || (run.offset > 0 ? 1 : -1));
   run.skid += (0 - run.skid) * Math.min(1, STEP * 10);
-  if (run.charge >= 50 && run.boost === 0 && !airborne && !continuing && run.distance < BAY_SCORE_START - 55) {
-    run.charge -= 50;
-    startBoost(run, PAD_SPEED + 4, 2.05);
-    emit('boost');
-  }
   const speedLimit = run.boost > 0 ? run.boostSpeed : alley ? 39 : TOP_SPEED;
   const acceleration = run.boost > 0 ? 25 : 15;
   const speedCap = Math.max(speedLimit, run.speed - (airborne ? 2 : 19) * STEP);
@@ -1066,7 +1140,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     const last = freightPose(freight, freight.settle).reduce((end, panel) => Math.max(end, panel.distance + freightReach(panel)), 0);
     if (!run.freightOutcome && run.distance > last && previousDistance <= last) {
       run.freightOutcome = 'clear';
-      award(run, emit, 'freightClear', 300);
+      clearEvent(run, emit, 'freightClear', 300);
     }
   }
   run.course.hazards.forEach((hazard, index) => {
@@ -1077,8 +1151,8 @@ export function step(run: Run, input: Input, emit: Emit) {
       if (run.hazardAges[index] < 0 && hazard.kind !== 'beachball') {
         emit(hazard.kind === 'pedestrian' ? 'crosswalk' : hazard.kind === 'foodcart' ? 'cartBell' : 'warning');
       }
-      // A food cart rolls with the rider's distance, timed as if at top speed, so a charge boost or a pad
-      // cannot move its pass point. Its danger is steering toward the side it rolls to.
+      // A food cart rolls with the rider's distance, timed as if at top speed, so a turbo cannot
+      // move its pass point. Its danger is steering toward the side it rolls to.
       run.hazardAges[index] = hazard.kind === 'foodcart' ? Math.max(run.hazardAges[index], (lead - gap) / TOP_SPEED)
         : Math.max(0, run.hazardAges[index]) + STEP;
     }
@@ -1110,8 +1184,8 @@ export function step(run: Run, input: Input, emit: Emit) {
           impacts[crate] = run.totalTime;
           run.smashedCrates.set(index, impacts);
           run.speed *= 0.72 + 0.22 * Math.min(run.speed / 17, 1);
-          run.charge = Math.min(100, run.charge + 12);
           award(run, emit, 'smash', 110);
+          riskTurbo(run, emit, 'smash', SMASH_TURBO);
         } else {
           run.passedHazards.add(index);
           const traffic = hazard.kind === 'taxi' || hazard.kind === 'van';
@@ -1127,10 +1201,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     } else if (gap < -halfDepth - 0.75) {
       run.passedHazards.add(index);
       if (!run.smashedCrates.has(index) && run.hazardGaps[index] < 1.8 && run.speed > 12) {
-        run.closeCalls++;
-        run.charge = Math.min(100, run.charge + 22);
-        run.nearMiss = { seq: run.closeCalls, time: run.totalTime, side: run.hazardSides[index] ?? 0 };
-        award(run, emit, 'near', 150);
+        closeCall(run, run.hazardSides[index] ?? 0, emit);
       }
     }
   });
@@ -1139,12 +1210,11 @@ export function step(run: Run, input: Input, emit: Emit) {
     if (height > 0 || run.usedPads.has(index) || run.distance < pad.distance - PAD_HALF_LENGTH || previousDistance > pad.distance + PAD_HALF_LENGTH
       || Math.abs(run.offset - pad.offset) > pad.width) return;
     run.usedPads.add(index);
-    startBoost(run, PAD_SPEED, 1.45);
-    run.speed = Math.max(run.speed, 38);
-    run.charge = Math.min(100, run.charge + 19);
+    if (addTurbo(run, 'pad', PAD_TURBO, PAD_SPEED)) run.speed = Math.max(run.speed, 38);
     run.score += 100;
     emit('pad');
   });
+  payWaitingTurbo(run, emit);
 
   if (!continuing && run.countingJump && run.airHeight > 0 && run.peakHeight > 0
     && !run.onRooftop && run.falling === undefined) run.airTicks++;
@@ -1196,6 +1266,7 @@ export function step(run: Run, input: Input, emit: Emit) {
   } else if (!continuing && deliverySecondsLeft(run) === 0) {
     breakCombo(run);
     run.order = undefined;
+    clearTurbo(run);
     run.phase = 'timeout';
     emit('timeout');
   } else if (!continuing && atCustomer && run.airHeight === 0) {
@@ -1208,7 +1279,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.orderWon = !!run.order && meetsOrder(run, run.order);
     if (run.orderWon) run.completedOrders++;
     run.skid = skidDirection;
-    run.boost = 0;
+    clearTurbo(run);
     run.comboBonus = tierFor(run.comboCount).bonus;
     breakCombo(run);
     run.score += run.comboBonus + DELIVERY_POINTS + Math.floor(deliverySecondsLeft(run)) * POINTS_PER_SECOND;
@@ -1218,6 +1289,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.elapsed = Math.min(deliveryLimit(run.section), run.elapsed + MISSED_DELIVERY_PENALTY);
     if (deliverySecondsLeft(run) === 0) {
       run.order = undefined;
+      clearTurbo(run);
       run.phase = 'timeout';
       emit('timeout');
       return;
@@ -1226,7 +1298,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.offset = 0;
     run.speed = 7;
     run.lateral = 0;
-    run.boost = 0;
+    clearTurbo(run);
     run.airHeight = 0;
     run.airVelocity = 0;
     run.truckJump = false;

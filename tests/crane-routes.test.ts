@@ -39,7 +39,7 @@ const RIDE_UNTIL = 230;
 function craneRun(seed: number, speed = TOP_SPEED) {
   const run = createRun('run', seed);
   assert.equal(run.course.event, 'wreckingBall');
-  Object.assign(run, { speed, boostSpeed: speed, boost: 0, charge: 0 });
+  Object.assign(run, { speed, boostSpeed: speed, boost: 0 });
   return run;
 }
 

@@ -25,7 +25,7 @@ function setup(seed: number, section: number, speed: number) {
       hazardAges: previous.hazards.map(() => -1), hazardGaps: previous.hazards.map(() => Infinity),
     });
   }
-  Object.assign(run, { speed, boostSpeed: speed, boost: speed > TOP_SPEED ? 10 : 0, charge: 0 });
+  Object.assign(run, { speed, boostSpeed: speed, boost: speed > TOP_SPEED ? 10 : 0 });
   return run;
 }
 

@@ -44,7 +44,6 @@ function ballRun(balls: Hazard[], distance: number, offset: number) {
   const course = { ...base, truck: undefined, collapse: undefined, flood: undefined, helicopter: undefined,
     freight: undefined, sand: [], hazards: balls, ramps: [], pads: [], rampForks: [] };
   const run = place(course, 2, distance, offset);
-  run.charge = 0;
   return run;
 }
 

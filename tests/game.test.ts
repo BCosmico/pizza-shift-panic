@@ -630,7 +630,7 @@ test('a crossing pedestrian causes a wipeout on contact and can be dodged or jum
   }
 });
 
-test('close calls trigger charged boost automatically', () => {
+test('a close call from zero fires the turbo', () => {
   const run = hazardRun(hazards.find((hazard) => hazard.distance === 267)!);
   run.distance = 264;
   run.offset = 0;
@@ -639,8 +639,7 @@ test('close calls trigger charged boost automatically', () => {
   assert.equal(run.closeCalls, 1);
   assert.equal(run.hits, 0);
   assert.equal(run.score, 150);
-  assert.ok(run.boost > 0);
-  assert.equal(run.charge, 7);
+  assert.ok(run.boost > 1);
 });
 
 test('riding straight down the middle misses the bay and costs time', () => {
@@ -875,7 +874,7 @@ test('dash pads stay clear of ramps and the alley rewards both entry and landing
     assert.equal(entry.offset, ramp.offset);
     assert.equal(entry.distance + PAD_HALF_LENGTH, ramp.lip - ramp.length - 1);
     assert.equal(exit.distance + PAD_HALF_LENGTH, ALLEY_END);
-    Object.assign(run, { distance: ALLEY_START, offset: entry.offset, speed: TOP_SPEED, charge: 0 });
+    Object.assign(run, { distance: ALLEY_START, offset: entry.offset, speed: TOP_SPEED });
     const cues: Cue[] = [];
     for (let i = 0; i < 200 && run.distance < ALLEY_END; i++) {
       step(run, { steer: run.distance >= 468 ? -1 : 0 }, cue => cues.push(cue));

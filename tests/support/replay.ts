@@ -7,7 +7,7 @@ export function simulationState(run: Run) {
   return {
     phase: run.phase, section: run.section, deliveries: run.deliveries, distance: run.distance.toFixed(4), offset: run.offset.toFixed(4),
     speed: run.speed.toFixed(4), elapsed: run.elapsed.toFixed(4), totalTime: run.totalTime.toFixed(4), score: run.score, hits: run.hits,
-    closeCalls: run.closeCalls, jumps: run.jumps, comboCount: run.comboCount, comboBonus: run.comboBonus, charge: run.charge.toFixed(4),
+    closeCalls: run.closeCalls, jumps: run.jumps, comboCount: run.comboCount, comboBonus: run.comboBonus, boost: run.boost.toFixed(4),
     completedOrders: run.completedOrders, crateCount: run.crateCount, bestJump: run.bestJump.toFixed(4),
   };
 }

@@ -10,7 +10,7 @@ const out = join(tmpdir(), 'pizza-pad-preview');
 const harness = `
   const { start: initialDistance, steerFrom, steerTo, direction = 1, time, offset, fixed } = window.capture;
   Object.assign(run, { phase: 'run', distance: initialDistance, offset, elapsed: time, totalTime: time,
-    speed: 32, score: 1050, charge: 0 });
+    speed: 32, score: 1050 });
   window.tick = (frames) => {
     if (fixed) run.totalTime += frames / 60;
     else for (let i = 0; i < frames; i++) {
