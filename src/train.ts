@@ -66,7 +66,7 @@ interface Piece { mesh: InstancedMesh; x: number; pivot: number; shard: boolean;
 
 export function buildTrain(scene: Scene, root: TransformNode, course: Course, event: TrainEvent, kit: TrainKit) {
   const { center, elevation, roadWidth } = course;
-  const { side, tunnel, crossing, gate, ramp, landing } = event;
+  const { side, tunnel, crossing, gate, ramp } = event;
   const { material, roadHeight, facades, openSide, staticMeshes } = kit;
   const mats = trainMaterials(scene);
   const shapes = createShapes(scene, root);
@@ -262,7 +262,7 @@ export function buildTrain(scene: Scene, root: TransformNode, course: Course, ev
   block(yellow, (a, b, c) => deck(c ? ramp.lip + 0.02 : ramp.lip - 0.26, a ? right + 0.12 : left - 0.12, surface(ramp.lip, b ? 0.09 : 0.02)));
   block(mats.marker, (a, b, c) => deck(c ? rampStart + 0.18 : rampStart - 0.24, a ? right + 0.12 : left - 0.12, elevation(rampStart) + (b ? 0.14 : 0)));
 
-  // Jump markers (concept A): a cyan centre line and paired arrows into the ramp, and a box where the flight lands.
+  // Jump markers (concept A): a cyan centre line and paired arrows into the ramp.
   const under: Point = [0, -1000, 0];
   const paint = (z0: number, z1: number, a0: number, a1: number) => face(mats.marker,
     [road(z0, a0, 0.075), road(z0, a1, 0.075), road(z1, a1, 0.075), road(z1, a0, 0.075)], under);
@@ -274,12 +274,6 @@ export function buildTrain(scene: Scene, root: TransformNode, course: Course, ev
       face(mats.marker, [road(z + 2.3, at - 0.8, 0.075), road(z + 2.3, at + 0.8, 0.075), road(z + 4.2, at, 0.075)], under);
     }
   }
-  const [from, to] = [landing - 3, landing + 4];
-  for (const [a0, a1] of [[left, left + 0.24], [right - 0.24, right], [ramp.offset - 0.9, ramp.offset - 0.66],
-    [ramp.offset + 0.66, ramp.offset + 0.9]]) {
-    for (let z = from; z < to - 0.01; z += 3.5) paint(z, z + 3.5, a0, a1);
-  }
-  for (const z of [from, to - 0.3]) paint(z, z + 0.3, left + 0.24, right - 0.24);
 
   // Crossing posts (concept A) and the gate's short black pivot posts (concept A).
   const white = material('#f4f2f0'), red = material('#df2a2c'), black = material('#1f1c2a');

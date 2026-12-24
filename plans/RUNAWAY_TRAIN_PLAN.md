@@ -56,6 +56,8 @@ The owner took every recommendation. No HUD icon: the warning stays text only. P
 | Back row | [A](../art/runaway-train/concepts/back-row-a.png) | [graph](../art/runaway-train/concepts/back-row-a.api.json) |
 | Tunnel mouth | [B](../art/runaway-train/concepts/tunnel-mouth-b.png) | [graph](../art/runaway-train/concepts/tunnel-mouth-b.api.json) |
 
+**Changed 2026-12-24:** the owner found the painted box at the landing point useless, so it was removed. The centre line and arrows before the ramp stay.
+
 ## Art and sound
 
 Use a bold locomotive silhouette, a short repeated wagon set and blinking crossing posts. Pan a two-note horn from the track side. Keep the target ramp visible through the barrier arms.

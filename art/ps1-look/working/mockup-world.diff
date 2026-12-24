@@ -1,0 +1,15 @@
+--- src/world.ts
++++ src/world.ts
+@@ -425,7 +425,11 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
+       batch.positions.push(x + c * dx - s * dy, y + s * dx + c * dy, z + pos[i + 2] * d);
+       batch.normals.push(c * n[i] - s * n[i + 1], s * n[i] + c * n[i + 1], n[i + 2]);
+     }
+-    batch.uvs.push(...cube.uvs!);
++    const tiles = (size: number) => tile === 'stucco' ? Math.max(1, Math.round(size / 7)) : 1;
++    for (let i = 0; i < pos.length; i += 3) {
++      const side = Math.abs(n[i]) > 0.5, flat = Math.abs(n[i + 1]) > 0.5;
++      batch.uvs.push(((side ? pos[i + 2] : pos[i]) + 0.5) * tiles(side ? d : w), ((flat ? pos[i + 2] : pos[i + 1]) + 0.5) * tiles(flat ? d : h));
++    }
+     for (const index of cube.indices!) batch.indices.push(start + index);
+   }
+   const kit: SceneryKit = {
