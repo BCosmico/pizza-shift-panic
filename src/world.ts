@@ -1381,12 +1381,12 @@ const WEATHER_DEPTH = 46;
     const light = scene.getLightByName('sky light') as HemisphericLight;
     const shown = beforeTitle !== undefined;
     beforeTitle ??= { fov: camera.fov, minZ: camera.minZ, lightFrom: light.direction.clone(), up: camera.upVector.clone(), roll: camera.rotation.z };
-    // Compile the hidden street's shaders, so the countdown does not start with parts missing. Not on the first frame,
-    // which has the shop to build.
+    // Compile the shaders of the hidden street and sky, so the countdown does not start with parts missing. Not on the
+    // first frame, which has the shop to build.
     if (shown && warmed !== active) {
       warmed = active;
       const seen = new Set<unknown>();
-      for (const mesh of active.root.getChildMeshes()) {
+      for (const mesh of scene.meshes) {
         if (mesh.material && !seen.has(mesh.material)) {
           seen.add(mesh.material);
           mesh.material.forceCompilation(mesh);
