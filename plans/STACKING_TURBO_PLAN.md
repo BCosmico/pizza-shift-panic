@@ -170,7 +170,7 @@ These were measured while the last review fixes were landing, so they are not ti
 
 ## Follow-up: event obstacles, 2026-12-24
 
-Status: built on `dev-team/event-close-calls-5b1e` from v0.44.0, not released.
+Status: Released as v0.45.0, 2026-12-24.
 
 Owner decisions: containers, the wrecking ball and freight count as close calls when skimmed, and every clean jump over the truck or train counts too. Distances and rewards are the ones traffic uses. See the close-call entry in [GAME_SYNTAX.md](../GAME_SYNTAX.md).
 
