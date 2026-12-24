@@ -1,6 +1,7 @@
-import { challenge, dailyGoal, dailyReward, catalog, type Slot, type Challenge } from './unlocks.ts';
+import { challenge, catalog, medalGoals, medals, stampCard, stampCount, type Slot, type Challenge } from './unlocks.ts';
+import { medalSvg } from './medal-art.ts';
 import { allRanksEarned, canSkip, menuTickets } from './tickets.ts';
-import { count, garageOffer, rankMessage, renderGarageOffer, unlockName } from './results.ts';
+import { count, garageOffer, nextGoal, rankMessage, renderGarageOffer, stampLine, unlockName } from './results.ts';
 import { rankTips } from './tips.ts';
 import { createDragTracker } from './garage-camera.ts';
 import type { createProgression } from './progression.ts';
@@ -142,8 +143,12 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     const { profile } = progress.snapshot();
     today = challenge();
     const best = profile.daily[today.key];
-    node('daily-info').textContent = today.day + ' UTC · ' + (best?.won ? 'Complete' :
-      dailyGoal + ' pizzas without a crash · +' + dailyReward + ' tips') + (best ? ' · Best ' + best.score : '');
+    const earned = medals(best);
+    node('daily-medals').innerHTML = medalGoals.map(({ id }) => medalSvg(id, earned.includes(id))).join('')
+      + `<span class="sr-only">Medals earned: ${medalGoals.filter(goal => earned.includes(goal.id))
+        .map(goal => goal.name).join(', ') || 'none'}.</span>`;
+    node('daily-info').textContent = today.day + ' UTC · ' + nextGoal(best) + (best ? ' · Best ' + best.score : '');
+    node('daily-stamps').textContent = stampLine(stampCount(profile.daily));
     node('wallet').textContent = profile.balance + ' tips';
     node('high-score').textContent = profile.records.score + ' pts';
     paint({ paint: profile.equipped, helmet: profile.gear.helmet.equipped, box: profile.gear.box.equipped,
@@ -189,7 +194,8 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     node('paint-name').textContent = item.name;
     node('paint-name').style.borderColor = item.color;
     buy.textContent = equipped ? 'Equipped' : owned ? 'Equip' :
-      item.unlock ? ('rank' in item.unlock ? 'Reach rank ' + item.unlock.rank : 'Locked') :
+      item.unlock ? ('rank' in item.unlock ? 'Reach rank ' + item.unlock.rank
+        : `Collect ${item.unlock.stamps} daily stamps · ${stampCount(profile.daily)}/${stampCard}`) :
       (item.price > profile.balance ? 'Locked · ' : 'Buy & Equip · ') + item.price + ' tips';
     buy.disabled = equipped || (!owned && (!!item.unlock || item.price > profile.balance));
     paint({ paint: slot === 'paint' ? item.id : profile.equipped,
@@ -208,6 +214,8 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   const slots = ['paint', 'helmet', 'box', 'jacket'] as const;
   for (const tab of slots) button('slot-' + tab).onclick = () => browse(tab);
   function openShop(category: Slot, show?: string) {
+    // A CSS animation would start over when the hidden results show again.
+    document.querySelector('.stamping')?.classList.remove('stamping');
     node('exit-shop').textContent = node('results').hidden ? 'Back to menu' : 'Back to results';
     home.hidden = true;
     shop.hidden = false;

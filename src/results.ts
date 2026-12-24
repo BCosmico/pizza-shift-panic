@@ -1,4 +1,8 @@
-import { catalog, nextPaint, rankItem, type Slot } from './unlocks.ts';
+import {
+  catalog, medalGoals, medals, nextPaint, rankItem, stampCard, stampCount, stampItem, type DailyRecord, type Medal,
+  type Slot,
+} from './unlocks.ts';
+import { medalSvg, stampSvg } from './medal-art.ts';
 import { achievements } from './achievements.ts';
 import { allRanksEarned, resultTickets, type TicketView } from './tickets.ts';
 import type { Run } from './game.ts';
@@ -28,12 +32,60 @@ export function unlockName(rank: number) {
 }
 export const rankMessage = (rank: number) => `Rank ${rank} · ${unlockName(rank)} unlocked`;
 
+const goalText = ({ pizzas, clean }: (typeof medalGoals)[number]) =>
+  `${pizzas} ${pizzas === 1 ? 'pizza' : 'pizzas'}${clean ? ' without a crash' : ''}`;
+const openGoals = (record?: DailyRecord) => {
+  const earned = medals(record);
+  return medalGoals.filter(goal => !earned.includes(goal.id));
+};
+
+/** The menu's next goal for today. */
+export function nextGoal(record?: DailyRecord) {
+  const goal = openGoals(record)[0];
+  return goal ? `${goal.name} · ${goalText(goal)} · +${goal.tips} tips` : 'All medals earned';
+}
+
+/** The results' distance to the next medal, from the day's best attempt. */
+export function medalGap(record?: DailyRecord) {
+  const goal = openGoals(record)[0];
+  if (!goal) return 'All medals earned';
+  if (goal.clean) return `${goal.name}: ${goalText(goal)}`;
+  const more = Math.max(1, goal.pizzas - (record?.pizzas ?? 0));
+  return `${goal.name}: ${more} more ${more === 1 ? 'pizza' : 'pizzas'}`;
+}
+
+/** The HUD line: the next medal still open to this attempt. A crash closes the clean ones. */
+export function dailyStatus({ deliveries, hits }: Pick<Run, 'deliveries' | 'hits'>, record?: DailyRecord) {
+  const open = openGoals(record);
+  if (!open.length) return 'Daily complete';
+  const goal = open.find(item => !item.clean || !hits);
+  return goal ? `Daily · ${goal.name} · ${deliveries}/${goal.pizzas} pizzas` : 'Daily · Retry for gold';
+}
+
+/** One message for the medals a delivery earned: the highest one, with all their tips. */
+export function medalMessage(ids: Medal[]) {
+  const earned = medalGoals.filter(goal => ids.includes(goal.id));
+  const top = earned.at(-1);
+  return top ? `${top.name} medal · +${earned.reduce((sum, goal) => sum + goal.tips, 0)}` : '';
+}
+
+export const stampLine = (stamps: number) =>
+  stamps >= stampCard ? 'Card complete' : `Stamps ${stamps}/${stampCard} · Exclusive helmet`;
+
+const cardFilled = (before: ShiftProgress['before'], profile: ShiftProgress['profile']) =>
+  stampCount(before.daily) < stampCard && stampCount(profile.daily) >= stampCard;
+
 /** What the results point to in the garage: this shift's unlock, else the cheapest item the balance covers. */
-export function garageOffer({ profile, shift }: ShiftProgress): { slot: Slot; id: string; unlocked?: string } | undefined {
-  if (shift.finished) {
-    const rank = shift.finished.rank + 1;
-    const unlocked = rankItem(rank);
-    if (unlocked) return { slot: unlocked.slot, id: unlocked.item.id, unlocked: unlockName(rank) };
+export function garageOffer({ before, profile, shift }: ShiftProgress):
+  { slot: Slot; id: string; unlocked?: string } | undefined {
+  const rank = shift.finished && shift.finished.rank + 1;
+  const ranked = rank ? rankItem(rank) : undefined;
+  const stamped = cardFilled(before, profile) ? stampItem() : undefined;
+  // Both can land in one shift. Both are named, and the button opens the rarer helmet.
+  const unlocked = stamped ?? ranked;
+  if (unlocked) {
+    const names = [stamped?.item.name, ranked && unlockName(rank!)].filter(Boolean).join(' · ');
+    return { slot: unlocked.slot, id: unlocked.item.id, unlocked: names };
   }
   // The same order as nextPaint, so the button opens the item its line names.
   return (['paint', 'helmet', 'box'] as const).flatMap(slot => {
@@ -86,6 +138,30 @@ function renderTickets({ profile, shift }: ShiftProgress) {
   byId('result-ticket-list').replaceChildren(...rows.map(ticketRow));
 }
 
+// Built once per results, so a garage visit or a tip boost never replays the new stamp.
+function renderDaily({ before, profile, daily }: ShiftProgress) {
+  byId('daily-result').hidden = !daily;
+  if (!daily) return;
+  const best = profile.daily[daily.key];
+  byId('daily-best').textContent = daily.day + ' · Daily best ' + (best?.score ?? 0)
+    + ' pts · ' + (best?.pizzas ?? 0) + (best?.pizzas === 1 ? ' pizza' : ' pizzas');
+  const earned = medals(best);
+  byId('daily-medal-list').replaceChildren(...medalGoals.map(({ id, name }) => {
+    const item = document.createElement('li');
+    const got = earned.includes(id);
+    item.dataset.state = got ? 'earned' : 'open';
+    item.innerHTML = `${medalSvg(id, got)}<span>${name}</span><small>${got ? 'Earned' : 'Not yet'}</small>`;
+    return item;
+  }));
+  byId('daily-gap').textContent = medalGap(best);
+  const stamps = stampCount(profile.daily);
+  const fresh = stamps > stampCount(before.daily) && stamps <= stampCard ? stamps - 1 : -1;
+  byId('stamp-card').innerHTML = Array.from({ length: stampCard }, (_, i) =>
+    `<span class="stamp-slot${i === fresh ? ' stamping' : ''}">${stampSvg(i < stamps)}</span>`).join('');
+  byId('stamp-count').textContent = stampLine(stamps)
+    + (cardFilled(before, profile) ? ` · ${stampItem()!.item.name} unlocked` : '');
+}
+
 // Display only. Grants happen in progression, never here.
 export function renderTips({ profile, tips, boosted }: ShiftProgress, tipBoost: boolean) {
   byId('tip-total').textContent = `+${totalTips(tips) * (boosted ? 2 : 1)}`;
@@ -94,7 +170,7 @@ export function renderTips({ profile, tips, boosted }: ShiftProgress, tipBoost: 
   const rewards = [];
   if (tips.tickets) rewards.push(`+${tips.tickets} ticket tips`);
   if (tips.achievements) rewards.push(`+${tips.achievements} achievement tips`);
-  if (tips.daily) rewards.push(`+${tips.daily} daily bonus`);
+  if (tips.daily) rewards.push(`+${tips.daily} medal tips`);
   bonus.textContent = rewards.join(' \u00b7 ');
   bonus.hidden = rewards.length === 0;
   // CrazyGames rejects rewarded buttons that have no effect, so hide it when there are no tips to double.
@@ -118,12 +194,7 @@ export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boole
   byId('headline').textContent = 'Time’s up!';
   byId('summary').textContent = `Time ${seconds(run.totalTime)} · Hits ${run.hits}`;
   byId('graphics').hidden = byId('menu-actions').hidden = byId('tickets').hidden = true;
-  byId('daily-result').hidden = !daily;
-  if (daily) {
-    const best = profile.daily[daily.key];
-    byId('daily-result').textContent = daily.day + ' · Daily best ' + (best?.score ?? 0)
-      + ' pts · ' + (best?.pizzas ?? 0) + ' pizzas' + (best?.won ? ' · Complete' : '');
-  }
+  renderDaily(progress);
   document.querySelector<HTMLElement>('.controls')!.hidden = true;
   const play = byId('play');
   play.firstChild!.textContent = 'Play Again ';
@@ -177,7 +248,7 @@ export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boole
     stat('Clean escapes', tips.escapes), stat('Close calls', tips.closeCalls),
     stat('Special orders', tips.orders), stat('Achievements', tips.achievements), stat('Pizza slices', tips.slices),
     stat('Courier tickets', tips.tickets),
-    ...(daily ? [stat('Daily bonus', tips.daily)] : []),
+    ...(daily ? [stat('Daily medals', tips.daily)] : []),
   );
 
   const gained = earned.length - before.earned.length;

@@ -196,13 +196,47 @@ function paintFlames(copy: Uint8Array, style: CatalogItem) {
     copy.set(up <= HELMET_FLAMES.yellow[phase] ? yellow : up <= outer - 3 ? orange : up <= outer ? red : base,
       (ATLAS * y + x) * 4);
   }
-  for (const [swatch, color] of [[SHELL_SWATCH, base], [CROWN_SWATCH, light]] as const) {
+  paintSwatches(copy, base, light);
+}
+
+function paintSwatches(copy: Uint8Array, shell: number[], crown: number[]) {
+  for (const [swatch, color] of [[SHELL_SWATCH, shell], [CROWN_SWATCH, crown]] as const) {
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) copy.set(color, (ATLAS * (swatch.y + y) + swatch.x + x) * 4);
   }
 }
 
+/**
+ * Extra Cheese: melted cheese down to `base` on every column, plus the drips of one 20 px period. Each drip is a neck
+ * ending in a blob. Atlas pixels are about twice as tall as wide on the shell, so round blobs are tall here.
+ */
+export const HELMET_CHEESE = {
+  base: 18,
+  drips: [
+    { x: 5, neck: 3.5, end: 40, rx: 4.5, ry: 8 },
+    { x: 15, neck: 2.5, end: 27, rx: 3.2, ry: 6 },
+  ],
+};
+function cheese(x: number, y: number) {
+  const phase = (x - 65 + 20) % 20;
+  return y < HELMET_CHEESE.base || HELMET_CHEESE.drips.some(drip => {
+    const dx = Math.min(Math.abs(phase - drip.x), 20 - Math.abs(phase - drip.x));
+    return (dx <= drip.neck && y < drip.end) || (dx / drip.rx) ** 2 + ((y - drip.end) / drip.ry) ** 2 <= 1;
+  });
+}
+
+function paintCheese(copy: Uint8Array, style: CatalogItem) {
+  const base = rgba(style.color);
+  const melt = rgba('#fff0b0'), shade = rgba('#f2d072');
+  for (let y = 0; y < 64; y++) for (let x = 64; x < ATLAS; x++) {
+    // The darker rim under each drip edge keeps the shape readable from behind.
+    copy.set(!cheese(x, y) ? base : cheese(x, y + 2) ? melt : shade, (ATLAS * y + x) * 4);
+  }
+  paintSwatches(copy, base, melt);
+}
+
 function paintHelmet(copy: Uint8Array, stock: Uint8Array, style: CatalogItem) {
   if (style.id === 'rank3') return paintFlames(copy, style);
+  if (style.id === 'stamps7') return paintCheese(copy, style);
   const base = rgba(style.color);
   for (let y = 0; y < 58; y++) for (let x = 64; x < ATLAS; x++) {
     const i = (ATLAS * y + x) * 4;

@@ -45,7 +45,7 @@ export const catalog: {
     { id: 'checker', name: 'Checker Stripe', price: 350, color: '#ffcb44' },
     { id: 'hotrod', name: 'Hot Rod', price: 900, color: '#ef3935' },
     { id: 'rank3', name: 'Hot Streak', price: 0, color: '#6a2bd9', unlock: { rank: 3 } },
-    { id: 'stamps7', name: 'Daily Special', price: 0, color: '#f4f4f4', unlock: { stamps: stampCard } },
+    { id: 'stamps7', name: 'Extra Cheese', price: 0, color: '#35b83c', unlock: { stamps: stampCard } },
   ],
   box: [
     { id: 'kraft', name: 'Original box', price: 0, color: '#ffe6a5', trim: '#e8bc78' },

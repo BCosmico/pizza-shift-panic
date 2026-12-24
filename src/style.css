@@ -375,7 +375,11 @@ kbd + kbd { margin-left: 2px; }
 .callout { font: 400 calc(var(--p) * 27)/1 'Pizza Pixel 15'; text-transform: uppercase; }
 #cabinet[data-phase='delivery'] .hud-top { display: block; }
 #cabinet[data-phase='delivery'] :is(.hud-top .readout, .hud-bottom) { visibility: hidden; }
-#cabinet[data-phase='delivery'] .hud-messages { position: absolute; inset: 0 0 auto; }
+#cabinet[data-phase='delivery'] .hud-messages { position: absolute; inset: 0 0 auto; z-index: 1; }
+/* A short screen has little room above the tally, and a medal can add a second milestone line. */
+@media (max-height: 420px) and (orientation: landscape) {
+  #cabinet[data-phase='delivery'] .hud-top { top: 0; }
+}
 #cabinet[data-phase='delivery'] .callout { font: 400 calc(var(--pb) * 41)/1 'Pizza Pixel 25'; --px: var(--pb); }
 .delivery-tally {
   position: absolute;
@@ -616,12 +620,12 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
 #tip-boost:focus-visible, #ad-break button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 .ad-break { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; gap: 12px; background: #160f1ef2; color: var(--cream); text-align: center; }
 .ad-break button { padding: .6em 1em; border: 0; background: var(--gold); color: #271823; text-transform: uppercase; }
-#next-paint, #daily-result { padding: .4em .75em; margin: 0; color: var(--mint); }
+#next-paint { padding: .4em .75em; margin: 0; color: var(--mint); }
 #coach, #milestone { font: 400 clamp(14px, 1.65vw, 26px)/1 var(--mono); background: #170f21d9; padding: .2em; justify-self: center; color: var(--cream); }
 @media (max-width: 430px) and (orientation: portrait) {
   #cabinet[data-phase='delivery'] :is(#coach, #milestone) { margin-right: 14vw; }
 }
-#milestone { color: var(--gold); text-transform: uppercase; }
+#milestone { color: var(--gold); text-transform: uppercase; white-space: pre-line; }
 @media (prefers-reduced-motion: no-preference) {
   #milestone:not(:empty) { animation: pizza-stamp 200ms ease-out; }
 }
@@ -689,3 +693,36 @@ li.done .ticket-value { color: var(--gold); text-transform: uppercase; }
 #result-ticket-list li.done progress::-moz-progress-bar { background: var(--gold); }
 #unlock-name { color: var(--gold); margin-top: .35em; text-transform: uppercase; }
 #open-garage { width: 100%; margin-top: .35em; border-color: var(--gold); }
+
+/* Daily medals: on the menu button, then with the stamp card in the results. */
+/* Name and medals, then the stamps beside them where there is room, then the next goal. */
+#menu-actions #daily { display: flex; flex-wrap: wrap; align-items: center; column-gap: .8em; line-height: 1.15; }
+.daily-title, #daily-medals { display: flex; align-items: center; gap: .25em; }
+.daily-title { gap: .6em; }
+#daily-info { order: 1; flex-basis: 100%; }
+#daily-stamps { flex: 1 0 auto; text-align: right; }
+.medal { display: block; width: 1.25em; height: 1.25em; }
+#daily-result { padding: .4em .75em .55em; border-top: 1px dashed #846475; text-align: center; }
+#daily-result p { margin: 0; }
+#daily-best { color: var(--mint); }
+#daily-medal-list { display: flex; justify-content: center; gap: 1.2em; margin: .35em 0 .2em !important; padding: 0 !important; }
+#daily-medal-list li { display: grid; justify-items: center; line-height: 1.05; text-transform: uppercase; }
+#daily-medal-list .medal { width: 2.4em; height: 2.4em; }
+#daily-medal-list small { font-size: .85em; color: var(--muted); }
+#daily-medal-list [data-state="earned"] small { color: var(--mint); }
+#daily-gap { color: var(--gold); }
+/* Loyalty card: cream paper, red checkered edge, seven slots in one row. */
+#stamp-card {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px;
+  max-width: 17em; margin: .45em auto .25em; padding: 10px; border: 6px solid transparent;
+  background: linear-gradient(#fdf6d8 0 0) padding-box, repeating-conic-gradient(#d0141c 0 25%, #fdf6d8 0 50%) 0 0 / 12px 12px border-box;
+}
+.stamp-slot .stamp { display: block; width: 100%; height: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .stamp-slot.stamping .stamp { animation: stamp-in 400ms 450ms cubic-bezier(.3, .7, .4, 1) backwards; }
+  @keyframes stamp-in {
+    from { opacity: 0; transform: scale(2.2) rotate(-18deg); }
+    60% { opacity: 1; transform: scale(.82) rotate(3deg); }
+    to { opacity: 1; transform: none; }
+  }
+}

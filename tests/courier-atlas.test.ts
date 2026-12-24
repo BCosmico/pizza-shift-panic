@@ -128,8 +128,21 @@ test('Hot Streak flames sit low on the shell and turn the flat swatches purple',
   for (const { x, y } of changed(stock, atlas)) assert.ok(x >= 64 && (y < 64 || (x < 96 && y >= 88 && y < 104)), `${x},${y}`);
 });
 
+test('Extra Cheese drips down a green shell, the same on every face, and covers the crown', () => {
+  const atlas = composeAtlas(stock, helmet('stamps7'), jacket('slice'));
+  const shell = helmet('stamps7').color.slice(1);
+  assert.equal(hex(atlas, 75, 4), 'fff0b0', 'cheese on top');
+  assert.equal(hex(atlas, 69, 39), 'fff0b0', 'the long drip');
+  assert.equal(hex(atlas, 75, 39), shell, 'green between drips');
+  assert.equal(hex(atlas, 72, 61), shell, 'green at the rim');
+  assert.equal(hex(atlas, 72, 96), shell, 'front uses the shell color');
+  assert.equal(hex(atlas, 88, 96), 'fff0b0', 'the crown is cheese');
+  for (let y = 0; y < 64; y++) for (let x = 65; x < 105; x++) assert.equal(hex(atlas, x, y), hex(atlas, x + 20, y));
+  for (const { x, y } of changed(stock, atlas)) assert.ok(x >= 64 && (y < 64 || (x < 96 && y >= 88 && y < 104)), `${x},${y}`);
+});
+
 test('helmet and print combine without erasing each other', () => {
-  for (const hat of ['checker', 'hotrod', 'rank3']) for (const id of Object.keys(prints)) {
+  for (const hat of ['checker', 'hotrod', 'rank3', 'stamps7']) for (const id of Object.keys(prints)) {
     const both = composeAtlas(stock, helmet(hat), jacket(id));
     const hatOnly = composeAtlas(stock, helmet(hat), jacket('slice'));
     const printOnly = composeAtlas(stock, helmet('plain'), jacket(id));

@@ -84,13 +84,24 @@
               <ul id="ticket-list"></ul>
             </section>
             <nav id="menu-actions" aria-label="Shift options">
-              <button id="daily" disabled>Daily run <small id="daily-info"></small></button>
+              <button id="daily" disabled>
+                <span class="daily-title">Daily run <span id="daily-medals"></span></span>
+                <small id="daily-info"></small>
+                <small id="daily-stamps"></small>
+              </button>
               <button id="garage" disabled>Garage <small id="wallet"></small></button>
               <button id="bests" disabled>Records <small id="high-score"></small></button>
               <a class="feedback" target="_blank" rel="noopener noreferrer">Feedback ↗ <small>Public · GitHub sign-in required</small></a>
             </nav>
             <section id="results" aria-label="Shift results" hidden>
               <dl id="shift-stats"></dl>
+              <section id="daily-result" aria-label="Daily run" hidden>
+                <p id="daily-best"></p>
+                <ul id="daily-medal-list"></ul>
+                <p id="daily-gap"></p>
+                <div id="stamp-card" aria-hidden="true"></div>
+                <p id="stamp-count"></p>
+              </section>
               <section id="result-tickets" aria-labelledby="result-rank">
                 <h2 id="result-rank"></h2>
                 <ul id="result-ticket-list"></ul>
@@ -105,7 +116,6 @@
               <button id="tip-boost" type="button" hidden>Watch ad: double tips</button>
               <button id="home-button">Main menu</button>
               <a class="feedback" target="_blank" rel="noopener noreferrer">Feedback ↗ <small>Public · GitHub sign-in required</small></a>
-              <p id="daily-result" hidden></p>
               <p id="next-paint"></p>
               <details id="records">
                 <summary>Personal bests <span id="record-count"></span></summary>

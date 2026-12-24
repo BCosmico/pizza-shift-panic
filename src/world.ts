@@ -1716,6 +1716,8 @@ const WEATHER_DEPTH = 46;
           const top = Vector3.TransformCoordinates(new Vector3(box.centerWorld.x, box.maximumWorld.y, box.centerWorld.z),
             rider.computeWorldMatrix(true).clone().invert());
           setSlotFocus('helmet', { x: top.x, y: top.y - 0.13, z: top.z });
+          // The results can open straight on the helmet, before it was measured.
+          if (garage.slot === 'helmet') setSlot(garage, 'helmet', reducedMotion.matches);
         }
       }
       stepGarage(garage, Math.min(delta, 0.1), { reducedMotion: reducedMotion.matches });
@@ -1734,8 +1736,10 @@ const WEATHER_DEPTH = 46;
       const sideZ = (-dirX / flat) * side;
       const lift = (shift ? .42 : -.42) * scale - .3 * close;
       camera.minZ = 0.1;
-      camera.position.set(x + view.eye.x + sideX, Math.max(y + .2, y + view.eye.y), z + view.eye.z + sideZ);
-      target.set(x + view.target.x + sideX, y + view.target.y + lift, z + view.target.z + sideZ);
+      // The shift can end in the air or on a deck, so measure from the scooter and not from the road.
+      const base = y + height;
+      camera.position.set(x + view.eye.x + sideX, Math.max(base + .2, base + view.eye.y), z + view.eye.z + sideZ);
+      target.set(x + view.target.x + sideX, base + view.target.y + lift, z + view.target.z + sideZ);
       camera.setTarget(target);
       camera.fov = lensBase = shift ? .91 : 1.04;
       widening = 0;

@@ -3,11 +3,11 @@ import { createCallout } from './callout.ts';
 import './style.css';
 import { createSession, frameBudget } from './session.ts';
 import { createMenu } from './menu.ts';
-import { dailyGoal, type Challenge } from './unlocks.ts';
+import { type Challenge } from './unlocks.ts';
 import { milestones } from './records.ts';
 import { version } from '../package.json';
 import { createAudio } from './audio.ts';
-import { rankMessage, renderGarageOffer, renderResults, renderTips } from './results.ts';
+import { dailyStatus, medalMessage, rankMessage, renderGarageOffer, renderResults, renderTips } from './results.ts';
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
@@ -282,8 +282,9 @@ async function boot() {
   let padAction = '';
   let firstDelivery = false;
   let celebrationUntil = 0;
-  // A ticket or rank message keeps the milestone line: a later New best does not replace it.
+  // A ticket, rank or medal message keeps the milestone line: a later New best does not replace it.
   let ticketUntil = 0;
+  let medalUntil = 0;
   let announcedHits = 0;
   const nearStreak = element('near-streak-anchor');
   let lines = 0;
@@ -405,7 +406,7 @@ async function boot() {
     tipsBurst.reset(shiftTips());
     ads.beginShift();
     firstDelivery = !progression.snapshot().profile.records.pizzas;
-    celebrationUntil = ticketUntil = announcedHits = 0;
+    celebrationUntil = ticketUntil = medalUntil = announcedHits = 0;
     setText(milestone, '');
     audio.unlock();
     clearTouch();
@@ -456,14 +457,27 @@ async function boot() {
     // Before the impact check, which returns early: a crash cue can finish a ticket too.
     for (const id of finished.tickets) session.ticket(id, run);
     if (finished.rank) session.rank(finished.rank, run);
-    // The results celebrate achievements and the daily bonus themselves.
+    for (const id of finished.medals) session.medal(id, run);
+    if (finished.stamp) session.stamp(finished.stamp, run);
+    // The results celebrate achievements and the medal tips themselves.
     const resultsCheer = () => run.phase === 'timeout' && (current.tips.achievements || current.tips.daily);
     let cheered = false;
-    if (finished.tickets.length) {
-      const done = finished.tickets.length;
-      setText(milestone, finished.rank ? rankMessage(finished.rank)
-        : `${done > 1 ? done + ' tickets' : 'Ticket'} done · +${done * ticketTips}`);
-      celebrationUntil = ticketUntil = performance.now() + 1800;
+    const done = finished.tickets.length;
+    if (done || finished.medals.length) {
+      // One line each, so a medal and a first ticket on the same delivery are both read.
+      const lines = [
+        finished.rank ? rankMessage(finished.rank) : '',
+        medalMessage(finished.medals),
+        done && !finished.rank ? `${done > 1 ? done + ' tickets' : 'Ticket'} done · +${done * ticketTips}` : '',
+      ].filter(Boolean);
+      const now = performance.now();
+      // A medal and a message still on screen stack, whichever came first.
+      if (now < medalUntil || (finished.medals.length && now < ticketUntil)) {
+        lines.unshift(...(milestone.textContent ?? '').split('\n').filter(line => !lines.includes(line)));
+      }
+      setText(milestone, lines.join('\n'));
+      celebrationUntil = ticketUntil = now + (lines.length > 1 ? 2600 : 1800);
+      if (finished.medals.length) medalUntil = celebrationUntil;
       if (!resultsCheer()) audio.celebrate();
       cheered = true;
     }
@@ -646,14 +660,12 @@ async function boot() {
       : target && run.course.event === 'helicopter' ? 'Ride the lane without the container'
       : target && run.course.event === 'wreckingBall' ? 'Slip behind the ball on the safe side'
       : run.distance > 850 ? 'Gold bay · Line up to auto-brake' : '';
-    const dailyStatus = !daily || continuing ? ''
-      : progression.snapshot().profile.daily[daily.key]?.won ? 'Daily complete'
-      : run.hits ? 'Daily · Crash · Retry for bonus' : 'Daily · ' + run.deliveries + '/' + dailyGoal + ' pizzas';
+    const dailyLine = !daily || continuing ? '' : dailyStatus(run, progression.snapshot().profile.daily[daily.key]);
     const contact = run.impact > 0 && run.contact && !['truckHit', 'fall', 'floodHit', 'heliHit', 'craneHit', 'trainHit', 'cloud', 'flood', 'container', 'wrecking ball', 'train'].includes(run.contact)
       ? (contactNames[run.contact] ?? run.contact.toUpperCase()) + ' · Keep steering' : '';
     const district = run.phase === 'countdown' || (run.section && run.distance < 30) ? run.course.district : '';
     const optional = orderHint(run);
-    const safeHint = dailyStatus && (!optional || run.elapsed % 6 >= 4) ? dailyStatus : optional;
+    const safeHint = dailyLine && (!optional || run.elapsed % 6 >= 4) ? dailyLine : optional;
     const orderMessage = run.phase === 'delivery'
       ? run.orderWon && run.order ? `Order complete · +${orders[run.order][2]} tips` : ''
       : continuing ? optional : '';
