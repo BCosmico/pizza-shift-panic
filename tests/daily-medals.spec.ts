@@ -158,8 +158,8 @@ test('the seventh stamp unlocks Extra Cheese beside a rank, and it can be worn a
   await open(page);
   await page.click('#daily');
   expect(await deliver(page)).toBe('delivery');
-  // The route also finishes a ticket mid-ride, whose line may still be above.
-  await expect(page.locator('#milestone')).toContainText('Rank 1 · Flame print unlocked Bronze medal · +50');
+  // The rank and the helmet are both named while riding, and an older ticket line makes room.
+  await expect(page.locator('#milestone')).toHaveText('Rank 1 · Flame print unlocked Bronze +50 · Extra Cheese unlocked');
   await toTimeout(page);
   await expect(page.locator('#stamp-count')).toHaveText('Card complete · Extra Cheese unlocked');
   await expect.poll(() => stampAnimations(page)).toEqual(['stamp-in']);

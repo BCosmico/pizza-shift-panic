@@ -134,6 +134,8 @@ test('the HUD line follows this attempt, skips earned medals and drops gold afte
 test('one milestone line names the highest medal with all the tips', () => {
   assert.equal(medalMessage([]), '');
   assert.equal(medalMessage(['bronze']), 'Bronze medal · +50');
+  assert.equal(medalMessage(['bronze'], 6), 'Bronze medal · +50');
+  assert.equal(medalMessage(['bronze'], 7), 'Bronze +50 · Extra Cheese unlocked');
   assert.equal(medalMessage(['bronze', 'silver', 'gold']), 'Gold medal · +700');
 });
 
@@ -170,7 +172,7 @@ test('the daily results show medals and the card, and the seventh stamp beside a
   assert.equal(byId('daily-result').hidden, false);
   assert.deepEqual(byId('daily-medal-list').children.map(item => item.dataset.state), ['earned', 'open', 'open']);
   assert.equal(byId('daily-gap').textContent, 'Silver: 2 more pizzas');
-  assert.equal(byId('stamp-count').textContent, 'Card complete');
+  assert.equal(byId('stamp-count').textContent, 'Card complete · Extra Cheese unlocked');
   assert.equal(byId('stamp-card').innerHTML.split('stamp-slot').length - 1, 7);
   assert.equal(byId('stamp-card').innerHTML.split('stamping').length - 1, 1);
   assert.equal(byId('unlock-name').textContent, 'Extra Cheese · Flame print unlocked');

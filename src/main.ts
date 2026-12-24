@@ -467,7 +467,7 @@ async function boot() {
       // One line each, so a medal and a first ticket on the same delivery are both read.
       const lines = [
         finished.rank ? rankMessage(finished.rank) : '',
-        medalMessage(finished.medals),
+        medalMessage(finished.medals, finished.stamp),
         done && !finished.rank ? `${done > 1 ? done + ' tickets' : 'Ticket'} done · +${done * ticketTips}` : '',
       ].filter(Boolean);
       const now = performance.now();
@@ -475,6 +475,8 @@ async function boot() {
       if (now < medalUntil || (finished.medals.length && now < ticketUntil)) {
         lines.unshift(...(milestone.textContent ?? '').split('\n').filter(line => !lines.includes(line)));
       }
+      // Two lines at most: the tally sits right below on a short screen. The oldest has been read the longest.
+      lines.splice(0, lines.length - 2);
       setText(milestone, lines.join('\n'));
       celebrationUntil = ticketUntil = now + (lines.length > 1 ? 2600 : 1800);
       if (finished.medals.length) medalUntil = celebrationUntil;

@@ -62,11 +62,13 @@ export function dailyStatus({ deliveries, hits }: Pick<Run, 'deliveries' | 'hits
   return goal ? `Daily · ${goal.name} · ${deliveries}/${goal.pizzas} pizzas` : 'Daily · Retry for gold';
 }
 
-/** One message for the medals a delivery earned: the highest one, with all their tips. */
-export function medalMessage(ids: Medal[]) {
+/** One message for the medals a delivery earned: the highest one, with all their tips, and what a full card unlocks. */
+export function medalMessage(ids: Medal[], stamp?: number) {
   const earned = medalGoals.filter(goal => ids.includes(goal.id));
   const top = earned.at(-1);
-  return top ? `${top.name} medal · +${earned.reduce((sum, goal) => sum + goal.tips, 0)}` : '';
+  if (!top) return '';
+  const tips = earned.reduce((sum, goal) => sum + goal.tips, 0);
+  return stamp === stampCard ? `${top.name} +${tips} · ${stampItem()!.item.name} unlocked` : `${top.name} medal · +${tips}`;
 }
 
 export const stampLine = (stamps: number) =>
