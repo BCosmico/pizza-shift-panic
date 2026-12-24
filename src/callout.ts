@@ -13,6 +13,8 @@ export function createCallout() {
       text = '';
     },
     show(now: number, cue: Cue, label: string, impact: boolean, award?: Award) {
+      // Turbo ignition has no words. The flame, ring and whoosh show it, and any callout on screen stays.
+      if (cue === 'boost') return;
       const warning = cue.endsWith('Warning') || cue === 'warning' || cue === 'crosswalk' || cue === 'cartBell'
         || cue === 'floodSurge';
       const next = warning || impact || cue === 'recovery' ? 2 : award ? 1 : 0;

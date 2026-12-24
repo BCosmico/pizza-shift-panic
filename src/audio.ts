@@ -2,6 +2,7 @@ import type { Cue, Run } from './game.ts';
 import { BEAT_CATCH, deliverySecondsLeft } from './game.ts';
 import { createBeatTrigger, createTickLimiter } from './audio-beat.ts';
 import { cornerSlip, createNearMissMerge } from './speed-feel.ts';
+import { createTurboTrace } from './turbo-feel.ts';
 import clips from './assets/audio/clips.json';
 import effectsUrl from './assets/audio/effects.flac?url';
 import musicUrl from './assets/audio/music.mp3?url';
@@ -36,6 +37,8 @@ const levels: Partial<Record<Sound, number>> = {
 // Minimum seconds between plays of one cue. Sand is also fired once per drift by the simulation, so this only
 // guards against a quick re-entry stacking grains.
 const minGap: Partial<Record<Sound, number>> = { sand: .25, ballBoing: .12 };
+// Turbo additions closer together than this share one whoosh.
+const WHOOSH_MERGE = .1;
 // Beach ambience: a quiet surf bed with a sparse gull call every 9 to 17 seconds.
 const SURF_LEVEL = .11;
 const GULL_LEVEL = .07;
@@ -189,6 +192,41 @@ function mixer(context: AudioContext, muted: boolean) {
     voice(source, now + .28);
   }
 
+  // Turbo: a centred engine-like swell, a rising tone over low filtered noise. It swells slower, sits lower and lasts
+  // longer than the close call air rush, and plays under it. Each chain step is two semitones higher.
+  const turboTrace = createTurboTrace();
+  let whooshAt = -Infinity;
+  function turboWhoosh(step: number) {
+    if (muted) return;
+    const now = context.currentTime;
+    if (now - whooshAt < WHOOSH_MERGE) return;
+    whooshAt = now;
+    const pitch = 2 ** (step / 6);
+    const duck = now < duckUntil ? .5 : 1;
+    const tone = context.createOscillator();
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(130 * pitch, now);
+    tone.frequency.exponentialRampToValueAtTime(330 * pitch, now + .3);
+    tone.connect(envelopeOn(.07 * duck, now, .08, .36));
+    voice(tone, now + .46);
+    const air = context.createBufferSource();
+    air.buffer = burstNoise;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = 3;
+    filter.frequency.setValueAtTime(260 * pitch, now);
+    filter.frequency.exponentialRampToValueAtTime(1300 * pitch, now + .3);
+    air.connect(filter).connect(envelopeOn(.08 * duck, now, .1, .34));
+    voice(air, now + .46);
+  }
+
+  // A wipeout ended a running turbo: the engine note falls at once and climbs back.
+  function engineDrop(now: number) {
+    motor.detune.cancelScheduledValues(now);
+    motor.detune.setValueAtTime(-600, now);
+    motor.detune.setTargetAtTime(0, now + .15, .25);
+  }
+
   // Soft thump with a short airy whoosh as the box lands in the customer's hands.
   function catchBox() {
     if (muted) return;
@@ -259,7 +297,8 @@ function mixer(context: AudioContext, muted: boolean) {
 
   // pan runs from -1 (left) to 1 (right). Browsers without a stereo panner play the cue centred.
   function play(cue: Sound, pan = 0) {
-    if (muted) return;
+    // The boost cue only marks turbo ignition, which update() voices with the whoosh.
+    if (muted || cue === 'boost') return;
     const now = context.currentTime;
     if (now - (last.get(cue) ?? -1) < (minGap[cue] ?? .07)) return;
     last.set(cue, now);
@@ -379,6 +418,9 @@ function mixer(context: AudioContext, muted: boolean) {
       last.clear();
       ticks.reset();
       count = duckUntil = 0;
+      whooshAt = -Infinity;
+      motor.detune.cancelScheduledValues(now);
+      motor.detune.setValueAtTime(0, now);
     }
     const driving = run.phase === 'run';
     const delivery = run.phase === 'delivery';
@@ -410,6 +452,10 @@ function mixer(context: AudioContext, muted: boolean) {
     score.gain.setTargetAtTime(level, now, seconds ? .004 : now < duckUntil ? .012 : .1);
 
     ambience(run, driving, now);
+    // A new run or a mixer created mid-run reads as quiet on its first frame.
+    const turbo = turboTrace(run);
+    if (turbo.gain) turboWhoosh(turbo.step);
+    if (turbo.lost) engineDrop(now);
     const air = run.airHeight > 0;
     const steering = Math.min(1, Math.abs(run.lateral) / 11.5);
     const moving = driving && run.falling === undefined;

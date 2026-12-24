@@ -36,3 +36,15 @@ test('same-frame cues preserve paid values and a break cancels pending accents',
   hud.show(0, 'truckClear', 'TRUCK CLEARED!', false, { count: 1, base: 0, points: 0, previousTier: 1, tier: 1 });
   assert.equal(hud.text, 'TRUCK CLEARED!');
 });
+
+test('turbo ignition shows no callout and leaves the one on screen alone', () => {
+  const hud = createCallout();
+  hud.show(0, 'boost', '', false);
+  assert.equal(hud.text, '');
+  assert.equal(hud.until, 0);
+  hud.show(1, 'near', 'CLOSE CALL', false, { count: 1, base: 150, points: 150, previousTier: 1, tier: 1 });
+  const until = hud.until;
+  hud.show(1, 'boost', '', false);
+  assert.equal(hud.text, 'CLOSE CALL +150');
+  assert.equal(hud.until, until);
+});

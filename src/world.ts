@@ -61,6 +61,8 @@ import type { SceneryKit } from './scenery.ts';
 import { createScooterContact } from './scooter-contact.ts';
 import { FLAME_DELAY } from './suspension.ts';
 import type { Sprites } from './effects.ts';
+import { createTurboFx } from './turbo-fx.ts';
+import { createTurboRing } from './turbo-ring.ts';
 import { BACKFIRE_DURATION, boostCore, createExhaustFx, IGNITION_DURATION, SMOKE_SPRITE_BUDGET } from './exhaust.ts';
 import { createLitter, LITTER_SPRITE_BUDGET } from './litter.ts';
 import { mountSign } from './signs.ts';
@@ -1272,6 +1274,8 @@ const WEATHER_DEPTH = 46;
   const wipeout = createWipeout(scene, material, courier);
   // Boost-entry tracking: the ignition puff and backfire fire once per entry, never on a refresh.
   const exhaustFx = createExhaustFx();
+  const turboFx = createTurboFx(sprites, FX);
+  const turboRing = createTurboRing(scene);
   let flameHold = 0;
   /** Touchdown thump applied to the chase camera last frame, undone before the camera eases again. */
   let thumpApplied = 0;
@@ -1467,7 +1471,7 @@ const WEATHER_DEPTH = 46;
     // Test hook (?manualClock or ?debug): what is actually drawn, so browser tests can assert the scooter is level.
     if (rigHook) (window as unknown as { riderRig?: unknown }).riderRig = { time: run.deliveryTime, phase: run.phase,
       riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y,
-      contact: contact.inspect(), meshes: scene.meshes.length, fov: camera.fov, slices: active.slices?.inspect() };
+      contact: contact.inspect(), meshes: scene.meshes.length, fov: camera.fov, slices: active.slices?.inspect(), turbo: turboFx.inspect() };
     const step = Math.min(delta, 0.1);
     const pose = rider.computeWorldMatrix(true);
     // Win pose: arms, then the box (tossed, thrown to the customer, or already in their hands) and confetti.
@@ -1517,19 +1521,23 @@ const WEATHER_DEPTH = 46;
     // not advanced meanwhile, so a fresh boost still fires its ignition puff and backfire once the hold ends.
     flameHold = contact.touchedDown && !reducedMotion.matches ? FLAME_DELAY : Math.max(0, flameHold - step);
     const exhaust = flameHold > 0 ? { entry: false, backfire: 0, ignition: 0 } : exhaustFx.frame(run, step);
-    // Boost: stacked flame sprites behind the rack, plus smoke that stays where it was left.
-    if (run.boost > 0 && !cutting && flameHold <= 0) {
+    // The turbo's flame, sparks, road ring and wipeout puff (src/turbo-fx.ts). Its size carries the stacking.
+    const flame = turboFx.frame(run, step, run.totalTime, { held: flameHold > 0, reduced: reducedMotion.matches });
+    if (!preview && !cutting) turboFx.draw(emit);
+    turboRing(cutting ? undefined : turboFx.ring, bike.position, y + height, gradePitch, bike.rotation.y);
+    // Turbo: stacked flame sprites behind the rack, plus smoke that stays where it was left.
+    if (flame > 0 && !cutting) {
       const frame = Math.floor(run.elapsed * 18);
       for (let i = 0; i < 3; i++) {
         const at = emit(0, 0.5 + i * 0.1, -1.45 - i * 0.62);
-        sprites.add(FX.flame + (frame + i * 2) % 6, at.x, at.y + 0.25, at.z, 1.7 - i * 0.3, 1 - i * 0.18, 0, 1.2);
+        sprites.add(FX.mintFlame + (frame + i * 2) % 6, at.x, at.y + 0.25, at.z, (1.7 - i * 0.3) * flame, 1 - i * 0.18, 0, 1.2);
       }
       if (!reducedMotion.matches) {
-        // A warmer core while the boost is fresh, inside the stack so the silhouette is unchanged.
+        // A brighter core while the turbo is fresh, inside the stack so the silhouette is unchanged.
         const core = boostCore(run.boost);
         if (core > 0) {
           const at = emit(0, 0.52, -1.5);
-          sprites.add(FX.flame + frame % 3, at.x, at.y + 0.25, at.z, 0.6 + core * 0.35, 0.5 + core * 0.5, 0, 1.1);
+          sprites.add(FX.mintFlame + frame % 3, at.x, at.y + 0.25, at.z, (0.6 + core * 0.35) * flame, 0.5 + core * 0.5, 0, 1.1);
         }
         if (exhaust.ignition > 0) {
           const t = 1 - exhaust.ignition / IGNITION_DURATION;
@@ -1540,7 +1548,7 @@ const WEATHER_DEPTH = 46;
         if (exhaust.backfire > 0) {
           const t = 1 - exhaust.backfire / BACKFIRE_DURATION;
           const at = emit(0, 0.6, -1.45);
-          sprites.add(FX.flame, at.x, at.y + 0.22, at.z, 1.5 - t * 0.6, 1 - t * 0.45, 0, 1.3);
+          sprites.add(FX.mintFlame, at.x, at.y + 0.22, at.z, 1.5 - t * 0.6, 1 - t * 0.45, 0, 1.3);
         }
         if (sprites.free() > SMOKE_SPRITE_BUDGET) {
           for (puffClock += step * 28; puffClock >= 1; puffClock--) {

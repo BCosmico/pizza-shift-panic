@@ -6,7 +6,7 @@ import {
 } from '../src/stage.ts';
 import type { CloudCount, CloudEvent, Course } from '../src/stage.ts';
 import {
-  CLOUD_CLEAR_POINTS, CLOUD_HOP_POINTS, COMBO_TICKS, createRun, deliveryLimit, retryRun, step, WIPEOUT_PENALTY,
+  CLOUD_CLEAR_POINTS, CLOUD_HOP_POINTS, COMBO_TICKS, createRun, deliveryLimit, retryRun, step, CLEAR_TURBO, RISK_SPEED, WIPEOUT_PENALTY,
 } from '../src/game.ts';
 import type { Cue, Run } from '../src/game.ts';
 import { drive } from './order-driver.ts';
@@ -214,8 +214,10 @@ test('a guided rider clears every cloud on each hill at cruising and boosted spe
     // No jump record, order or landing boost, though the landing is drawn.
     assert.deepEqual([run.bestJump, run.airTicks, run.airHeight, run.jumps], [0, 0, 0, 1], label);
     assert.equal(run.touchdown!.seq, run.jumps, label);
-    assert.ok(run.speed <= speed, label);
-    if (speed === TOP_SPEED) assert.equal(run.boost, 0, label);
+    assert.ok(run.speed <= Math.max(speed, RISK_SPEED), label);
+    // The clear is the only turbo earned: the landing adds none of its own.
+    assert.deepEqual([run.turboGain!.seq, run.turboGain!.source, run.turboGain!.seconds], [1, 'clear', CLEAR_TURBO], label);
+    assert.ok(run.boost <= (speed === TOP_SPEED ? 0 : 30) + CLEAR_TURBO, label);
   }
 });
 

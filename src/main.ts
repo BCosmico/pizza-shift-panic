@@ -7,6 +7,7 @@ import { type Challenge } from './unlocks.ts';
 import { milestones } from './records.ts';
 import { version } from '../package.json';
 import { createAudio } from './audio.ts';
+import { createTurboTrace, ringFill, ringOverflows } from './turbo-feel.ts';
 import { dailyStatus, medalMessage, rankMessage, renderGarageOffer, renderResults, renderTips } from './results.ts';
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
@@ -59,6 +60,7 @@ const comboBonus = element('combo-bonus');
 const speed = element('speed');
 const timePlate = element('time-plate');
 const speedDial = element('speed-dial');
+const turboRing = element('turbo-ring');
 const deliverySegs = element('delivery-segs');
 const progress = element<HTMLProgressElement>('progress');
 const remaining = element('remaining');
@@ -79,7 +81,7 @@ const messages: Record<Cue, string> = {
   awning: '', cartBell: 'RUNAWAY CART!', busPullout: '', ballBoing: 'BOING!', sand: '',
   go: 'GO!', hit: `WIPEOUT! −${WIPEOUT_PENALTY} SEC`, traffic: `TRAFFIC FLIP! −${WIPEOUT_PENALTY} SEC`,
   warning: 'CROSS TRAFFIC!', crosswalk: 'CROSSWALK!', pad: 'HOT STRIP!',
-  near: 'CLOSE CALL', boost: 'FULL SEND!', launch: 'LIFTOFF!', land: '',
+  near: 'CLOSE CALL', boost: '', launch: 'LIFTOFF!', land: '',
   rooftop: 'ROOFTOP BOOST',
   chain: 'CHAIN JUMP!',
   catch: `PIZZA CATCH +${PIZZA_CATCH_POINTS}`,
@@ -568,8 +570,27 @@ async function boot() {
     return { steer: steer || stick };
   }
 
+  const hudTurbo = createTurboTrace();
+  let ringPop: Animation | undefined;
+  // The ring's length is the turbo time left. It pops on each addition, except with reduced motion.
+  function renderTurboRing() {
+    const { gain } = hudTurbo(run);
+    turboRing.style.setProperty('--turbo-fill', String(ringFill(run.boost)));
+    turboRing.toggleAttribute('data-over', ringOverflows(run.boost));
+    if (run.boost <= 0 || reducedMotion.matches) {
+      ringPop?.cancel();
+      ringPop = undefined;
+    } else if (gain) {
+      ringPop?.cancel();
+      ringPop = turboRing.animate([{ transform: 'scale(1)', filter: 'brightness(1)' },
+        { transform: 'scale(1.1)', filter: 'brightness(1.6)', offset: .35 }, { transform: 'scale(1)', filter: 'brightness(1)' }],
+      { duration: 220, easing: 'ease-out' });
+    }
+  }
+
   function renderHud() {
     if (hud.hidden) return;
+    renderTurboRing();
     combo.hidden = !run.comboCount;
     if (run.comboCount) {
       const tier = comboTier(run.comboCount);
@@ -755,7 +776,7 @@ async function boot() {
           offset: run.offset, speed: run.speed, bayOffset: run.course.deliveryOffset, deliveryTime: run.deliveryTime,
           tipsShift: shiftTips(), tipsShown: tipsBurst.shown, coinsLive: tipsBurst.live, coinsQueued: tipsBurst.queued,
           lastBurstCoins: tipsBurst.lastBurstCoins,
-
+          boost: run.boost, turboGain: run.turboGain, turboLost: run.turboLost, closeCalls: run.closeCalls, hits: run.hits,
         };
       },
     });

@@ -349,6 +349,33 @@ kbd + kbd { margin-left: 2px; }
   -webkit-mask: conic-gradient(from 270deg, #000 calc(var(--speed-fill) * 180deg), transparent 0);
   mask: conic-gradient(from 270deg, #000 calc(var(--speed-fill) * 180deg), transparent 0);
 }
+/* Turbo time: a thin solid mint ring between the speed arc and the plate trim, so the two differ in color, shape and
+   length. It has no transition: the fill jumps with each addition and empties at once on a wipeout. */
+.turbo-ring {
+  position: absolute;
+  top: calc(var(--p) * 2);
+  left: 50%;
+  width: calc(var(--p) * 80);
+  height: calc(var(--p) * 80);
+  margin-left: calc(var(--p) * -40);
+  border-radius: 50%;
+  --turbo-fill: 0;
+  pointer-events: none;
+}
+#cabinet:not([data-phase='run']) .turbo-ring { visibility: hidden; }
+/* The quiet track, then the lit time, then the bright outer edge while more than a full ring is stored. */
+.turbo-ring, .turbo-ring::before, .turbo-ring::after {
+  --band: calc(var(--p) * 2.5);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - var(--band)), #000 0), conic-gradient(from 270deg, #000 calc(var(--sweep, 1) * 180deg), transparent 0);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(closest-side, transparent calc(100% - var(--band)), #000 0), conic-gradient(from 270deg, #000 calc(var(--sweep, 1) * 180deg), transparent 0);
+  mask-composite: intersect;
+}
+.turbo-ring { background: #2c4a47; }
+.turbo-ring::before, .turbo-ring::after { content: ''; position: absolute; inset: 0; border-radius: 50%; --sweep: var(--turbo-fill); }
+.turbo-ring::before { background: var(--mint); }
+.turbo-ring::after { --band: var(--p); background: #fff; visibility: hidden; }
+.turbo-ring[data-over]::after { visibility: inherit; }
 /* Gauges: one bottom-right plate. The native progress bars stay in the DOM for value writes and assistive tech, visually hidden. */
 .gauges {
   --cut: calc(var(--p) * 9);

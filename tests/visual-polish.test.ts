@@ -21,6 +21,8 @@ playRecorded('shift-1', 'shift-2', 'shift-3', 'shift-7', 'shift-42', 'shift-1234
 // re-recorded when mega event placement landed: their opening grade or an event window that now clears the opening
 // ramp changes the course they drive. Seeds 1, 7 and 1234 are unchanged by mega event placement.
 // Seed 42 was re-recorded when standing wipeouts were cleared from around dash pads.
+// All were re-recorded for the stacking turbo. Each first differs where an event clear lights it (1, 7, 42, 1234) or
+// where the old stored charge relit it straight after a crash (2, 3).
 const REPLAY_SEEDS = [1, 2, 3, 7, 42, 1234];
 const fingerprint = (seed: number) => {
   const result = replay(seed);
