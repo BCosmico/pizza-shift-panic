@@ -1,6 +1,6 @@
 # PS1 art pass
 
-Status: In progress. The street, people, helmets, vehicles and port are approved (Reviews A and B, 2026-12-24). S7 to S9 (events) are done and wait for the owner at Review C. Related: roadmap G3.
+Status: In progress. The street, people, helmets, vehicles, port and events are approved (Reviews A to C, 2026-12-24). S10 and S11 (smaller touches) are done and wait for the owner at Review D. Related: roadmap G3.
 
 Replace the flat, basic artwork with textures that look like a real mid-90s PlayStation game: clean, chunky, colorful and shaded like pre-rendered CGI of the time.
 
@@ -8,9 +8,9 @@ Replace the flat, basic artwork with textures that look like a real mid-90s Play
 
 ## Handoff
 
-- **Next:** the owner looks at Review C. After approval, S10 and S11 (smaller touches), then Review D.
+- **Next:** the owner looks at Review D. After approval, S12 to S14 (full check, docs and footage, independent review).
 - **Where:** branch `dev-team/ps1-street-d406`, with v0.45.0 merged in. One local commit per slice, not pushed or released.
-- **Evidence:** [review-a/](../art/ps1-look/review-a/README.md) has the before and after pictures, a normal-speed clip, test results and measurements. [review-b/](../art/ps1-look/review-b/README.md) has the same for vehicles and the port, and [review-c/](../art/ps1-look/review-c/README.md) for the events. [baseline/](../art/ps1-look/baseline/) has the old look.
+- **Evidence:** [review-a/](../art/ps1-look/review-a/README.md) has the before and after pictures, a normal-speed clip, test results and measurements. [review-b/](../art/ps1-look/review-b/README.md) has the same for vehicles and the port, [review-c/](../art/ps1-look/review-c/README.md) for the events, and [review-d/](../art/ps1-look/review-d/README.md) for the smaller touches. [baseline/](../art/ps1-look/baseline/) has the old look.
 - **Tools:** [capture.mjs](../art/ps1-look/capture.mjs) takes the same views from any built `dist` and measures draw calls and frame time. [build.py](../art/ps1-look/build.py) rebuilds every texture, and [generate.py](../art/ps1-look/generate.py) holds the prompts and seeds. They replace `art/ps1-look/working/`, which can go.
 - **Added at Review A:** new faces (eyes chosen by the owner on 2026-12-24), hair, clothes and all five helmets. [people.jpg](../art/ps1-look/review-a/people.jpg) shows them. [people.py](../art/ps1-look/people.py) paints them.
 - **For the owner to confirm at Review C:** the flood water is teal, not brown. Textured brown water looked like sand.
@@ -22,6 +22,7 @@ Replace the flat, basic artwork with textures that look like a real mid-90s Play
 - **Still flat on the courier:** the three earned jacket prints (flame, bolt and crown).
 - **Old pizza designs that remain:** the light on the delivery shop roof, the HUD pizza counter, the title screen's neon slice and the DELIVER icon. No slice covers them yet.
 - **Fixed after Review B:** the tour bus's blinking lamps were hidden under the bus. They now sit on its sides.
+- **Decided at Review C:** the flood water is teal. The owner asked for a better cloud model, so the hop clouds are now round and puffy.
 - **Blockers:** none.
 - **Approval still needed:** pushing and releasing.
 
@@ -160,10 +161,10 @@ Balanced setup. Each slice ends in a playable game. Slices that edit `src/world.
 | S7 Cloud Hop | mid | src/clouds.ts, textures | Item 6 | Clear and miss clips | S1 | done |
 | S8 Flood | mid | src/flood.ts, textures | Item 7 | Clear and hit clips. The water edge stays obvious | S1 | done |
 | S9 Bridge and train | mid | src/bridge.ts, art/runaway-train/, train glbs and textures | Items 8 and 9 | Clear and hit clips for both events | S2 | done |
-| **Review C** | owner | - | Events before and after | - | S7, S8, S9 | waiting for the owner |
-| S10 Ramps and props | mid | src/world.ts, road-panels.png, art/city/props.py, street.glb | Items 11 and 12 | All eight ramp panels, barrels and crates | S6 | todo |
-| S11 Beach and icons | mid | src/beach.ts, sand and star textures, effects.png | Items 5 and 13, coins, stars and bursts | Beach captures. Tip burst on phone and desktop | S3 | todo |
-| **Review D** | owner | - | Smaller touches before and after | - | S10, S11 | todo |
+| **Review C** | owner | - | Events before and after | - | S7, S8, S9 | approved 2026-12-24 |
+| S10 Ramps and props | mid | src/world.ts, road-panels.png, art/city/props.py, street.glb | Items 11 and 12 | All eight ramp panels, barrels and crates | S6 | done |
+| S11 Beach and icons | mid | src/beach.ts, sand and star textures, effects.png | Items 5 and 13, coins, stars and bursts | Beach captures. Tip burst on phone and desktop | S3 | done |
+| **Review D** | owner | - | Smaller touches before and after | - | S10, S11 | waiting for the owner |
 | S12 Full check | mid | tests, `dist` | Every check below, plus readability in every weather and time of day | Results recorded here | Reviews A to D | todo |
 | S13 Docs and footage | planner | art/ps1-look/README.md, TECH_STACK.md, V1_ROADMAP.md, plans | Final clips, results and any doc left from Repo docs | Clips watched at normal speed. No doc describes replaced art | S12 | todo |
 | S14 Independent review | mid | none (read-only) | Diff checked against this plan | Findings resolved or recorded | S12 | todo |

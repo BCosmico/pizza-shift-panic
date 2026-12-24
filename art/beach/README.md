@@ -9,7 +9,7 @@ Developer A deliverables for [plans/BEACH_BOULEVARD_PLAN.md](../../plans/BEACH_B
 | Tour bus (`src/assets/tour-bus.glb`) | 2.6 × 11 (collision panel). The model is 2.4 wide with wheels out to 1.07. | 4.2 (rear canopy tops at 4.15) | Floor centre. Wheels are 0.56 radius, axles at z −3.55 and +3.5. Blink nodes `Indicator.L` / `Indicator.R` sit at x ±1.2. | 856 (budget 900) | About 400 px long when settled beside the rider. It reads as a bus at 100 m. |
 | Beach ball (`beach-ball.glb`) | Radius 0.45 (`BALL_RADIUS`) | 0.9 | Centre, so it spins without wobble. | 80 | 20 px at 40 m, which is enough for the stripes. |
 | Ball shadow | Flat quad, 1.6 to 2.5 m | n/a | Ground point under the ball. Atlas cell 47. | 2 | Reads as the timing tell while the ball is above 1.1 m. |
-| Sand patch | Follows `course.sand` lateral range exactly, drawn 0.05 m above the road | flat | n/a | ribbons | Full lane wide. Warm tan against dark asphalt. |
+| Sand patch | Whole sand covers `course.sand` exactly, drawn 0.05 m above the road. Loose sand thins out up to 0.7 m beyond it | flat | n/a | ribbons | Full lane wide. Warm tan against dark asphalt. |
 | Palm (`palm.glb`) | 1.6 crown spread, trunk leans +X | 6.0 | Trunk base. The `Sway` empty and the holder node are the sway pivot (±0.035 rad). | 204 | About 150 px tall at 15 m. |
 | Parasol | Canopy cone r 1.1 | 2.3 | Pole base | instanced cones | Three colourways. Closed in rain (narrow and tall) and hidden in snow. |
 | Hotel facade | 120 m block per material, 14 to 30 m deep, 12 to 26 m tall | stepped tiers | Lot origin on the kerb | procedural | Windows are lit tiles at night. |
@@ -46,7 +46,7 @@ The first writes `art/vehicles/tour-bus.blend` and `src/assets/tour-bus.glb`. Th
 - Registered through `SCENERY['beach-boulevard']` in `src/scenery.ts`. Hotels sit on the hotel side. The seaward side opposite them has a low white sea wall with a coral cap, parasols and loungers, a lifeguard hut every sixth lot, and promenade lamps with halos.
 - One scrolling sea ribbon follows the road's centre and elevation, with a foam line along the shore. The pier sits at `190 + mod(seed + section * 97, 380)`, with lamps.
 - The hotel bay is an apron, coral kerb line, portico posts and striped canopy, with a hotel block behind a lobby. Hotel-side lots within 12 m of the bus bay are skipped (`reserved`).
-- Textures come from `art/city/paint.py`: `sea.png`, `sand.png` and `sand-drift.png`. Sea seams were checked in `tiles-sea.png`. Running `paint.py` leaves all earlier PNGs unchanged.
+- `sea.png` comes from `art/city/paint.py`. `sand.png` (the beach), `sand-drift.png`, `sand-fringe.png` (the ragged edge of a drift) and `shore-foam.png` come from [ps1-look/build.py](../ps1-look/build.py). Sea seams were checked in `tiles-sea.png`. Running `paint.py` leaves all earlier PNGs unchanged.
 
 ## Effects (atlas `src/assets/effects.png`, 8 × 6 cells of 32 px)
 

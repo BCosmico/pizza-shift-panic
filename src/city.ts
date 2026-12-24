@@ -22,6 +22,8 @@ import ribs from './assets/ribs.png';
 import shutter from './assets/shutter.png';
 import cloud from './assets/cloud.png';
 import cloudRamp from './assets/cloud-ramp.png';
+import rampSide from './assets/ramp-side.png';
+import sand from './assets/sand.png';
 import planks from './assets/planks.png';
 import pipe from './assets/pipe.png';
 import deckPlate from './assets/deck-plate.png';
@@ -36,7 +38,7 @@ import slice from './assets/slice.png';
 import panels from './assets/road-panels.png';
 
 export const tiles = { asphalt, paving, steel, brick, bigBrick, plaster, concrete, stripes, arrow, grass, slabs, fence, ribs, shutter,
-  cloud, cloudRamp, planks, pipe, deckPlate, canalWater, floodWater, starCoin, windows, shop, bolt, disc, slice, panels };
+  cloud, cloudRamp, rampSide, sand, planks, pipe, deckPlate, canalWater, floodWater, starCoin, windows, shop, bolt, disc, slice, panels };
 export const roadPanels = { jump: 0, escape: 1, pizza: 2, elevated: 3, delivery: 4, long: 5, short: 6, alley: 7 };
 export type RoadPanel = keyof typeof roadPanels;
 export type Tile = keyof typeof tiles;
@@ -47,7 +49,7 @@ const REPEAT: Partial<Record<Tile, readonly [number, number]>> = {
   cloud: [3, 3], planks: [3, 3], deckPlate: [1.4, 1.4],
 };
 /** Big plain surfaces that go dark at night, unlike windows and signs. */
-export const dimsAtNight = (tile: Tile) => ['brick', 'bigBrick', 'plaster', 'concrete', 'grass', 'slabs', 'fence', 'shutter'].includes(tile);
+export const dimsAtNight = (tile: Tile) => ['brick', 'bigBrick', 'plaster', 'concrete', 'grass', 'slabs', 'sand', 'fence', 'shutter'].includes(tile);
 /** The cells of the two 2 x 2 atlases. A lit window may go on any floor, a shopfront only at street level. */
 export const WINDOW = { blinds: 0, curtains: 1, shutters: 2, flowers: 3 };
 export const SHOP = { lit: 0, bakery: 1, records: 2, pizzeria: 3 };
@@ -98,17 +100,19 @@ export function surface(name: string): Tile | undefined {
     case 'sidewalk': case 'court paving': case 'drainage concrete': return 'paving';
     case 'lawn': return 'grass';
     case 'yard': return 'slabs';
+    case 'ground': return 'sand';
+    case 'ramp wall': return 'rampSide';
     case 'canal water': return 'canalWater';
     case 'canal wall': return 'concrete';
     case 'scaffold deck': return 'planks';
-    case 'bridge plates': return 'deckPlate';
+    case 'bridge plates': case 'blue steel girder': case 'far leaf side girder': return 'deckPlate';
     case 'cloud ramp deck': return 'cloudRamp';
     case 'rooftop deck': case 'rooftop descent': return 'steel';
   }
 }
 
 /** Metres per repeat of a strip's texture. The Cloud Hop ramp is one picture over its whole deck. */
-export const stripScale = (tile: Tile) => ({ asphalt: 6, grass: 6, canalWater: 7, deckPlate: 2.25, concrete: 2.4 } as Partial<Record<Tile, number>>)[tile] ?? 3;
+export const stripScale = (tile: Tile) => ({ asphalt: 6, grass: 6, sand: 6, canalWater: 7, deckPlate: 2.25, concrete: 2.4 } as Partial<Record<Tile, number>>)[tile] ?? 3;
 
 export async function loadProps(scene: Scene) {
   const { meshes } = await ImportMeshAsync(street, scene, { pluginExtension: '.glb' });

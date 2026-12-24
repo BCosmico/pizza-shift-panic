@@ -5,7 +5,7 @@ Everything here is built by scripts, so the game assets can be rebuilt from the 
 | Script | Output |
 | --- | --- |
 | [build_effects.py](build_effects.py) | The atlas base [sources/base/effects.png](../ps1-look/sources/base/effects.png) (8 x 6 cells of 32 px), the gantry signs and [sign-arrow.png](sign-arrow.png), plus [preview.png](preview.png). Copy the signs to `src/assets/`. |
-| [ps1-look/build.py](../ps1-look/build.py) | `src/assets/effects.png`: the base with the flame (cells 0-5), smoke (8-13), dust (14-16) and pizza slice (21) filled in from the stored pictures in [sources/](../ps1-look/sources). |
+| [ps1-look/build.py](../ps1-look/build.py) | `src/assets/effects.png`: the base with the flame (cells 0-5), smoke (8-13), dust (14-16), impact stars (17-19), pizza slice (21), glint (23) and tip coin (29-31) filled in, from the stored pictures in [sources/](../ps1-look/sources). |
 | [build_font.py](build_font.py) | `src/assets/fonts/pizza-pixel-{15,20,25}.woff2` from the [Jersey](fonts/OFL.txt) fonts, with the arrow and diamond glyphs the HUD needs added. |
 
 ```sh

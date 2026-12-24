@@ -7,21 +7,38 @@ from pathlib import Path
 here = Path(__file__).resolve().parent
 assets = here.parents[1] / "src/assets"
 bpy.ops.wm.read_factory_settings(use_empty=True)
-verts, faces, colors = [], [], []
+# street-props.png is painted by art/ps1-look/build.py: crate, barrel side, barrel lid, then one chip per color.
+SIZE = 128
+CRATE, SIDE, LID = (0, 0, 64, 64), (64, 0, 64, 64), (0, 64, 32, 32)
+CHIPS = ['553747', 'ff6936', 'fff4db', 'ffce49', 'f5812e', 'dc3344']
+QUAD = [(0,0),(1,0),(1,1),(0,1)]
+verts, faces, uvs = [], [], []
 mat = bpy.data.materials.new('Street paint')
 mat.use_nodes = True
 nodes = mat.node_tree.nodes
-paint = nodes.new('ShaderNodeVertexColor')
-paint.layer_name = 'Paint'
+paint = nodes.new('ShaderNodeTexImage')
+paint.image = bpy.data.images.load(str(here/'street-props.png'))
+paint.image.pack()
+paint.interpolation = 'Closest'
 bsdf = nodes.get('Principled BSDF')
 mat.node_tree.links.new(paint.outputs[0], bsdf.inputs['Base Color'])
 bsdf.inputs['Roughness'].default_value = 1
 
-def solid(points, polygons, color):
+def at(region, u, v):
+    """Atlas position of u (from the left) and v (from the bottom), half a pixel inside the region."""
+    x, y, w, h = region
+    return (x + .5 + u*(w-1))/SIZE, 1 - (y + .5 + (1-v)*(h-1))/SIZE
+
+def solid(points, polygons, pictures):
+    """pictures: a chip color, or one list of UVs per polygon."""
     start = len(verts)
     verts.extend((x,z,y) for x,y,z in points)
     faces.extend(tuple(i+start for i in p) for p in polygons)
-    colors.extend([tuple(bytes.fromhex(color))]*(len(points)))
+    if isinstance(pictures, str):
+        chip = (32 + CHIPS.index(pictures)*16, 64, 16, 16)
+        low, high = min(p[1] for p in points), max(p[1] for p in points)
+        pictures = [[at(chip, .5, (points[i][1]-low)/(high-low)) for i in p] for p in polygons]
+    uvs.extend(uv for face in pictures for uv in face)
 
 def box(x,y,z,w,h,d,color,angle=0):
     points = []
@@ -35,12 +52,26 @@ def drum(y,h,r,t,color,n=12):
     solid(points,[tuple(reversed(range(n))),tuple(range(n,2*n))]+
           [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)],color)
 
+def barrel_part(low, high, r, n=12, caps=False):
+    """A band of the barrel. The picture is wrapped once around it, over its full height of 1.65 m."""
+    ring = [(cos(i*2*pi/n), sin(i*2*pi/n)) for i in range(n)]
+    points = [(r*c,y,r*s) for y in (low, high) for c,s in ring]
+    # Every face is flat to the light, so the painted roundness is not shaded a second time.
+    polygons = [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+    pictures = [[at(SIDE,i/n,low/1.65),at(SIDE,(i+1)/n,low/1.65),at(SIDE,(i+1)/n,high/1.65),at(SIDE,i/n,high/1.65)]
+                for i in range(n)]
+    if caps:
+        lid = [at(LID,.5+.5*c,.5+.5*s) for c,s in ring]
+        polygons += [tuple(range(n,2*n)), tuple(reversed(range(n)))]
+        pictures += [lid, lid[::-1]]
+    solid(points, polygons, pictures)
+
 def finish(name):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
-    attr = mesh.color_attributes.new(name='Paint', type='BYTE_COLOR', domain='POINT')
-    for cell,rgb in zip(attr.data,colors):
-        cell.color_srgb = (*[v/255 for v in rgb],1)
+    layer = mesh.uv_layers.new(name='Paint')
+    for cell,uv in zip(layer.data,uvs):
+        cell.uv = uv
     mesh.materials.append(mat)
     mesh.calc_loop_triangles()
     print(name,len(mesh.loop_triangles),'triangles')
@@ -48,26 +79,19 @@ def finish(name):
     bpy.context.collection.objects.link(obj)
     verts.clear()
     faces.clear()
-    colors.clear()
+    uvs.clear()
     return obj
 
-for i in range(4):
-    box(0,-.405+i*.27,0,.94,.266,1.04,['cc7434','ef9c49'][i%2])
-for s in [-1,1]:
-    for j in [-1,1]:
-        box(j*.45,0,s*.55,.1,1.12,.1,'894220')
-        box(0,j*.49,s*.56,.81,.14,.12,'ffc16a')
-        box(0,0,s*.55+j*.021,.1,1.09,.042,'9a5026',j*.76)
-        box(j*.45,0,0,.1,1.12,1.02,'df944a')
-        for k in [-1,1]:
-            box(j*.45,k*.48,s*.609,.048,.048,.018,'472a32')
+# The crate: one box with its frame, planks and nails painted on every face.
+w, h, d = .5, .56, .62
+side = [at(CRATE,u,v) for u,v in QUAD]
+solid([(-w,-h,-d),(w,-h,-d),(w,h,-d),(-w,h,-d),(-w,-h,d),(w,-h,d),(w,h,d),(-w,h,d)],
+      [(0,1,2,3),(5,4,7,6),(4,0,3,7),(1,5,6,2),(3,2,6,7),(4,5,1,0)], [side]*6)
 crate = finish('Crate')
-drum(.04,1.55,.46,.46,'2b5bbd')
-for y in [0,.45,1.12,1.53]:
-    drum(y,.1,.5,.5,'172f63')
-drum(.55,.57,.465,.465,'ff971d')
-drum(.96,.1,.47,.47,'ffe58a')
-drum(1.62,.03,.4,.4,'5488d3')
+barrel_part(0,1.63,.465)
+for y in [0,.45,1.12]:
+    barrel_part(y,y+.115,.5,caps=True)
+barrel_part(1.53,1.65,.5,caps=True)
 barrel = finish('Drum')
 box(0,.045,0,.59,.09,.59,'553747')
 for y,h,r,t,c in [(.09,.24,.265,.18,'ff6936'),(.33,.16,.18,.12,'fff4db'),(.49,.21,.12,.05,'ff6936')]:

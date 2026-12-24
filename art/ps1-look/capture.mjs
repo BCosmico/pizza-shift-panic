@@ -63,6 +63,10 @@ const SEED = {
   floodDay: 553212399, // Downtown, day, Flood
   bridgeBeach: 612593731, // Beach Boulevard, day, Bridge Opening
   trainDay: 705019760, // Downtown, day, Runaway Train
+  beachDusk: 1367252382, // Beach Boulevard, dusk, Bridge Opening, sand patch
+  beachNight: 1715469720, // Beach Boulevard, night, Wrecking Ball, sand patch
+  beachRain: 3194501584, // Beach Boulevard, rain, Street Collapse, sand patch
+  beachSnow: 4049413158, // Beach Boulevard, snow, Runaway Train, sand patch
   bridgeMarket: 294754698, // Neon Night Market, day, Bridge Opening, underpass, pier, food cart, slice ramp
 };
 const BAY_SCORE_START = 928; // src/stage.ts: where the gold bay's score zone starts
@@ -268,6 +272,10 @@ export const VIEWS = [
   }),
 
   // ---- Effects, found in the simulation (chase camera, HUD visible).
+  ...[['dusk', SEED.beachDusk], ['night', SEED.beachNight], ['rain', SEED.beachRain], ['snow', SEED.beachSnow]].map(([cond, seed]) =>
+    chase(`sand-${cond}`, seed, 0, (c) => ({ d: c.sand[0].start - 14 }), { cond, district: 'Beach Boulevard' })),
+  chase('fx-crash-star', SEED.downtownPizza, 0, { find: 'crash', plus: 3 }),
+  chase('fx-coins', SEED.downtownPizza, 0, { find: 'deliver', plus: 110 }),
   chase('fx-turbo-flame', SEED.downtownPizza, 0, { find: 'boost', plus: 20 }),
   chase('fx-skid-smoke', SEED.downtownPizza, 0, { find: 'go', plus: 6 }),
   chase('fx-crash-dust', SEED.downtownPizza, 0, { find: 'crash', plus: 10 }),

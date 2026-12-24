@@ -110,6 +110,13 @@ PROMPTS = {
     # sources/chequer.png
     'chequer': (SHIPPED, 'klein', 512, 512, 5202, 'events/chequer',
         CLEAN + 'Silver steel chequer plate floor seen from directly above, large raised diamond treads in a regular alternating pattern, four by four, each with a bright highlight on its upper left edge.' + FLAT_SIGNS),
+    # Smaller touches (S10, S11). Three candidates each, seeds 5301 to 5303, art/ps1-look/candidates-touches.jpg.
+    # sources/crate.png
+    'crate': (SHIPPED, 'klein', 512, 512, 5301, 'touches/crate',
+        CLEAN + 'One square side of a chunky wooden toy crate, four smooth honey-orange horizontal planks inside a thick darker caramel wooden frame, one wide diagonal brace from corner to corner, big round shiny golden nail heads in the corners, plump rounded bevelled edges.' + FLAT_SIGNS),
+    # sources/sand.png
+    'sand': (SHIPPED, 'klein', 512, 512, 5302, 'touches/sand',
+        CLEAN + 'Clean pale golden beach sand seen from directly above, soft smooth wavy wind ripples running from left to right, gentle light crests and slightly warmer troughs, very low contrast, even from edge to edge, no footprints, no shells, no stones.' + FLAT_SIGNS),
     # sources/asphalt.png
     'asphalt': (SHIPPED, 'zit', 512, 512, 2100, 'zit2/asphalt',
         'Texture photograph of worn grey city asphalt from directly above, coarse gravel speckle, two slightly darker vertical tyre-polished bands, fine cracks, a tar repair patch, even light, no markings, fills the entire square frame.'),

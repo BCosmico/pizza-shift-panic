@@ -160,30 +160,4 @@ tau_ = 2 * pi
 sea_img = wrap_tile(64, sea)
 sea_img.save(OUT/'sea.png')
 
-sand_rng = Random(2025)
-SAND, SAND_DARK, SAND_LIGHT = (230, 200, 146), (206, 170, 112), (246, 226, 176)
-def sand_px(x, y):
-    w = sin(tau_ * (2 * x / 64 + y / 64)) + .6 * sin(tau_ * (5 * x / 64 - 3 * y / 64))
-    return mixc(SAND, SAND_LIGHT if w > 0 else SAND_DARK, abs(w) * .22)
-sand_img = wrap_tile(64, sand_px)
-sd = ImageDraw.Draw(sand_img)
-for _ in range(300):
-    x, y = sand_rng.randrange(64), sand_rng.randrange(64)
-    sd.point((x, y), sand_rng.choice([SAND_DARK, SAND_LIGHT, (190, 150, 96)]))
-sand_img.save(OUT/'sand.png')
-
-DRIFT, DRIFT_LIGHT, DRIFT_DARK = (240, 214, 154), (252, 236, 190), (216, 184, 124)
-def drift_px(x, y):
-    # Ripples at a slant, like wind-blown sand: lighter crests, darker troughs.
-    w = sin(tau_ * (3 * x / 64 + 2 * y / 64)) + .7 * sin(tau_ * (6 * x / 64 - y / 64 + .2))
-    return mixc(DRIFT, DRIFT_LIGHT if w > 0 else DRIFT_DARK, abs(w) * .45)
-drift_img = wrap_tile(64, drift_px)
-dd = ImageDraw.Draw(drift_img)
-drift_rng = Random(404)
-for _ in range(70):
-    x, y = drift_rng.randrange(64), drift_rng.randrange(64)
-    dd.point((x, y), (92, 84, 92))
-for _ in range(220):
-    x, y = drift_rng.randrange(64), drift_rng.randrange(64)
-    dd.point((x, y), (255, 245, 210))
-drift_img.save(OUT/'sand-drift.png')
+# The sand pictures come from art/ps1-look/build.py.

@@ -13,7 +13,7 @@ python art/city/paint.py
 & 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' -b --python-exit-code 1 -P art/city/props.py
 ```
 
-[paint.py](paint.py) draws the six 1536 × 128 panorama strips, the sea, sand, awning and lantern art, and the `paving` and `steel` tiles. Walls, windows, shopfronts, signs, road, concrete, barricade, lawn, yard and fence come from [ps1-look/build.py](../ps1-look/build.py), which paint.py never overwrites.
+[paint.py](paint.py) draws the six 1536 × 128 panorama strips, the sea, awning and lantern art, and the `paving` and `steel` tiles. Walls, windows, shopfronts, signs, road, concrete, barricade, lawn, yard, fence, sand and ramp sides come from [ps1-look/build.py](../ps1-look/build.py), which paint.py never overwrites.
 
 Keep the panorama row order aligned with [atmosphere.ts](../../src/atmosphere.ts). The shader in [city.ts](../../src/city.ts) samples by camera direction, mixes adjacent delivery conditions and fades the skyline into fog. Asphalt repeats every six course units. Other track tiles repeat every three. The UV origin includes the section distance to keep the pattern continuous through the tunnel.
 
@@ -22,12 +22,12 @@ Keep the panorama row order aligned with [atmosphere.ts](../../src/atmosphere.ts
 - **Texture direction** comes from `boxUvs` in [city.ts](../../src/city.ts), so pictures stand upright and unmirrored on every wall.
 - **Land** behind the buildings is paving, a fence and then a lawn or yard (`land` in each district).
 
-[props.py](props.py) regenerates [street.blend](street.blend), the runtime GLB and the [scale preview](preview.png). The preview imports the scooter after export. The four meshes share one matte material with vertex colors. Positive game Z points down the course. The crate and beacon have faces on both sides.
+[props.py](props.py) regenerates [street.blend](street.blend), the runtime GLB and the [scale preview](preview.png). The preview imports the scooter after export. The four meshes share one matte material and one 128 × 128 atlas, [street-props.png](street-props.png), painted by `python art/ps1-look/build.py street-props`. Run that first. Positive game Z points down the course. The crate and beacon have faces on both sides.
 
 | Mesh | Triangles | Fit in game units |
 | --- | ---: | --- |
-| Crate | 336 | Center at 0.57 high, 1.12 tall, 1.236 deep. Scale each box to 0.9 times the hazard half-width. Keep separate scatter pivots. |
-| Drum | 352 | Ground origin, 1.65 tall. Fit diameter to the single or paired obstacle and depth to twice the hazard half-length. |
+| Crate | 12 | Center at 0.57 high, 1.12 tall, 1.236 deep. Scale each box to 0.9 times the hazard half-width. Keep separate scatter pivots. |
+| Drum | 200 | Ground origin, 1.65 tall. Fit diameter to the single or paired obstacle and depth to twice the hazard half-length. |
 | Cone | 96 | 0.59 square base at 0.2 above the road, 0.7 tall on the barricade. |
 | Beacon | 92 | Four units wide, spins around vertical at 8.4 above the shop ground. |
 

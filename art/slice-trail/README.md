@@ -11,7 +11,7 @@ The owner chose these concepts on 2026-12-23 (see [the plan](../../plans/SLICE_T
 | Full set | fullset-a | `slice-trail-pizza.png` over a turning `slice-trail-sunburst.png` |
 | HUD counter | counter-b | `slice-trail-counter.png`, redrawn with exactly five wedges |
 
-Rebuild the textures in `src/assets/` (needs Pillow). The first command draws the star, sunburst and counter, and the deck's rails into [sources/base/](../ps1-look/sources/base). The second puts the one pizza slice, used across the game, on the deck and the pickup.
+Rebuild the textures in `src/assets/` (needs Pillow). The first command draws the sunburst and counter, and the deck's rails into [sources/base/](../ps1-look/sources/base). The second puts the one pizza slice, used across the game, on the deck and the pickup, and draws the star.
 
 ```sh
 python art/slice-trail/build_assets.py

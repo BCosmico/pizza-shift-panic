@@ -161,7 +161,11 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         // An upright strip runs from its lower to its upper edge.
         const upright = offsetAt(left, s) === offsetAt(right, s);
         if (tile === 'cloudRamp') uvs.push(0, index / segments, 1, index / segments);
-        else if (upright) uvs.push(offsetAt(lift, s) / scale, v, offsetAt(rightLift, s) / scale, v);
+        // Hung from its upper edge, so the rail along the deck is always whole.
+        else if (tile === 'rampSide') {
+          const a = offsetAt(lift, s), b = offsetAt(rightLift, s), top = Math.max(a, b);
+          uvs.push(1 + (a - top) / scale, v, 1 + (b - top) / scale, v);
+        } else if (upright) uvs.push(offsetAt(lift, s) / scale, v, offsetAt(rightLift, s) / scale, v);
         else uvs.push(offsetAt(left, s) / scale, v, offsetAt(right, s) / scale, v);
       }
       if (index < segments) {
@@ -362,8 +366,6 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   for (const ramp of [...ramps, ...rooftopRamps]) {
     // The Runaway Train's loading ramp is drawn with the rest of its scene (train.ts).
     if (ramp === course.collapse?.ramp || ramp === course.bridge?.ramp || ramp === course.train?.ramp) continue;
-    // The SLICE RAMP has its own deck (slices.ts).
-    if (ramp.slices) continue;
     // Likewise the Cloud Hop ramp (clouds.ts).
     if (ramp === course.clouds?.ramp) continue;
     const base = roof && ramp === roof.ramp ? roof.height : 0;
@@ -375,10 +377,12 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     const left = ramp.offset - ramp.halfWidth;
     const right = ramp.offset + ramp.halfWidth;
     const surface = (s: number) => base + 0.045 + (s - start) / ramp.length * ramp.rise;
-    if (upperRoad) {
-      strip('high road inner wall', start, ramp.lip, left, left, '#364751', -0.02, surface);
-      strip('high road outer wall', start, ramp.lip, right, right, '#364751', surface, -0.02);
-    }
+    const side = upperRoad ? '#6c88a0' : ramp.truckJump ? '#2f9cb8' : base > 0 ? '#409c8c' : ramp.tossesPizza ? '#cc7424' : ramp.slices ? '#d03c38' : '#b43c60';
+    // A rooftop ramp's sides end on the roof.
+    strip('ramp wall', start, ramp.lip, left, left, side, base - 0.02, surface);
+    strip('ramp wall', start, ramp.lip, right, right, side, surface, base - 0.02);
+    // The SLICE RAMP has its own deck (slices.ts).
+    if (ramp.slices) continue;
     if (ramp.shortKick !== undefined) {
       strip('split ramp left', start, ramp.lip, left, ramp.offset, { panel: ramp.offset < 0 ? 'long' : 'short' }, surface);
       strip('split ramp right', start, ramp.lip, ramp.offset, right, { panel: ramp.offset < 0 ? 'short' : 'long' }, surface);
@@ -387,7 +391,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     }
     box(upperRoad ? '#364751' : ramp.truckJump ? '#124657' : base > 0 ? '#225352' : '#633048',
       ramp.halfWidth * 2, ramp.rise, 0.33, center(ramp.lip) + ramp.offset,
-      elevation(ramp.lip) + base + ramp.rise / 2, ramp.lip);
+      elevation(ramp.lip) + base + ramp.rise / 2, ramp.lip, undefined, 'concrete');
     for (const edge of [left + 0.07, right - 0.07]) {
       strip('ramp guide', start - guideLength, start, edge - 0.11, edge + 0.11, ramp.truckJump ? '#64f5ff' : '#febe62', base + 0.063);
       strip('ramp edge', start, ramp.lip, edge - 0.11, edge + 0.11, ramp.truckJump ? '#64f5ff' : '#ffb55e', (s) => surface(s) + 0.031);
@@ -1141,7 +1145,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent: TransformNode) {
     return boxMesh(scene, material(color), width, height, depth, x, y, z, parent);
   }
-  const snowy: [color: string, tile?: Tile][] = [['#a4473b'], ['#30283e'], [BEACH_GROUND],
+  const snowy: [color: string, tile?: Tile][] = [['#a4473b'], ['#30283e'], [BEACH_GROUND, 'sand'],
     ...Object.values(SCENERY).map(({ land }): [string, Tile] => [land.color, land.kind === 'lawn' ? 'grass' : 'slabs'])];
   const roofs = snowy.map(([color, tile]) => ({ mat: material(color, tile), base: Color3.FromHexString(color) }));
   const snowColor = Color3.FromHexString('#d8efff');

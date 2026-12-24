@@ -1,7 +1,7 @@
 """Procedural PSX-style effect atlas and lettering textures. Run: python art/effects/build_effects.py
 
-The atlas goes to art/ps1-look/sources/base/effects.png with the flame (cells 0-5), smoke (8-13), dust (14-16) and
-pizza slice (21) cells left empty. Then run art/ps1-look/build.py, which fills them and writes src/assets/effects.png.
+The atlas goes to art/ps1-look/sources/base/effects.png with the flame (cells 0-5), smoke (8-13), dust (14-16), impact
+star (17-19), pizza slice (21), glint (23) and coin (29-31) cells left empty. Then run art/ps1-look/build.py, which fills them and writes src/assets/effects.png.
 """
 import math, random
 from pathlib import Path
@@ -27,21 +27,10 @@ def spark(f):
     else: d.polygon([(16, 5), (19, 16), (16, 27), (13, 16)], fill=(255, 130, 40, 255)); d.polygon([(16, 9), (18, 16), (16, 23), (14, 16)], fill=(255, 235, 140, 255))
     return im
 
-def star(f):
-    im, d = cell(); t = (f + 1) / 3; n = 8; R = 6 + 9 * t
-    pts = []
-    for i in range(n * 2):
-        a = i / (n * 2) * math.tau; rr = R if i % 2 == 0 else R * .38
-        pts.append((16 + math.cos(a) * rr, 16 + math.sin(a) * rr))
-    d.polygon(pts, fill=(255, 120, 40, 255)); d.polygon([(16 + (x - 16) * .6, 16 + (y - 16) * .6) for x, y in pts], fill=(255, 230, 90, 255))
-    d.ellipse([12, 12, 20, 20], fill=(255, 255, 240, 255)); return im
-
 def plank():
     im, d = cell(); d.polygon([(3, 10), (28, 4), (30, 10), (5, 17)], fill=(184, 120, 60, 255)); d.line([(4, 13), (29, 7)], fill=(120, 70, 36, 255)); d.polygon([(26, 5), (30, 10), (28, 11)], fill=(230, 190, 120, 255)); return im
 def boxbit():
     im, d = cell(); d.polygon([(6, 8), (26, 6), (24, 24), (8, 22)], fill=(250, 232, 190, 255)); d.line([(6, 8), (26, 6), (24, 24), (8, 22), (6, 8)], fill=(200, 60, 55, 255)); d.rectangle([14, 13, 18, 16], fill=(200, 60, 55, 255)); return im
-def yellow_star():
-    im, d = cell(); d.polygon([(16, 3), (19, 13), (29, 16), (19, 19), (16, 29), (13, 19), (3, 16), (13, 13)], fill=(255, 230, 80, 255)); return im
 def rain():
     im, d = cell(); d.polygon([(16, 2), (18, 2), (14, 30), (12, 30)], fill=(190, 225, 255, 230)); return im
 def splash(f):
@@ -52,21 +41,6 @@ def flake():
     for a in range(0, 180, 45):
         x, y = math.cos(math.radians(a)) * 11, math.sin(math.radians(a)) * 11; d.line([(16 - x, 16 - y), (16 + x, 16 + y)], fill=w, width=2)
     d.rectangle([14, 14, 18, 18], fill=w); return im
-
-def coin(f):
-    """Pixel gold coin on a 16 px grid drawn at 2x. Frame 0 face, 1 turning, 2 edge-on (spin cycle 0,1,2,1)."""
-    g = Image.new('RGBA', (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(g)
-    OUT_, RIM, GOLD, HI, SHADE = (122, 74, 26, 255), (201, 138, 27, 255), (255, 208, 92, 255), (255, 243, 176, 255), (230, 160, 40, 255)
-    if f == 0:
-        d.ellipse([2, 2, 13, 13], fill=OUT_); d.ellipse([3, 3, 12, 12], fill=RIM); d.ellipse([4, 4, 11, 11], fill=GOLD)
-        d.rectangle([7, 5, 8, 10], fill=SHADE)  # embossed bar
-        d.rectangle([5, 5, 6, 5], fill=HI); d.point((5, 6), fill=HI)
-    elif f == 1:
-        d.ellipse([4, 2, 11, 13], fill=OUT_); d.ellipse([5, 3, 10, 12], fill=RIM); d.rectangle([6, 4, 9, 11], fill=GOLD)
-        d.rectangle([6, 4, 6, 6], fill=HI)
-    else:
-        d.rectangle([6, 2, 9, 13], fill=OUT_); d.rectangle([7, 3, 8, 12], fill=RIM); d.rectangle([7, 4, 7, 6], fill=HI)
-    im, _ = cell(); im.paste(g.resize((32, 32), Image.NEAREST), (0, 0)); return im
 
 def steam(f):
     """Neon Night Market food-cart and stall steam: a soft white plume that rises and thins over 6 frames."""
@@ -119,8 +93,8 @@ def ball_shadow():
 
 # None marks a cell that art/ps1-look/build.py fills. Cell numbers are fixed (FX in src/effects.ts).
 cells = [None] * 6 + [spark(0), spark(1)]                   # 0-5 flame
-cells += [None] * 9 + [star(i) for i in range(3)]           # 8-13 smoke, 14-16 dust
-cells += [plank(), None, boxbit(), yellow_star(), rain(), splash(0), splash(1), splash(2), flake(), coin(0), coin(1), coin(2)]  # 21 slice
+cells += [None] * 12                                        # 8-13 smoke, 14-16 dust, 17-19 impact star
+cells += [plank(), None, boxbit(), None, rain(), splash(0), splash(1), splash(2), flake()] + [None] * 3  # 21 slice, 23 glint, 29-31 coin
 # Cells 32-37 steam, 38-41 lantern flicker (FX.steam, FX.glow in src/effects.ts).
 cells += [steam(i) for i in range(6)] + [lantern_glow(i) for i in range(4)]
 # Cells 42-44 sand spray, 45-46 sea foam, 47 ball shadow (FX.sand, FX.foam, FX.shadow in src/effects.ts).

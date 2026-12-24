@@ -10,6 +10,7 @@ To add art, drop the picture into sources/ and add or edit one row in TILES (wal
 (windows and shopfronts) below. Art rules: plans/PS1_ART_PLAN.md.
 """
 import argparse
+import math
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
@@ -486,20 +487,285 @@ def shutter():
     return out
 
 
+def hexes(*colors):
+    return [tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) for c in colors]
+
+
+def step(ramp, t, x, y):
+    """A color of the ramp for t from 0 to 1, dithered between neighbours."""
+    at = max(0, min(1, t)) * (len(ramp) - 1) + (BAYER[y % 4][x % 4] + .5) / 16 - .5
+    return ramp[max(0, min(len(ramp) - 1, round(at)))]
+
+
+def times(color, k):
+    """Darker below 1, toward white above it."""
+    return tuple(int(v * k if k <= 1 else v + (255 - v) * (k - 1)) for v in color)
+
+
 def road_panels():
-    """Replace the slice painted on the third ramp panel (column 2, x 256 to 383)."""
-    panels = Image.open(BASE / 'road-panels.png').convert('RGB')
-    # Cover the old slice with a strip of plain background stretched sideways, then paste the new one.
-    plain = panels.crop((256 + 24, 128, 256 + 28, 240)).resize((80, 112), Image.NEAREST)
-    panels.paste(plain, (256 + 24, 136))
+    """The eight ramp and alley panels, 128 x 256 each: bevelled arrows on shaded deck plates.
+
+    The stored copy gives the arrow shapes, the checked rails and each panel's color. Column order is fixed
+    (roadPanels in src/city.ts).
+    """
+    old = Image.open(BASE / 'road-panels.png').convert('RGB')
+    out = old.copy()
+    cream, dash = hexes('fffdeb', 'fff3cb')
+    for column in range(8):
+        left, alley, pizza_ = column * 128, column == 7, column == 2
+        source = old.crop((left, 0, left + 128, 256)).load()
+        shapes = hexes('5ce2bc', '229998') if alley else [cream, dash]
+        face = hexes('58e8c8', '38c0b0', '289898') if alley else hexes('fffff0', 'fff4d0', 'ffe8b0')
+        light, low, depth = hexes('c0ffe8', '187078', '105060') if alley else hexes('ffffff', 'e0a050', 'a85828')
+        inside = lambda x, y: (18 <= x < 110 and 0 <= y < 256 and source[x, y] in shapes and not (pizza_ and y >= 136))
+        for y in range(256):
+            row = [source[18, k] for k in range(max(10, min(245, y)) - 2, max(10, min(245, y)) + 3)]
+            base = max(row, key=sum)
+            rail = y < 8 or y > 247
+            for x in range(128):
+                here = source[x, y]
+                if not 16 <= x < 112:
+                    if x < 3 or x > 124:  # the painted edge
+                        color = times(here, (1.45, 1, .8)[x if x < 3 else x - 125])
+                    else:  # checks, each lit along its top
+                        above, below = source[x, max(0, y - 1)], source[x, min(255, y + 1)]
+                        color = times(here, 1.22 if above != here else .8 if below != here else 1)
+                elif rail and not alley:
+                    color = times(here, (1.5, 1.2, 1, 1, 1, .9, .8, .6)[y if y < 8 else y - 248])
+                elif inside(x, y):
+                    if not all(inside(x - i, y) and inside(x, y - i) for i in ((1,) if alley else (1, 2))):
+                        color = light
+                    elif not all(inside(x + i, y) and inside(x, y + i) for i in (1, 2, 3)):
+                        color = low
+                    else:
+                        color = step(face, y % 128 / 128 if alley else y / 220, x, y)
+                elif any(inside(x, y - i) for i in range(1, 6)):  # the thickness of the arrow
+                    color = depth
+                elif any(inside(x - i // 2, y - i) for i in range(6, 11)):  # its shadow
+                    color = times(base, .6)
+                else:
+                    # Deck plates, two across: lit upper left edges, dark seams, a bolt in each corner.
+                    px, py = (x - 16) % 48, y % 64
+                    k = 1.05 - .16 * py / 64 + ((BAYER[y % 4][x % 4] + .5) / 16 - .5) * .07
+                    k = round(k * 24) / 24
+                    if py == 63 or px == 47:
+                        k = .66
+                    elif py < 2 or px < 1:
+                        k = 1.24
+                    elif py > 60 or px > 45:
+                        k = .84
+                    elif px in (4, 5, 42, 43) and py in (5, 6, 57, 58):
+                        k = 1.5 if px in (4, 42) and py in (5, 57) else .7
+                    color = times(base, k)
+                out.putpixel((left + x, y), color)
     slice_ = fit(pizza(), 80, 96)
-    panels.paste(slice_, (256 + 24, 140), slice_)
-    return panels
+    shadow = Image.new('RGBA', slice_.size, (96, 40, 16, 255))
+    out.paste(shadow, (256 + 28, 146), slice_)
+    out.paste(slice_, (256 + 24, 140), slice_)
+    return out.point(lambda v: v >> 3 << 3)
+
+
+# --- ramps, crates and barrels -----------------------------------------------------------------------------------
+
+def ramp_side():
+    """The side of a ramp, 64 x 64 for 3 x 3 m: a bright rail, a hazard stripe and framed panels under it.
+
+    Neutral, because the game multiplies it by the ramp's color. It hangs from the deck, so the top is always whole.
+    Stored turned a quarter clockwise: a strip's texture runs up the wall along u (src/world.ts).
+    """
+    out = Image.new('RGB', (64, 64))
+    for y in range(64):
+        for x in range(64):
+            px, py = x % 32, y - 14
+            if y < 3:
+                value = (255, 244, 190)[y]
+            elif y < 12:
+                value = (255 if (x + y) % 16 < 8 else 92) - (y - 3) * 4
+            elif y < 14:
+                value = (130, 84)[y - 12]
+            else:
+                value = 212 - py * 1.1
+                if px in (0, 31):
+                    value = 110 if px else 236
+                elif px in (4, 27) or py == 3:
+                    value -= 46 if px == 4 or py == 3 else -26
+                elif 4 < px < 27 and py > 3:
+                    value -= 22 - 12 * (px + py) / 75
+                if px in (1, 2, 29, 30) and py % 16 in (6, 7):
+                    value = 250 if py % 16 == 6 else 120
+            value = round(value / 10 + (BAYER[y % 4][x % 4] + .5) / 16 - .5) * 10
+            out.putpixel((x, y), (max(0, min(255, value)),) * 3)
+    return out.transpose(Image.ROTATE_270)
+
+
+PROP_CHIPS = ('553747', 'ff6936', 'fff4db', 'ffce49', 'f5812e', 'dc3344')  # cone and beacon, in art/city/props.py
+
+
+def street_props():
+    """The atlas of the street props, 128 x 128, for art/city/props.py: crate, barrel side, barrel lid, color chips."""
+    out = Image.new('RGB', (128, 128))
+    # Cut just inside the crate's rounded corners.
+    crate = ImageEnhance.Brightness(small(load('crate', (22, 20, 490, 490)), (64, 64), 1.6, 1.05)).enhance(1.12)
+    out.paste(reduce(crate, 24), (0, 0))
+    blue, gold, cream = hexes('b0d8ff', '68a0f0', '3870d8', '2850a8', '203878'), \
+        hexes('fff0a0', 'ffc040', 'f89020', 'd06818', '984818'), hexes('ffffff', 'fff4c8', 'f0d090', 'c89860', '906848')
+    # Plain bands of color: stretched over a wide drum, dither looks woven.
+    band_of = lambda ramp, t: ramp[round(max(0, min(1, t)) * 4)]
+    navy = hexes('90b0e0', '405898', '283870', '202858', '181c40')
+    for y in range(64):
+        up = (63.5 - y) / 64 * 1.65  # metres
+        hoop = next((up - h for h in (0, .45, 1.12, 1.53) if 0 <= up - h < .115), None)
+        band = blue if up < .55 or up > 1.12 else cream if .94 < up < 1.06 else gold
+        for x in range(64):
+            # x runs round the drum. The player sees x = 48 straight on, and the light comes from the upper left.
+            turn = math.cos((x - 40) / 64 * math.tau)
+            t = .56 - .44 * turn
+            if hoop is not None:
+                color = band_of(navy, t + .1 if hoop < .08 else t - .3)
+            else:
+                shade = .16 if any(0 < h - up < .05 for h in (.45, 1.12, 1.53)) else 0
+                color = band_of(band, t + shade)
+            if 38 <= x < 40 and hoop is None:
+                color = band[0]  # one crisp highlight
+            out.putpixel((64 + x, y), color)
+    for y in range(32):
+        for x in range(32):
+            r = math.hypot(x - 15.5, y - 15.5)
+            slope = (x + y - 31) / 40
+            t = .3 + slope if r < 11 else .3 - slope * 1.5 if r < 13 else .1 + slope * .6
+            if math.hypot(x - 21, y - 10) < 3:
+                t = .9 if math.hypot(x - 21, y - 10) < 2 else 0
+            out.putpixel((x, 64 + y), step(blue, t, x, y))
+    for i, chip in enumerate(hexes(*PROP_CHIPS)):
+        for y in range(16):
+            for x in range(16):
+                out.putpixel((32 + i * 16 + x, 64 + y), times(chip, round((1.18 - y * .028) * 20 + (BAYER[y % 4][x % 4] - 8) / 16) / 20))
+    return out.point(lambda v: v >> 3 << 3)
+
+
+# --- the beach ---------------------------------------------------------------------------------------------------
+
+def rippled(*colors):
+    return tones(small(seamless(even(load('sand'))), (64, 64), 1.1, 1), colors)
+
+
+DRIFT_SAND = ('c89858', 'e8c080', 'f8dca0', 'fff0c8')
+
+
+def ragged(x, width, *waves):
+    """A wavy line that repeats after `width` pixels: 0 to 1."""
+    return .5 + sum(k * math.sin(math.tau * n * x / width + p) for n, k, p in waves)
+
+
+def sand_fringe():
+    """The edge of a sand patch, 64 x 32: whole sand along the bottom, breaking up over the road toward the top."""
+    sand = rippled(*DRIFT_SAND).crop((0, 32, 64, 64)).convert('RGBA')
+    for x in range(64):
+        reach = 6 + 18 * ragged(x, 64, (1, .16, 0), (3, .18, 1), (7, .12, 2))
+        for y in range(32):
+            up = 31 - y
+            solid = (reach - up) / 7 + .55
+            on = solid > (BAYER[y % 4][x % 4] + .5) / 16
+            color = times(sand.getpixel((x, y))[:3], .82 if reach - up < 3 else 1)
+            sand.putpixel((x, y), (*(v >> 3 << 3 for v in color), 255 if on else 0))
+    return sand
+
+
+def shore_foam():
+    """The foam where the sea meets the sand, 64 x 32: the sea is along the bottom, lace and a wet edge at the top."""
+    out = Image.new('RGBA', (64, 32))
+    white, pale, wet = hexes('f8fff8', 'b8f0e8', 'c8a870')
+    for x in range(64):
+        reach = 9 + 15 * ragged(x, 64, (1, .2, .4), (2, .16, 2), (5, .08, 1))
+        back = 5 + 6 * ragged(x, 64, (2, .3, 1), (4, .2, 0))
+        for y in range(32):
+            up = 31 - y
+            dots = (BAYER[y % 4][x % 4] + .5) / 16
+            if up < reach:
+                hole = up < reach - 4 and math.sin(x * .9 + up * .5) * math.cos(up * .8 - x * .35) > .45
+                color = pale if hole or (reach - 5 < up < reach - 3.5) else white
+                on = up > back or dots < up / back
+            else:
+                color, on = wet, dots < (reach + 5 - up) / 5 * .8
+            out.putpixel((x, y), (*color, 255 if on else 0))
+    return out
+
+
+# --- coins, stars and bursts -------------------------------------------------------------------------------------
+
+GOLD_RAMP = hexes('fffff0', 'fff0a0', 'ffd850', 'f8b028', 'd88018', 'a05010')
+
+
+def tip_coin(frame):
+    """The tip coin turning: face, half turned, edge on. Rim lit from the top left, a raised bar in the middle."""
+    out = Image.new('RGBA', (32, 32))
+    half = (11.6, 7.6, 3.4)[frame]
+    for y in range(32):
+        for x in range(32):
+            a, b = (x - 15.5) / half, (y - 15.5) / 11.6
+            r = math.hypot(a, b)
+            if r > 1.02:
+                continue
+            slope = (a + b) / 2  # -1 toward the light, 1 away from it
+            if r > .92:
+                color = hexes('7a4010')[0]
+            elif frame == 2:
+                color = step(GOLD_RAMP, .45 + a * .5 + b * .2, x, y)
+            elif r > .7:
+                color = step(GOLD_RAMP, .38 + slope * .8, x, y)
+            elif r > .62:
+                color = step(GOLD_RAMP, .55 - slope * .8, x, y)
+            else:
+                color = step(GOLD_RAMP, .34 + slope * .3, x, y)
+                if abs(a) < .2 and abs(b) < .42:  # the bar
+                    color = GOLD_RAMP[0] if a < -.08 or b < -.34 else GOLD_RAMP[4] if a > .1 or b > .34 else GOLD_RAMP[1]
+            out.putpixel((x, y), (*color, 255))
+    return out
+
+
+def faceted(points, inner, outer, size, ramp, core=0., fade=.25):
+    """A star of folded paper: each point has a lit half and a shaded half. Radii are shares of half the size.
+
+    `fade` runs the ramp outward, toward the tips.
+    """
+    out = Image.new('RGBA', (size, size))
+    middle = (size - 1) / 2
+    for y in range(size):
+        for x in range(size):
+            dx, dy = (x - middle) / (size / 2), (y - middle) / (size / 2)
+            r = math.hypot(dx, dy)
+            at = math.atan2(dx, -dy) / math.tau * points % 1
+            fold = at if at < .5 else 1 - at  # 0 on a tip, .5 in a notch
+            span = math.pi / points
+            # The straight edge from the tip (outer, 0) to the notch (inner, span).
+            angle = fold * 2 * span
+            edge = outer * inner * math.sin(span) / (outer * math.sin(angle) + inner * math.sin(span - angle))
+            if r > edge:
+                continue
+            tip = math.atan2(dx, -dy) - ((at if at < .5 else at - 1) / points * math.tau)
+            normal = tip + (math.pi / 2 if at < .5 else -math.pi / 2)
+            light = -math.sin(normal) * .6 + math.cos(normal) * .8  # from the top left
+            t = .45 - .3 * light + fade * (r / outer - .5)
+            if r < core:
+                t = 0
+            out.putpixel((x, y), (*step(ramp, t, x, y), 255))
+    return out
+
+
+def burst(frame):
+    """The impact star, growing over three frames: white core, yellow, orange points."""
+    reach = (.5, .74, .96)[frame]
+    return faceted(8, reach * .46, reach, 32, hexes('ffffff', 'fff8b0', 'ffd840', 'ff9828', 'f05820'), core=reach * .3, fade=1)
+
+
+def glint():
+    return faceted(4, .24, .94, 32, hexes('ffffff', 'fff8c0', 'ffe050', 'f8b028'), core=.12)
 
 
 # --- effects atlas -----------------------------------------------------------------------------------------------
 # 8 x 6 cells of 32 px, addressed row by row (src/effects.ts). art/effects/build_effects.py draws every other cell
-# into sources/base/effects.png; this script fills flame (0-5), smoke (8-13), dust (14-16) and the slice (21).
+# into sources/base/effects.png; this script fills flame (0-5), smoke (8-13), dust (14-16),
+# impact stars (17-19), the slice (21), the glint (23) and the coin (29-31).
 
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
@@ -562,6 +828,10 @@ def effects():
         atlas_.paste(picture, (index % 8 * 32, index // 8 * 32))
 
     put(21, fit(pizza(), 32, 32))
+    put(23, glint())
+    for k in range(3):
+        put(17 + k, burst(k))
+        put(29 + k, tip_coin(k))
     fire = bright_part('fire', 40)
     for k in range(6):
         put(k, flame(fire, k))
@@ -599,6 +869,14 @@ def outputs():
         'pipe': pipe,
         'cloud-ramp': cloud_ramp,
         'road-panels': road_panels,
+        'ramp-side': ramp_side,
+        'street-props': street_props,  # for art/city/props.py
+        # Nearly neutral: the game gives it the sand color, or white in snow.
+        'sand': lambda: rippled('d0c0b0', 'ece0d0', 'fcf0e4', 'fffcf8'),
+        'sand-drift': lambda: rippled(*DRIFT_SAND),
+        'sand-fringe': sand_fringe,
+        'shore-foam': shore_foam,
+        'slice-trail-star': lambda: faceted(5, .46, .98, 32, GOLD_RAMP[:5]),
         'effects': effects,
     })
     return table
@@ -615,8 +893,9 @@ def main():
         parser.error(f'unknown or without a source: {", ".join(unknown)}. Known: {", ".join(table)}')
     args.out.mkdir(parents=True, exist_ok=True)
     for name in args.names or table:
-        # The jacket art is read by the courier's Blender builder, not by the game.
-        folder = HERE.parent / 'courier' if name in ('jacket-slice', 'helmet') and args.out == ASSETS else args.out
+        # These are read by a Blender builder, not by the game.
+        builder = {'jacket-slice': 'courier', 'helmet': 'courier', 'street-props': 'city'}.get(name)
+        folder = HERE.parent / builder if builder and args.out == ASSETS else args.out
         table[name]().save(folder / f'{name}.png')
         print(name)
 

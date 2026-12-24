@@ -18,6 +18,8 @@ import type { Course } from './stage.ts';
 import atlasUrl from './assets/effects.png';
 import seaTexture from './assets/sea.png';
 import driftTexture from './assets/sand-drift.png';
+import fringeTexture from './assets/sand-fringe.png';
+import foamTexture from './assets/shore-foam.png';
 import ballUrl from './assets/beach-ball.glb?url';
 import palmUrl from './assets/palm.glb?url';
 
@@ -29,8 +31,6 @@ const FACADES = [WHITE, CORAL, SAND, TURQUOISE, ORANGE] as const;
 const TRIM = [CORAL, TURQUOISE, ORANGE, DEEP] as const;
 /** Warm edge light on the hotels: it glows at dusk and fades into the night windows. */
 const RIM = '#ffb066';
-const SAND_EDGE = '#d29a52';
-const FOAM_LINE = '#f2fbf8';
 /** Metres from the sea wall to the shoreline, where the sea plane starts. */
 const BEACH_WIDTH = 15;
 const SEA_LEVEL = -0.28;
@@ -56,7 +56,7 @@ export interface BeachAssets {
   rim: StandardMaterial | undefined;
   /** Sea scroll, sky tint and weather: call once per frame. Palm sway and wave scroll stop under reduced motion. */
   update(night: number, wet: number, frost: number, time: number, reducedMotion: boolean): void;
-  materials: { sea: StandardMaterial; drift: StandardMaterial; parasol: StandardMaterial; shadow: StandardMaterial };
+  materials: { sea: StandardMaterial; drift: StandardMaterial; fringe: StandardMaterial; foam: StandardMaterial; parasol: StandardMaterial; shadow: StandardMaterial };
 }
 
 function ribbonMaterial(scene: Scene, name: string, url: string) {
@@ -119,6 +119,12 @@ export async function loadBeach(scene: Scene): Promise<BeachAssets> {
   const sea = ribbonMaterial(scene, 'beach sea', seaTexture);
   const drift = ribbonMaterial(scene, 'sand drift', driftTexture);
   drift.emissiveColor = new Color3(0.32, 0.29, 0.22);
+  // Cut-outs: their ragged edges are holes in the pictures.
+  const fringe = ribbonMaterial(scene, 'sand fringe', fringeTexture);
+  const foam = ribbonMaterial(scene, 'shore foam', foamTexture);
+  for (const mat of [fringe, foam]) mat.diffuseTexture!.hasAlpha = true;
+  fringe.emissiveColor = drift.emissiveColor;
+  foam.emissiveColor = new Color3(0.4, 0.42, 0.42);
   const seaTexture_ = sea.diffuseTexture as Texture;
   const parasol = new StandardMaterial('beach parasol', scene);
   parasol.specularColor = Color3.Black();
@@ -143,7 +149,7 @@ export async function loadBeach(scene: Scene): Promise<BeachAssets> {
   const [u0, u1, v0, v1] = [column / 8 + pad, (column + 1) / 8 - pad, row / 6 + pad, (row + 1) / 6 - pad];
 
   const assets: BeachAssets = {
-    materials: { sea, drift, parasol, shadow },
+    materials: { sea, drift, fringe, foam, parasol, shadow },
     rim: undefined,
     mountBall(parent) {
       const model = ball[0].clone('beach ball model', parent)!;
@@ -282,6 +288,36 @@ function ribbon(kit: SceneryKit, target: Part, from: number, to: number, left: (
   }
 }
 
+/** Distance along the road and lateral offset from its centre. */
+type Spot = readonly [s: number, lateral: number];
+/** Points every `step` metres or less along the road. */
+function along(from: number, to: number, step: number, lateral: (s: number) => number): Spot[] {
+  const segments = Math.max(1, Math.ceil((to - from) / step));
+  return Array.from({ length: segments + 1 }, (_, i): Spot => {
+    const s = from + (to - from) * i / segments;
+    return [s, lateral(s)];
+  });
+}
+
+/** A ragged border between two lines: the picture's bottom edge lies on `inner`, its top on `outer`. `scale` metres per repeat. */
+function border(kit: SceneryKit, target: Part, inner: Spot[], outer: Spot[], lift: number, scale: number) {
+  const { course } = kit;
+  const start = target.positions.length / 3;
+  let run = inner[0][0];
+  inner.forEach((point, i) => {
+    if (i) run += Math.hypot(point[0] - inner[i - 1][0], point[1] - inner[i - 1][1]);
+    [point, outer[i]].forEach(([s, lateral], v) => {
+      target.positions.push(course.center(s) + lateral, kit.roadHeight(s) + lift, s);
+      target.normals.push(0, 1, 0);
+      target.uvs.push(run / scale, v ? 0.98 : 0.02);
+    });
+    if (i) {
+      const k = start + i * 2 - 2;
+      target.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    }
+  });
+}
+
 function flush(kit: SceneryKit) {
   const { parts, root } = stateOf(kit);
   for (const { mat, positions, normals, uvs, indices } of parts.values()) {
@@ -410,30 +446,31 @@ function beachStreet(kit: SceneryKit) {
   const { seaward } = state;
   const from = course.section === 0 ? -35 : 0;
   const drift = part(kit, 'sand drift', beach.materials.drift);
-  const edge = part(kit, 'sand edge', kit.material(SAND_EDGE));
+  const fringe = part(kit, 'sand fringe', beach.materials.fringe);
   const sea = part(kit, 'sea', beach.materials.sea);
-  const foamLine = part(kit, 'foam line', kit.material(FOAM_LINE));
-  foamLine.mat.emissiveColor = foamLine.mat.diffuseColor.scale(0.7);
+  const foam = part(kit, 'shore foam', beach.materials.foam);
 
   // Sea: one scrolling plane from the shoreline outward on the seaward side; foam line along the shore.
   const shore = (s: number) => seaward * (roadWidth(s) + 3.1 + BEACH_WIDTH);
   const lo = (s: number) => Math.min(shore(s), seaward * 110), hi = (s: number) => Math.max(shore(s), seaward * 110);
   ribbon(kit, sea, from, TRACK_END, lo, hi, () => SEA_LEVEL, 8, 6);
-  ribbon(kit, foamLine, from, TRACK_END, s => shore(s) - 0.8, s => shore(s) + 0.8, () => SEA_LEVEL + 0.02, 8, 1);
+  border(kit, foam, along(from, TRACK_END, 8, s => shore(s) + seaward * 1.1), along(from, TRACK_END, 8, s => shore(s) - seaward * 1.5), SEA_LEVEL + 0.02, 5);
   for (let s = from + 3; s < TRACK_END; s += 5.5) {
     state.foam.push({ x: center(s) + shore(s) + seaward * 0.6, y: kit.roadHeight(s) + SEA_LEVEL + 0.18, z: s, phase: random() });
   }
 
-  // Sand drifts exactly over course.sand: a light warm tint, rippled, with a darker edge line all round.
+  // Sand drifts exactly over course.sand: rippled and light. Beyond it, loose sand thins out over the road.
   for (const patch of course.sand) {
     const { start, end } = patch;
     ribbon(kit, drift, start, end, () => patch.from, () => patch.to, () => 0.05, 1, 3);
-    const line = 0.16;
-    for (const lateral of [patch.from, patch.to - line]) {
-      ribbon(kit, edge, start, end, () => lateral, () => lateral + line, () => 0.056, 2, 3);
+    const loose = 0.7;
+    for (const [inner, side] of [[patch.from, -1], [patch.to, 1]]) {
+      border(kit, fringe, along(start, end, 2, () => inner), along(start, end, 2, () => inner + side * loose), 0.05, 2.4);
     }
-    for (const at of [start, end - line]) {
-      ribbon(kit, edge, at, at + line, () => patch.from, () => patch.to, () => 0.056, 1, 3);
+    for (const [inner, side] of [[start, -1], [end, 1]]) {
+      // From corner to corner of the loose sand along the sides.
+      const across = (s: number, grow: number) => [[s, patch.from - grow], [s, patch.to + grow]] as Spot[];
+      border(kit, fringe, across(inner, 0), across(inner + side * loose, loose * 0.6), 0.05, 2.4);
     }
   }
 
