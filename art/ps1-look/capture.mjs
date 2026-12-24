@@ -1,6 +1,6 @@
 // Repeatable captures of the game's look, for comparing an art change before and after.
 //
-//   node art/ps1-look/capture.mjs <dist folder> <out folder> [--only name,name] [--measure]
+//   node art/ps1-look/capture.mjs <dist folder> <out folder> [--only name,start*] [--measure]
 //   node art/ps1-look/capture.mjs --sheet <before folder> <after folder> <out.jpg> [name,name]
 //   node art/ps1-look/capture.mjs --diff <folder A> <folder B>
 //
@@ -108,8 +108,36 @@ const shopShot = (d, sign) => (c) => ({
   d, u: wallLine(c, d, sign), y: 0, eye: [-sign * 7, 1.5, 0], aim: [sign * 0.6, 1.6, 0],
 });
 
+// Every event in every condition but day, with the districts spread across the grid. Each ride also passes a barricade
+// or bridge pier and a van. Night is drawn in Retro and snow in portrait, so both are covered as well.
+const SWEEP = {
+  bridge: { dusk: 978983017, night: 1904606994, rain: 2915367602, snow: 3609882876, dawn: 2544574063 },
+  clouds: { dusk: 1191653889, night: 1635433464, rain: 3302644519, snow: 3867671099, dawn: 2466489956 },
+  collapse: { dusk: 1221477027, night: 1662112984, rain: 3015033158, snow: 3992061722, dawn: 2409987298 },
+  flood: { dusk: 1116713400, night: 1901463376, rain: 3006791469, snow: 3844135197, dawn: 2853766873 },
+  helicopter: { dusk: 1035485675, night: 1810039509, rain: 3450571044, snow: 4007355935, dawn: 2627756241 },
+  train: { dusk: 1204993649, night: 1711563118, rain: 3362290795, snow: 3601641187, dawn: 2775682766 },
+  truck: { dusk: 1396083072, night: 1514186459, rain: 3541994911, snow: 4063858593, dawn: 2832185424 },
+  wreckingBall: { dusk: 1008806155, night: 2014468692, rain: 3359147177, snow: 3965382202, dawn: 2275400533 },
+};
+const WARNING = { // where the rider has to read each event
+  truck: (c) => c.eventSpan.start + 20, collapse: (c) => c.eventSpan.start + 30, helicopter: (c) => c.eventSpan.start + 45,
+  flood: (c) => c.flood.scaffold.start - 45, bridge: (c) => c.bridge.hinge - 34, wreckingBall: (c) => c.crane.site.start,
+  train: (c) => c.train.ramp.lip - 60, clouds: (c) => c.clouds.ramp.lip - 24,
+};
+const EARLY = 45; // metres before an object, far enough to show whether it is recognized early
+const sweepViews = Object.entries(SWEEP).flatMap(([event, seeds]) => Object.entries(seeds).flatMap(([cond, seed]) => {
+  const mode = { cond, retro: cond === 'night', portrait: cond === 'snow', pilot: true };
+  const before = (at) => (c) => ({ d: Math.max(5, at(c) - EARLY) });
+  return [
+    chase(`all-${event}-${cond}-event`, seed, 0, (c) => ({ d: Math.max(5, WARNING[event](c)) }), mode),
+    chase(`all-${event}-${cond}-block`, seed, 0, before((c) => (hazardOf(c, 'barricade') ?? hazardOf(c, 'pier')).distance), mode),
+    chase(`all-${event}-${cond}-van`, seed, 0, before((c) => hazardOf(c, 'van').distance), mode),
+  ];
+}));
 
 export const VIEWS = [
+  ...sweepViews,
   // ---- Districts by day, two spots each, chase camera.
   chase('downtown-day-a', SEED.downtownDayA, 0, { d: 420 }, { cond: 'day', district: 'Downtown' }),
   chase('downtown-day-b', SEED.downtownDayB, 0, { d: 600 }, { cond: 'day', district: 'Downtown' }),
@@ -275,6 +303,13 @@ export const VIEWS = [
   ...[['dusk', SEED.beachDusk], ['night', SEED.beachNight], ['rain', SEED.beachRain], ['snow', SEED.beachSnow]].map(([cond, seed]) =>
     chase(`sand-${cond}`, seed, 0, (c) => ({ d: c.sand[0].start - 14 }), { cond, district: 'Beach Boulevard' })),
   chase('fx-crash-star', SEED.downtownPizza, 0, { find: 'crash', plus: 3 }),
+  // ---- The smaller touches in portrait.
+  chase('portrait-ramps', SEED.downtownPizza, 0, (c) => ({ d: c.ramps.find((r) => r.tossesPizza).lip - 24 }), { portrait: true }),
+  chase('portrait-sand', SEED.beachDayB, 0, (c) => ({ d: c.sand[0].start - 14 }), { portrait: true }),
+  chase('portrait-crash', SEED.downtownPizza, 0, { find: 'crash', plus: 3 }, { portrait: true }),
+  chase('portrait-coins', SEED.downtownPizza, 0, { find: 'deliver', plus: 110 }, { portrait: true }),
+  chase('portrait-barrels', SEED.downtownPizza, 0, (c) => ({ d: hazardOf(c, 'barrels').distance - 12 }), { portrait: true }),
+  chase('portrait-clouds', SEED.cloudsDay, 0, (c) => ({ d: c.clouds.clouds[0].touchdown - 9 }), { portrait: true, pilot: true }),
   chase('fx-coins', SEED.downtownPizza, 0, { find: 'deliver', plus: 110 }),
   chase('fx-turbo-flame', SEED.downtownPizza, 0, { find: 'boost', plus: 20 }),
   chase('fx-skid-smoke', SEED.downtownPizza, 0, { find: 'go', plus: 6 }),
@@ -611,7 +646,7 @@ export async function capture(dist, out, { only, measure }) {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ args: CHROMIUM_ARGS });
   const manifest = [];
-  const selected = prepare(VIEWS).filter((view) => !only || only.includes(view.name));
+  const selected = prepare(VIEWS).filter((view) => !only || only.some((name) => (name.endsWith('*') ? view.name.startsWith(name.slice(0, -1)) : name === view.name)));
   try {
     if (measure) {
       // Measurements run alone: nothing else may use the GPU while they run.

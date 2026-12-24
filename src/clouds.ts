@@ -143,7 +143,7 @@ export function cloudFloor(event: CloudEvent, distance: number) {
   return last.height * (1 - smooth(last.leave + 6, landing - 2, distance));
 }
 
-interface Kit { body: StandardMaterial; under: StandardMaterial; puff: StandardMaterial; coin: StandardMaterial; rim: StandardMaterial }
+interface Kit { body: StandardMaterial; under: StandardMaterial; puff: StandardMaterial; sign: StandardMaterial; coin: StandardMaterial; rim: StandardMaterial }
 type Paint = (color: string, tile?: Tile) => StandardMaterial;
 const kits = new WeakMap<Scene, Kit>();
 function materials(scene: Scene, paint: Paint) {
@@ -163,7 +163,9 @@ function materials(scene: Scene, paint: Paint) {
     coin.emissiveTexture = paint('#ffffff', 'starCoin').diffuseTexture;
     kits.set(scene, kit = {
       body: make('cloud body', '#dcdce4', 0.15, 'cloud'), under: make('cloud underside', '#b4bde4', 0.18),
-      puff: make('cloud puff', '#dcdce4', 0.18, 'cloud'), coin, rim: make('cloud coin rim', '#d9820c', 0.45),
+      puff: make('cloud puff', '#dcdce4', 0.18, 'cloud'),
+      // Seen from below against the sky and the houses, so it glows enough to stay the white cloud to aim at.
+      sign: make('cloud sign', '#e6e4e6', 0.85, 'cloud'), coin, rim: make('cloud coin rim', '#d9820c', 0.45),
     });
   }
   return kit;
@@ -262,7 +264,7 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
   });
 
   // The floating cloud above the ramp: the sign for the event. It breaks apart before the rider gets to it.
-  const sign = body('cloud ramp sign', shapes.puff, SIGN_TOP, SIGN_UNDER, mats.puff);
+  const sign = body('cloud ramp sign', shapes.puff, SIGN_TOP, SIGN_UNDER, mats.sign);
   const SIGN_HEIGHT = 8;
   sign.node.position.set(center(ramp.lip), elevation(ramp.lip) + SIGN_HEIGHT, ramp.lip + 1);
   sign.node.scaling.setAll(0.85);

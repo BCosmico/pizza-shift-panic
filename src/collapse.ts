@@ -121,7 +121,7 @@ export function buildCollapse(scene: Scene, root: TransformNode, course: Course,
         for (const sign of [-1, 1]) {
           sprites.add(FX.dust + Math.floor(age * 3),
             root.position.x + x + sign * age * 1.6, root.position.y + elevation(z) + .4 + age * 1.9,
-            root.position.z + z, 2.1 + age * 3.6, 1 - age ** 2);
+            root.position.z + z, 1.5 + age * 2.6, .5 * (1 - age ** 2)); // thin and low, so the cracks stay readable
         }
       });
       panels.forEach((panel, i) => {
