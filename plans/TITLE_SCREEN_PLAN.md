@@ -1,6 +1,6 @@
 # Title screen: the pizzeria menu
 
-Status: Implemented and verified on branch `dev-team/title-screen-d0d5` on 2026-12-24. Not merged or released. Related: roadmap P2.
+Status: Released as v0.44.0 on 2026-12-24. Related: roadmap P2.
 
 The main menu becomes a real title screen. The courier waits on the scooter outside a neon pizzeria at night, and the menu gets one dominant button, a daily run ticket and a one-row rank strip.
 

@@ -19,6 +19,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | v0.41.0 | R4, C1 | Player playtest, listening check |
 | [Countdown camera](COUNTDOWN_CAMERA_PLAN.md) | v0.42.0 | G4 | Listening check of the engine revs |
 | [Stacking turbo](STACKING_TURBO_PLAN.md) | v0.43.0 | G1 | Feel, listening check of the whoosh, new-player playtest |
+| [Title screen: the pizzeria menu](TITLE_SCREEN_PLAN.md) | v0.44.0 | P2 | Owner's look on a real phone |
 
 ## Test infrastructure
 
@@ -30,7 +31,6 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 
 | Plan | Status | Why first |
 | --- | --- | --- |
-| [Title screen: the pizzeria menu](TITLE_SCREEN_PLAN.md) | Implemented on `dev-team/title-screen-d0d5`, not merged | Waits for the owner's look on a phone and a decision to merge and release |
 | [Mega event placement](EVENT_PLACEMENT_PLAN.md) | Released as v0.35.1 | Separates course from mega events and places events anywhere before the bay. Planned events build on it |
 
 ## Planned mega events
