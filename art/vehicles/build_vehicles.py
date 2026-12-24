@@ -511,9 +511,9 @@ def tour_bus_indicators(material, skin):
     """One blinking node per side: amber lamps at the nose, tail and mid-body. They sit just proud of the dim housings."""
     for sign, name in ((-1, "Indicator.L"), (1, "Indicator.R")):
         lamps = MeshBuilder(material, skin=skin)
-        lamps.box(0, 0, 5.49, .24, .16, .08, "amber")
-        lamps.box(0, 0, -5.49, .24, .16, .08, "amber")
-        lamps.box(0.04, 0, 0, .08, .16, .5, "amber")
+        lamps.box(sign * 1.2, 1.1, 5.49, .24, .16, .08, "amber")
+        lamps.box(sign * 1.2, 1.1, -5.49, .24, .16, .08, "amber")
+        lamps.box(sign * 1.24, 1.1, 0, .08, .16, .5, "amber")
         lamps.finish(name, origin=(sign * 1.2, 1.1, 0))
 
 
