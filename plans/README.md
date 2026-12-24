@@ -31,6 +31,12 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | --- | --- | --- |
 | [Mega event placement](EVENT_PLACEMENT_PLAN.md) | Released as v0.35.1 | Separates course from mega events and places events anywhere before the bay. Planned events build on it |
 
+## Planned gameplay polish
+
+| Plan | Status | Depends on |
+| --- | --- | --- |
+| [Stacking turbo](STACKING_TURBO_PLAN.md) | Planned. Close calls fire the turbo, time stacks and a wipeout clears it | Nothing |
+
 ## Planned mega events
 
 Each depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Rollout numbers are suggestions. Bridge Opening is number 1. Concept choices (three ComfyUI concepts per visual item) wait on the owner.

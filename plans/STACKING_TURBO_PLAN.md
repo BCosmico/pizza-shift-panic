@@ -1,0 +1,130 @@
+# Stacking turbo
+
+Status: Planned, 2026-12-24. Nothing is implemented. Branch: `dev-team/stacking-turbo-7c2e`, from v0.42.0.
+
+Every close call fires the turbo at once. More close calls, jumps, pads and event clears add time to it, and a wipeout takes it all away. The player should learn this from what they see and hear, with no tutorial text.
+
+**Why:** today a hidden `charge` value fills with risk and fires a turbo at 50. Nothing shows it, so the turbo looks unrelated to the close call that caused it.
+
+## Evidence from v0.42.0
+
+- `run.charge` in `src/game.ts` is never drawn. It starts at 35, and a close call adds 22.
+- "FULL SEND!" never shows when a close call triggers the turbo: "CLOSE CALL +150" has higher priority in `src/callout.ts` and holds the callout for about a second.
+- `startBoost` keeps the longer of the old and new time instead of adding them.
+- `hit` sets `run.boost` to 0 but keeps `run.charge`. In a simulation of 103 traffic and obstacle crashes with charge held at 60, the turbo relit on the next tick every time. With charge at 0 it never did.
+
+## Rules
+
+| Action | Turbo time added |
+| --- | --- |
+| Close call | 1.5 s |
+| Crate smash | 0.5 s |
+| Mega event or freight cleared | 2 s, on top of any landing time |
+| Ramp or jump landing | 0.55 s + 0.15 s per metre of height, as now |
+| Rooftop landing | 2.45 s in place of the ordinary landing time |
+| Boost pad | 1.45 s |
+| **Wipeout** | **Back to zero, nothing saved** |
+
+Owner decisions, 2026-12-24: any close call fires the turbo, consecutive sources accumulate, keeping the turbo going for a long time is fine, and a wipeout cancels it to zero. The times are starting values.
+
+1. **Time stacks, speed does not.** There is no cap on time. Top speed stays at today's maximum of 56. Close calls, crates and event clears use today's charged turbo speed (`PAD_SPEED + 4`).
+2. **Remove `charge` completely.** No other stored value may relight the turbo.
+3. **Earned in the air, paid on touchdown.** Today a charged turbo cannot fire mid-air, which protects jump distances. Close calls, crates and clears earned in the air wait and are added on landing. A turbo already running behaves in the air as it does now.
+4. **A wipeout clears the running time and any time waiting for touchdown.** This covers every cue that goes through `hit`, falls and the train beat. Nothing is earned while `run.impact > 0`.
+5. **Not wipeouts:** a beach ball bump and sand keep the turbo.
+6. **Bay:** close calls, crates and clears add nothing in the last 55 m before `BAY_SCORE_START`, as with today's charge. Delivery, a missed bay, a timeout and a retry clear everything, so each course starts at zero.
+7. Close calls after a delivery, on the connector, add nothing. Pads and landings there work as now.
+8. A completed slice set adds nothing extra, because its landing already pays.
+9. Points, tips, Pizza on Fire and the CLOSE CALL callout, sound and edge streak do not change.
+
+## What the player sees and hears
+
+| Moment | Feedback |
+| --- | --- |
+| Close call | Mint sparks peel off the side the hazard passed and get pulled into the exhaust. The turbo ignites on the same tick. |
+| Ignition from zero | A mint-white flame, a short ring on the road behind the scooter and a whoosh |
+| Time added while running | The flame flares and grows a step. The whoosh plays again, one step higher, up to a limit. |
+| Time left | A ring around the speed dial jumps with each addition and drains. It is full at 5 s and stays full above that, with a brighter edge. |
+| Last 0.5 s | The flame shrinks and sputters |
+| Wipeout with turbo running | The flame goes out in a puff of dark smoke, the ring empties at once and the engine note drops |
+
+- **All turbo sources share the mint-white look**, because they now feed one timer. Pizza on Fire keeps its orange flames, and both must be readable together at every tier.
+- **No new text.** Remove "FULL SEND!" and "LANDING BOOST!" wording only if it no longer fits: drop the first, and keep the jump height in the second.
+- **Reduced motion:** keep the flame color and the ring. Drop the flying sparks, road ring, flare and sputter.
+- **Accessibility:** the ring's length carries the information, never color alone.
+- No new art assets. Use the existing effects atlas and sprite pool, and keep within `SMOKE_SPRITE_BUDGET`.
+
+## Architecture
+
+The simulation owns the timer and the presentation reads it. Freeze this contract in S1 before the other slices start:
+
+```ts
+// game.ts
+type TurboSource = 'near' | 'smash' | 'clear' | 'land' | 'pad';
+interface TurboGain { seq: number; time: number; seconds: number; source: TurboSource; side: number; ignited: boolean }
+// Run: `boost` stays the seconds left. New: `turboWaiting` (earned in the air), `turboGain?: TurboGain` (latest),
+// `turboLost: number` (count of wipeouts that ended a running turbo). Removed: `charge`.
+```
+
+- `seq` rises by one per addition, so rendering can react once. Two additions in one tick must both add time, even if only the last is drawn.
+- `side` comes from `run.nearMiss` for close calls and is 0 otherwise.
+- Keep the `boost` cue for ignition by a close call, crate or clear. Pads and landings keep their own cues.
+- Pure timing (ring fill, flare step, sputter) goes in a small module next to `src/exhaust.ts` with unit tests. `src/world.ts` draws it.
+
+## Gotchas
+
+- `award` is called for landings and event clears as well as close calls. Do not add time twice for a landing.
+- Some clears pay on touchdown in the same tick as the landing. Test the total for Bridge Opening, Runaway Train and Street Collapse.
+- `truckClear` awards 0 points but is still a clear.
+- `cloudClear` counts as a clear. A Cloud Hop landing itself still earns no boost.
+- `boostEntry` in `src/exhaust.ts` ignores a refresh by design. Use `turboGain.seq` for stacking.
+- The flame waits `FLAME_DELAY` after a touchdown so the impact reads first. Keep that.
+- Longer turbo means less time to react and changes traffic timing. Orders and route tests depend on simulated rides, so offered orders can change.
+- Golden hashes will change. Run `npm run test:golden` only after reviewing why each one moved.
+- Do not weaken a route test to make it pass. If a course cannot be completed at sustained turbo, report it and fix the cause.
+- Callout priority: warnings, impacts and recovery hide CLOSE CALL for about 1.65 s. The new visual cues must not depend on the callout (fieldnote #67).
+- A second `vite preview` from this project makes `npm run test:e2e` run zero tests (fieldnote #82). The first frame after Start can stall for 3 to 6 s with four workers, so use 20 s waits (#81). When recording, wait about 1.5 s of real time before `clock.pauseAt`, or the scooter model is missing (#83).
+
+## Execution slices
+
+Balanced setup, per the project-plans routing guide. S2 and S3 can run in parallel after S1.
+
+| Slice | Tier | Files | Goal | Done check | Depends | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| S1 Turbo rules and contract | mid | src/game.ts, tests/turbo.test.ts (new), existing tests that set `charge`, tests/golden | Rules 1 to 9 and the contract above | `npm test`; every row of the rules table, stacking, air earnings, each wipeout cue, bay, retry | - | pending |
+| S2 Scooter and road effects | mid | src/world.ts, src/exhaust.ts, new turbo effects module and its test | Sparks, flame, flare, sputter, road ring, wipeout puff | Unit tests plus normal-speed footage from the rider's view | S1 | pending |
+| S3 Dial ring, callout and sound | mid | index.html, src/style.css, src/main.ts, src/audio.ts, src/callout.ts and their tests | Ring, rising whoosh, engine drop, no "FULL SEND!" | 360 × 640, 640 × 320 and desktop, sound on and muted | S1 | pending |
+| S4 Balance and route safety | mid | tests and scripts only, unless a defect is found | Every mega event and the bay stay beatable at sustained turbo | Boosted route sweeps at 56; before and after figures from `scripts/ticket-bots.mjs` | S1 | pending |
+| S5 Browser tests, footage, docs | planner | tests/turbo.spec.ts (new), art/turbo/ (new), README.md, GAME_SYNTAX.md, plans | Ready for the owner | Full checks below, clips shown | all | pending |
+| S6 Independent review | mid | none (read-only) | Rules, contract and tests checked against the diff | Findings resolved or recorded | S1 to S4 | pending |
+
+## Acceptance
+
+- [ ] One close call from zero starts the turbo within one tick on the ground, without waiting for a second one.
+- [ ] Each source adds its full time to a running turbo, and top speed never passes 56 because of stacking.
+- [ ] Every kind of wipeout sets the turbo to zero, and it stays there until something new is earned.
+- [ ] Every mega event, ramp and bay can be completed while the turbo is held at full speed.
+- [ ] Ignition, stacking, running out and losing the turbo can each be told apart in a muted normal-speed clip without reading text.
+- [ ] The turbo and every Pizza on Fire tier are readable together.
+- [ ] CLOSE CALL looks and sounds the same as before.
+- [ ] Reduced motion shows turbo state with no flying or pulsing effects.
+
+## Checks
+
+On Node 24: `npm ci`, `npm test`, `npm run build`, `npm run test:e2e`. Record normal-speed clips of a first close call, a chain of at least three sources, the turbo running out, a wipeout during turbo, and turbo with Pizza on Fire. Report seed, delivery and inputs for each.
+
+**Owner checks after handoff:** how it feels, how the whoosh sounds, and whether a new player links close calls to the turbo without being told.
+
+## Out of scope
+
+A cap on turbo time, a player-triggered turbo, faster turbo speeds, changes to close-call distance, slow motion, new achievements or tickets, and a release or version bump.
+
+## Risks
+
+- **Turbo could be on nearly all the time**, which the owner accepts. If it stops feeling special, shorten the close-call time first.
+- **Too much light behind the scooter** when Pizza on Fire is also high. The road ahead must stay clear.
+- **Faster deliveries** may make tickets, medals and later courses easier. Record the figures and leave retuning to the owner.
+
+## Rollback
+
+No saved data changes. Reverting the branch restores the old charge.
