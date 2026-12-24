@@ -41,14 +41,14 @@ Owner decisions, 2026-12-24: any close call fires the turbo, consecutive sources
 
 | Moment | Feedback |
 | --- | --- |
-| Close call | Mint sparks peel off the side the hazard passed and get pulled into the exhaust. The turbo ignites on the same tick. |
-| Ignition from zero | A mint-white flame, a short ring on the road behind the scooter and a whoosh |
+| Close call | Orange sparks peel off the side the hazard passed and get pulled into the exhaust. The turbo ignites on the same tick. |
+| Ignition from zero | The original orange flame, a short orange ring on the road behind the scooter and a whoosh |
 | Time added while running | The flame flares and grows a step. The whoosh plays again, one step higher, up to a limit. |
 | Time left | A ring around the speed dial jumps with each addition and drains. It is full at 5 s and stays full above that, with a brighter edge. |
 | Last 0.5 s | The flame shrinks and sputters |
 | Wipeout with turbo running | The flame goes out in a puff of dark smoke, the ring empties at once and the engine note drops |
 
-- **All turbo sources share the mint-white look**, because they now feed one timer. Pizza on Fire keeps its orange flames, and both must be readable together at every tier.
+- **All turbo sources share the original orange flame** (owner decision, 2026-12-24, replacing a mint one). Pizza on Fire is told apart by its pizza particles, and both must be readable together at every tier. The dial ring stays mint so it stands out from the yellow speed arc.
 - **No new text.** Remove "FULL SEND!" and "LANDING BOOST!" wording only if it no longer fits: drop the first, and keep the jump height in the second.
 - **Reduced motion:** keep the flame color and the ring. Drop the flying sparks, road ring, flare and sputter.
 - **Accessibility:** the ring's length carries the information, never color alone.
@@ -162,7 +162,6 @@ These were measured while the last review fixes were landing, so they are not ti
 **Differences from the plan**
 - The bridge's closed gate and a canal fall count as losing the turbo.
 - "LANDING BOOST!" stays. The old boost clip no longer plays but is still in the sound bank.
-- The mint flame and sparks are recolored at runtime from the existing atlas.
 - Reduced motion also drops the wipeout smoke. The smoke lasts 1 s.
 - A pad hit during a crash still pays its points and speed, but no turbo.
 - Two older balance tests changed: the alley must be faster on every clean road and by 1 s on average, and the rooftop must keep up with the street within 0.7 s.

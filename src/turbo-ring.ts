@@ -5,12 +5,12 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 
-/** The short mint ring that opens on the road behind the rear wheel when the turbo lights. */
+/** The short orange ring that opens on the road behind the rear wheel when the turbo lights. */
 export function createTurboRing(scene: Scene) {
   const size = 64;
   const texture = new DynamicTexture('turbo ring', size, scene, false, DynamicTexture.NEAREST_SAMPLINGMODE);
   const context = texture.getContext() as CanvasRenderingContext2D;
-  for (const [radius, width, color] of [[26, 9, 'rgba(75,213,152,.75)'], [26, 4, '#eafff5']] as const) {
+  for (const [radius, width, color] of [[26, 9, 'rgba(255,140,32,.75)'], [26, 4, '#fff3d2']] as const) {
     context.strokeStyle = color;
     context.lineWidth = width;
     context.beginPath();

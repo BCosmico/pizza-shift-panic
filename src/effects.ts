@@ -2,7 +2,6 @@ import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { Scene } from '@babylonjs/core/scene.js';
@@ -25,32 +24,11 @@ export const FX = {
   sand: 42, // 3 frames: Beach Boulevard sand spray (wheels in a drift, sand landings)
   foam: 45, // 2 frames: sea foam wash along the shore
   shadow: 47, // soft ball shadow, drawn flat on the road by beach.ts
-  // The turbo's colors, made from the first eight cells when the atlas loads (see `mintRow`).
-  mintFlame: 48, // 6 frames
-  mintSpark: 54, // spark, streak
 } as const;
 
 const COLUMNS = 8;
-const CELL = 32;
-const ATLAS_ROWS = 6;
-/** The atlas image, then one row recolored from its first. */
-const ROWS = ATLAS_ROWS + 1;
+const ROWS = 6;
 const STRIDE = 8;
-
-/** Turbo ramp from the flame's dark rim to its hot core: teal, mint, near-white. */
-const MINT = [[0, 20, 136, 116], [90, 92, 230, 176], [165, 186, 255, 226], [255, 255, 255, 255]] as const;
-
-/** Recolors the orange flame and spark pixels by how hot they are, which the green channel tracks. Keeps alpha. */
-export function mintRow(pixels: Uint8ClampedArray) {
-  for (let i = 0; i < pixels.length; i += 4) {
-    const heat = pixels[i + 1];
-    const upper = Math.max(1, MINT.findIndex(([at]) => heat <= at));
-    const from = MINT[upper - 1], to = MINT[upper];
-    const t = (heat - from[0]) / (to[0] - from[0]);
-    for (let c = 0; c < 3; c++) pixels[i + c] = from[c + 1] + (to[c + 1] - from[c + 1]) * t;
-  }
-  return pixels;
-}
 
 /**
  * One billboarded, vertex-alpha mesh draws every effect sprite. Call `add` any time during a
@@ -73,18 +51,7 @@ export function createSprites(scene: Scene, camera: Camera, capacity = 420) {
     return [v, v + 1, v + 2, v, v + 2, v + 3];
   }).flat());
 
-  const texture = new DynamicTexture('effect sprites', { width: COLUMNS * CELL, height: ROWS * CELL }, scene, false, Texture.NEAREST_SAMPLINGMODE);
-  const image = new Image();
-  image.crossOrigin = 'anonymous'; // As Babylon loads textures, so the pixels stay readable from another host.
-  image.onload = () => {
-    const context = texture.getContext() as CanvasRenderingContext2D;
-    context.drawImage(image, 0, 0);
-    const row = context.getImageData(0, 0, COLUMNS * CELL, CELL);
-    mintRow(row.data);
-    context.putImageData(row, 0, ATLAS_ROWS * CELL);
-    texture.update(false);
-  };
-  image.src = atlasUrl;
+  const texture = new Texture(atlasUrl, scene, true, false, Texture.NEAREST_SAMPLINGMODE);
   texture.hasAlpha = true;
   const material = new StandardMaterial('effect sprites', scene);
   material.diffuseTexture = texture;
@@ -102,8 +69,7 @@ export function createSprites(scene: Scene, camera: Camera, capacity = 420) {
   const queue = new Float32Array(capacity * STRIDE);
   let count = 0;
   // Half a texel keeps nearest sampling inside the cell.
-  const pad = 0.5 / (COLUMNS * CELL);
-  const rowPad = 0.5 / (ROWS * CELL);
+  const pad = 0.5 / (COLUMNS * 32);
 
   return {
     /** `size` is world units wide; `aspect` stretches the height; `roll` rotates in the screen plane. */
@@ -127,7 +93,7 @@ export function createSprites(scene: Scene, camera: Camera, capacity = 420) {
         const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
         const column = frame % COLUMNS, row = Math.floor(frame / COLUMNS);
         const u0 = column / COLUMNS + pad, u1 = (column + 1) / COLUMNS - pad;
-        const v0 = row / ROWS + rowPad, v1 = (row + 1) / ROWS - rowPad;
+        const v0 = row / ROWS + pad, v1 = (row + 1) / ROWS - pad;
         corners.forEach(([cx, cy], corner) => {
           const a = cx * cos - cy * aspect * sin;
           const b = cx * sin + cy * aspect * cos;

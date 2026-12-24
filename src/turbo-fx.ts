@@ -9,7 +9,7 @@ import type { FX, Sprites } from './effects.ts';
 import { createTurboTrace, flameLevel, MAX_CHAIN_STEP } from './turbo-feel.ts';
 
 /** Atlas cells used here (passed in so this module has no image import). */
-export type TurboFrames = Pick<typeof FX, 'mintFlame' | 'mintSpark' | 'smoke' | 'shadow'>;
+export type TurboFrames = Pick<typeof FX, 'spark' | 'smoke' | 'shadow'>;
 
 export const SPARK_LIFE = 0.42;
 const SPARKS_PER_CALL = 9;
@@ -100,7 +100,7 @@ export function createTurboFx(sprites: Pick<Sprites, 'add' | 'free'>, frames: Tu
           const back = t - tail * 0.07;
           if (back < 0) continue;
           const at = place(...sparkPath(side, index, back));
-          sprites.add(frames.mintSpark + (index + tail) % 2, at.x, at.y, at.z, (0.95 - 0.35 * t) * (tail ? 0.6 : 1), tail ? 0.6 : 1, t * 5 * side);
+          sprites.add(frames.spark + (index + tail) % 2, at.x, at.y, at.z, (0.95 - 0.35 * t) * (tail ? 0.6 : 1), tail ? 0.6 : 1, t * 5 * side);
         }
       }
       if (puff > 0) {

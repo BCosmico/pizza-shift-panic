@@ -1,18 +1,11 @@
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { createRun } from '../src/game.ts';
 import type { Run, TurboGain, TurboSource } from '../src/game.ts';
 import { createTurboFx, FLARE_LIFE, PUFF_LIFE, RING_LIFE, SPARK_LIFE, SPARK_POOL, sparkPath } from '../src/turbo-fx.ts';
 
-// The bundler resolves the atlas image; Node cannot.
-registerHooks({
-  load: (url, context, next) => url.endsWith('.png') ? { format: 'module', source: 'export default ""', shortCircuit: true } : next(url, context),
-});
-const { mintRow } = await import('../src/effects.ts');
-
 const DT = 1 / 60;
-const frames = { mintFlame: 48, mintSpark: 54, smoke: 8, shadow: 47 };
+const frames = { spark: 6, smoke: 8, shadow: 47 };
 const riding = { held: false, reduced: false };
 const still = { held: false, reduced: true };
 
@@ -38,7 +31,7 @@ test('a close call from zero throws sparks from its side, opens the ring and fla
     const { level, ...seen } = fx.inspect();
     assert.deepEqual(seen, { step: 0, sparks: 9, side, ring: true, puff: false, flare: true });
     assert.ok(flared > 1.4 && level === flared);
-    assert.ok(draw().every(frame => frame === 54 || frame === 55));
+    assert.ok(draw().every(frame => frame === 6 || frame === 7));
     for (let t = 0; t < Math.max(SPARK_LIFE, RING_LIFE, FLARE_LIFE); t += DT) fx.frame(run, DT, 0, riding);
     assert.deepEqual([fx.inspect().sparks, fx.ring, fx.inspect().level], [0, undefined, 1]);
   }
@@ -112,14 +105,4 @@ test('reduced motion keeps only a steady flame, and a new run starts clean', () 
   other.fx.frame(other.run, DT, 0, riding);
   other.fx.frame(createRun('run', 2), DT, 0, riding);
   assert.deepEqual([other.draw(), other.fx.ring], [[], undefined]);
-});
-
-test('the mint row turns orange pixels mint, hot ones white, and keeps their alpha', () => {
-  const [rim, orange, core] = [[110, 10, 20, 255], [255, 140, 20, 200], [255, 255, 255, 90]];
-  const row = mintRow(new Uint8ClampedArray([...rim, ...orange, ...core]));
-  const [r, g, b, a] = row.subarray(4, 8);
-  assert.ok(g > r * 1.5 && g > b, `${r} ${g} ${b}`);
-  assert.equal(a, 200);
-  assert.ok(row[1] > row[0], 'the red rim goes teal');
-  assert.deepEqual([...row.subarray(8)], core);
 });
