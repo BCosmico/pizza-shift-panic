@@ -1,4 +1,8 @@
-"""Procedural PSX-style effect atlas and lettering textures. Run: python art/effects/build_effects.py"""
+"""Procedural PSX-style effect atlas and lettering textures. Run: python art/effects/build_effects.py
+
+The atlas goes to art/ps1-look/sources/base/effects.png with the flame (cells 0-5), smoke (8-13), dust (14-16) and
+pizza slice (21) cells left empty. Then run art/ps1-look/build.py, which fills them and writes src/assets/effects.png.
+"""
 import math, random
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont
@@ -6,7 +10,6 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 OUT = Path(__file__).parent
 C = 32
 COLS, ROWS = 8, 6
-rnd = random.Random(7)
 
 def cell():
     im = Image.new('RGBA', (C, C), (0, 0, 0, 0)); return im, ImageDraw.Draw(im)
@@ -18,35 +21,10 @@ def blob(d, cx, cy, rx, ry, col, wob=0.18, seed=0):
         pts.append((cx + math.cos(a) * rx * k, cy + math.sin(a) * ry * k))
     d.polygon(pts, fill=col)
 
-def flame(f):
-    im, d = cell(); s = 0.7 + 0.1 * (f % 3) + 0.05 * f / 5; flick = (-1) ** f
-    layers = [((120, 20, 40, 255), 1.0, 14), ((240, 90, 30, 255), 0.82, 12), ((255, 170, 40, 255), 0.62, 9), ((255, 235, 120, 255), 0.4, 6), ((255, 255, 235, 255), 0.2, 3)]
-    for col, k, w in layers:
-        h = 28 * s * k; hw = w * (0.8 + 0.1 * s)
-        tip = 31 - h; pts = [(16 - hw, 28), (16 - hw * .8, 22), (16 - hw * .35 + flick, tip + h * .3), (16 + flick * 1.5, tip), (16 + hw * .35 + flick, tip + h * .3), (16 + hw * .8, 22), (16 + hw, 28), (16, 31)]
-        d.polygon(pts, fill=col)
-    for i in range(3):
-        ex, ey = 4 + rnd.randint(0, 22), 2 + rnd.randint(0, 10); d.rectangle([ex, ey, ex + 1, ey + 1], fill=(255, 200, 60, 255))
-    return im
-
-def smoke(f):
-    im, d = cell(); t = f / 5; r = 5 + 10 * t; a = int(230 * (1 - t * 0.85))
-    base = (int(120 - 30 * t), int(100 - 20 * t), int(140 - 20 * t))
-    blob(d, 16, 16, r, r * .9, base + (a,), seed=f)
-    blob(d, 14, 14, r * .6, r * .55, (base[0] + 45, base[1] + 40, base[2] + 45, a), seed=f + 9)
-    return im
-
 def spark(f):
     im, d = cell()
     if f == 0: d.rectangle([14, 14, 18, 18], fill=(255, 220, 90, 255)); d.rectangle([15, 15, 17, 17], fill=(255, 255, 230, 255))
     else: d.polygon([(16, 5), (19, 16), (16, 27), (13, 16)], fill=(255, 130, 40, 255)); d.polygon([(16, 9), (18, 16), (16, 23), (14, 16)], fill=(255, 235, 140, 255))
-    return im
-
-def dust(f):
-    im, d = cell(); t = (f + 1) / 3; rx = 6 + 9 * t; a = int(240 * (1 - t * .7))
-    for i in range(7):
-        ang = i / 7 * math.tau
-        blob(d, 16 + math.cos(ang) * rx * .7, 18 + math.sin(ang) * rx * .35, 3 + 2 * t, 3 + 2 * t, (190, 160, 120, a), seed=i + f * 7)
     return im
 
 def star(f):
@@ -60,10 +38,6 @@ def star(f):
 
 def plank():
     im, d = cell(); d.polygon([(3, 10), (28, 4), (30, 10), (5, 17)], fill=(184, 120, 60, 255)); d.line([(4, 13), (29, 7)], fill=(120, 70, 36, 255)); d.polygon([(26, 5), (30, 10), (28, 11)], fill=(230, 190, 120, 255)); return im
-def slice_():
-    im, d = cell(); d.polygon([(5, 6), (27, 10), (14, 28)], fill=(240, 190, 90, 255)); d.polygon([(8, 9), (24, 12), (14, 24)], fill=(225, 80, 60, 255))
-    for p in [(13, 13), (18, 15), (14, 19)]: d.rectangle([p[0], p[1], p[0] + 2, p[1] + 2], fill=(150, 30, 40, 255))
-    return im
 def boxbit():
     im, d = cell(); d.polygon([(6, 8), (26, 6), (24, 24), (8, 22)], fill=(250, 232, 190, 255)); d.line([(6, 8), (26, 6), (24, 24), (8, 22), (6, 8)], fill=(200, 60, 55, 255)); d.rectangle([14, 13, 18, 16], fill=(200, 60, 55, 255)); return im
 def yellow_star():
@@ -143,16 +117,18 @@ def ball_shadow():
         d.ellipse([16 - rad, 16 - rad, 16 + rad - 1, 16 + rad - 1], fill=(28, 24, 44, a))
     return im
 
-cells = [flame(i) for i in range(6)] + [spark(0), spark(1)]
-cells += [smoke(i) for i in range(6)] + [dust(i) for i in range(3)] + [star(i) for i in range(3)]
-cells += [plank(), slice_(), boxbit(), yellow_star(), rain(), splash(0), splash(1), splash(2), flake(), coin(0), coin(1), coin(2)]
+# None marks a cell that art/ps1-look/build.py fills. Cell numbers are fixed (FX in src/effects.ts).
+cells = [None] * 6 + [spark(0), spark(1)]                   # 0-5 flame
+cells += [None] * 9 + [star(i) for i in range(3)]           # 8-13 smoke, 14-16 dust
+cells += [plank(), None, boxbit(), yellow_star(), rain(), splash(0), splash(1), splash(2), flake(), coin(0), coin(1), coin(2)]  # 21 slice
 # Cells 32-37 steam, 38-41 lantern flicker (FX.steam, FX.glow in src/effects.ts).
 cells += [steam(i) for i in range(6)] + [lantern_glow(i) for i in range(4)]
 # Cells 42-44 sand spray, 45-46 sea foam, 47 ball shadow (FX.sand, FX.foam, FX.shadow in src/effects.ts).
 cells += [sand_spray(i) for i in range(3)] + [sea_foam(0), sea_foam(1), ball_shadow()]
 atlas = Image.new('RGBA', (C * COLS, C * ROWS), (0, 0, 0, 0))
-for i, im in enumerate(cells): atlas.paste(im, ((i % COLS) * C, (i // COLS) * C))
-atlas.save(OUT / 'effects-atlas.png')
+for i, im in enumerate(cells):
+    if im: atlas.paste(im, ((i % COLS) * C, (i // COLS) * C))
+atlas.save(OUT.parent / 'ps1-look/sources/base/effects.png')
 
 # Lettering ------------------------------------------------------------------
 # Same font family as the HUD (Jersey 10, bundled as Pizza Pixel 10): capitals are exactly 10 pixel
@@ -257,6 +233,9 @@ strip_.save(OUT / 'sign-market.png')
 P = Image.new('RGB', (1100, 900), (28, 20, 44)); pd = ImageDraw.Draw(P)
 lab = ImageFont.truetype('C:/Windows/Fonts/consolab.ttf', 16)
 def put(im, x, y, s): P.paste(im.resize((im.width * s, im.height * s), Image.NEAREST), (x, y), im.resize((im.width * s, im.height * s), Image.NEAREST))
+# Cells build.py fills are shown as they ship.
+ships = Image.open(OUT.parents[1] / 'src/assets/effects.png').convert('RGBA')
+cells = [im or ships.crop((i % COLS * C, i // COLS * C, (i % COLS + 1) * C, (i // COLS + 1) * C)) for i, im in enumerate(cells)]
 pd.text((20, 10), 'Boost flame (6 frames) + exhaust smoke (6 frames)', font=lab, fill=(255, 220, 140))
 for i in range(6): put(cells[i], 20 + i * 100, 36, 3)
 for i in range(6): put(cells[8 + i], 640 + (i % 3) * 140 - 0, 36 + (i // 3) * 100, 3) if False else None

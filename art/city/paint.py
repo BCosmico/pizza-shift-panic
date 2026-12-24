@@ -69,7 +69,12 @@ for row, palette in enumerate(palettes):
     sky.paste(im,(0,row*H))
 sky.save(OUT/'skyline.png')
 
-for name in ['asphalt','paving','steel','stucco','slice','windows','shop','bolt','disc']:
+# The wall, window, shop, sign, pizza and road tiles now come from art/ps1-look/build.py. The road tile was painted
+# first and drew from `rng`, so its 440 speckles are still drawn here: that keeps paving.png's speckles unchanged.
+for _ in range(440):
+    rng.randrange(64), rng.randrange(64), rng.randrange(194,256), rng.randrange(3)
+
+for name in ['paving','steel']:
     im = Image.new('RGB',(64,64),'#eeeeee')
     d = ImageDraw.Draw(im)
     if name == 'paving':
@@ -85,31 +90,11 @@ for name in ['asphalt','paving','steel','stucco','slice','windows','shop','bolt'
                     a=x+(i if x%16 else 3-i)
                     d.line((a,y+i,a+2,y+i),'#a8a6ae')
                     d.point((a,y+i+1),'white')
-    if name in ('asphalt','stucco','paving'):
+    if name == 'paving':
         for i in range(440):
             x,y=rng.randrange(64),rng.randrange(64)
             v=rng.randrange(194,256)
             d.line((x,y,x+rng.randrange(3),y),(v,v,v))
-    if name in ('windows','shop'):
-        d.rectangle((0,0,63,63),'#24213e')
-        for x in range(3,62,20):
-            d.rectangle((x,4,x+16,57),'#71a5ac' if name=='windows' else '#ffc176')
-            d.polygon([(x,4),(x+16,4),(x+16,20),(x,46)],'#abd3c9' if name=='windows' else '#ffe1a0')
-        d.rectangle((0,15,63,18),'#433350')
-        d.rectangle((0,59,63,63),'#e7b08a')
-    if name in ('bolt','disc','slice'):
-        d.rectangle((0,0,63,63),'#322048' if name!='slice' else '#cc344e')
-        if name=='bolt':
-            d.polygon([(28,6),(52,6),(34,27),(49,27),(15,59),(25,35),(11,35)],'#54fff0')
-        elif name=='disc':
-            d.ellipse((7,7,56,56),'#ff5389')
-            d.ellipse((17,17,46,46),'#40204d')
-            d.ellipse((27,27,36,36),'#ffe091')
-        else:
-            d.polygon([(5,13),(59,13),(32,58)],'#ffda67')
-            d.rounded_rectangle((3,7,61,17),4,'#ff9948')
-            for x,y in [(20,24),(41,24),(31,38)]:
-                d.ellipse((x-4,y-4,x+4,y+4),'#d44737')
     im.save(OUT/(name+'.png'))
 
 # Neon Night Market textures. Appended last so the seeded streams above (and every earlier PNG) stay identical.

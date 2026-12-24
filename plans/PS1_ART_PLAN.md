@@ -136,7 +136,7 @@ Balanced setup. Each slice ends in a playable game. Slices that edit `src/world.
 | --- | --- | --- | --- | --- | --- | --- |
 | D1 Style docs | planner | art/README.md, AGENTS.md, README.md, art/comfyui.md, RIGHTS.md, RIGHTS-VERIFICATION-MODELS.md | The owner's style is written down before anyone makes more art | Rows marked D1 under Repo docs are done and links work | - | done |
 | S0 Baseline | small | art/ps1-look/capture.mjs (new) | Fixed seeds, ticks and views for every item, plus today's draw calls, frame time and `dist` size | Two runs give the same views | - | todo |
-| S1 Build script | mid | art/ps1-look/, the four older builders | One repeatable build from stored sources | Two builds are byte-identical. Older builders leave new art alone | - | todo |
+| S1 Build script | mid | art/ps1-look/, the four older builders | One repeatable build from stored sources | Two builds are byte-identical. Older builders leave new art alone | - | done |
 | S2 Tiles and direction | planner | src/city.ts, src/world.ts, src/scenery.ts, src/beach.ts, src/market.ts, src/train-assets.ts, textures | Walls, windows, shopfronts, signs, asphalt and train brick | Captures in all four districts. Draw calls match S0 | S0, S1 | todo |
 | S3 Pizza and effects | mid | effects, slice, panel and jacket textures, src/courier-atlas.ts | One pizza everywhere, new flame, smoke and dust | Garage tests. Captures of flame, crash, skid, slices and every jacket | S1 | todo |
 | S4 Barricade, piers, ground | planner | src/world.ts, src/scenery.ts | Items 1, 4 and 10 | Captures on approach at full speed. No ground over a gap or canal | S2 | todo |

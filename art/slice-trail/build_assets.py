@@ -1,7 +1,8 @@
 """Cut the chosen concepts (concepts/*-a.png, counter B) down to the game's pixel textures in src/assets.
 
 Usage: python art/slice-trail/build_assets.py
-slice, deck, star and sunburst come from the concept images. counter.png is drawn here:
+deck, star and sunburst come from the concept images. The slice comes from art/ps1-look/build.py.
+ counter.png is drawn here:
 the counter B concept has the wrong wedge count, so the game's pizza has exactly five.
 """
 import math
@@ -47,11 +48,6 @@ def squared(image):
     canvas = Image.new("RGBA", (side, side))
     canvas.paste(cut, ((side - cut.width) // 2, (side - cut.height) // 2))
     return canvas
-
-
-def slice_art():
-    green = lambda r, g, b: g > r + 60 and g > b + 40
-    return shrink(squared(keyed(load("slice-a"), green)), 48, 48, 16)
 
 
 def deck_art():
@@ -121,7 +117,7 @@ def counter_art():
 
 if __name__ == "__main__":
     burst = pizza_art()[1]
-    for name, image in (("slice", slice_art()), ("deck", deck_art()), ("star", star_art()),
+    for name, image in (("deck", deck_art()), ("star", star_art()),
                         ("sunburst", burst), ("counter", counter_art())):
         image.save(OUT / f"slice-trail-{name}.png", optimize=True)
         print(name, image.size, (OUT / f"slice-trail-{name}.png").stat().st_size)
