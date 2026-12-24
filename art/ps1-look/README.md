@@ -16,7 +16,8 @@ python art/ps1-look/build.py shop fence # only these
 | [sources/](sources) | The original pictures. `base/` has the drawn cells and panels that build.py fills in. `rejected/` is kept as a record |
 | [generate.py](generate.py) | Every prompt, model and seed, and both ComfyUI graphs. `--list` shows them, `--dry-run` prints a graph |
 | [candidates.jpg](candidates.jpg) | The three candidates for each new street picture |
-| [capture.mjs](capture.mjs), [baseline/](baseline) | Fixed views for before and after images, draw calls and frame time |
+| [capture.mjs](capture.mjs), [baseline/](baseline) | Fixed views for before and after images |
+| [perf.mjs](perf.mjs), [review-a/](review-a/README.md) | Draw calls and frame time of two builds, and the Review A results |
 
 FLUX.2 klein 4B (Apache 2.0) made everything except the pizza and the asphalt, which are Z-Image Turbo.
 

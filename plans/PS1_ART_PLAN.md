@@ -1,6 +1,6 @@
 # PS1 art pass
 
-Status: Direction approved by the owner on 2026-12-24, ready to implement. Related: roadmap G3.
+Status: In progress. D1 and S0 to S4 are done, waiting for the owner at Review A. Related: roadmap G3.
 
 Replace the flat, basic artwork with textures that look like a real mid-90s PlayStation game: clean, chunky, colorful and shaded like pre-rendered CGI of the time.
 
@@ -8,14 +8,17 @@ Replace the flat, basic artwork with textures that look like a real mid-90s Play
 
 ## Handoff
 
-- **Next:** D1, then S0, once the owner asks for implementation.
-- **Verified:** the clean mockup was viewed in all four districts by day, and in Downtown at dusk. The marker removal passed type checking, 31 train tests and 4 train browser tests.
-- **Local only:** the marker removal, this plan and `art/ps1-look/` are uncommitted on `main`. Nothing is released.
-- **Start in this same folder,** `C:/Projects/pizza-shift-panic`. A new worktree or clone will not contain the plan, mockup or marker removal until they are committed.
-- **Reuse the approved textures as they are:** `clean/textures/` for walls, windows, lit windows, asphalt and train brick, `textures/` for signs, pizza and effects. All were made from text prompts with klein 4B or Z-Image Turbo, with no reference images, LoRAs or brand names, and are cleared for commercial use. Do not generate them again. The worn wall, windows, shop, brick and asphalt in `textures/` are rejected.
-- **Helpers:** [working/](../art/ps1-look/working/README.md) has the generation graphs, capture tools and the mockup's code change.
-- **Blockers:** none. The working tree also holds the uncommitted title screen plan and mockup, which are separate work.
-- **Approval still needed:** implementing, committing, pushing and releasing.
+- **Next:** the owner looks at Review A. After approval, S5 (vehicles) and S6 (port), then Review B.
+- **Where:** branch `dev-team/ps1-street-d406`, based on v0.44.0. One local commit per slice, not pushed or released.
+- **Evidence:** [review-a/](../art/ps1-look/review-a/README.md) has the before and after pictures, a normal-speed clip, test results and measurements. [baseline/](../art/ps1-look/baseline/) has the old look.
+- **Tools:** [capture.mjs](../art/ps1-look/capture.mjs) takes the same views from any built `dist` and measures draw calls and frame time. [build.py](../art/ps1-look/build.py) rebuilds every texture, and [generate.py](../art/ps1-look/generate.py) holds the prompts and seeds. They replace `art/ps1-look/working/`, which can go.
+- **Decided while building, for the owner to confirm:**
+  - The approved pizza sign keeps its frame and red panel, but its pale slice is replaced by the shared pizza.
+  - Beach hotels already use plaster (part of item 13).
+  - The dark steel door on Downtown shops is gone, because the shopfronts have their own door.
+- **Old pizza designs that remain:** the light on the delivery shop roof, the HUD pizza counter, the title screen's neon slice and the DELIVER icon. No slice covers them yet.
+- **Blockers:** none.
+- **Approval still needed:** pushing, releasing and starting S5.
 
 ## References
 
@@ -125,6 +128,10 @@ const v = ((flat ? pos[i + 2] : pos[i + 1]) + 0.5) * tiles(flat ? d : h);
 - The stock jacket slice is found by its exact pixels in [src/courier-atlas.ts](../src/courier-atlas.ts). Changing it means updating that mask and checking every jacket print and paint.
 - `effects.png` is also drawn on the HUD ([src/tips-view.ts](../src/tips-view.ts)) and in the beach scenery. Keep the 8 × 6 grid and cell numbers.
 - The ground strip runs 110 m to each side. Leave gaps for the bridge canal, the collapse, the rail crossing and the beach's seaward side.
+- `art/dash-pads/bake.mjs` also writes `road-panels.png` with the old slice. Run `build.py` after it.
+- Playwright empties `test-results/` when it starts. Keep nothing there.
+- Smoke is dithered into solid pixels, so large sprites near the camera look like checkerboard. [src/effects.ts](../src/effects.ts) fades them, and the flood spray uses the soft steam cells.
+- The Wrecking Ball crane stands where the fence would be, so `fence` leaves its site open.
 - Only one Vite preview can run per project. Wait about 1.5 s of real time before pausing the clock for a capture, or the rider is missing.
 - The [title screen plan](TITLE_SCREEN_PLAN.md) also edits `src/world.ts`. Do not run its S2 or S4 at the same time as a slice that touches that file.
 
@@ -135,12 +142,12 @@ Balanced setup. Each slice ends in a playable game. Slices that edit `src/world.
 | Slice | Tier | Files | Goal | Done check | Depends | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | D1 Style docs | planner | art/README.md, AGENTS.md, README.md, art/comfyui.md, RIGHTS.md, RIGHTS-VERIFICATION-MODELS.md | The owner's style is written down before anyone makes more art | Rows marked D1 under Repo docs are done and links work | - | done |
-| S0 Baseline | small | art/ps1-look/capture.mjs (new) | Fixed seeds, ticks and views for every item, plus today's draw calls, frame time and `dist` size | Two runs give the same views | - | todo |
+| S0 Baseline | small | art/ps1-look/capture.mjs (new) | Fixed seeds, ticks and views for every item, plus today's draw calls, frame time and `dist` size | Two runs give the same views | - | done |
 | S1 Build script | mid | art/ps1-look/, the four older builders | One repeatable build from stored sources | Two builds are byte-identical. Older builders leave new art alone | - | done |
-| S2 Tiles and direction | planner | src/city.ts, src/world.ts, src/scenery.ts, src/beach.ts, src/market.ts, src/train-assets.ts, textures | Walls, windows, shopfronts, signs, asphalt and train brick | Captures in all four districts. Draw calls match S0 | S0, S1 | todo |
-| S3 Pizza and effects | mid | effects, slice, panel and jacket textures, src/courier-atlas.ts | One pizza everywhere, new flame, smoke and dust | Garage tests. Captures of flame, crash, skid, slices and every jacket | S1 | todo |
-| S4 Barricade, piers, ground | planner | src/world.ts, src/scenery.ts | Items 1, 4 and 10 | Captures on approach at full speed. No ground over a gap or canal | S2 | todo |
-| **Review A** | owner | - | Street before and after | - | S3, S4 | todo |
+| S2 Tiles and direction | planner | src/city.ts, src/world.ts, src/scenery.ts, src/beach.ts, src/market.ts, src/train-assets.ts, textures | Walls, windows, shopfronts, signs, asphalt and train brick | Captures in all four districts. Draw calls match S0 | S0, S1 | done |
+| S3 Pizza and effects | mid | effects, slice, panel and jacket textures, src/courier-atlas.ts | One pizza everywhere, new flame, smoke and dust | Garage tests. Captures of flame, crash, skid, slices and every jacket | S1 | done |
+| S4 Barricade, piers, ground | planner | src/world.ts, src/scenery.ts | Items 1, 4 and 10 | Captures on approach at full speed. No ground over a gap or canal | S2 | done |
+| **Review A** | owner | - | Street before and after | - | S3, S4 | waiting for the owner |
 | S5 Vehicles | mid | art/vehicles/, art/night-market/, vehicle glbs | Item 2 | Preview renders, then the game. Size, pivots and node names unchanged | S1 | todo |
 | S6 Port | mid | src/scenery.ts, src/world.ts, art/mega-events/, container glb | Item 3 | Port Electric and Helicopter Disaster captures | S4 | todo |
 | **Review B** | owner | - | Vehicles and port before and after | - | S5, S6 | todo |
