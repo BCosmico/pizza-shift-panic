@@ -128,7 +128,7 @@ test('the streak restarts on the next action after a ball bump', () => {
   run.hazardAges[0] = 10;
   const cues: Cue[] = [];
   for (let i = 0; i < 20; i++) step(run, { steer: 0 }, cue => cues.push(cue));
-  assert.deepEqual(cues, ['near']);
+  assert.deepEqual(cues, ['near', 'boost']);
   assert.equal(run.comboCount, 1);
   assert.equal(run.closeCalls, 1);
 });
@@ -139,7 +139,7 @@ test('riding under a high ball is a close call, and a jump over a low ball is no
   meet(under, 0, 0.67);
   const cues: Cue[] = [];
   for (let i = 0; i < 20; i++) step(under, { steer: 0 }, cue => cues.push(cue));
-  assert.deepEqual(cues, ['near']);
+  assert.deepEqual(cues, ['near', 'boost']);
   assert.equal(under.ballBumps, 0);
   assert.ok(under.nearMiss);
 
