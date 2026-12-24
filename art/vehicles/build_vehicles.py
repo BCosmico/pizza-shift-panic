@@ -2,12 +2,16 @@
 
 from math import cos, sin, tau
 from pathlib import Path
+import sys
 
 import bmesh
 import bpy
 from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from skin import Skin  # noqa: E402  (needs the path above)
+
 ASSETS = HERE.parents[1] / "src" / "assets"
 SIZE = 64
 COMMON = {
@@ -27,7 +31,7 @@ def xyz(point):
 
 
 def atlas(name, colors):
-    """Reserve the bottom half for paint chips and the top for repeating details."""
+    """Flat color chips and a few details. The vehicles use skin.py; the props of other builders still use this."""
     pixels = [colors["trim"]] * (SIZE * SIZE)
     uv = {}
 
@@ -86,9 +90,10 @@ def atlas(name, colors):
 
 
 class MeshBuilder:
-    def __init__(self, material, uv):
+    def __init__(self, material=None, uv=None, skin=None):
         self.material = material
         self.uv = uv
+        self.skin = skin
         self.points = []
         self.faces = []
         self.finishes = []
@@ -147,7 +152,7 @@ class MeshBuilder:
         data.materials.append(self.material)
         uv = data.uv_layers.new()
         for polygon, finish in zip(data.polygons, self.finishes, strict=True):
-            coords = self.uv[finish]
+            coords = self.skin.coords(self, polygon.index) if self.skin else self.uv[finish]
             if isinstance(coords, tuple):
                 coords = [coords] * len(polygon.vertices)
             for loop, coordinate in zip(polygon.loop_indices, coords, strict=True):
@@ -189,21 +194,22 @@ def fenders(body, sections, axles, radius, sill, band=None):
     body.box(0, .40, 0, sections[1][1] * 1.14, .26, (sections[-1][0] - sections[0][0]) * .84, "shade")
 
 
-def wheel(material, uv, name, x, z, radius, width, hub, direction, sides=8):
-    wheel = MeshBuilder(material, uv)
+def wheel(material, skin, name, x, z, radius, width, direction, sides=8):
+    wheel = MeshBuilder(material, skin=skin)
+    wheel.hub, wheel.radius = (x, radius, z), radius
     sign = 1 if x > 0 else -1
     sections = [(-.5, .81), (-.33, 1), (.31, 1), (.5, .81), (.53, .46)]
     rings = [[(x + sign * width * step, radius + radius * scale * cos(tau * i / sides),
                z + radius * scale * sin(tau * i / sides)) for i in range(sides)] for step, scale in sections]
     faces = [tuple(reversed(range(sides)))]
     colors = ["rubber"]
-    for j, color in enumerate(("rubber", "tread", "rubber", hub)):
+    for j, color in enumerate(("rubber", "tread", "rubber", "wheel")):
         for i in range(sides):
             a, b = sides*j + i, sides*j + (i + 1) % sides
             faces.append((a, b, b + sides, a + sides))
             colors.append("rubber" if j == 1 and i % 2 else color)
     faces.append(tuple(range(sides * 4, sides * 5)))
-    wheel.add([p for ring in rings for p in ring], faces, colors + ["hub"])
+    wheel.add([p for ring in rings for p in ring], faces, colors + ["wheel"])
     return wheel.finish(name, (x, radius, z), direction)
 
 
@@ -259,17 +265,19 @@ def taxi(body):
                    (1.10, 1.41, 1.14), (2.43, 1.39, .99), (2.63, 1.28, .94)], axles, radius, .42)
     cabin(body, (1.27, 1.13, -1.52, 1.25), (1.02, 1.73, -.97, .68))
     body.body([(-.38,.29,1.71,1.87,.022),(.08,.27,1.71,1.87,.022)], "cream", "cream")
-    body.panel([(.24,1.741,-.382),(-.24,1.741,-.382),(-.24,1.842,-.382),
-                (.24,1.842,-.382)], "taxi_sign")
-    body.panel([(-.23,1.741,.082),(.23,1.741,.082),(.23,1.842,.082),
-                (-.23,1.842,.082)], "taxi_sign")
+    body.panel([(.27,1.715,-.382),(-.27,1.715,-.382),(-.27,1.865,-.382),
+                (.27,1.865,-.382)], "taxi_sign")
+    body.panel([(-.25,1.715,.082),(.25,1.715,.082),(.25,1.865,.082),
+                (-.25,1.865,.082)], "taxi_sign")
+    # On top too, readable from the chase camera behind.
+    body.panel([(.26,1.874,-.36),(-.26,1.874,-.36),(-.26,1.874,.06),(.26,1.874,.06)], "taxi_sign")
     body.box(0, .53, -2.63, 2.67, .23, .20, "dark")
     body.box(0, .52, 2.59, 2.59, .24, .19, "dark")
     body.box(0, .79, -2.657, 2.48, .26, .07, "shade")
     car_details(body, 1.28, 2.625, -2.70, .83)
     for s in (-1, 1):
         body.panel([(s*1.437,.85,-1.05),(s*1.429,.85,1.03),
-                    (s*1.429,.97,1.03),(s*1.437,.97,-1.05)], "checkers")
+                    (s*1.429,1.01,1.03),(s*1.437,1.01,-1.05)], "checkers")
         for z in (-.6,.39):
             body.box(s*1.419,1.07,z,.043,.063,.20,"dark")
         body.box(s*1.36,1.30,.82,.22,.11,.21,"trim")
@@ -499,10 +507,10 @@ def tour_bus(body):
     return axles, 1.07, radius, .42, "rim"
 
 
-def tour_bus_indicators(material, uv):
+def tour_bus_indicators(material, skin):
     """One blinking node per side: amber lamps at the nose, tail and mid-body. They sit just proud of the dim housings."""
     for sign, name in ((-1, "Indicator.L"), (1, "Indicator.R")):
-        lamps = MeshBuilder(material, uv)
+        lamps = MeshBuilder(material, skin=skin)
         lamps.box(0, 0, 5.49, .24, .16, .08, "amber")
         lamps.box(0, 0, -5.49, .24, .16, .08, "amber")
         lamps.box(0.04, 0, 0, .08, .16, .5, "amber")
@@ -530,6 +538,126 @@ SPECS = [
         "dark":"96363b","roof":"e45143"}, -1, 1700),
     ("tour-bus", "Tour Bus", tour_bus, BEACH, 1, 900),
 ]
+# How each atlas is divided, and what is painted on the shape. Lengths are in metres on the model.
+LAYOUT = {"city-bus": "long", "tour-bus": "long", "oncoming-truck": "wide"}
+PIZZA = HERE.parents[1] / "src" / "assets" / "slice-trail-slice.png"
+
+
+def paint_van(skin):
+    # Cab door, sliding door on its rail, and a stripe under the shop's pizza.
+    for y, color in ((1.27, "fff8e8"), (1.33, "e04838"), (1.39, "ffc848")):
+        skin.fill("side", -2.70, .30, y, y + .05, color)
+    skin.door("side", .44, 1.06, .62, 1.21, handle=(.62, 1.08))
+    skin.door("side", -.86, .30, .62, 2.36, handle=(-.70, 1.12))
+    skin.seam("side", -2.4, -.90, 1.47, 1.47)
+    skin.disc("side", -1.72, 1.96, .42, "fff8e8")
+    skin.disc("side", -1.72, 1.96, .37, "e8503c" if skin.name.endswith("Teal") else "1f9c98")
+    skin.picture("side", PIZZA, -2.04, -1.40, 1.64, 2.28)
+    # Rear doors with their own windows.
+    skin.seam("rear", 0, 0, .72, 2.44)
+    for s in (-1, 1):
+        skin.door("rear", *sorted((s * .06, s * 1.12)), .72, 2.44)
+        skin.window("rear", *sorted((s * .18, s * .98)), 1.68, 2.26)
+        skin.handle("rear", s * .20, 1.42, .16)
+    for x in (-.9, -.45, 0, .45, .9):
+        skin.seam("top", -2.5, .45, x, x)
+    # Grille and badge.
+    skin.fill("front", -.62, .62, .72, .92, "38404c")
+    skin.tone("front", -.62, .62, .84, .86, 1.5)
+    skin.tone("front", -.62, .62, .77, .79, 1.5)
+
+
+def paint_doors(skin, posts, low, high, handle):
+    """Car doors between the given posts, with a handle near the rear edge of each."""
+    for rear, front in zip(posts, posts[1:]):
+        skin.door("side", rear, front, low, high)
+        skin.handle("side", rear + .20, handle)
+
+
+def paint_taxi(skin):
+    paint_doors(skin, (-1.02, -.02, .98), .56, 1.12, 1.07)
+    skin.seam("side", -2.45, -2.04, .92, .92)
+    for x in (-1.02, 1.02):  # bonnet and boot lid
+        skin.seam("top", 1.28, 2.52, x, x)
+        skin.seam("top", -2.5, -1.55, x, x)
+    skin.seam("top", 2.50, 2.50, -1.02, 1.02)
+    skin.tone("top", 1.4, 2.4, -.42, -.34, 1.3)
+    skin.tone("top", 1.4, 2.4, .34, .42, 1.3)
+
+
+def paint_hatch(skin):
+    paint_doors(skin, (-.62, .78), .52, 1.15, 1.06)
+    skin.fill("side", -2.4, 2.4, .70, .76, "fff8e8")
+    for x in (-.30, .30):  # racing stripes over the bonnet and roof
+        skin.fill("top", -2.6, 2.6, x - .15, x + .15, "fff8e8", only=("paint", "light", "roof"))
+    for x in (-1.0, 1.0):
+        skin.seam("top", 1.12, 2.5, x, x)
+
+
+def paint_cart(skin):
+    skin.fill("side", -1.5, 1.4, .60, .66, "fff0ca")
+    skin.seam("side", -.62, -.62, .40, .75)
+    skin.seam("side", .45, .45, .40, .75)
+    for x in (-.55, 0, .55):
+        skin.seam("top", -.72, .98, x, x, only=("cream",))
+    for x in (-.62, .62):
+        skin.disc("front", x, .52, .12, "fff4c0")
+
+
+def paint_bus(skin):
+    skin.fill("side", -5.8, 5.8, 1.78, 1.96, "e8483c")
+    skin.fill("side", -5.8, 5.8, 1.96, 2.04, "fff8e8")
+    for z in range(-3, 4):
+        skin.seam("side", z * 1.64 + .82, z * 1.64 + .82, 1.2, 1.76)
+    for z in (-3.75, 4.1):  # the shell has no wheel openings, so they are painted
+        skin.disc("side", z, .69, 1.08, "e0a010", only=("paint", "cream"))
+        skin.disc("side", z, .69, .92, "282634")
+    skin.fill("front", -1.7, 1.7, 1.96, 2.06, "fff8e8")
+    skin.fill("rear", -1.7, 1.7, 1.96, 2.06, "fff8e8")
+    for y in (1.36, 1.52, 1.68):
+        skin.fill("front", -.95, .95, y, y + .07, "504c58")
+    for x in (-1.1, -.55, .55, 1.1):
+        skin.seam("top", -5.6, 5.6, x, x)
+    for z in (-3, 2.4):  # roof hatches
+        skin.door("top", z - .7, z + .7, -.42, .42)
+
+
+def paint_tour_bus(skin):
+    for i in range(6):
+        z = -5.04 + i * 1.68
+        skin.seam("side", z, z, 1.36, 2.36)
+    skin.fill("side", -5.4, 5.4, 1.20, 1.32, "ff7e3a")
+    skin.fill("side", -5.4, 5.4, 1.00, 1.06, "37c9c2", only=("cargo",))
+    for z in (-3.55, 3.5):
+        skin.disc("side", z, .56, .78, "282634")
+    skin.fill("front", -1.2, 1.2, 1.20, 1.32, "ff7e3a")
+    for y in (.92, 1.04):
+        skin.fill("front", -.6, .6, y, y + .06, "504c58")
+    skin.door("rear", -.5, .5, .95, 2.2)
+    skin.window("rear", -.4, .4, 1.5, 2.1)
+
+
+def paint_truck(skin):
+    cargo = ("cargo", "cargo_light", "cargo_dark")
+    # Soft pressed ribs on the cargo box. The cab in front of them keeps its plain, glossy panels.
+    for i in range(24):
+        x = -9.6 + i * .8
+        for view in ("front", "rear"):
+            skin.tone(view, x, x + .24, 2, 12.2, 1.14, only=cargo)
+            skin.tone(view, x + .56, x + .8, 2, 12.2, .86, only=cargo)
+    for i in range(10):
+        z = -5.9 + i * .8
+        skin.tone("side", z, z + .2, 2, 12.2, 1.12, only=cargo)
+        skin.tone("side", z + .5, z + .7, 2, 12.2, .88, only=cargo)
+    for view, low, high in (("side", -5.8, 1.9), ("front", -9.5, 9.5), ("rear", -9.5, 9.5)):
+        skin.fill(view, low, high, 6.2, 7.0, "ffca48", only=cargo)
+        skin.fill(view, low, high, 7.0, 7.3, "fff0ca", only=cargo)
+    skin.seam("front", -5.2, 5.2, 4.62, 4.62, only=("paint", "light", "dark"))
+    skin.tone("front", -5.3, 5.3, 9.55, 9.9, 1.3, only=("paint",))
+
+
+PAINT = {van: paint_van, taxi: paint_taxi, hatch: paint_hatch, cart: paint_cart, bus: paint_bus,
+         tour_bus: paint_tour_bus, truck: paint_truck}
 EXTRAS = {"tour-bus": tour_bus_indicators}
 SAVED = {"city-bus", "city-taxi", "crossing-van", "utility-cart", "event-hatch-teal", "oncoming-truck", "tour-bus"}
 
@@ -541,15 +669,20 @@ def build(only=()):
             continue
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.preferences.filepaths.save_version = 0
-        material, uv = atlas(name, COMMON | palette)
-        body = MeshBuilder(material, uv)
+        body = MeshBuilder()
         axles, track, radius, width, hub, *sides = shape(body)
+        colors = COMMON | palette
+        colors["rim"] = colors[hub]
+        body.skin = skin = Skin(name, colors, body, LAYOUT.get(filename, "car"))
+        if shape in PAINT:
+            PAINT[shape](skin)
+        body.material = material = skin.material()
         body.finish(name + " body", direction=direction)
         for i, z in enumerate(axles):
             for side, sign in (("L", -1), ("R", 1)):
-                wheel(material, uv, f"Axle {i + 1}.{side}", sign * track, z, radius, width, hub, direction, *sides)
+                wheel(material, skin, f"Axle {i + 1}.{side}", sign * track, z, radius, width, direction, *sides)
         if filename in EXTRAS:
-            EXTRAS[filename](material, uv)
+            EXTRAS[filename](material, skin)
         triangles = sum(len(obj.data.loop_triangles) for obj in bpy.context.scene.objects)
         assert triangles <= budget, (filename, triangles, budget)
         if filename in SAVED:

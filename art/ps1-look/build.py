@@ -320,6 +320,70 @@ def helmet():
     return out
 
 
+def ribs():
+    """The port's container: 128 x 64, a ribbed side on the left and the doors on the right.
+
+    Pale and neutral, because the game multiplies it by the paint color. art/mega-events/build_events.py uses it too.
+    """
+    out = Image.new('RGB', (128, 64))
+
+    def put(x, y, value, tint=(1, 1, 1)):
+        step = round(value / 10 + (BAYER[y % 4][x % 4] + .5) / 16 - .5) * 10
+        out.putpixel((x, y), tuple(max(0, min(255, round(step * t))) for t in tint))
+    for y in range(64):
+        fall = 10 - y * .62  # lit from above
+        for x in range(64):
+            # Pressed ribs, 6 pixels each: lit slope, face, shaded slope, groove.
+            value = (244, 222, 222, 188, 148, 170)[(x - 5) % 6]
+            if x < 4 or x > 59:  # corner posts
+                value = (232, 250, 226, 176)[x % 4]
+            elif y < 4 or y > 58:  # rails
+                value = {0: 252, 1: 238, 2: 214, 3: 150, 59: 140, 60: 236, 61: 214, 62: 196, 63: 160}[y]
+            put(x, y, value + fall)
+        for x in range(64):
+            half = x if x < 32 else 63 - x  # two mirrored doors
+            value = 214 + (12 if half % 9 == 5 else -26 if half % 9 == 7 else 0)
+            tint = (1, 1, 1)
+            if half < 4:
+                value = (232, 250, 226, 160)[half]
+            elif y < 4 or y > 58:
+                value = {0: 252, 1: 238, 2: 214, 3: 140, 59: 130, 60: 236, 61: 214, 62: 196, 63: 160}[y]
+            elif half == 31:
+                value = 120  # the gap between the doors
+            elif half in (13, 14, 23, 24):  # locking bars
+                value = 255 if half in (13, 23) else 176
+                if y in (12, 13, 50, 51):
+                    value = 120
+            elif 30 <= y <= 33 and half in (15, 16, 17, 18, 25, 26, 27, 28):  # handles
+                value = 252 if y == 30 else 206 if y < 33 else 128
+            elif half in (4, 5) and y in (10, 11, 28, 29, 46, 47):  # hinges
+                value = 250 if y % 2 == 0 else 150
+            put(64 + x, y, value + fall, tint)
+    return out
+
+
+def shutter():
+    """One slatted roller door, 64 x 64, neutral like the walls. It repeats sideways, so its posts join up."""
+    out = Image.new('RGB', (64, 64))
+    for y in range(64):
+        for x in range(64):
+            if x < 4 or x > 59:
+                value = (206, 236, 250, 150)[x] if x < 4 else (140, 244, 226, 206)[x - 60]
+            elif y < 9:  # the box it rolls into
+                value = (252, 240, 228, 218, 210, 202, 192, 168, 118)[y]
+            elif y > 57:  # the bottom bar
+                value = (140, 246, 224, 206, 184, 130)[y - 58]
+                if y in (60, 61) and 27 <= x <= 36:
+                    value = 110 if y == 60 else 250  # handle
+            else:
+                value = (238, 220, 206, 192, 176, 128)[(y - 9) % 6]
+                if x in (4, 5):
+                    value -= 34  # shade of the post
+            value = round((value + 8 - y * .4) / 10 + (BAYER[y % 4][x % 4] + .5) / 16 - .5) * 10
+            out.putpixel((x, y), (max(0, min(255, value)),) * 3)
+    return out
+
+
 def road_panels():
     """Replace the slice painted on the third ramp panel (column 2, x 256 to 383)."""
     panels = Image.open(BASE / 'road-panels.png').convert('RGB')
@@ -422,6 +486,8 @@ def outputs():
         'jacket-slice': jacket_slice,  # for art/courier/build_courier.py
         'helmet': helmet,  # the same
         'slice-trail-slice': lambda: fit(pizza(), 48, 48),
+        'ribs': ribs,
+        'shutter': shutter,
         'road-panels': road_panels,
         'effects': effects,
     })

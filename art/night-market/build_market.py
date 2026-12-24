@@ -47,8 +47,9 @@ def wheel(builder, name, x, z, radius, width, sides, side):
             faces.append((a, b, b + sides, a + sides))
             colors.append("tread" if j == 1 and i % 2 else "rubber")
     faces.append(tuple(range(sides * 3, sides * 4)))
-    wheel_builder = bv.MeshBuilder(builder.material, builder.uv)
-    wheel_builder.add([p for ring in rings for p in ring], faces, colors + ["rim"])
+    wheel_builder = bv.MeshBuilder(builder.material, skin=builder.skin)
+    wheel_builder.hub, wheel_builder.radius = (x, radius, z), radius
+    wheel_builder.add([p for ring in rings for p in ring], faces, colors + ["wheel"])
     return wheel_builder.finish(name, (x, radius, z))
 
 
@@ -61,8 +62,7 @@ def empty(name, point):
 
 
 def food_cart():
-    material, uv = bv.atlas("Food Cart", bv.COMMON | MARKET)
-    body = bv.MeshBuilder(material, uv)
+    body = bv.MeshBuilder()
     # Cart box, painted plum with a teal front panel and a gold counter.
     body.box(0, .56, -.05, 1.50, .56, 1.86, "dark")
     body.box(0, .45, .91, 1.52, .38, .06, "roof")
@@ -85,6 +85,20 @@ def food_cart():
     # Hanging lantern under the front-right canopy corner (the pot stays uncovered at the front) and a flag-sized menu board on the front.
     body.box(.62, 1.12, .52, .17, .24, .17, "amber")
     body.box(0, .62, 1.02, .66, .34, .04, "cream")
+    # Its own painted atlas, like the traffic (art/vehicles/skin.py).
+    body.skin = skin = bv.Skin("Food Cart", bv.COMMON | MARKET, body, chip_area=.08)
+    for z in (-.7, -.2, .3):
+        skin.seam("side", z, z, .32, .80)
+    skin.fill("side", -.95, .85, .70, .76, "ffc94a")
+    skin.disc("side", -.45, .53, .15, "ff7a5a")
+    skin.disc("side", .05, .53, .15, "35c3b6")
+    skin.disc("side", .55, .53, .15, "ff7a5a")
+    skin.fill("front", -.33, .33, .45, .79, "fff0ca")
+    skin.fill("front", -.24, .24, .52, .60, "d9473f", only=("cream",))  # a noodle bowl with steam
+    skin.fill("front", -.16, .16, .48, .52, "d9473f", only=("cream",))
+    for x in (-.12, 0, .12):
+        skin.fill("front", x - .02, x + .02, .64, .74, "8d6a5c", only=("cream",))
+    body.material = skin.material()
     body.finish("Cart body")
     # Two large rear wheels and two small front casters. Origins are on the axles.
     wheel(body, "Wheel.L", -.70, -.56, .31, .14, 7, -1)

@@ -37,7 +37,7 @@ blender -b --python-exit-code 1 --python art/night-market/render_previews.py
 | Food cart | [food-cart.blend](food-cart.blend) | [food-cart.glb](../../src/assets/food-cart.glb) | [food-cart-preview.png](food-cart-preview.png), [market-scale.png](market-scale.png) | 424 |
 | Squeeze awning | [market-awning.blend](market-awning.blend) | [market-awning.glb](../../src/assets/market-awning.glb) | [market-awning-preview.png](market-awning-preview.png) | 428 |
 
-Both use one 64 x 64 nearest-filtered atlas. Bounds measured in the game with the node yaw removed: awning 8.61 x 2.5 x 1.0 m about its centre; cart x +-0.79, z -1.15 to 1.04, top 1.48.
+The awning uses a 64 x 64 palette atlas. The food cart has its own painted 256 x 128 atlas, made by [skin.py](../vehicles/README.md#painted-atlases). Bounds measured in the game with the node yaw removed: awning 8.61 x 2.5 x 1.0 m about its centre; cart x +-0.79, z -1.15 to 1.04, top 1.48.
 
 ## Procedural scenery
 
