@@ -46,6 +46,8 @@ async function record(name) {
   await page.waitForTimeout(1500);
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.getByRole('button', { name: 'Start delivery' }).click();
+  // A key press fades the touch buttons, as for anyone riding with a keyboard.
+  if (!portrait) await page.keyboard.press('ArrowLeft');
   // Skip ahead without drawing, then let the camera and the effects settle over the last second.
   const lead = Math.max(0, from - 60);
   for (let tick = 0; tick < lead; tick += 30) {

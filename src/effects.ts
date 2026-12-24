@@ -37,8 +37,8 @@ const ATLAS_ROWS = 6;
 const ROWS = ATLAS_ROWS + 1;
 const STRIDE = 8;
 
-/** Turbo ramp from the flame's dark rim to its hot core: deep teal, mint, near-white. */
-const MINT = [[0, 8, 104, 92], [90, 40, 205, 150], [170, 130, 255, 205], [255, 255, 255, 255]] as const;
+/** Turbo ramp from the flame's dark rim to its hot core: teal, mint, near-white. */
+const MINT = [[0, 20, 136, 116], [90, 92, 230, 176], [165, 186, 255, 226], [255, 255, 255, 255]] as const;
 
 /** Recolors the orange flame and spark pixels by how hot they are, which the green channel tracks. Keeps alpha. */
 export function mintRow(pixels: Uint8ClampedArray) {

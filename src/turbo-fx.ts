@@ -9,7 +9,7 @@ import type { FX, Sprites } from './effects.ts';
 import { createTurboTrace, flameLevel, MAX_CHAIN_STEP } from './turbo-feel.ts';
 
 /** Atlas cells used here (passed in so this module has no image import). */
-export type TurboFrames = Pick<typeof FX, 'mintFlame' | 'mintSpark' | 'smoke'>;
+export type TurboFrames = Pick<typeof FX, 'mintFlame' | 'mintSpark' | 'smoke' | 'shadow'>;
 
 export const SPARK_LIFE = 0.42;
 const SPARKS_PER_CALL = 9;
@@ -17,7 +17,8 @@ const SPARKS_PER_CALL = 9;
 export const SPARK_POOL = 27;
 export const RING_LIFE = 0.4;
 export const FLARE_LIFE = 0.28;
-export const PUFF_LIFE = 0.7;
+/** Outlasts the crash's bright burst (0.35 s), which would hide it. */
+export const PUFF_LIFE = 1;
 const PUFFS = 7;
 /** Exhaust in rider space. */
 const EXHAUST = [0, 0.6, -1.5] as const;
@@ -27,7 +28,7 @@ export function sparkPath(side: number, index: number, t: number): [number, numb
   const spread = (index * 5 % SPARKS_PER_CALL) / (SPARKS_PER_CALL - 1);
   const from = [side * (1.5 + spread * 0.9), 0.35 + (index % 3) * 0.55, 1.5 - spread * 1.6];
   const over = [side * (2.7 + spread * 0.5), 1 + (index % 3) * 0.4, -1.3];
-  const u = t * t * (1.6 - 0.6 * t); // Peels off slowly, then is sucked in.
+  const u = t * t * (3 - 2 * t); // Peels off, then is drawn in.
   const at = (i: number) => (1 - u) ** 2 * from[i] + 2 * u * (1 - u) * over[i] + u * u * EXHAUST[i];
   return [at(0), at(1), at(2)];
 }
@@ -105,9 +106,12 @@ export function createTurboFx(sprites: Pick<Sprites, 'add' | 'free'>, frames: Tu
         const t = 1 - puff / PUFF_LIFE;
         for (let i = 0; i < PUFFS; i++) {
           const spread = (i / (PUFFS - 1) - 0.5) * 2;
-          const at = place(spread * (0.35 + t * 1.3), 0.7 + (i % 3) * 0.3 + t * 1.6, -1.7 - (i % 2) * 0.5 - t * 1.2);
-          // The first smoke cells are the dark ones.
-          sprites.add(frames.smoke + Math.min(2, Math.floor(t * 2 + i % 2)), at.x, at.y, at.z, 1.1 + t * 1.7, clamp(1.15 - t, 0, 1), spread * t);
+          const at = place(spread * (0.4 + t * 1.5), 0.6 + (i % 3) * 0.35 + t * 1.7, -1.8 - (i % 2) * 0.5 - t);
+          const size = 1.1 + t * 1.5;
+          const alpha = clamp(1.5 - t * 1.5, 0, 1);
+          // A soot core inside each puff. The first smoke cells are the dark ones.
+          sprites.add(frames.smoke + Math.min(2, Math.floor(t * 2 + i % 2)), at.x, at.y, at.z, size, alpha, spread * t);
+          sprites.add(frames.shadow, at.x, at.y, at.z, size * 0.9, alpha * 0.75);
         }
       }
     },

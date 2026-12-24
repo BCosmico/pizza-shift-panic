@@ -12,7 +12,7 @@ registerHooks({
 const { mintRow } = await import('../src/effects.ts');
 
 const DT = 1 / 60;
-const frames = { mintFlame: 48, mintSpark: 54, smoke: 8 };
+const frames = { mintFlame: 48, mintSpark: 54, smoke: 8, shadow: 47 };
 const riding = { held: false, reduced: false };
 const still = { held: false, reduced: true };
 
@@ -78,7 +78,7 @@ test('a wipeout with the turbo running puffs once and puts the flame out', () =>
   Object.assign(run, { boost: 0, turboLost: 1 });
   assert.equal(fx.frame(run, DT, 0, riding), 0);
   assert.deepEqual([fx.inspect().puff, fx.inspect().sparks, fx.ring], [true, 0, undefined]);
-  assert.ok(draw().every(frame => frame >= 8 && frame <= 10));
+  assert.ok(draw().every(frame => (frame >= 8 && frame <= 10) || frame === 47));
   for (let t = 0; t < PUFF_LIFE + DT; t += DT) fx.frame(run, DT, 0, riding);
   assert.deepEqual(draw(), []);
 });
