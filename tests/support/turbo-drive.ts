@@ -61,7 +61,7 @@ function copy(run: Run): Run {
 const STEERS = [-1, -0.5, -0.2, 0, 0.2, 0.5, 1];
 const DECIDE = 6; // ticks a steering choice is held: a tenth of a second
 // A narrow search finds most lines quickly; only a failure pays for the wide one.
-const WIDTHS = [80, 600];
+const WIDTHS = [40, 200, 600];
 
 /** Hit-free paths that differ in place, drift or height, a tenth of a second at a time. */
 export function search(job: Job, widths = WIDTHS) {
@@ -93,7 +93,7 @@ function beam(job: Job, width: number) {
       }
       furthest = Math.max(furthest, run.distance);
       const key = [Math.round(run.offset * 4), Math.round(run.lateral), Math.round(run.airHeight * 2),
-        Math.round(run.distance), run.jumps, run.countedLips.size, (run as any).seen ?? '',
+        Math.round(run.distance), run.jumps, [...run.countedLips].join(), (run as any).seen ?? '',
         run.freightOutcome ?? '', outcomeOf(run) ?? '', run.onRooftop, run.alley].join();
       if (!next.has(key)) next.set(key, { run, path });
     }
