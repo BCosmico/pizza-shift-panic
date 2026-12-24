@@ -49,7 +49,6 @@ test('counter tickets: one below, at and above each target, with repeated cues a
       assert.ok(!below.finished.includes(id), id);
       for (let n = 0; n < 3; n++) assert.deepEqual(ride.send(cue).finished, [], id);
       assert.equal(ride.view(id).value, target - 1, id);
-      assert.equal(ride.view(id).gain, target - 1, id);
       assert.ok(ride.send(cue, change(target)).finished.includes(id), id);
       assert.deepEqual(ride.send(cue, change(target + 1)).finished, [], id);
       assert.equal(ride.view(id).value, target, id);
@@ -165,7 +164,7 @@ test('one skip per rank, including as the third ticket', () => {
   assert.equal(skipTicket(skipped.state, 'near-3'), undefined);
   assert.equal(skipTicket(skipped.state, 'jumps-3'), undefined);
   const view = menuTickets(skipped.state).find(t => t.id === 'near-3')!;
-  assert.deepEqual([view.value, view.done, view.skipped, view.gain], [3, true, true, 0]);
+  assert.deepEqual([view.value, view.done, view.skipped], [3, true, true]);
 
   const last = skipTicket({ rank: 0, progress: {}, done: ['near-3', 'jumps-3'] }, 'deliver-1')!;
   assert.deepEqual(last.state, { rank: 1, progress: {}, done: [] });

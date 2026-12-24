@@ -8,7 +8,7 @@ import { milestones } from './records.ts';
 import { version } from '../package.json';
 import { createAudio } from './audio.ts';
 import { createTurboTrace, ringFill, ringOverflows } from './turbo-feel.ts';
-import { dailyStatus, medalMessage, rankMessage, renderGarageOffer, renderResults, renderTips } from './results.ts';
+import { dailyStatus, medalMessage, rankMessage, renderGarageOffer, renderResults, renderTickets, renderTips } from './results.ts';
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
@@ -404,6 +404,7 @@ async function boot() {
       grant({ adId }) {
         if (!progression.grantTipBoost(adId)) return;
         renderTips(progression.snapshot(), true);
+        renderTickets(progression.snapshot());
         // The doubled tips may cover the next item.
         renderGarageOffer(progression.snapshot());
       },

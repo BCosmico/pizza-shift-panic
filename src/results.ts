@@ -7,7 +7,7 @@ import { achievements } from './achievements.ts';
 import { allRanksEarned, resultTickets, type TicketView } from './tickets.ts';
 import type { Run } from './game.ts';
 import type { ShiftProgress } from './progression.ts';
-import { totalTips } from './tips.ts';
+import { rankTips, ticketTips, totalTips } from './tips.ts';
 
 const byId = (id: string) => document.getElementById(id)!;
 const seconds = (value: number) => value ? `${value.toFixed(2)} s` : '—';
@@ -107,37 +107,47 @@ export function renderGarageOffer(progress: ShiftProgress) {
   byId('open-garage').hidden = !offer;
 }
 
-function ticketRow({ label, value, target, done, skipped, gain }: TicketView) {
+function showReward(node: HTMLElement, tips: number) {
+  node.textContent = `+${count(tips)}`;
+  node.setAttribute('aria-label', `${count(tips)} tips`);
+}
+
+/** `paid` is what the ticket paid this shift: 0 when it is open, skipped or finished earlier. */
+function ticketRow({ label, value, target, done, skipped }: TicketView, paid: number) {
   const row = document.createElement('li');
   const name = document.createElement('span');
   const state = document.createElement('span');
   const bar = document.createElement('progress');
-  const status = skipped ? 'Skipped' : done ? 'Done' : `${count(value)}/${count(target)}`;
+  const progress = `${count(value)}/${count(target)}`;
   name.textContent = label;
-  state.className = 'ticket-value';
-  state.textContent = status;
+  if (paid) {
+    state.className = 'ticket-reward';
+    state.setAttribute('role', 'img');
+    showReward(state, paid);
+  } else {
+    state.className = 'ticket-value';
+    state.textContent = skipped ? 'Skipped' : progress;
+  }
   bar.max = target;
   bar.value = value;
   bar.setAttribute('aria-label', label);
-  bar.setAttribute('aria-valuetext', status);
-  row.append(name, state);
-  if (gain) {
-    const added = document.createElement('strong');
-    added.className = 'ticket-gain';
-    added.textContent = `+${count(gain)} this shift`;
-    row.append(added);
-  }
-  row.append(bar);
+  bar.setAttribute('aria-valuetext', skipped ? 'Skipped' : done ? 'Done' : progress);
+  row.append(name, state, bar);
   if (done) row.className = 'done';
   return row;
 }
 
-function renderTickets({ profile, shift }: ShiftProgress) {
+/** Drawn again after a tip boost, so the amounts still add up to the doubled total. */
+export function renderTickets({ before, profile, shift, boosted }: ShiftProgress) {
   const rows = resultTickets(profile.tickets, shift);
   const rank = profile.tickets.rank;
+  const boost = boosted ? 2 : 1;
   byId('result-rank').textContent = shift.finished ? `Courier rank ${rank} reached`
     : allRanksEarned(profile.tickets) ? `Courier rank ${rank} · All ranks earned` : `Courier rank ${rank}`;
-  byId('result-ticket-list').replaceChildren(...rows.map(ticketRow));
+  byId('rank-reward').hidden = !shift.finished;
+  if (shift.finished) showReward(byId('rank-reward'), rankTips * boost);
+  byId('result-ticket-list').replaceChildren(...rows.map(ticket => ticketRow(ticket,
+    ticket.done && !ticket.skipped && !before.tickets.done.includes(ticket.id) ? ticketTips * boost : 0)));
 }
 
 // Built once per results, so a garage visit or a tip boost never replays the new stamp.
@@ -166,14 +176,15 @@ function renderDaily({ before, profile, daily }: ShiftProgress) {
 
 // Display only. Grants happen in progression, never here.
 export function renderTips({ profile, tips, boosted }: ShiftProgress, tipBoost: boolean) {
-  byId('tip-total').textContent = `+${totalTips(tips) * (boosted ? 2 : 1)}`;
+  const boost = boosted ? 2 : 1;
+  byId('tip-total').textContent = `+${totalTips(tips) * boost}`;
   byId('tip-balance').textContent = String(profile.balance);
   const bonus = byId('bonus-tips');
   const rewards = [];
-  if (tips.tickets) rewards.push(`+${tips.tickets} ticket tips`);
-  if (tips.achievements) rewards.push(`+${tips.achievements} achievement tips`);
-  if (tips.daily) rewards.push(`+${tips.daily} medal tips`);
-  bonus.textContent = rewards.join(' \u00b7 ');
+  // Ticket tips are shown on the tickets themselves.
+  if (tips.achievements) rewards.push(`${tips.achievements * boost} from achievements`);
+  if (tips.daily) rewards.push(`${tips.daily * boost} from medals`);
+  bonus.textContent = rewards.length ? `incl. ${rewards.join(' \u00b7 ')}` : '';
   bonus.hidden = rewards.length === 0;
   // CrazyGames rejects rewarded buttons that have no effect, so hide it when there are no tips to double.
   byId('tip-boost').hidden = !tipBoost || boosted || totalTips(tips) === 0;

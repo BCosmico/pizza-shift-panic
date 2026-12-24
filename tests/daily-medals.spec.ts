@@ -114,7 +114,7 @@ test('a first Daily delivery earns bronze and a stamp beside a ticket', async ({
   await expect(page.locator('#stamp-count')).toHaveText('Stamps 1/7 · Exclusive helmet');
   await expect(page.locator('.stamp-slot')).toHaveCount(7);
   await expect(page.locator('.stamp-slot.stamping')).toHaveCount(1);
-  await expect(page.locator('#bonus-tips')).toContainText('+50 medal tips');
+  await expect(page.locator('#bonus-tips')).toContainText('50 from medals');
   await expect(page.locator('#play')).toBeFocused();
   for (const size of sizes) {
     await page.setViewportSize(size);

@@ -192,8 +192,6 @@ export interface TicketView {
   target: number;
   done: boolean;
   skipped: boolean;
-  /** How much this shift added. */
-  gain: number;
 }
 
 function views(state: TicketState, shift: TicketShift): TicketView[] {
@@ -201,7 +199,7 @@ function views(state: TicketState, shift: TicketShift): TicketView[] {
     const done = state.done.includes(id);
     const skipped = state.skipped === id;
     const value = done ? target : Math.min(target, (total ? state.progress[id] : shift.gains[id]) ?? 0);
-    return { id, label, value, target, done, skipped, gain: skipped ? 0 : shift.gains[id] ?? 0 };
+    return { id, label, value, target, done, skipped };
   });
 }
 

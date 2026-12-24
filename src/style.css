@@ -540,18 +540,12 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
   gap: .1em .4em;
 }
 .tip-strip { padding: .45em .75em; background: #493044; }
-#bonus-tips {
-  margin: .2em 0 .45em; padding: .5em .75em; text-align: center;
-  font: 400 1.15em/1.2 'Pizza Pixel 20'; color: var(--gold); background: #493044;
-}
+#bonus-tips { flex-basis: 100%; color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) {
-  #bonus-tips:not([hidden]) { animation: bonus-tips-glow .8s ease-out; }
-  [data-paused] #bonus-tips { animation-play-state: paused; }
+  #tip-total { animation: tip-total-glow .8s ease-out; }
+  [data-paused] #tip-total { animation-play-state: paused; }
 }
-@keyframes bonus-tips-glow {
-  from { background: #735329; }
-  to { background: #493044; }
-}
+@keyframes tip-total-glow { from { color: var(--gold); } }
 .tip-strip strong, #results summary span, #results .new-best, #achievements [data-state="earned"] span {
   color: var(--mint);
 }
@@ -710,9 +704,17 @@ li.done .ticket-value { color: var(--gold); text-transform: uppercase; }
 #result-tickets { padding: .35em .75em .45em; border-top: 1px dashed #846475; }
 #result-ticket-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5em; padding-top: .2em; }
 #result-ticket-list li > span:first-child { flex: 1; }
-.ticket-gain { order: 1; color: var(--ink); background: var(--mint); padding: 0 .3em; font-weight: 400; }
+.result-rank-row { display: flex; justify-content: space-between; align-items: baseline; gap: .5em; }
+/* What a ticket or rank paid this shift, with the HUD's tip coin. */
+.ticket-reward { flex: none; color: var(--mint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ticket-reward::before {
+  --size: calc(var(--ps) * 14); --k: calc(var(--size) / 24); content: ''; display: inline-block;
+  width: var(--size); height: var(--size); margin-right: .25em; vertical-align: -.05em;
+  background: url('./assets/effects.png') calc(var(--k) * -164) calc(var(--k) * -100) / calc(var(--k) * 256) calc(var(--k) * 192) no-repeat;
+  image-rendering: pixelated;
+}
 #result-ticket-list progress {
-  order: 2; flex-basis: 100%; width: 100%; height: 6px; margin: .1em 0 0; border: 0; appearance: none; background: #574052; color: var(--mint);
+  flex-basis: 100%; width: 100%; height: 6px; margin: .1em 0 0; border: 0; appearance: none; background: #574052; color: var(--mint);
 }
 #result-ticket-list progress::-webkit-progress-bar { background: #574052; }
 #result-ticket-list progress::-webkit-progress-value { background: var(--mint); }

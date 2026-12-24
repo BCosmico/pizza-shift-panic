@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRun } from '../src/game.ts';
 import { createProgression } from '../src/progression.ts';
 import {
-  dailyStatus, garageOffer, medalGap, medalMessage, nextGoal, renderResults, renderTips, stampLine,
+  dailyStatus, garageOffer, medalGap, medalMessage, nextGoal, renderResults, renderTickets, renderTips, stampLine,
 } from '../src/results.ts';
 import { medalSvg, stampSvg } from '../src/medal-art.ts';
 import { makeCourse, setSliceTrails } from '../src/stage.ts';
@@ -26,9 +26,8 @@ test('daily results highlight the reward once and clear it on the next shift', (
   const won = progress.snapshot();
   renderTips(won, false);
   const bonus = getElementById('bonus-tips');
-  assert.ok(bonus.textContent.includes('+' + won.tips.tickets + ' ticket tips'));
   assert.equal(bonus.hidden, false);
-  assert.ok(bonus.textContent.includes('+700 medal tips'));
+  assert.equal(bonus.textContent, `incl. ${won.tips.achievements} from achievements · 700 from medals`);
   assert.equal(getElementById('tip-total').textContent, '+' + (dailyGoal * 50 + won.tips.achievements + won.tips.tickets + 700));
 
   progress.start(run, day);
@@ -100,6 +99,46 @@ test('the results breakdown shows a Pizza slices row with the shift slice tips',
   assert.equal(byId('tip-total').textContent, '+' + (20 + progressNow.tips.achievements));
   assert.equal(byId('result-rank').textContent, 'Courier rank 0');
   assert.deepEqual(byId('result-ticket-list').children.map(row => row.children[1].textContent), ['0/1', '0/3', '0/3']);
+});
+
+test('tickets show what they paid this shift, and the amounts double with the tip boost', (t) => {
+  const elements = new Map<string, FakeElement>();
+  const byId = (id: string) => {
+    if (!elements.has(id)) elements.set(id, new FakeElement(id));
+    return elements.get(id)!;
+  };
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+    getElementById: byId, createElement: (tag: string) => new FakeElement(tag),
+  } });
+  t.after(() => { Reflect.deleteProperty(globalThis, 'document'); });
+  const shown = () => byId('result-ticket-list').children.map(row => row.children[1].textContent);
+  const finishPizza = (tickets: object) => {
+    const json = JSON.stringify({ tickets });
+    const progress = createProgression(() => ({ getItem: () => json, setItem: () => {} }));
+    progress.start(createRun('menu'));
+    const run = createRun('run', 12);
+    run.deliveries = 1;
+    progress.record(run, 'deliver');
+    renderTickets(progress.snapshot());
+    return progress;
+  };
+
+  // Finished now, skipped, and still open.
+  finishPizza({ rank: 0, progress: {}, done: ['near-3'], skipped: 'near-3' });
+  assert.deepEqual(shown(), ['+30', 'Skipped', '0/3']);
+  assert.equal(byId('rank-reward').hidden, true);
+
+  // Two finished in earlier shifts, and the third reaches the rank.
+  const progress = finishPizza({ rank: 0, progress: {}, done: ['near-3', 'jumps-3'] });
+  assert.deepEqual(shown(), ['+30', '3/3', '3/3']);
+  assert.equal(byId('rank-reward').hidden, false);
+  assert.equal(byId('rank-reward').textContent, '+100');
+  assert.equal(progress.snapshot().tips.tickets, 130);
+
+  progress.grantTipBoost('ad');
+  renderTickets(progress.snapshot());
+  assert.deepEqual(shown(), ['+60', '3/3', '3/3']);
+  assert.equal(byId('rank-reward').textContent, '+200');
 });
 
 const day = (pizzas: number, won = false) => ({ score: 0, pizzas, won });

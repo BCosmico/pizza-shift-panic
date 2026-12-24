@@ -212,7 +212,7 @@ test.describe('tips plate and coin burst', () => {
       const { stepSimulation } = window as unknown as SimWindow;
       for (let n = 0; n < 5000 && stepSimulation(1, 0).phase !== 'timeout'; n++) { /* wait for timeout */ }
     });
-    await expect(page.locator('#bonus-tips')).toContainText(/\+\d+ achievement tips/);
+    await expect(page.locator('#bonus-tips')).toContainText(/incl\. \d+ from achievements/);
     await expect(page.locator('#tip-label')).toBeHidden();
   });
 

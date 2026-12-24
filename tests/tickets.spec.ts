@@ -239,10 +239,10 @@ test.describe('on a delivery', () => {
     await expect(page.locator('#results')).toBeVisible();
     await expect(page.locator('#result-rank')).toHaveText('Courier rank 2');
     const first = page.locator('#result-ticket-list li').first();
-    await expect(first.locator('.ticket-value')).toHaveText('Done');
-    await expect(first.locator('.ticket-gain')).toHaveText('+1 this shift');
+    await expect(first.locator('.ticket-reward')).toHaveText('+30');
+    await expect(first.locator('.ticket-value')).toHaveCount(0);
+    await expect(page.locator('#rank-reward')).toBeHidden();
     await expect(page.getByRole('progressbar', { name: 'Deliver 3 pizzas in total' })).toHaveAttribute('value', '3');
-    await expect(page.locator('#bonus-tips')).toContainText('+30 ticket tips');
     await expect(page.locator('#unlock-name')).toBeHidden();
     await expect(page.locator('#open-garage')).toBeHidden();
     await expect(page.locator('#tickets')).toBeHidden();
@@ -257,7 +257,10 @@ test.describe('on a delivery', () => {
     await expect(page.locator('#milestone')).toHaveText('Rank 1 · Flame print unlocked');
     await toTimeout(page);
     await expect(page.locator('#result-rank')).toHaveText('Courier rank 1 reached');
-    await expect(page.locator('#result-ticket-list .ticket-value')).toHaveText(['Done', 'Done', 'Done']);
+    await expect(page.locator('#rank-reward')).toHaveText('+100');
+    // Two tickets were finished in earlier shifts, so only the first paid now.
+    await expect(page.locator('#result-ticket-list .ticket-reward')).toHaveText(['+30']);
+    await expect(page.locator('#result-ticket-list .ticket-value')).toHaveText(['3/3', '3/3']);
     await expect(page.locator('#unlock-name')).toHaveText('Flame print unlocked');
     for (const size of sizes) {
       await page.setViewportSize(size);

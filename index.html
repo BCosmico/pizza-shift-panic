@@ -103,7 +103,10 @@
                 <p id="stamp-count"></p>
               </section>
               <section id="result-tickets" aria-labelledby="result-rank">
-                <h2 id="result-rank"></h2>
+                <div class="result-rank-row">
+                  <h2 id="result-rank"></h2>
+                  <span id="rank-reward" class="ticket-reward" role="img" hidden></span>
+                </div>
                 <ul id="result-ticket-list"></ul>
                 <p id="unlock-name" hidden></p>
                 <button id="open-garage" type="button" hidden>Open garage</button>
@@ -111,8 +114,8 @@
               <div class="tip-strip">
                 <span>Tips earned <strong id="tip-total"></strong></span>
                 <span>Balance <strong id="tip-balance"></strong></span>
+                <span id="bonus-tips" hidden></span>
               </div>
-              <p id="bonus-tips" hidden></p>
               <button id="tip-boost" type="button" hidden>Watch ad: double tips</button>
               <button id="home-button">Main menu</button>
               <a class="feedback" target="_blank" rel="noopener noreferrer">Feedback ↗ <small>Public · GitHub sign-in required</small></a>
