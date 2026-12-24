@@ -1,6 +1,6 @@
 # Daily medals and stamp card
 
-Status — Built and verified on `daily-medals`, 2026-12-24. Pushed, not merged or released. D1 to D5 are done. Still open: the playtest (C1). Evidence: [Verification](#verification). Builds on the earned items of [Courier Tickets](COURIER_TICKETS_PLAN.md), released in v0.40.0. Related: roadmap R4 and C1.
+Status — Released as v0.41.0 on 2026-12-24. D1 to D5 are done. Still open: the playtest (C1). Evidence: [Verification](#verification). Builds on the earned items of [Courier Tickets](COURIER_TICKETS_PLAN.md), released in v0.40.0. Related: roadmap R4 and C1.
 
 The Daily run gets three medals instead of one all-or-nothing goal. Any medal also stamps a card, and seven stamps unlock a helmet.
 
