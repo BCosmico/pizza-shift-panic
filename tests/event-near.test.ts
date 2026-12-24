@@ -133,6 +133,19 @@ test('every freight obstacle can be skimmed once per event, and its lane is not 
   }
 });
 
+test('freight still pays when the wrecking ball waits further along the same road', () => {
+  // The crane stands past the freight here, for the squeeze and for the gates.
+  for (const start of [496, 609]) for (const kind of ['gates', 'cargo', 'squeeze', 'pullout'] as const) {
+    const freight = freightEvent(2, 1, kind)!;
+    const crane = makeCourse(0, 1, undefined, 'wreckingBall', start).crane!;
+    assert.ok(crane.start > 450);
+    const run = only({ freight, crane });
+    const { near } = ride(run, freightLine(freight, 0.9), 450);
+    assert.equal(near.length, 1, `${kind}, crane at ${crane.start}`);
+    assert.equal(run.hits, 0);
+  }
+});
+
 test('a freight gap is the distance to the footprint, turned with it', () => {
   const panel = { offset: 0, width: 2, height: 3, depth: 10, distance: 0 };
   assert.equal(freightGap(panel, 2, 0), 1);

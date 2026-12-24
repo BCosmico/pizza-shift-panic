@@ -66,24 +66,25 @@ test('bank a five-action chain, reset and multiply the next freight clear', asyn
   await expect(page.locator('#combo-bank')).toBeHidden();
   await driveTo(1, 390);
   await expect(page.locator('#combo-label')).toHaveText('1 / 2');
-  await expect(page.locator('#score')).toHaveText('2049');
+  // Two containers skimmed on the way each paid a close call.
+  await expect(page.locator('#score')).toHaveText('2349');
   await driveTo(1, 425);
   await expect(page.locator('#callout')).toHaveText('CLEAR! +450');
-  await expect(page.locator('#score')).toHaveText('2499');
+  await expect(page.locator('#score')).toHaveText('2799');
   await expect(page.locator('#combo-tier')).toHaveText('×1.5');
 });
 
 test('Inferno appears on entry, survives a pause and gives way to the next award', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await start(page, 'shift-2');
-  // Seed 2, one steering sample every 24 ticks. Close calls ten and eleven occur at 601 and 670.
+  // Seed 2, one steering sample every 24 ticks. The jump over the truck is a close call too, so the tenth and eleventh actions occur at 556 and 601.
   const replay = (from: number, to: number) => page.evaluate(([from, to]) => {
     const { stepSimulation } = window as Clock;
     if (!from) stepSimulation(151, 0);
     const inputs = '3014332003243303131413011214';
     for (let i = from; i < to; i++) stepSimulation(1, [-1, -.4, 0, .4, 1][Number(inputs[Math.floor(i / 24)])]);
   }, [from, to]);
-  await replay(0, 601);
+  await replay(0, 556);
   await expect(page.locator('#combo-tier')).toHaveText('×5');
   await expect(page.locator('#callout')).toHaveText('PIZZA INFERNO! +750');
   const remaining = () => page.locator('#combo').evaluate(el => el.style.getPropertyValue('--life'));
@@ -93,7 +94,7 @@ test('Inferno appears on entry, survives a pause and gives way to the next award
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.locator('#callout')).toHaveText('PIZZA INFERNO! +750');
   expect(await remaining()).toBe(before);
-  await replay(601, 670);
+  await replay(556, 601);
   await expect(page.locator('#callout')).toHaveText('CLOSE CALL +750');
   await expect(page.locator('#combo-label')).toHaveText('11 chain');
 });

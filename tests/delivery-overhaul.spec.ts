@@ -184,9 +184,9 @@ test.describe('tips plate and coin burst', () => {
       return state;
     });
     expect(first.phase).toBe('run');
-    expect(first.tipsShift).toBe(40); // Truck escape (15) and its achievement (25).
+    expect(first.tipsShift).toBe(45); // Truck escape (15), its achievement (25) and the close call over it (5).
     expect(first.tipsShown).toBe(first.tipsShift);
-    expect(first.coinsLive).toBe(3);
+    expect(first.coinsLive).toBe(6); // Three for the escape and three for the close call.
     expect(first.lastBurstCoins + first.coinsQueued).toBe(0);
     const hasCoins = () => page.locator('#tips-coins').evaluate((canvas: HTMLCanvasElement) =>
       canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value > 0));

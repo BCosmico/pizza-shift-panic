@@ -471,6 +471,8 @@ const NEAR_GAP = 1.8;
 
 /** Keeps the smallest gap to one mega event or freight obstacle while the rider passes it. */
 function trackSkim(run: Run, id: string, gap: number, side: number) {
+  // The wrecking ball is measured from the start of the course, so a distant one must not displace the freight.
+  if (gap >= NEAR_GAP) return;
   if (run.skim?.id !== id || gap < run.skim.gap) run.skim = { id, gap, side: Math.sign(side) };
 }
 
@@ -479,7 +481,7 @@ function settleSkim(run: Run, id: string, emit: Emit) {
   const skim = run.skim;
   if (skim?.id !== id) return false;
   run.skim = undefined;
-  if (skim.gap >= NEAR_GAP || run.speed <= 12) return false;
+  if (run.speed <= 12) return false;
   closeCall(run, skim.side, emit);
   return true;
 }
