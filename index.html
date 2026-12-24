@@ -36,9 +36,9 @@
             </div>
             <div class="hud-right">
               <div class="readout plate score-plate"><span class="shade cream header">Score</span><strong id="score" class="shade">0</strong></div>
-              <div id="tips-plate" class="plate tips-plate" role="status" aria-label="Tips this shift"><span class="tips-coin" aria-hidden="true"></span><span class="tips-label">Tips</span><strong id="tips">0</strong><span id="driving-tip" class="driving-tip" aria-hidden="true" hidden></span></div>
+              <div id="tips-plate" class="plate tips-plate" role="status" aria-label="Tips this shift"><span class="tips-coin" aria-hidden="true"></span><span class="tips-label shade mint">Tips</span><strong id="tips" class="shade">0</strong><span id="driving-tip" class="driving-tip" aria-hidden="true" hidden></span></div>
               <div id="combo" class="plate combo" hidden>
-                <span id="combo-label"></span><strong id="combo-tier"></strong>
+                <span id="combo-label" class="shade cream"></span><strong id="combo-tier" class="shade"></strong>
                 <span class="combo-bar" aria-hidden="true"></span>
               </div>
             </div>
@@ -66,10 +66,9 @@
             <button type="button" id="open-settings" aria-label="Settings" disabled></button>
           </div>
           <div class="panel" id="home">
-            <p id="eyebrow" class="eyebrow">Market Mile</p>
             <h1 id="headline" class="shade cream"><img class="logo" src="./src/assets/ui/turbo-slice-logo.webp" width="1000" height="570" alt="Turbo Slice" /></h1>
             <p id="summary"></p>
-            <button type="button" id="play" class="play">Deliver <span class="arrow" aria-hidden="true">→</span><span class="slice-icon" aria-hidden="true"></span></button>
+            <button type="button" id="play" class="play"><span class="shade">Deliver</span> <span class="arrow" aria-hidden="true">→</span></button>
             <details id="tickets" hidden>
               <summary>
                 <span id="ticket-rank"></span>
@@ -100,8 +99,8 @@
                   <small id="daily-new"></small>
                 </span>
               </button>
-              <button id="garage" disabled><span class="scooter-icon" aria-hidden="true"></span><span>Garage <small id="wallet"></small></span></button>
-              <button id="bests" disabled><span class="cup-icon" aria-hidden="true"></span><span>Records <small id="high-score"></small></span></button>
+              <button id="garage" disabled><span class="scooter-icon" aria-hidden="true"></span><span><span class="shade cream">Garage</span> <small id="wallet"></small></span></button>
+              <button id="bests" disabled><span class="cup-icon" aria-hidden="true"></span><span><span class="shade cream">Records</span> <small id="high-score"></small></span></button>
             </nav>
             <section id="results" aria-label="Shift results" hidden>
               <dl id="shift-stats"></dl>

@@ -44,4 +44,4 @@ def build(size: int):
     out = HERE.parent.parent / 'src' / 'assets' / 'fonts' / f'pizza-pixel-{size}.woff2'
     font.save(out); print('wrote', out.name, 'cap rows', cap / (cap / size))
 
-for size in (10, 15, 20, 25): build(size)
+for size in (15, 20, 25): build(size)

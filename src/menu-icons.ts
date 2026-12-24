@@ -1,40 +1,25 @@
-/** The main menu's pixel icons, after the approved mockup (art/menu-concepts/build.mjs). */
+/** The main menu's icons: small shaded pictures built by art/menu-icons/build.py. */
+import gearUrl from './assets/ui/menu-gear.png';
+import helmetUrl from './assets/ui/menu-helmet.png';
+import scooterUrl from './assets/ui/menu-scooter.png';
+import soundOffUrl from './assets/ui/menu-sound-off.png';
+import soundOnUrl from './assets/ui/menu-sound-on.png';
+import trophyUrl from './assets/ui/menu-trophy.png';
 
-function icon(name: string, rows: string[], colors: Record<string, string>) {
-  const rects = rows.flatMap((row, y) => [...row].map((char, x) =>
-    colors[char] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${colors[char]}"/>` : '')).join('');
-  return `<svg class="${name}" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
-}
-
-const cream = { c: '#fff1d2' };
-const slice = icon('icon', ['.oooooooooo.', 'oooooooooooo', '.yyyyyyyyyy.', '.yyrryyyyyy.', '..yrryyrry..', '..yyyyyrry..',
-  '...yyyyyy...', '...yrryyy...', '....rryy....', '....yyyy....', '.....yy.....', '.....yy.....'],
-{ o: '#a7474c', y: '#fff1d2', r: '#d8433a' });
-const gear = icon('icon', ['....cc....', '.c.cccc.c.', '.cccccccc.', '..cc..cc..', 'ccc....ccc', 'ccc....ccc', '..cc..cc..',
-  '.cccccccc.', '.c.cccc.c.', '....cc....'], cream);
-const speaker = ['....c.....', '...cc.....', 'ccccc.....', 'ccccc.....', 'ccccc.....', 'ccccc.....', '...cc.....', '....c.....'];
-const waves = ['..........', '......c...', '.......c..', '......c.c.', '......c.c.', '.......c..', '......c...', '..........'];
-const cross = ['..........', '..........', '......c..c', '.......cc.', '.......cc.', '......c..c', '..........', '..........'];
-const withMarks = (marks: string[]) => speaker.map((row, y) => [...row].map((c, x) => marks[y][x] === 'c' ? 'c' : c).join(''));
-const sound = icon('icon sound-on', withMarks(waves), cream) + icon('icon sound-off', withMarks(cross), cream);
-const scooter = icon('icon', ['.........rr..', '........rrk..', '.........r...', 'bbbb.....rr..', 'bbbbkkk..rr..',
-  'rrrrrrr..rrr.', 'rrrrrrrrrrrrr', '.kk.rrrrr.kk.', 'kwwk.....kwwk', '.kk.......kk.'],
-{ r: '#ff755d', k: '#d3bdb9', b: '#fff1d2', w: '#6c545f' });
-const cup = icon('icon', ['.ggggggg.', 'ggggggggg', 'g.ggggg.g', 'g.ggggg.g', '.ggggggg.', '...ggg...', '....g....',
-  '...ggg...', '..ggggg..'], { g: '#ffd05c' });
+// Empty alt: the button's own text or label names it.
+const icon = (name: string, url: string) => `<img class="${name}" src="${url}" alt="" draggable="false">`;
 
 /** The reward at the end of the stamp card. */
-export const helmetIcon = icon('helmet', ['...tttttt...', '..tttttttt..', '.ttytttttty.', '.tyyttttttt.', 'ttyyyttttttt',
-  'tttyyttttttt', 'tttyttkkkkkk', 'ttttttk.....', 'ttttttk.....', '.tttttkk....'],
-{ t: '#1f8f86', y: '#fff1d2', k: '#18151f' });
+export const helmetIcon = icon('helmet', helmetUrl);
 /** Marks an earned medal or a won helmet by shape, not by color alone. */
-export const checkIcon = icon('check', ['kkkkkkkkk', 'kkkkkkkgk', 'kkkkkkggk', 'kgkkkggkk', 'kggkggkkk', 'kkgggkkkk',
-  'kkkgkkkkk', 'kkkkkkkkk'], { k: '#18151f', g: '#83f0bd' });
+export const checkIcon = '<svg class="check" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#18151f"/>'
+  + '<path d="M4 8.4 7 11.2 12 5.2" fill="none" stroke="#83f0bd" stroke-width="2.6"/></svg>';
 
 /** Fills the fixed places in index.html. */
 export function drawMenuIcons() {
   for (const [selector, art] of [
-    ['#play .slice-icon', slice], ['#open-settings', gear], ['#title-sound', sound], ['#garage .scooter-icon', scooter],
-    ['#bests .cup-icon', cup],
+    ['#open-settings', icon('icon', gearUrl)],
+    ['#title-sound', icon('icon sound-on', soundOnUrl) + icon('icon sound-off', soundOffUrl)],
+    ['#garage .scooter-icon', icon('icon', scooterUrl)], ['#bests .cup-icon', icon('icon', trophyUrl)],
   ]) document.querySelector(selector)!.innerHTML = art;
 }

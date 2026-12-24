@@ -118,6 +118,8 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Cloud Hop.** A ramp across the whole road throws you high above the street, and clouds puff into being ahead. Steer from one to the next as each bounces you on. Every cloud is worth 50 points, and landing them all adds 300. Missing one drops you to the road and costs two seconds.
 - **Slice Trail.** On a little under half of deliveries a SLICE RAMP scatters five pizza slices down the road. Each one you ride through pays 2 tips and 50 points; all five pay 10 more tips and 200 points. A missed slice costs nothing, and the trail takes nothing away from the course.
 
+**v0.44.1** polishes the menu and HUD. The scooter, trophy, helmet, medal, stamp, sound and settings icons are now glossy 90s-style renders, the neon sign is made of bent tubes, and **Deliver**, **Play again**, Tips and the Pizza on Fire chain use the lettering of the big messages. Small text is easier to read, and the shift title above "Time's up!" is gone. Gameplay is unchanged.
+
 **v0.44.0** turns the main menu into a title screen. Your courier waits on the scooter outside a neon pizzeria at night, wearing whatever you have equipped, and the camera pushes in when you hit **Deliver**. The Daily run is now a paper ticket with its medals, stamps and the time to the next route, the ticket goals fold into one rank strip, and sound and settings sit at the top right.
 
 **v0.43.1** tidies the shift results. Each ticket finished in the shift now shows the tips it paid, and a new courier rank shows its bonus beside the name. The separate bonus box is gone, and achievement and medal tips are listed under Tips earned. Tip amounts, routes and scores are unchanged.

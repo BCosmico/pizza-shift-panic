@@ -2,7 +2,7 @@ import {
   catalog, medalGoals, medals, nextPaint, rankItem, stampCard, stampCount, stampItem, type DailyRecord, type Medal,
   type Slot,
 } from './unlocks.ts';
-import { medalSvg, stampSvg } from './medal-art.ts';
+import { medalArt, stampArt } from './medal-art.ts';
 import { achievements } from './achievements.ts';
 import { allRanksEarned, resultTickets, type TicketView } from './tickets.ts';
 import type { Run } from './game.ts';
@@ -156,14 +156,14 @@ function renderDaily({ before, profile, daily }: ShiftProgress) {
     const item = document.createElement('li');
     const got = earned.includes(id);
     item.dataset.state = got ? 'earned' : 'open';
-    item.innerHTML = `${medalSvg(id, got)}<span>${name}</span><small>${got ? 'Earned' : 'Not yet'}</small>`;
+    item.innerHTML = `${medalArt(id)}<span>${name}</span><small>${got ? 'Earned' : 'Not yet'}</small>`;
     return item;
   }));
   byId('daily-gap').textContent = medalGap(best);
   const stamps = stampCount(profile.daily);
   const fresh = stamps > stampCount(before.daily) && stamps <= stampCard ? stamps - 1 : -1;
   byId('stamp-card').innerHTML = Array.from({ length: stampCard }, (_, i) =>
-    `<span class="stamp-slot${i === fresh ? ' stamping' : ''}">${stampSvg(i < stamps)}</span>`).join('');
+    `<span class="stamp-slot${i === fresh ? ' stamping' : ''}">${stampArt(i < stamps)}</span>`).join('');
   byId('stamp-count').textContent = stampLine(stamps)
     + (cardFilled(before, profile) ? ` · ${stampItem()!.item.name} unlocked` : '');
 }
@@ -184,26 +184,14 @@ export function renderTips({ profile, tips, boosted }: ShiftProgress, tipBoost: 
   byId('tip-boost').hidden = !tipBoost || boosted || totalTips(tips) === 0;
 }
 
-export function shiftAward({ deliveries, hits, completedOrders, alleyDeliveries, jumps, closeCalls }: Run) {
-  if (deliveries >= 3 && !hits) return 'Flawless Courier · ' + deliveries + ' deliveries · 0 wipeouts';
-  if (completedOrders >= 3) return 'Special Delivery · ' + completedOrders + ' orders';
-  if (alleyDeliveries >= 2) return 'Shortcut King · ' + alleyDeliveries + ' alley deliveries';
-  if (jumps >= 6) return 'Airborne Chef · ' + jumps + ' landings';
-  if (deliveries >= 2 && closeCalls >= 10) return `Reckless Professional · ${deliveries} deliveries · ${closeCalls} close calls`;
-  if (closeCalls >= 5) return 'Traffic Menace · ' + closeCalls + ' close calls';
-  if (deliveries) return 'Pizza Runner · ' + deliveries + (deliveries === 1 ? ' delivery' : ' deliveries');
-  return 'First Slice · Steer into the gold bay to brake';
-}
-
 export function renderResults(run: Run, progress: ShiftProgress, tipBoost: boolean) {
   const { before, profile, tips, daily } = progress;
-  byId('eyebrow').textContent = shiftAward(run);
   byId('headline').textContent = 'Time’s up!';
   byId('summary').textContent = `Time ${seconds(run.totalTime)} · Hits ${run.hits}`;
   byId('menu-actions').hidden = byId('tickets').hidden = true;
   renderDaily(progress);
   const play = byId('play');
-  play.firstChild!.textContent = 'Play Again ';
+  play.firstChild!.textContent = 'Play Again';
   const results = byId('results');
   results.hidden = false;
   results.querySelectorAll('details').forEach(detail => detail.open = false);

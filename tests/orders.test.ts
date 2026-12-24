@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, deliveryLimit, retryRun, step } from '../src/game.ts';
+import { createRun, deliveryLimit, step } from '../src/game.ts';
 import { meetsOrder, orderHint } from '../src/orders.ts';
 import { achievements } from '../src/achievements.ts';
-import { shiftAward } from '../src/results.ts';
 import { createProgression } from '../src/progression.ts';
 import { BAY_MISS_DISTANCE, BAY_SCORE_START, STEP } from '../src/stage.ts';
 import { challenge, dailyGoal } from '../src/unlocks.ts';
@@ -42,7 +41,6 @@ test('miss retains progress, timeout discards it and retry clears awards', () =>
   step(run, { steer: 0 }, () => {});
   assert.equal(run.order, undefined);
   assert.equal(run.completedOrders, 3);
-  assert.match(shiftAward(retryRun(run, 12)), /^First Slice/);
 });
 
 test('one alley order pays 75, plus 30 for the first ticket, even with duplicate cues, doubles once and stays banked', () => {
@@ -66,35 +64,6 @@ test('one alley order pays 75, plus 30 for the first ticket, even with duplicate
   progress.start(run);
   assert.equal(progress.snapshot().profile.balance, 210);
   assert.equal(progress.snapshot().tips.orders, 0);
-});
-
-test('award priority includes unfinished riding and ignores lifetime and tip totals', () => {
-  const run = createRun('timeout');
-  const title = () => shiftAward(run).split(' · ')[0];
-  run.closeCalls = 4;
-  assert.equal(title(), 'First Slice');
-  run.deliveries = 1;
-  assert.equal(title(), 'Pizza Runner');
-  run.closeCalls++;
-  assert.equal(title(), 'Traffic Menace');
-  run.deliveries = 2;
-  run.closeCalls = 9;
-  assert.equal(title(), 'Traffic Menace');
-  run.closeCalls++;
-  run.jumps = 5;
-  assert.equal(title(), 'Reckless Professional');
-  run.jumps++;
-  run.alleyDeliveries = 1;
-  assert.equal(title(), 'Airborne Chef');
-  run.alleyDeliveries++;
-  run.completedOrders = 2;
-  assert.equal(title(), 'Shortcut King');
-  run.completedOrders++;
-  run.deliveries = 3;
-  run.hits = 1;
-  assert.equal(title(), 'Special Delivery');
-  run.hits = 0;
-  assert.equal(title(), 'Flawless Courier');
 });
 
 test('the final crate on the scoring tick counts alongside the daily win, even across midnight', () => {

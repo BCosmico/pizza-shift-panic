@@ -155,7 +155,7 @@ for i, im in enumerate(cells): atlas.paste(im, ((i % COLS) * C, (i // COLS) * C)
 atlas.save(OUT / 'effects-atlas.png')
 
 # Lettering ------------------------------------------------------------------
-# Same font family as the HUD (Jersey 10, bundled as Pizza Pixel 10): capitals are exactly 10 pixel
+# Same font family as the HUD (Jersey, here the 10 px cut): capitals are exactly 10 pixel
 # rows. Rendered at 3x and sampled back down so every glyph pixel lands on the texture grid.
 from PIL import ImageFilter
 FONT = ImageFont.truetype(str(OUT / 'fonts' / 'Jersey10-Regular.ttf'), 56)

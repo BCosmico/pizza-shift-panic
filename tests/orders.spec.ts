@@ -66,7 +66,7 @@ test(`order and award survive rotation, seed ${seed}, gear ${equipped}`, async (
   });
   for (const [width, height] of [[360, 640], [640, 320]]) {
     await page.setViewportSize({ width, height });
-    await expect(page.locator('#eyebrow')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#headline')).toBeInViewport({ ratio: 1 });
     await expect(page.locator('#play')).toBeInViewport({ ratio: 1 });
   }
   await page.locator('#tip-breakdown summary').click();

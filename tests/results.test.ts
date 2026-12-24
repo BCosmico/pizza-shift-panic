@@ -5,9 +5,9 @@ import { createProgression } from '../src/progression.ts';
 import {
   dailyStatus, garageOffer, medalGap, medalMessage, renderResults, renderTickets, renderTips, stampLine,
 } from '../src/results.ts';
-import { medalSvg, stampSvg } from '../src/medal-art.ts';
+import { medalArt, stampArt } from '../src/medal-art.ts';
 import { makeCourse, setSliceTrails } from '../src/stage.ts';
-import { challenge, dailyGoal } from '../src/unlocks.ts';
+import { challenge, dailyGoal, medalGoals } from '../src/unlocks.ts';
 
 test('daily results highlight the reward once and clear it on the next shift', (t) => {
   const elements = new Map<string, { textContent: string; hidden: boolean }>();
@@ -174,12 +174,9 @@ test('one milestone line names the highest medal with all the tips', () => {
   assert.equal(medalMessage(['bronze', 'silver', 'gold']), 'Gold medal · +700');
 });
 
-test('unearned medals and empty slots differ by shape, not only color', () => {
-  const pixels = (svg: string) => svg.split('<rect').length - 1;
-  for (const id of ['bronze', 'silver', 'gold'] as const) {
-    assert.ok(pixels(medalSvg(id, false)) < pixels(medalSvg(id, true)) / 2, id);
-  }
-  assert.ok(pixels(stampSvg(false)) < pixels(stampSvg(true)) / 2);
+test('medals and stamps draw a different picture for every state', () => {
+  assert.equal(new Set(medalGoals.map(({ id }) => medalArt(id))).size, medalGoals.length);
+  assert.notEqual(stampArt(false), stampArt(true));
 });
 
 test('the daily results show medals and the card, and the seventh stamp beside a rank names both', (t) => {
@@ -206,6 +203,8 @@ test('the daily results show medals and the card, and the seventh stamp beside a
   renderResults(run, progress.snapshot(), false);
   assert.equal(byId('daily-result').hidden, false);
   assert.deepEqual(byId('daily-medal-list').children.map(item => item.dataset.state), ['earned', 'open', 'open']);
+  // Said in words, so an unearned medal never differs by color alone.
+  assert.deepEqual(byId('daily-medal-list').children.map(item => /Earned|Not yet/.exec(item.innerHTML)?.[0]), ['Earned', 'Not yet', 'Not yet']);
   assert.equal(byId('daily-gap').textContent, 'Silver: 2 more pizzas');
   assert.equal(byId('stamp-count').textContent, 'Card complete · Extra Cheese unlocked');
   assert.equal(byId('stamp-card').innerHTML.split('stamp-slot').length - 1, 7);

@@ -1,4 +1,3 @@
-@font-face { font-family: 'Pizza Pixel 10'; src: url('./assets/fonts/pizza-pixel-10.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: 'Pizza Pixel 15'; src: url('./assets/fonts/pizza-pixel-15.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: 'Pizza Pixel 20'; src: url('./assets/fonts/pizza-pixel-20.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: 'Pizza Pixel 25'; src: url('./assets/fonts/pizza-pixel-25.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
@@ -19,7 +18,7 @@
   --p: max(1px, round(down, calc(100vw / 480), 1px));
   --ps: max(1px, round(down, calc(var(--p) / 2), 1px));
   --pb: max(1px, round(down, calc(var(--p) * 1.5), 1px));
-  --mono: 'Pizza Pixel 10', monospace;
+  --mono: 'Pizza Pixel 20', monospace;
   background: #18151f;
   color: var(--cream);
   font-family: var(--mono);
@@ -137,7 +136,7 @@ button { cursor: pointer; font-family: inherit; text-transform: uppercase; }
 .panel { width: min(540px, 100%); margin-block: auto; }
 .eyebrow { color: var(--mint); font-weight: 700; text-transform: uppercase; margin: 0 0 .45rem; }
 h1 { font: 400 calc(var(--p) * 41)/.85 'Pizza Pixel 25'; text-transform: uppercase; margin: 0; color: var(--cream); }
-.panel > p:not(.eyebrow) { line-height: 1.3; max-width: 34ch; color: #ffe4cd; margin: 1.1rem 0; }
+.panel > p { line-height: 1.3; max-width: 34ch; color: #ffe4cd; margin: 1.1rem 0; }
 .play { display: flex; align-items: center; gap: 20px; border: 0; background: var(--gold); color: #271823; padding: .56em .9em; box-shadow: 4px 4px #a7474c; font: 400 calc(var(--ps) * 34)/1 'Pizza Pixel 20'; text-transform: uppercase; }
 .play:hover { background: #ffe59d; }
 .controls { display: grid; gap: 5px; margin: 0 0 1rem; color: var(--muted); }
@@ -209,7 +208,7 @@ kbd + kbd { margin-left: 2px; }
   height: calc(var(--ps) * 19);
   margin: var(--trim-w) calc(var(--p) * -8) 0;
   padding: 0 calc(var(--p) * 8);
-  font: 400 calc(var(--ps) * 18.667)/calc(var(--ps) * 19) 'Pizza Pixel 10';
+  font: 400 calc(var(--ps) * 18.667)/calc(var(--ps) * 19) 'Pizza Pixel 20';
   white-space: nowrap;
   text-align: center;
 }
@@ -255,10 +254,11 @@ kbd + kbd { margin-left: 2px; }
   display: grid; grid-template-columns: 1fr auto; align-items: center;
   min-width: calc(var(--p) * 76); gap: calc(var(--p) * 2) calc(var(--p) * 5);
   padding: calc(var(--p) * 4) calc(var(--p) * 6);
-  font: 400 calc(var(--p) * 16)/1 'Pizza Pixel 10';
+  font: 400 calc(var(--p) * 14.4)/1 'Pizza Pixel 20';
   text-transform: uppercase; white-space: nowrap;
 }
 .combo[data-hot] { --trim: var(--heat); }
+.combo > .shade, #tips { --px: var(--p); }
 .combo strong { font: 400 calc(var(--p) * 18)/1 'Pizza Pixel 20'; color: var(--trim); }
 .combo-bar { grid-column: 1 / -1; height: calc(var(--p) * 3); background: #574052; }
 .combo-bar::before {
@@ -276,7 +276,7 @@ kbd + kbd { margin-left: 2px; }
   padding: calc(var(--p) * 5) calc(var(--p) * 7) calc(var(--p) * 5) calc(var(--p) * 9);
   transform: scale(calc(1 + .07 * var(--bump))); transform-origin: right top; filter: brightness(calc(1 + .7 * var(--bump)));
 }
-.tips-plate .tips-label { font: 400 calc(var(--ps) * 18.667)/1 'Pizza Pixel 10'; text-transform: uppercase; color: var(--mint); }
+.tips-plate .tips-label { justify-self: start; font: 400 calc(var(--ps) * 18.667)/1 'Pizza Pixel 15'; text-transform: uppercase; }
 .tips-plate strong { font: 400 calc(var(--p) * 15)/1 'Pizza Pixel 20'; color: var(--gold); justify-self: end; min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
 /* The coin icon is the coin sprite from the effects atlas (cell 29: column 5, row 3 of 8 x 6). */
 .tips-coin {
@@ -426,12 +426,12 @@ kbd + kbd { margin-left: 2px; }
 /* Keep the title on two lines on wide screens. */
 @media (min-width: 1440px) and (orientation: landscape) {
   .panel { width: 42vw; font-size: clamp(18.667px, 2.3dvh, 1rem); }
-  .panel > p:not(.eyebrow) { margin-block: 1em; }
+  .panel > p { margin-block: 1em; }
   .controls { margin-bottom: 1em; }
   .play { font-size: 1.82em; }
 }
 @media (max-width: 620px) {
-  .panel > p:not(.eyebrow) { margin: .58rem 0; }
+  .panel > p { margin: .58rem 0; }
 }
 @media (orientation: portrait) {
   .overlay { background: linear-gradient(0deg, #160f1ef9, #211325ee 28%, #21132542 80%, #21132512); }
@@ -443,7 +443,7 @@ kbd + kbd { margin-left: 2px; }
   .overlay { padding-block-start: 10px; }
   h1 { font: 400 calc(var(--p) * 34)/.85 'Pizza Pixel 20'; }
   .play { font: 400 calc(var(--ps) * 27)/1 'Pizza Pixel 15'; }
-  .panel > p:not(.eyebrow) { margin: .6rem 0; }
+  .panel > p { margin: .6rem 0; }
   .controls { margin-bottom: .65rem; }
 }
 
@@ -461,6 +461,8 @@ kbd + kbd { margin-left: 2px; }
 }
 .shade::before, .shade::after {
   content: attr(data-text);
+  /* The copies are decoration, so they stay out of the accessible name. */
+  content: attr(data-text) / "";
   position: absolute;
   inset: 0;
   white-space: pre-line;
@@ -478,6 +480,9 @@ kbd + kbd { margin-left: 2px; }
   -webkit-background-clip: text;
   background-clip: text;
 }
+.shade.hot, .combo[data-hot] #combo-tier { --hi: #ffd2b8; --mid: #ff755d; --lo: #e03a3f; --edge: #5a1420; }
+/* White lettering on the gold button. */
+.play .shade { --hi: #fff; --mid: #fff1d2; --lo: #ffd9a0; --edge: #a3202f; letter-spacing: .08em; }
 .shade.mint { --hi: #e6fff1; --mid: #83f0bd; --lo: #3fbf8a; --edge: #1d5a4c; }
 .shade.cream { --hi: #fffdf0; --mid: #fff1d2; --lo: #e8c8a0; --edge: #8a3a52; }
 .callout.shade, .route.shade { display: block; }
@@ -498,13 +503,12 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
   margin: 0;
   width: min(31em, 100%);
 }
-[data-phase="timeout"] .eyebrow { margin-bottom: .2em; }
 [data-phase="timeout"] h1.shade { font-size: 2.35em; margin-bottom: .15em; --px: var(--ps); }
 [data-phase="timeout"] #summary { margin: .25em 0; color: var(--muted); }
 [data-phase="timeout"] .play {
-  grid-area: 1 / 2 / 4;
+  grid-area: 1 / 2 / 3;
   align-self: center;
-  font-size: 1.65em;
+  font-size: 1.8em;
   min-height: 46px;
 }
 #results { grid-column: 1 / -1; margin-top: .65em; background: #211625ed; overflow-wrap: anywhere; }
@@ -556,13 +560,12 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
   [data-phase="timeout"] .play {
     grid-area: auto;
     justify-content: center;
-    font-size: 1.4em;
-    margin-block: .3em;
+    font-size: 1.7em;
+    margin-block: .6em;
   }
   #shift-stats { font-size: .92em; }
 }
 @media (max-height: 420px) {
-  [data-phase="timeout"] .eyebrow { font-size: .85em; }
   [data-phase="timeout"] .play { font-size: 1.3em; padding-block: .4em; }
   [data-phase="timeout"] h1.shade { font-size: 1.9em; }
   #results { margin-top: .25em; }
@@ -666,7 +669,7 @@ li.done .ticket-value { color: var(--gold); text-transform: uppercase; }
 #daily-best { color: var(--mint); }
 #daily-medal-list { display: flex; justify-content: center; gap: 1.2em; margin: .35em 0 .2em !important; padding: 0 !important; }
 #daily-medal-list li { display: grid; justify-items: center; line-height: 1.05; text-transform: uppercase; }
-#daily-medal-list .medal { width: 2.4em; height: 2.4em; }
+#daily-medal-list .medal { width: auto; height: 3.2em; }
 #daily-medal-list small { font-size: .85em; color: var(--muted); }
 #daily-medal-list [data-state="earned"] small { color: var(--mint); }
 #daily-gap { color: var(--gold); }
@@ -712,10 +715,9 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
   width: max(44px, var(--m) * 40); height: max(44px, var(--m) * 40); display: grid; place-items: center;
   padding: 0; border: 0; background: #241e2ad0;
 }
-.tools svg { width: max(20px, var(--m) * 20); }
+.tools .icon { width: max(26px, var(--m) * 25); height: max(26px, var(--m) * 25); object-fit: contain; }
 .icon, .helmet, .check { display: block; }
 #title-sound[aria-pressed="false"] .sound-off, #title-sound[aria-pressed="true"] .sound-on { display: none; }
-.play .slice-icon { display: none; }
 
 [data-title] #home {
   display: flex; flex: none; flex-direction: column; gap: calc(var(--m) * 8);
@@ -723,7 +725,7 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
   /* Centred for the closed height of the column, so opening the rank strip moves nothing above it. */
   margin: max(0px, (100dvh - var(--safe-top) * 2 - var(--m) * 544) / 2) 0 auto;
 }
-[data-title] #eyebrow, [data-title] #summary:empty { display: none; }
+[data-title] #summary:empty { display: none; }
 /* Only a failed load writes here. */
 [data-title] #summary {
   max-width: none; margin: 0; padding: .5em .7em; color: var(--cream); background: #241a30f8; border-left: 4px solid var(--heat);
@@ -742,7 +744,7 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
   font: 400 calc(var(--m) * 46)/1 'Pizza Pixel 20'; letter-spacing: .03em;
 }
 [data-title] .play .arrow { display: none; }
-[data-title] .play .slice-icon { display: block; width: calc(var(--m) * 36); }
+[data-title] .play .shade { --px: max(1px, var(--m) * 2); font: 400 calc(var(--m) * 50)/1 'Pizza Pixel 25'; letter-spacing: .04em; }
 [data-title] #play:active { transform: translateY(calc(var(--m) * 6)); box-shadow: 0 var(--m) #b0343f, 0 calc(var(--m) * 4) #18151f; }
 @media (hover: hover) and (pointer: fine) { [data-title] #play:hover:enabled { filter: brightness(1.08); } }
 /* The sweep passes behind the lettering, so it never washes it out. */
@@ -766,7 +768,7 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
 #tickets > summary::-webkit-details-marker { display: none; }
 #tickets > summary[aria-disabled="true"] { cursor: default; }
 #tickets > summary:focus-visible { outline: 3px solid var(--mint); outline-offset: -3px; }
-#ticket-rank { color: var(--gold); text-transform: uppercase; }
+#ticket-rank { color: var(--gold); font: 400 27px/1 'Pizza Pixel 15'; text-transform: uppercase; }
 #ticket-pips { display: flex; gap: 4px; }
 #ticket-pips i { width: max(18px, var(--m) * 22); height: max(10px, var(--m) * 10); background: linear-gradient(90deg, var(--mint) var(--fill), #57445f 0); }
 #ticket-next { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; color: var(--muted); }
@@ -810,23 +812,30 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
   min-height: calc(var(--m) * 74); padding: calc(var(--m) * 8) calc(var(--m) * 14);
 }
 .ticket-what { display: grid; gap: calc(var(--m) * 2); }
-.daily-title { font: 400 max(24px, var(--m) * 24)/1 'Pizza Pixel 15'; text-transform: uppercase; color: #b4262f; }
+.daily-title { font: 400 max(27px, var(--m) * 27)/1 'Pizza Pixel 15'; text-transform: uppercase; color: #b4262f; }
 #daily-pay { color: #8a4a10; }
 .ticket-prize { display: grid; justify-items: center; gap: calc(var(--m) * 2); flex: none; }
 #daily-score { color: #6a4356; }
 #daily-medals { display: flex; gap: calc(var(--m) * 5); }
+.medal, .stamp { display: block; background: center / contain no-repeat; }
+.medal { aspect-ratio: 39 / 64; }
+.stamp { aspect-ratio: 1; }
+.medal[data-medal="bronze"] { background-image: url('./assets/ui/menu-medal-bronze.png'); }
+.medal[data-medal="silver"] { background-image: url('./assets/ui/menu-medal-silver.png'); }
+.medal[data-medal="gold"] { background-image: url('./assets/ui/menu-medal-gold.png'); }
+.stamp[data-filled] { background-image: url('./assets/ui/menu-stamp.png'); }
 .medal-slot { position: relative; }
-#daily .medal { width: max(32px, var(--m) * 42); height: auto; }
-.medal-slot[data-earned="false"] .medal { filter: grayscale(.75) brightness(.62); opacity: .5; }
+#daily .medal { display: block; width: auto; height: max(44px, var(--m) * 54); }
+.medal-slot[data-earned="false"] .medal, #daily-medal-list [data-state="open"] .medal { filter: grayscale(.8); opacity: .42; }
 .medal-slot .check { position: absolute; right: -2px; bottom: -3px; width: 45%; }
 .ticket-foot {
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2px 8px;
   min-height: var(--foot); padding: 0 calc(var(--m) * 14); border-top: 1px dashed #b98d6a;
 }
 #daily-stamps { display: flex; align-items: center; gap: calc(var(--m) * 5); }
-#daily .stamp { width: max(18px, var(--m) * 22); }
+#daily .stamp { display: block; width: max(20px, var(--m) * 24); height: auto; }
 .prize { position: relative; margin-left: calc(var(--m) * 4); }
-.prize .helmet { width: max(22px, var(--m) * 24); }
+.prize .helmet { width: max(26px, var(--m) * 29); height: auto; }
 .prize .check { position: absolute; right: -5px; bottom: -4px; width: 60%; }
 #daily-stamps[data-full="true"] .prize { padding: 2px; background: var(--gold); }
 #daily-new { margin-left: auto; }
@@ -835,7 +844,8 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
   padding: 4px calc(var(--m) * 12); background: #241a30f0; color: var(--cream);
 }
 #menu-actions :is(#garage, #bests) small { color: var(--muted); }
-#menu-actions .icon { width: max(26px, var(--m) * 30); flex: none; }
+#menu-actions .icon { width: max(34px, var(--m) * 38); height: max(32px, var(--m) * 34); object-fit: contain; flex: none; }
+#menu-actions .shade { display: block; width: max-content; margin-bottom: 3px; font: 400 27px/1 'Pizza Pixel 15'; }
 
 /* Panels over the pizzeria. */
 [data-title] :is(#history, #settings) { flex: none; margin: auto 0; }
@@ -853,7 +863,8 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
 .controls h3 { font-size: 1em; margin: 0; color: var(--cream); text-transform: uppercase; }
 #settings .feedback { margin-bottom: .2em; }
 .about { margin: .4em 0; color: var(--muted); }
-#exit-settings { width: 100%; }
+#exit-settings, #exit-history { width: 100%; }
+#history > small { display: block; margin: .4em 0 .8em; }
 
 @media (orientation: portrait) {
   #cabinet[data-title] {
@@ -883,11 +894,12 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
   .ticket-top { gap: 4px; padding-inline: 10px; }
   .ticket-foot { padding-inline: 10px; }
   #daily-medals { gap: 2px; }
-  #daily .medal { width: 28px; }
+  #daily .medal { height: 40px; }
   #daily-stamps { gap: 3px; }
   #tickets > summary { gap: .4em; }
   #ticket-pips i { width: 14px; }
   #daily .stamp { width: 18px; }
+  #menu-actions :is(#garage, #bests) { gap: 7px; padding-inline: 7px; }
 }
 /* Narrow phones: the two icons stack, clear of the logo. */
 @media (orientation: portrait) and (max-width: 379px) {
@@ -907,5 +919,6 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
   [data-title] .logo { width: 30dvh; }
   [data-title] #play { margin-bottom: 10px; }
   #menu-actions { gap: 5px; }
+  [data-title] #play .shade { font-size: calc(var(--m) * 42); }
   .ticket-top { min-height: 0; padding-block: 4px; }
 }

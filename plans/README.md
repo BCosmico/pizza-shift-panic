@@ -19,7 +19,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | [Daily medals and stamp card](DAILY_MEDALS_PLAN.md) | v0.41.0 | R4, C1 | Player playtest, listening check |
 | [Countdown camera](COUNTDOWN_CAMERA_PLAN.md) | v0.42.0 | G4 | Listening check of the engine revs |
 | [Stacking turbo](STACKING_TURBO_PLAN.md) | v0.43.0 | G1 | Feel, listening check of the whoosh, new-player playtest |
-| [Title screen: the pizzeria menu](TITLE_SCREEN_PLAN.md) | v0.44.0 | P2 | Owner's look on a real phone |
+| [Title screen: the pizzeria menu](TITLE_SCREEN_PLAN.md) | v0.44.0 (new icons in v0.44.1) | P2 | Owner's look on a real phone |
 
 ## Test infrastructure
 
