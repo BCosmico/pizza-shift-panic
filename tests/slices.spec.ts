@@ -7,6 +7,7 @@ import { createRun, step } from '../src/game.ts';
 import { makeCourse } from '../src/stage.ts';
 import type { SliceTrail } from '../src/stage.ts';
 import { openRecorded, playRecorded, RECORDINGS } from './support/courses.ts';
+import { chooseGraphics } from './support/menu.ts';
 
 interface SimState { phase: string; section: number; distance: number; offset: number }
 interface DrawnSlice { shown: boolean; x: number; y: number; z: number; yaw: number; dim: boolean }
@@ -39,8 +40,8 @@ test.beforeEach(async ({ page, browserName }) => {
 async function start(page: Page, reducedMotion: 'reduce' | 'no-preference') {
   await page.emulateMedia({ reducedMotion });
   await page.goto('/?manualClock');
-  await page.getByRole('radio', { name: 'Sharp' }).check();
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await chooseGraphics(page, 'Sharp');
+  await page.locator('#play').click();
 }
 
 /** Drives until `until` metres. `aim` 'trail' follows ramp and slices; a number holds that offset after the approach. */

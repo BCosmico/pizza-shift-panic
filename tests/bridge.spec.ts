@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { makeCourse, setEventStart } from '../src/stage.ts';
 import { seedWithEvent } from './seeds.ts';
+import { chooseGraphics } from './support/menu.ts';
 
 // The bridge is pinned to the opening, matching the page's ?eventAt=0. Restored after the Node-side course is built.
 setEventStart(0);
@@ -31,8 +32,8 @@ for (const miss of [false, true]) {
       };
     });
     await page.goto('/?manualClock&eventAt=0');
-    await page.getByRole('radio', { name: 'Retro' }).check();
-    await page.getByRole('button', { name: 'Start delivery' }).click();
+    await chooseGraphics(page, 'Retro');
+    await page.locator('#play').click();
     const outcome = await page.evaluate(async ({ ramp, receivingDeck, miss }) => {
       const { stepSimulation } = window as TestWindow;
       let state = stepSimulation(0, 0);

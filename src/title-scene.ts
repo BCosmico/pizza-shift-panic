@@ -150,7 +150,8 @@ export function createTitle() {
      * so the push in follows the countdown's own clock and can never outlast it. `leave` is seconds into the push in.
      */
     frame(open: boolean, delta: number, reduced: boolean, counted?: number): { pose: TitlePose; leave?: number } | undefined {
-      if (counted === undefined || counted >= LEAVE_TIME || reduced) leaving = false;
+      // The countdown is a sum of 60ths, so 21 of them can fall just short of 0.35.
+      if (counted === undefined || counted > LEAVE_TIME - 1e-6 || reduced) leaving = false;
       if (!open && !leaving) { time = 0; return undefined; }
       time += delta;
       return { pose: titlePose(time, reduced), leave: leaving ? counted : undefined };

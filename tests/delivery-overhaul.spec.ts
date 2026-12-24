@@ -9,6 +9,7 @@ import {
 import { BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, STEP } from '../src/stage.ts';
 import { LEGACY_EVENT_QUERY } from './seeds.ts';
 import { openRecorded } from './support/courses.ts';
+import { chooseGraphics } from './support/menu.ts';
 
 // Same route as the full-delivery test in browser.spec.ts, on recorded courses: a truck, then a flood.
 const FRAME_EVERY = 6;
@@ -28,8 +29,8 @@ async function start(page: Page, reducedMotion: 'reduce' | 'no-preference', pinn
   await page.emulateMedia({ reducedMotion });
   await openRecorded(page, pinned ? 'truck-flood' : 'truck-flood-placed');
   await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}${pinned ? '&eventAt=0' : ''}`);
-  await page.getByRole('radio', { name: 'Retro' }).check();
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await chooseGraphics(page, 'Retro');
+  await page.locator('#play').click();
 }
 
 // Steps and draws a frame every few steps, as browser.spec.ts does. Optionally stops when `until` is true.

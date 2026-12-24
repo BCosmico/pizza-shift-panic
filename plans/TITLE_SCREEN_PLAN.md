@@ -107,8 +107,8 @@ Balanced setup. S2 needs no file another session is editing.
 | S1 Contract and timing | planner | src/title-scene.ts, tests/title-scene.test.ts (new) | The contract above, with framing for portrait, landscape, square and short windows | Unit tests: reduced motion is still, flicker rate, leave time, framing | - | done |
 | S2 Pizzeria scene | mid | src/pizzeria.ts (new), src/world.ts | The live scene, equipped gear, motion, painted glow, clean switching | Captures beside the mockup at 390 × 680 and 1280 × 720 in Sharp and Retro, draw calls and frame time | S1 | done |
 | S3 Menu layout | mid | index.html, src/style.css, src/menu.ts, src/results.ts if shared text moves | The new layout, ticket, rank strip, settings and icons | Every state above at 360 × 640, 390 × 680, 640 × 320, 768 × 1024 and 1280 × 720 | v0.43.1 on main | done |
-| S4 Wiring and transition | planner | src/main.ts, src/world.ts, src/intro-camera.ts if needed | Show, hide and leave the scene; first-time coach line | Menu → run, daily, garage, records, settings, results → menu, with reduced motion too | S2, S3 | todo |
-| S5 Browser tests | small | tests/*.spec.ts | Existing specs moved to `#play` and the new layout, plus a title screen spec | `npm run test:e2e` | S4 | todo |
+| S4 Wiring and transition | planner | src/main.ts, src/world.ts, src/intro-camera.ts if needed | Show, hide and leave the scene; first-time coach line | Menu → run, daily, garage, records, settings, results → menu, with reduced motion too | S2, S3 | done |
+| S5 Browser tests | small | tests/*.spec.ts | Existing specs moved to `#play` and the new layout, plus a title screen spec | `npm run test:e2e` | S4 | done |
 | S6 Docs and footage | planner | README.md, AGENTS.md, art/menu-concepts/, plans | Entry points, clips at normal speed | Clips watched | S4 | todo |
 | S7 Independent review | mid | none (read-only) | Diff checked against this plan, focus on the results screen, focus order and leaks when switching scenes | Findings resolved or recorded | S5 | todo |
 

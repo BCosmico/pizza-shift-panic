@@ -1436,6 +1436,8 @@ const WEATHER_DEPTH = 46;
     camera.setTarget(target);
     camera.rotation.z = view.roll;
     camera.fov = view.fov;
+    // The test hook describes the street, which is not drawn now.
+    if (rigHook) (window as unknown as { riderRig?: unknown }).riderRig = undefined;
     if (warm) warmStreet(shop.meshes);
     titleMeshes = shop.meshes;
     sprites.draw();

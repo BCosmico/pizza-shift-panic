@@ -81,22 +81,26 @@ test('the menu shows the medals and stamps at every size and rolls over at UTC m
   test.setTimeout(80_000);
   await seed(page, { daily: { ...oldDays(2), 'v1-2026-07-14': { score: 900, pizzas: 3, won: false } } });
   await open(page);
-  await expect(page.locator('#daily-info')).toHaveText('2026-07-14 UTC · Gold · 5 pizzas without a crash · +500 tips · Best 900');
-  await expect(page.locator('#daily-stamps')).toHaveText('Stamps 3/7 · Exclusive helmet');
+  await expect(page.locator('#daily')).toHaveAttribute('data-day', '2026-07-14');
+  await expect(page.locator('#daily-info')).toHaveText('Deliver 5 pizzas, no crash');
+  await expect(page.locator('#daily-pay')).toHaveText('Gold · +500 tips');
+  await expect(page.locator('#daily-score')).toHaveText('Best 900');
+  await expect(page.locator('#daily-stamps .sr-only')).toHaveText('3 of 7 stamps. A full card gives the Extra Cheese helmet.');
   await expect(page.locator('#daily-medals .sr-only')).toHaveText('Medals earned: Bronze, Silver.');
-  await expect(page.locator('#daily-medals svg')).toHaveCount(3);
+  await expect(page.locator('#daily-medals .medal')).toHaveCount(3);
   for (const size of sizes) {
     await page.setViewportSize(size);
     await expect(page.locator('#play')).toBeInViewport({ ratio: 1 });
     expect(await fits(page)).toBe(true);
     expect((await page.locator('#daily').boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-  // The graphics choice still shows on a desktop screen.
-  await expect(page.locator('#graphics')).toBeInViewport({ ratio: 1 });
   await page.clock.setFixedTime(new Date('2026-07-15T00:00:01Z'));
-  await expect(page.locator('#daily-info')).toHaveText('2026-07-15 UTC · Bronze · 1 pizza · +50 tips');
+  await expect(page.locator('#daily')).toHaveAttribute('data-day', '2026-07-15');
+  await expect(page.locator('#daily-info')).toHaveText('Deliver 1 pizza');
+  await expect(page.locator('#daily-pay')).toHaveText('Bronze · +50 tips');
+  await expect(page.locator('#daily-score')).toHaveText('');
   await expect(page.locator('#daily-medals .sr-only')).toHaveText('Medals earned: none.');
-  await expect(page.locator('#daily-stamps')).toHaveText('Stamps 3/7 · Exclusive helmet');
+  await expect(page.locator('#daily-stamps .sr-only')).toHaveText('3 of 7 stamps. A full card gives the Extra Cheese helmet.');
 });
 
 test('a first Daily delivery earns bronze and a stamp beside a ticket', async ({ page }) => {
@@ -121,7 +125,8 @@ test('a first Daily delivery earns bronze and a stamp beside a ticket', async ({
     expect(await fits(page)).toBe(true);
   }
   await page.locator('#home-button').click();
-  await expect(page.locator('#daily-info')).toContainText('Silver · 3 pizzas · +150 tips');
+  await expect(page.locator('#daily-info')).toHaveText('Deliver 3 pizzas');
+  await expect(page.locator('#daily-pay')).toHaveText('Silver · +150 tips');
 
   await page.click('#bests');
   const download = page.waitForEvent('download');
@@ -146,7 +151,7 @@ test('the HUD names the next open medal, and an ordinary shift shows no daily re
   await expect(page.locator('#coach')).toHaveText('Daily · Silver · 0/3 pizzas');
   await toTimeout(page);
   await page.locator('#home-button').click();
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.locator('#play').click();
   await toTimeout(page);
   await expect(page.locator('#results')).toBeVisible();
   await expect(page.locator('#daily-result')).toBeHidden();
@@ -177,7 +182,7 @@ test('the seventh stamp unlocks Extra Cheese beside a rank, and it can be worn a
   // Coming back from the garage does not stamp again.
   expect(await stampAnimations(page)).toEqual([]);
   await page.reload();
-  await expect(page.locator('#daily-stamps')).toHaveText('Card complete');
+  await expect(page.locator('#daily-stamps .sr-only')).toHaveText('Stamp card complete. Extra Cheese helmet unlocked.');
   await page.click('#garage');
   await page.click('#slot-helmet');
   await expect(page.locator('#paint-name')).toHaveText('Extra Cheese');
@@ -235,6 +240,6 @@ test('storage that throws keeps medals and stamps working in memory', async ({ p
   await toTimeout(page);
   await expect(page.locator('#stamp-count')).toHaveText('Stamps 1/7 · Exclusive helmet');
   await page.locator('#home-button').click();
-  await expect(page.locator('#daily-stamps')).toHaveText('Stamps 1/7 · Exclusive helmet');
+  await expect(page.locator('#daily-stamps .sr-only')).toHaveText('1 of 7 stamps. A full card gives the Extra Cheese helmet.');
   expect(errors).toEqual([]);
 });

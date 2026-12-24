@@ -12,7 +12,7 @@ type Clock = Window & { stepSimulation(steps: number, steer: number): Frame };
 async function start(page: Page, name: RecordingName) {
   await openRecorded(page, name);
   await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}&eventAt=0`);
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.locator('#play').click();
 }
 
 test.beforeEach(({ browserName }) => {
@@ -101,7 +101,7 @@ test('Inferno appears on entry, survives a pause and gives way to the next award
 test('real-time riding freezes the chain on blur and resumes its countdown on focus', async ({ page }) => {
   await openRecorded(page, 'shift-3');
   await page.goto(`/?${LEGACY_EVENT_QUERY}&eventAt=0`);
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.locator('#play').click();
   await page.waitForFunction(() => {
     const meter = document.querySelector<HTMLElement>('#combo')!;
     if (meter.hidden || !meter.style.getPropertyValue('--life')) return false;

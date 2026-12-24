@@ -7,6 +7,7 @@ import { eventTarget, makeCourse, megaEvent, PAD_HALF_LENGTH, setEventStart } fr
 import { LEGACY_EVENT_QUERY, seedWithEvent } from './seeds.ts';
 import { openRecorded, readRecording } from './support/courses.ts';
 import { unpackCourse } from '../src/course-fixture.ts';
+import { chooseGraphics } from './support/menu.ts';
 
 // The truck-flood recording: delivery 1 is a truck in Port Electric with a centered truck ramp, delivery 2 a Flash Flood
 // on Beach Boulevard.
@@ -174,12 +175,12 @@ function probe(page: Page) {
 test('menu music, mute, tab suspension and countdown audio reach the mixer', async ({ page }) => {
   await page.addInitScript(monitorAudio);
   await page.goto('/');
-  await page.getByRole('radio', { name: 'Retro' }).check();
+  await chooseGraphics(page, 'Retro');
   await expect.poll(async () => (await probe(page)).starts).toContain(clips.music.menu[0]);
   await expect.poll(async () => (await probe(page)).peak).toBeGreaterThan(.005);
-  await page.locator('#sound').click();
+  await page.locator('#title-sound').click();
   await expect.poll(async () => (await probe(page)).peak).toBeLessThan(.0001);
-  await page.locator('#sound').click();
+  await page.locator('#title-sound').click();
   await expect.poll(async () => (await probe(page)).peak).toBeGreaterThan(.005);
   for (const hidden of [true, false]) {
     await page.evaluate(value => {
@@ -229,8 +230,11 @@ test('graphics preview persists across reload, rotation and starting a delivery'
   const road = page.locator('#road');
   const sharp = page.getByRole('radio', { name: 'Sharp' });
   const retro = page.getByRole('radio', { name: 'Retro' });
+  // Graphics live in Settings, so open it before reading the radios.
+  const openSettings = () => page.locator('#open-settings').click();
   const scanlines = () => page.locator('#cabinet').evaluate((node) =>
     getComputedStyle(node, '::after').backgroundImage);
+  await openSettings();
   await expect(sharp).toBeEnabled();
   await expect(sharp).toBeChecked();
   expect(await scanlines()).toBe('none');
@@ -240,6 +244,7 @@ test('graphics preview persists across reload, rotation and starting a delivery'
   expect(await scanlines()).toContain('repeating-linear-gradient');
   await expect(road).toHaveAttribute('width', '480');
   await page.reload();
+  await openSettings();
   await expect(retro).toBeEnabled();
   await expect(retro).toBeChecked();
   expect(await scanlines()).toContain('repeating-linear-gradient');
@@ -249,6 +254,7 @@ test('graphics preview persists across reload, rotation and starting a delivery'
   await expect(sharp).toBeChecked();
   expect(await scanlines()).toBe('none');
   await expect(road).toHaveAttribute('width', '390');
+  await page.locator('#exit-settings').click();
   await page.locator('#play').click();
   await expect(page.locator('#graphics')).toBeHidden();
   // Fullscreen may switch back to landscape.
@@ -274,6 +280,7 @@ test('graphics preview persists across reload, rotation and starting a delivery'
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run');
   await page.keyboard.press('g');
   await page.reload();
+  await openSettings();
   await expect(retro).toBeEnabled({ timeout: 10_000 });
   await expect(retro).toBeChecked();
   await expect(toggle).toBeHidden();
@@ -286,13 +293,15 @@ test.describe('Sharp graphics', () => {
     await page.goto('/');
     const sharp = page.getByRole('radio', { name: 'Sharp', exact: true });
     const road = page.locator('#road');
-    // The courier goals sit under Start delivery, so the menu scrolls to the graphics choice.
+    // Graphics sit in Settings, so the panel scrolls to the graphics choice on this short window.
+    await page.locator('#open-settings').click();
     await sharp.scrollIntoViewIfNeeded();
     await expect(sharp).toBeInViewport({ ratio: 1 });
     await page.getByRole('radio', { name: 'Retro' }).check();
     await sharp.check();
     await expect(road).toHaveAttribute('width', '640');
     await page.reload();
+    await page.locator('#open-settings').click();
     await expect(sharp).toBeEnabled({ timeout: 10_000 });
     await expect(sharp).toBeChecked();
     await expect(road).toHaveAttribute('width', '640');
@@ -370,12 +379,15 @@ test('production build renders the stage, accepts keyboard input and restarts', 
   });
   await page.addInitScript(() => { Math.random = () => 0.5; });
   await page.goto('/');
-  const play = page.getByRole('button', { name: 'Start delivery' });
+  const play = page.locator('#play');
   await expect(play).toBeEnabled();
+  await page.locator('#open-settings').click();
   await expect(page.getByRole('group', { name: 'Controls' })).toBeVisible();
+  await page.locator('#exit-settings').click();
   await expect(page.getByRole('button', { name: 'Steer left' })).toBeHidden();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'menu');
-  await expect.poll(() => skyGreen(page)).toBe(92); // Dawn panorama zenith.
+  // The title scene draws its own pavement at the bottom edge, not the dawn sky of the old menu.
+  await expect.poll(() => skyGreen(page)).toBe(49);
   // Sample the canvas during a frame and confirm the city and road draw beyond the clear color.
   await expect.poll(() => roadColors(page), { timeout: 10_000 }).toBeGreaterThan(35);
   await play.click();
@@ -420,13 +432,17 @@ test('a complete keyboard delivery plays the pizza beat and continues into the n
   // ?manualClock: the simulation moves only through the steps this test asks for.
   await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}&eventAt=0`);
   // Retro draws about a fifth as many pixels as Sharp, which keeps frames quick on software WebGL.
-  await page.getByRole('radio', { name: 'Retro' }).check();
+  await chooseGraphics(page, 'Retro');
   const speedLines = page.locator('.speed-lines');
   await expect(speedLines).toBeHidden();
-  await expect.poll(() => skyGreen(page)).toBe(90);
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  // The title scene's pavement at the bottom edge in Retro (the dawn sky returns after DELIVER).
+  await expect.poll(() => skyGreen(page)).toBe(47);
+  await page.locator('#play').click();
   // The countdown is 2.5 seconds of simulation, then the rider drives into the truck ramp.
-  await simulate(page, 152);
+  await simulate(page, 145);
+  // Back in the chase view before GO, under the same dawn sky as if the pizzeria had never been there.
+  await expect.poll(() => skyGreen(page)).toBe(90);
+  await simulate(page, 7);
   await advanceTo(page, 66);
   await expect(page.locator('#route')).toHaveText(/^AIR · [\d.]+ M$/);
   await advanceTo(page, 96);
@@ -613,7 +629,7 @@ for (const { kind, nodes, warning, clear, clearAt } of eventSpecs) {
     await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, seed);
     // The event is pinned to the opening (?eventAt=0), where these scripted sightings and clears were written.
     await page.goto('/?eventAt=0');
-    await page.getByRole('button', { name: 'Start delivery' }).click();
+    await page.locator('#play').click();
     // Sample at the start line. By the time Playwright observes "run" the
     // scooter can already be past the helicopter's 4 m visibility threshold.
     await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown', { timeout: 10_000 });
@@ -654,7 +670,7 @@ test('the helicopter guide arrow points at the lane the container is not in at c
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript((seed) => { Math.random = () => seed / 2 ** 32; }, seed);
   await page.goto('/?eventAt=0');
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.locator('#play').click();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'run', { timeout: 10_000 });
   await steerByHint(page);
   const arrow = (text: string) => text.includes('→') ? 1 : text.includes('←') ? -1 : 0;
@@ -676,9 +692,11 @@ test.describe('phone controls', () => {
 
   test('auto throttle, simultaneous touch input, and restart work', async ({ page }) => {
     await page.goto('/');
+    await page.locator('#open-settings').tap();
     await page.getByRole('group', { name: 'Controls' }).scrollIntoViewIfNeeded();
     await expect(page.getByRole('group', { name: 'Controls' })).toBeInViewport({ ratio: 1 });
-    await page.getByRole('button', { name: 'Start delivery' }).tap();
+    await page.locator('#exit-settings').tap();
+    await page.locator('#play').tap();
     const selection = await page.locator('.hud-top').evaluate((node) => ({
       style: getComputedStyle(node).userSelect,
       blocked: !node.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true })),

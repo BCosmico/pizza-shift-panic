@@ -9,7 +9,7 @@ async function open(page: Page, shot = 'swoop') {
     Object.defineProperty(document, 'fullscreenEnabled', { value: false });
   });
   await page.goto(`/?manualClock&intro=${shot}`);
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.locator('#play').click();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-phase', 'countdown', { timeout: 20_000 });
 }
 /** Steps exactly, lets a frame draw, and reads what was drawn. */
@@ -25,10 +25,12 @@ for (const shot of ['swoop', 'slam', 'crane', 'cuts']) {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     await open(page, shot);
-    const first = await run(page, 6);
+    // The pizzeria covers the first 0.35 s of the countdown and riderRig is written only once the street shows, so
+    // the first readable shot is 22 steps in.
+    const first = await run(page, 22);
     expect(first.chase).toBeLessThan(0.1);
     if (shot === 'slam') expect(first.drop).toBeGreaterThan(0.5);
-    const ready = await run(page, 128);
+    const ready = await run(page, 112);
     expect(ready.phase).toBe('countdown');
     expect(ready.chase).toBe(1);
     expect(ready.drop).toBeUndefined();
@@ -47,12 +49,13 @@ for (const shot of ['swoop', 'slam', 'crane', 'cuts']) {
 
 test('steering or a tap returns to the chase view without shortening the countdown', async ({ page }) => {
   await open(page);
-  expect((await run(page, 6)).chase).toBeLessThan(0.1);
+  // As in the shot tests, the first readable state is after the 22 steps the pizzeria takes.
+  expect((await run(page, 22)).chase).toBeLessThan(0.1);
   await run(page, 1, 1);
   await expect.poll(async () => (await run(page, 0)).chase).toBe(1);
   const state = await run(page, 0);
   expect(state.phase).toBe('countdown');
-  expect(state.countdown).toBeCloseTo(2.5 - 7 / 60, 3);
+  expect(state.countdown).toBeCloseTo(2.5 - 23 / 60, 3);
   await page.keyboard.press('KeyR');
   await expect.poll(async () => (await run(page, 0)).countdown).toBeCloseTo(0.8, 3);
   expect((await run(page, 1)).chase).toBeLessThan(0.1);

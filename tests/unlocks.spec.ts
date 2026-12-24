@@ -44,6 +44,9 @@ test('daily retries keep the UTC seed with keyboard, restart button and gamepad'
   const cabinet = page.locator('#cabinet');
   const seed = String(challenge(new Date('2026-07-14')).seed);
   await expect(cabinet).toHaveAttribute('data-seed', seed);
+  // A new profile's first countdown names the goal, and GO then shows the controls.
+  await expect(page.locator('#coach')).toContainText('Steer to the gold bay');
+  await expect(cabinet).toHaveAttribute('data-phase', 'run', { timeout: 10000 });
   await expect(page.locator('#coach')).toContainText('Auto gas');
   await page.clock.setFixedTime(new Date('2026-07-15T00:00:01Z'));
   for (const device of ['keyboard', 'restart', 'pad']) {
@@ -61,7 +64,7 @@ test('daily retries keep the UTC seed with keyboard, restart button and gamepad'
   await expect(page.locator('#daily-result')).toContainText('2026-07-14', { timeout: 45000 });
   await page.keyboard.up('ArrowLeft');
   await page.click('#home-button');
-  await expect(page.locator('#daily-info')).toContainText('2026-07-15');
+  await expect(page.locator('#daily')).toHaveAttribute('data-day', '2026-07-15');
   await page.click('#bests');
   const download = page.waitForEvent('download');
   await page.click('#report');

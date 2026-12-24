@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { LEGACY_EVENT_QUERY } from './seeds.ts';
 import { openRecorded } from './support/courses.ts';
+import { chooseGraphics } from './support/menu.ts';
 
 // Delivery 1 of the truck-flood recording is a truck ramp with a pizza fork, as in tests/browser.spec.ts. Delivering the
 // pizza is the cheapest reliable tip source, so the shift runs the same scripted approach until the bay pays out.
@@ -68,7 +69,7 @@ test('a shift with tips offers one boost: Close keeps it, Finish doubles it once
   await openRecorded(page, 'truck-flood');
   await page.goto(`/?ads=sim&${LEGACY_EVENT_QUERY}&eventAt=0`);
   // Retro draws fewer pixels, so software WebGL keeps the scripted approach near real time.
-  await page.getByRole('radio', { name: 'Retro' }).check();
+  await chooseGraphics(page, 'Retro');
   await expect(page.locator('#play')).toBeEnabled();
   await page.locator('#play').click();
   // The first frame of a ride can take over 5 s in a cold browser while three others start.

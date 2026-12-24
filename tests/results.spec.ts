@@ -22,8 +22,11 @@ test('timeout, records, tip details and Play Again work on small screens', async
     expect(body).toContain('Game version: ' + await page.locator('#version').textContent());
     return body;
   };
+  // The menu's feedback link lives in Settings.
+  await page.locator('#open-settings').click();
   await expect(feedback).toBeVisible({ timeout: 10_000 });
   expect(await draft()).not.toContain('Shift seed');
+  await page.locator('#exit-settings').click();
   await page.locator('#play').click();
   await expect(feedback).toBeHidden();
   await page.keyboard.down('ArrowLeft');

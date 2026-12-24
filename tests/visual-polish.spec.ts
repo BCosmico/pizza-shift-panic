@@ -136,7 +136,7 @@ async function openGame(browser: Browser, options: {
   await openRecorded(page, `shift-${options.seed}`);
   await page.goto(`${baseURL}/${options.path ?? '?manualClock'}&${PINNED_QUERY}`);
   await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'));
-  await page.getByRole('button', { name: 'Start delivery' }).click({ timeout: 15_000 });
+  await page.locator('#play').click({ timeout: 15_000 });
   // Warm up a few countdown frames so the engine delta and CSS state settle before stepping.
   for (let i = 0; i < 5; i++) await page.clock.runFor(FRAME_MS);
   return { context, page, errors };
@@ -487,6 +487,9 @@ test.describe('visual polish', () => {
   test('ten retries (KeyR and Restart) keep a stable mesh count per seed and leak no contact effects', async ({ browser }) => {
     const { context, page, errors } = await openGame(browser, { seed: 1 });
     try {
+      // The pizzeria covers the first 0.35 s of the countdown, and riderRig is written only once the street shows.
+      await bulk(page, Array(22).fill(0));
+      await page.clock.runFor(FRAME_MS);
       const initial = await readGame(page);
       const visits: { seed: string; meshes: number }[] = [];
       for (let i = 0; i < 10; i++) {
@@ -600,7 +603,7 @@ test.describe('visual polish', () => {
         await page.goto(`${baseURL}/${path ? `${path}&` : '?'}${PINNED_QUERY}`);
         await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'));
         for (let i = 0; i < 3; i++) await page.clock.runFor(FRAME_MS);
-        await page.getByRole('button', { name: 'Start delivery' }).click({ timeout: 15_000 });
+        await page.locator('#play').click({ timeout: 15_000 });
         for (let i = 0; i < 420; i++) {
           await page.clock.runFor(FRAME_MS);
           if (i < 330) continue;

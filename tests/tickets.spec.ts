@@ -19,8 +19,15 @@ async function seed(page: Page, profile: object) {
   }, { key: profileKey, value: JSON.stringify(profile) });
 }
 const saved = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getItem(key)!), profileKey);
+// The rank strip is a closed details until a player opens it, and its rows stay hidden until then.
+async function openStrip(page: Page) {
+  if (!(await page.locator('#tickets').evaluate((node: HTMLDetailsElement) => node.open))) {
+    await page.locator('#tickets > summary').click();
+  }
+}
 async function values(page: Page) {
   // The menu draws after the world has loaded.
+  await openStrip(page);
   await page.locator('#ticket-list .ticket-value').first().waitFor();
   return page.locator('#ticket-list .ticket-value').allTextContents();
 }
@@ -54,10 +61,10 @@ async function pad(page: Page, index: number) {
   }, index);
 }
 
-test('a new player sees three goals under Start delivery at every size', async ({ page }) => {
+test('a new player sees three goals on the rank strip at every size', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#ticket-rank')).toHaveText('Courier rank 0');
-  await expect(page.locator('#ticket-next')).toHaveText('Finish all 3 to unlock Flame print');
+  await expect(page.locator('#ticket-rank')).toHaveText('Rank 0');
+  await expect(page.locator('#ticket-next')).toHaveText('Next: Flame print');
   await expect(page.locator('#ticket-list li > span:first-child'))
     .toHaveText(['Deliver 1 pizza', '3 close calls in a shift', '3 jumps in a shift']);
   expect(await values(page)).toEqual(['0/1', '0/3', '0/3']);
@@ -66,13 +73,17 @@ test('a new player sees three goals under Start delivery at every size', async (
     await expect(page.locator('#play')).toBeInViewport({ ratio: 1 });
     expect(await fits(page)).toBe(true);
   }
+  // On the short window the strip scrolls each row into view before it is checked.
   await page.setViewportSize(sizes[1]);
-  for (const row of await page.locator('#ticket-list li').all()) await expect(row).toBeInViewport({ ratio: 1 });
+  for (const row of await page.locator('#ticket-list li').all()) {
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport({ ratio: 1 });
+  }
   await page.setViewportSize(sizes[0]);
-  for (const row of await page.locator('#ticket-list li').all()) await expect(row).toBeInViewport({ ratio: 1 });
-  // On a desktop screen the graphics choice still shows without scrolling.
-  await page.setViewportSize(sizes[2]);
-  await expect(page.locator('#graphics')).toBeInViewport({ ratio: 1 });
+  for (const row of await page.locator('#ticket-list li').all()) {
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test('skip asks first, can be cancelled, is used once and survives a reload', async ({ page }) => {
@@ -114,11 +125,12 @@ test('skip asks first, can be cancelled, is used once and survives a reload', as
 test('a skip that finishes the rank pays, unlocks and deals the next three', async ({ page }) => {
   await seed(page, { balance: 40, tickets: { rank: 0, progress: {}, done: ['deliver-1', 'near-3'] } });
   await page.goto('/');
+  await openStrip(page);
   await page.getByRole('button', { name: 'Skip ticket: 3 jumps in a shift' }).click();
   await page.getByRole('button', { name: 'Yes, skip' }).click();
   await expect(page.locator('#ticket-note')).toHaveText('Rank 1 · Flame print unlocked · +100 tips');
-  await expect(page.locator('#ticket-rank')).toHaveText('Courier rank 1');
-  await expect(page.locator('#ticket-next')).toHaveText('Finish all 3 to unlock Lightning Bolt print');
+  await expect(page.locator('#ticket-rank')).toHaveText('Rank 1');
+  await expect(page.locator('#ticket-next')).toHaveText('Next: Bolt print');
   await expect(page.locator('#wallet')).toHaveText('140 tips');
   await expect(page.locator('#ticket-list .skip')).toHaveCount(3);
   await expect(page.locator('#play')).toBeFocused();
@@ -128,8 +140,8 @@ test('a skip that finishes the rank pays, unlocks and deals the next three', asy
 test('after the last rank the panel says so', async ({ page }) => {
   await seed(page, { tickets: { rank: 5, progress: {}, done: [] } });
   await page.goto('/');
-  await expect(page.locator('#ticket-rank')).toHaveText('Courier rank 5');
-  await expect(page.locator('#ticket-next')).toHaveText('All ranks earned');
+  await expect(page.locator('#ticket-rank')).toHaveText('All ranks earned');
+  await expect(page.locator('#ticket-next')).toHaveText('');
   await expect(page.locator('#ticket-list li')).toHaveCount(0);
 });
 
@@ -174,6 +186,7 @@ test('storage that throws keeps the tickets working in memory', async ({ page })
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
+  await openStrip(page);
   await page.getByRole('button', { name: 'Skip ticket: Deliver 1 pizza' }).click();
   await page.getByRole('button', { name: 'Yes, skip' }).click();
   expect(await values(page)).toEqual(['Skipped', '0/3', '0/3']);
@@ -217,7 +230,7 @@ async function startRoute(page: Page, query = '') {
   await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { get: () => false }));
   // Recorded courses keep the profile in session storage, so seed that one.
   await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}${query}`);
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.locator('#play').click();
 }
 async function seedRoute(page: Page, profile: object) {
   await page.addInitScript(({ key, value }) => {
@@ -280,7 +293,7 @@ test.describe('on a delivery', () => {
     await expect(page.locator('#open-garage')).toBeFocused();
     await expect(page.locator('#tickets')).toBeHidden();
     await page.locator('#home-button').click();
-    await expect(page.locator('#ticket-rank')).toHaveText('Courier rank 1');
+    await expect(page.locator('#ticket-rank')).toHaveText('Rank 1');
     expect((await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)!), profileKey)).gear.jacket.equipped).toBe('flame');
   });
 
@@ -308,9 +321,10 @@ test.describe('on a delivery', () => {
     await seedRoute(page, { balance: 0, tickets: { rank: 0, progress: {}, done: ['near-3', 'jumps-3'] } });
     await openRecorded(page, 'truck-flood-placed');
     await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}`);
+    await openStrip(page);
     await page.getByRole('button', { name: 'Skip ticket: Deliver 1 pizza' }).tap();
     await expect(page.getByRole('group', { name: 'Skip “Deliver 1 pizza”?' })).toBeVisible();
-    await page.getByRole('button', { name: 'Start delivery' }).click();
+    await page.locator('#play').click();
     await page.keyboard.press('Escape');
     expect(await deliver(page)).toBe('delivery');
     await page.keyboard.press('Escape');

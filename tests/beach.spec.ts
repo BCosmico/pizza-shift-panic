@@ -5,6 +5,7 @@ import type { Run } from '../src/game.ts';
 import { districtFor, freightPose, hazardOffset, makeCourse, roadHeading, setEventPool, setEventStart } from '../src/stage.ts';
 import { drive } from './order-driver.ts';
 import { LEGACY_EVENTS, LEGACY_EVENT_QUERY } from './seeds.ts';
+import { chooseGraphics } from './support/menu.ts';
 
 // Delivery 1 is a Street Collapse in the Neon Night Market, delivery 2 Beach Boulevard with a flood, two beach balls
 // (492 and 682 m), two sand drifts and the tour bus at 420 m. The order driver delivers both without a wipeout.
@@ -109,8 +110,8 @@ test('the tour bus and beach balls are drawn where the simulation has them, and 
   });
   await page.addInitScript(seed => { Math.random = () => seed / 2 ** 32; }, SEED);
   await page.goto(`/?manualClock&${LEGACY_EVENT_QUERY}&eventAt=0`);
-  await page.getByRole('radio', { name: 'Retro' }).check();
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await chooseGraphics(page, 'Retro');
+  await page.locator('#play').click();
   await expect(page.locator('#cabinet')).toHaveAttribute('data-seed', String(SEED));
 
   // Through delivery 1 into the connector: delivery 2's stretch is built and shown, its bus stays hidden.

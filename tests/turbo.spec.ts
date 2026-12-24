@@ -34,7 +34,7 @@ test.beforeEach(({ browserName }) => {
 async function start(page: Page) {
   await openRecorded(page, NAME);
   await page.goto('/?manualClock&eventAt=0');
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await page.locator('#play').click();
 }
 
 /** Plays the ride from tick `from` up to and including `to`, then draws and reads the scooter and the dial. */

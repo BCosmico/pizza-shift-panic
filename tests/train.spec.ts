@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { TRAIN_BEAT } from '../src/game.ts';
 import { makeCourse, STEP, TRAIN_GATE, TRAIN_LANDING, TRAIN_RECOVER } from '../src/stage.ts';
+import { chooseGraphics } from './support/menu.ts';
 
 const SEED = 21;
 const EVENTS = 'train,truck';
@@ -41,8 +42,8 @@ test.afterEach(() => {
 async function startDelivery(page: Page) {
   await page.addInitScript(seed => { Math.random = () => seed / 2 ** 32; }, SEED);
   await page.goto(`/?manualClock&events=${EVENTS}&eventAt=0`);
-  await page.getByRole('radio', { name: 'Retro' }).check();
-  await page.getByRole('button', { name: 'Start delivery' }).click();
+  await chooseGraphics(page, 'Retro');
+  await page.locator('#play').click();
   // Wait out the countdown with the steering centred, as the rider does before the first road.
   await page.evaluate(() => {
     const { stepSimulation } = window as unknown as SimWindow;

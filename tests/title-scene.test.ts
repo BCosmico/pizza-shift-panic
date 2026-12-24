@@ -97,6 +97,15 @@ test('leaving takes at most 0.35 s, pushes in from the still view and never outl
   assert.ok(shown > 0.3 && shown <= LEAVE_TIME + 1 / 60, `shown for ${shown}`);
 });
 
+test('the cut comes on the 21st step of a countdown counted down in 60ths', () => {
+  const title = createTitle();
+  title.leave();
+  let countdown = COUNTDOWN;
+  let steps = 0;
+  while (title.frame(false, 1 / 60, false, COUNTDOWN - countdown)) { countdown -= 1 / 60; steps++; }
+  assert.equal(steps, 21);
+});
+
 test('a skip or reduced motion cuts straight to the countdown shot, and the menu opens afresh', () => {
   const title = createTitle();
   title.frame(true, 7, false);
