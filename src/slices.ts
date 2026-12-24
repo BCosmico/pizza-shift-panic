@@ -1,4 +1,4 @@
-// Slice Trail presentation: the SLICE RAMP and its sign, the five slices with their ribbon burst, glow and road
+// Slice Trail presentation: the SLICE RAMP, the five slices with their ribbon burst, glow and road
 // shadow, and the collect and full-set effects. Everything is derived from the course and the run; nothing here
 // changes play. The textures are cut from the chosen concepts by art/slice-trail/build_assets.py.
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
@@ -35,20 +35,6 @@ const RIBBON_STEPS = 18;
 const MISSED_KEPT = 12;
 const CATCH_TIME = 0.5;
 const STARS = 14;
-const SIGN_HEIGHT = 6;
-
-const GLYPHS: Record<string, readonly string[]> = {
-  S: ['01111', '10000', '01110', '00001', '11110'],
-  L: ['10000', '10000', '10000', '10000', '11111'],
-  I: ['111', '010', '010', '010', '111'],
-  C: ['01111', '10000', '10000', '10000', '01111'],
-  E: ['11111', '10000', '11110', '10000', '11111'],
-  R: ['11110', '10001', '11110', '10010', '10001'],
-  A: ['01110', '10001', '11111', '10001', '10001'],
-  M: ['10001', '11011', '10101', '10001', '10001'],
-  P: ['11110', '10001', '11110', '10000', '10000'],
-  ' ': ['00', '00', '00', '00', '00'],
-};
 
 type Rgb = readonly [number, number, number];
 const RED: Rgb = [200, 24, 24];
@@ -73,28 +59,6 @@ function pixels(scene: Scene, width: number, height: number, paint: (x: number, 
 
 /** The deck's red and cream checks, two by two, repeated along rails and the lip. */
 const checks = (scene: Scene) => pixels(scene, 2, 2, (x, y) => (x + y) % 2 ? CREAM : RED);
-
-function signTexture(scene: Scene) {
-  const label = 'SLICE RAMP';
-  const columns: { x: number; rows: readonly string[] }[] = [];
-  let cursor = 4;
-  for (const letter of label) {
-    columns.push({ x: cursor, rows: GLYPHS[letter] });
-    cursor += GLYPHS[letter][0].length + 1;
-  }
-  const width = cursor + 3;
-  const texture = pixels(scene, width, 22, (x, y) => {
-    if (y < 13) {
-      if (y < 2 || y > 10 || x < 2 || x > width - 3) return (Math.floor(x / 2) + Math.floor(y / 2)) % 2 ? CREAM : RED;
-      const glyph = columns.find(column => x >= column.x && x < column.x + column.rows[0].length);
-      return glyph && glyph.rows[y - 4]?.[x - glyph.x] === '1' ? RED : CREAM;
-    }
-    // A downward arrow under the plate, pointing at the ramp.
-    const row = y - 14;
-    return row >= 0 && Math.abs(x + 0.5 - width / 2) < 8 - row ? GOLD : undefined;
-  });
-  return { texture, width, height: 22 };
-}
 
 function mesh(scene: Scene, name: string, positions: number[], indices: number[], material: StandardMaterial,
   parent: TransformNode, uvs?: number[], updatable = false) {
@@ -161,8 +125,6 @@ export function createSliceTrails(scene: Scene) {
   const deck = unlit('slice ramp deck', Color3.White(), image(deckUrl, false));
   const check = checks(scene);
   const rail = unlit('slice ramp rail', Color3.White(), check);
-  const sign = signTexture(scene);
-  const signFace = unlit('slice sign', Color3.White(), sign.texture);
   const star = fading(unlit('slice star', Color3.White(), image(starUrl)));
   // A golden ribbon: pale core, deep edges.
   const ribbonPaint = unlit('slice ribbon', Color3.White(), pixels(scene, 6, 1,
@@ -203,10 +165,6 @@ export function createSliceTrails(scene: Scene) {
     mesh(scene, 'slice ramp lip', [x - ramp.halfWidth, y, ramp.lip, x + ramp.halfWidth, y, ramp.lip,
       x + ramp.halfWidth, top, ramp.lip, x - ramp.halfWidth, top, ramp.lip],
     [0, 1, 2, 0, 2, 3], rail, root, [0, 0, ramp.halfWidth * 1.6, 0, ramp.halfWidth * 1.6, ramp.rise * 0.8, 0, ramp.rise * 0.8]);
-
-    const signWidth = 6.4;
-    const banner = cards(scene, 'slice ramp sign', signWidth, signWidth * sign.height / sign.width, [0], signFace, root);
-    banner.position.set(x, y + SIGN_HEIGHT, ramp.lip);
 
     const slices = trail.slices.map((slice, index) => {
       const node = new TransformNode('pizza slice', scene);
@@ -264,8 +222,6 @@ export function createSliceTrails(scene: Scene) {
       update(run: Run, distance: number, reduced: boolean, rider: Vector3) {
         const mine = run.course.section === course.section;
         const launch = mine ? run.sliceLaunch : undefined;
-        // The banner stands down before the camera reaches it.
-        banner.setEnabled(mine && distance < ramp.lip - 5 && ramp.lip - distance < 150);
         const at = root.position;
         const since = launch ? run.totalTime - launch.time : Infinity;
         for (const slice of slices) {
@@ -337,7 +293,6 @@ export function createSliceTrails(scene: Scene) {
       },
       /** What is drawn, in course coordinates, for browser tests. */
       inspect: () => ({
-        sign: banner.isEnabled(false),
         ribbons: slices.filter(slice => slice.trailing.isEnabled(false)).length,
         stars: stars.filter(card => card.isEnabled(false)).length,
         slices: slices.map(({ node, front }) => ({ shown: node.isEnabled(false), x: node.position.x, y: node.position.y,

@@ -1,6 +1,6 @@
 # Final check of the PS1 art pass
 
-Before is v0.44.0, the game before this work. After is the finished branch. Every pair uses the same seed, moment and camera.
+Before is v0.44.0, the game before this work. After is the finished art, just before the v0.46.0 release removed the floating SLICE RAMP sign and fixed the menu bug below. Every pair uses the same seed, moment and camera.
 
 ## Clips
 
@@ -55,6 +55,7 @@ Draw calls rise by 3% at most. Repeat runs of one build differ by up to 0.4 ms, 
 
 - Unit tests: 643 of 644 pass, none fail. The other is an older to-do.
 - Browser tests: 121 passed, 5 skipped, 1 failed. The failure is the menu bug below, because the run fell in that hour. The same test passes with the clock set to noon.
+- v0.46.0 itself: the same unit result. 122 passed, 5 skipped, 1 failed on the old "min" wording in the test. With the wording updated, all 14 title screen tests pass.
 - Simulation, course code, tests and saved test hashes have no changes from this work.
 
 **Menu bug found, not from this work:** in the last hour before midnight UTC, the daily card says "New in 38 min" instead of "New in 1h". On a 640 × 320 window the text wraps and pushes the Garage button 7 px off the bottom.

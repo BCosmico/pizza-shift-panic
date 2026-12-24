@@ -88,16 +88,20 @@ test('DELIVER is the one named, focused button and the phone menu fits without s
   await expect(page.locator('#play')).toBeInViewport({ ratio: 1 });
 });
 
-test('a short landscape window shows every control without scrolling', async ({ page }) => {
-  await page.setViewportSize({ width: 640, height: 320 });
-  await page.goto('/');
-  await expect(page.locator('#daily')).toBeEnabled();
-  for (const control of await page.locator('#overlay button:visible, #overlay summary:visible').all()) {
-    await expect(control).toBeInViewport({ ratio: 1 });
-  }
-  expect(await page.locator('#ticket-next').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await expectTargetsTouchable(page, '640x320');
-});
+// The countdown to the next daily run is at its widest in the last hour, when it counts minutes.
+for (const [when, time] of [['at noon', '12:00:00'], ['just before a new daily run', '23:00:30']]) {
+  test(`a short landscape window shows every control without scrolling, ${when}`, async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 320 });
+    await page.clock.setFixedTime(new Date(`2026-12-24T${time}Z`));
+    await page.goto('/');
+    await expect(page.locator('#daily')).toBeEnabled();
+    for (const control of await page.locator('#overlay button:visible, #overlay summary:visible').all()) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.locator('#ticket-next').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expectTargetsTouchable(page, '640x320');
+  });
+}
 
 test('the picture stays put behind Settings, the rank strip and the first step of DELIVER', async ({ page }) => {
   const framing = () => page.evaluate(() => (window as unknown as Hooks).sceneStats().title);
@@ -265,8 +269,8 @@ test.describe('with reduced motion', () => {
 test('the daily ticket counts down to UTC midnight and names the next run', async ({ page }) => {
   for (const [time, text] of [
     ['2026-07-14T18:59:00Z', 'New in 5h'],
-    ['2026-07-14T23:30:00Z', 'New in 30 min'],
-    ['2026-07-14T23:59:50Z', 'New in 1 min'],
+    ['2026-07-14T23:30:00Z', 'New in 30m'],
+    ['2026-07-14T23:59:50Z', 'New in 1m'],
   ] as const) {
     await page.clock.setFixedTime(new Date(time));
     await page.goto('/');

@@ -4,7 +4,7 @@ The owner chose these concepts on 2026-12-23 (see [the plan](../../plans/SLICE_T
 
 | Item | Concept | In the game |
 | --- | --- | --- |
-| Ramp deck | deck-a rails | `slice-trail-deck.png`: the concept's checked rails with the game's pizza slice; lip and sign drawn in code |
+| Ramp deck | deck-a rails | `slice-trail-deck.png`: the concept's checked rails with the game's pizza slice; lip drawn in code. The floating sign was removed in v0.46.0 |
 | Slice | [sources/pizza.png](../ps1-look/sources/pizza.png) | `slice-trail-slice.png`, stacked in layers for thickness |
 | Launch burst | burst-c | Gold ribbon meshes drawn in code, ending on the slices |
 | Collect | collect-a | A ring of `slice-trail-star.png` |

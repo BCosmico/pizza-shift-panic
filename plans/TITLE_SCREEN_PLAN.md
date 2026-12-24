@@ -39,7 +39,7 @@ Decisions 2 and 3 were the proposed defaults. The owner approved the mockup show
 | Left | "Daily run", then the next goal on one line and its medal and tips on the next |
 | Right | Three medals: full color when earned, faded and solid when not |
 | Bottom left | Seven stamp slots, then the helmet |
-| Bottom right | "New in 5h", in minutes under one hour, counting to UTC midnight |
+| Bottom right | "New in 5h", or "New in 38m" under one hour, counting to UTC midnight |
 
 - Today's best score, if any, stays visible on the ticket.
 - States to cover: nothing earned, some medals, all medals ("All medals earned"), 0 to 7 stamps, card complete.

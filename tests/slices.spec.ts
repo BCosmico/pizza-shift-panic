@@ -11,7 +11,7 @@ import { chooseGraphics } from './support/menu.ts';
 
 interface SimState { phase: string; section: number; distance: number; offset: number }
 interface DrawnSlice { shown: boolean; x: number; y: number; z: number; yaw: number; dim: boolean }
-interface Rig { meshes: number; slices?: { sign: boolean; slices: DrawnSlice[];
+interface Rig { meshes: number; slices?: { slices: DrawnSlice[];
   ribbons: number; stars: number; } }
 type SimWindow = Window & { stepSimulation(steps: number, steer: number): SimState; riderRig: Rig };
 
@@ -99,7 +99,6 @@ for (const [name, viewport] of Object.entries(sizes)) {
     const counter = page.locator('#slice-counter');
 
     await drive(page, trail.ramp.lip - 45);
-    expect((await rig(page)).slices!.sign).toBe(true);
     expect(await shown(page)).toHaveLength(0);
     await expect(counter).toBeHidden();
     await expect(page.locator('#route')).toContainText('SLICE RAMP');

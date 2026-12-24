@@ -1,6 +1,6 @@
 # PS1 art pass
 
-Status: Implemented, not released. Every slice is done and the owner approved Reviews A to D (2026-12-24). The [final check](../art/ps1-look/final/README.md) and independent review are finished. Related: roadmap G3.
+Status: Released as v0.46.0 on 2026-12-24. Every slice is done and the owner approved Reviews A to D (2026-12-24). The [final check](../art/ps1-look/final/README.md) and independent review are finished. Related: roadmap G3.
 
 Replace the flat, basic artwork with textures that look like a real mid-90s PlayStation game: clean, chunky, colorful and shaded like pre-rendered CGI of the time.
 
@@ -8,8 +8,8 @@ Replace the flat, basic artwork with textures that look like a real mid-90s Play
 
 ## Handoff
 
-- **Next:** the owner decides on pushing and releasing, and checks look and smoothness on a phone.
-- **Where:** branch `dev-team/ps1-street-d406`, with v0.45.0 merged in. One local commit per slice, not pushed or released.
+- **Next:** the owner checks look and smoothness on a phone.
+- **Where:** branch `dev-team/ps1-street-d406`, with v0.45.0 merged in. One commit per slice, released as v0.46.0.
 - **Evidence:** [review-a/](../art/ps1-look/review-a/README.md) has the before and after pictures, a normal-speed clip, test results and measurements. [review-b/](../art/ps1-look/review-b/README.md) has the same for vehicles and the port, [review-c/](../art/ps1-look/review-c/README.md) for the events, and [review-d/](../art/ps1-look/review-d/README.md) for the smaller touches. [final/](../art/ps1-look/final/README.md) has the clips, every event in every condition, and the final measurements. [baseline/](../art/ps1-look/baseline/) has the old look.
 - **Tools:** [capture.mjs](../art/ps1-look/capture.mjs) takes the same views from any built `dist` and measures draw calls and frame time. [build.py](../art/ps1-look/build.py) rebuilds every texture, and [generate.py](../art/ps1-look/generate.py) holds the prompts and seeds. They replace `art/ps1-look/working/`, kept as a record of the mockup.
 - **Added at Review A:** new faces (eyes chosen by the owner on 2026-12-24), hair, clothes and all five helmets. [people.jpg](../art/ps1-look/review-a/people.jpg) shows them. [people.py](../art/ps1-look/people.py) paints them.
@@ -23,7 +23,7 @@ Replace the flat, basic artwork with textures that look like a real mid-90s Play
 - **Fixed after Review B:** the tour bus's blinking lamps were hidden under the bus. They now sit on its sides.
 - **Decided at Review C:** the flood water is teal. The owner asked for a better cloud model, so the hop clouds are now round and puffy.
 - **Blockers:** none.
-- **Approval still needed:** pushing and releasing.
+- **Added for the release:** the floating SLICE RAMP sign is gone, as the owner asked, because no other ramp has one. The menu bug found in the final check is fixed.
 
 ## References
 

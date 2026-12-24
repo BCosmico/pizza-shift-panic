@@ -19,10 +19,10 @@ test('the next daily run counts down to UTC midnight', () => {
   assert.equal(at('22:00:00.000'), 'New in 2h');
   assert.equal(at('22:00:00.001'), 'New in 1h');
   assert.equal(at('23:00:00.000'), 'New in 1h');
-  assert.equal(at('23:00:00.001'), 'New in 59 min');
-  assert.equal(at('23:18:00.000'), 'New in 42 min');
-  assert.equal(at('23:59:00.000'), 'New in 1 min');
-  assert.equal(at('23:59:59.999'), 'New in 1 min');
+  assert.equal(at('23:00:00.001'), 'New in 59m');
+  assert.equal(at('23:18:00.000'), 'New in 42m');
+  assert.equal(at('23:59:00.000'), 'New in 1m');
+  assert.equal(at('23:59:59.999'), 'New in 1m');
 });
 
 test('the rank strip shortens long rewards and describes its pips', () => {

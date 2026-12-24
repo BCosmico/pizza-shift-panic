@@ -17,7 +17,7 @@ export function dailyGoal(record?: DailyRecord) {
 export function newRunIn(now: Date) {
   const left = 86_400_000 - now.getTime() % 86_400_000;
   return left >= 3_600_000 ? `New in ${Math.floor(left / 3_600_000)}h`
-    : `New in ${Math.max(1, Math.floor(left / 60_000))} min`;
+    : `New in ${Math.max(1, Math.floor(left / 60_000))}m`;
 }
 
 /** The rank strip has one row, so it drops the first word of the longest reward. */

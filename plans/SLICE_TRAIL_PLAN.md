@@ -18,7 +18,7 @@ This is a **bonus ramp**, as defined in the [syntax guide](../GAME_SYNTAX.md#glo
 
 Distances count from the trail's `start`.
 
-1. The SLICE RAMP hint and sign show from 40 m before the start. Launch at 28 m. A fork, event or structure hint takes priority.
+1. The SLICE RAMP hint shows from 40 m before the start. Launch at 28 m. A fork, event or structure hint takes priority.
 2. At launch five slices burst from the ramp and fly ahead to their places while the rider is in the air. If the ramp is missed, no slices appear.
 3. Land at 62 m.
 4. Ride to the slices. The HUD counts them, such as 3/5.
