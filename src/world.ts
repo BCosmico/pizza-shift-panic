@@ -41,6 +41,7 @@ import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { createComboEffects } from './combo-effects.ts';
 import { comboTier, BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_THROW, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
+import { blendView, KICK_TIME, launchKick, type IntroPose, type View } from './intro-camera.ts';
 import { boostWidening, BOOST_FOV, cruiseFov } from './speed-feel.ts';
 import { bounceHeight, crashDeck, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 import { createTruckEffects } from './truck-effects.ts';
@@ -1224,7 +1225,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   // Suspension, rack rattle, landing effects and tyre marks (src/scooter-contact.ts).
   const contact = createScooterContact(scene, sprites, rider, pizzaPack, wheels);
   // Billboard effects: exhaust smoke, landing dust and rain splashes keep their world position once emitted.
-  const puffs: { x: number; y: number; z: number; age: number; kind: 'smoke' | 'dust'; vx: number }[] = [];
+  const puffs: { x: number; y: number; z: number; age: number; kind: 'smoke' | 'dust' | 'tire'; vx: number; size?: number }[] = [];
   const splashes: { x: number; y: number; z: number; age: number }[] = [];
   let splashClock = 0;
   const drawCombo = createComboEffects(sprites);
@@ -1274,6 +1275,11 @@ const WEATHER_DEPTH = 46;
   let flameHold = 0;
   /** Touchdown thump applied to the chase camera last frame, undone before the camera eases again. */
   let thumpApplied = 0;
+  /** Where the chase camera is while an opening shot moves the lens elsewhere. It keeps easing underneath. */
+  const chaseEye = Vector3.Zero();
+  let introShown = false;
+  let burnout = 0;
+  let tirePuffs = 0;
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
@@ -1333,7 +1339,7 @@ const WEATHER_DEPTH = 46;
     }
   }
 
-  function draw(run: Run, delta: number, distance = run.distance, offset = run.offset, surfaceHeight = riderHeight(run)) {
+  function draw(run: Run, delta: number, distance = run.distance, offset = run.offset, surfaceHeight = riderHeight(run), shot?: IntroPose & { slammed: boolean }) {
     if (graphicsMode === 'sharp' && pixelRatio !== window.devicePixelRatio) {
       resize(canvas.clientWidth, canvas.clientHeight);
     }
@@ -1405,9 +1411,12 @@ const WEATHER_DEPTH = 46;
     const brakeTarget = cutting && !reducedMotion.matches ? ease(run.speed / 14) : 0;
     brakeDip += (brakeTarget - brakeDip) * (1 - Math.exp(-delta * (brakeTarget > brakeDip ? 18 : 12)));
     wheelie += (wheelieTarget - wheelie) * (1 - Math.exp(-delta * (wheelieTarget ? 15 : 5)));
-    bike.position.set(x, y + height - FALL_DROP * (run.falling ?? 0) ** 2 + 0.02 + (wheelie + (poseState?.wheelie ?? 0) * 0.6) * 0.21, z);
+    // Opening shots and the kick at GO. Presentation only: the run stands still until GO and drives as before after it.
+    const kick = launchKick(run.phase === 'run' && run.section === 0 && run.elapsed < KICK_TIME && !run.impact && !reducedMotion.matches ? run.elapsed : -1);
+    bike.position.set(x, y + height - FALL_DROP * (run.falling ?? 0) ** 2 + 0.02 + (wheelie + (poseState?.wheelie ?? 0) * 0.6 + kick.wheelie * 1.2) * 0.21, z);
     if (!reducedMotion.matches) wheelRoll = (wheelRoll + run.speed * Math.min(delta, 0.1) / WHEEL_RADIUS) % (Math.PI * 2);
-    for (const wheel of wheels) wheel.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), wheelRoll);
+    if (shot) burnout = (burnout + shot.spin * Math.min(delta, 0.1)) % (Math.PI * 2);
+    for (const wheel of wheels) wheel.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), wheelRoll + (wheel.name === 'Rear wheel' ? burnout : 0));
     const loose = run.loosePizza;
     looseBox.setEnabled(Boolean(loose));
     pizzaPack.setEnabled(!loose);
@@ -1444,10 +1453,17 @@ const WEATHER_DEPTH = 46;
       : underpassDeck(active.course, distance + 1, offset) - underpassDeck(active.course, distance - 1, offset)
         + floodDeck(active.course, distance + 1, offset) - floodDeck(active.course, distance - 1, offset);
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
-    const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022) + (poseState?.wheelie ?? 0) * 0.17;
+    const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022) + (poseState?.wheelie ?? 0) * 0.17 + kick.wheelie * 0.3;
     rider.rotation.x = (run.airHeight > 0 ? cloudRide?.pitch ?? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch + brakeDip * 0.1;
     contact.body(run, delta, !showingCrash && !preview && run.falling === undefined, reducedMotion.matches);
+    if (shot) {
+      if (shot.slammed) contact.knock(9);
+      // The body rocks on its springs with the throttle while the tires stay on the road.
+      rider.position.y += shot.rev * 0.012 * Math.sin(run.countdown * 97);
+      rider.rotation.z += shot.rev * 0.02 * Math.sin(run.countdown * 71);
+      rider.rotation.x -= shot.rev * 0.035;
+    }
     // Test hook (?manualClock or ?debug): what is actually drawn, so browser tests can assert the scooter is level.
     if (rigHook) (window as unknown as { riderRig?: unknown }).riderRig = { time: run.deliveryTime, phase: run.phase,
       riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y,
@@ -1458,7 +1474,7 @@ const WEATHER_DEPTH = 46;
     const raiseSign = RIDER_ARM_SIGN;
     riderArms.forEach((arm, i) => {
       const state = i === 0 ? poseState?.armL : poseState?.armR;
-      arm.rotation.x = raiseSign * (state?.raise ?? 0) * RIDER_ARM_RAISE;
+      arm.rotation.x = raiseSign * (state?.raise ?? (i === 0 ? shot?.armL : shot?.armR) ?? 0) * RIDER_ARM_RAISE;
       arm.rotation.z = (i === 0 ? -1 : 1) * (state?.spread ?? 0);
     });
     const boxState = celebrating ? deliveryBox(variants.riderPose, run.deliveryTime, reducedMotion.matches) : undefined;
@@ -1478,6 +1494,14 @@ const WEATHER_DEPTH = 46;
         looseBox.position.set(rack.x + (hand.x - rack.x) * u, rack.y + (hand.y - rack.y) * u + throwArc(u, span), rack.z + (hand.z - rack.z) * u);
         looseBox.rotation.set(boxState.spinX, boxState.spinY, 0.18);
       }
+    }
+    if (shot?.drop !== undefined) {
+      pizzaPack.setEnabled(false);
+      pizzaPack.computeWorldMatrix(true);
+      const rack = pizzaPack.getAbsolutePosition();
+      looseBox.setEnabled(true);
+      looseBox.position.set(rack.x, rack.y + 0.06 + shot.drop, rack.z);
+      looseBox.rotation.set(shot.drop * 0.16, bike.rotation.y + shot.drop * 1.1, shot.drop * 0.1);
     }
     confetti.forEach((piece, i) => {
       const age = (poseState?.confettiAge ?? 0) - i * 0.012;
@@ -1526,6 +1550,20 @@ const WEATHER_DEPTH = 46;
         }
       }
     }
+    if (kick.flame > 0 && run.boost <= 0) {
+      const at = emit(0, 0.55, -1.45);
+      sprites.add(FX.flame + Math.floor(run.elapsed * 24) % 6, at.x, at.y + 0.2, at.z, 0.7 + kick.flame * 0.7, kick.flame, 0, 1.2);
+    }
+    // Tire smoke from a spinning rear wheel in the opening shots, and off the line at GO.
+    const smoking = Math.max(kick.smoke, shot ? Math.min(1, shot.spin / 30) : 0);
+    if (smoking > 0) {
+      // Close shots need small puffs; from the chase view the cloud has to clear the scooter's outline.
+      const tireSize = shot && shot.chase < 0.2 ? 1 : 2.3;
+      for (tirePuffs += step * 24 * smoking; tirePuffs >= 1; tirePuffs--) {
+        const at = emit((Math.random() - 0.5) * 0.3, 0.12, -1.05);
+        puffs.push({ x: at.x, y: at.y, z: at.z, age: 0, kind: 'tire', vx: (Math.random() - 0.5) * 1.2 * tireSize, size: tireSize });
+      }
+    }
     if (!showingCrash && !preview) drawCombo(pose, comboTier(run.comboCount), run.totalTime, reducedMotion.matches);
     // Rain is read before the landing effects so a touchdown picks this frame's surface style.
     const { night, wet, frost } = updateAtmosphere(run, delta, reducedMotion.matches);
@@ -1540,7 +1578,11 @@ const WEATHER_DEPTH = 46;
       if (puff.age > life) { puffs.splice(i, 1); continue; }
       if (puff.age < 0) continue;
       const t = puff.age / life;
-      if (puff.kind === 'smoke') {
+      if (puff.kind === 'tire') {
+        // Small grey puffs thrown back from the contact patch, thin enough to see the wheel through.
+        sprites.add(FX.smoke + Math.min(5, Math.floor(t * 6)), puff.x + puff.vx * puff.age, puff.y + 0.1 + t * 0.35, puff.z - 1.8 * puff.age,
+          (0.35 + t * 1.1) * (puff.size ?? 1), 0.6 * (1 - t));
+      } else if (puff.kind === 'smoke') {
         // Decorative smoke stands down first when the shared batch is nearly full.
         if (sprites.free() > SMOKE_SPRITE_BUDGET) {
           sprites.add(FX.smoke + Math.min(5, Math.floor(t * 6)), puff.x, puff.y + t * 1.1, puff.z, 0.9 + t * 2.2, 0.85 * (1 - t));
@@ -1639,6 +1681,8 @@ const WEATHER_DEPTH = 46;
       gapReach = wide * (portrait ? 0.7 : 0.85);
       gapOrbit = portrait ? Math.min(1, wide / 12) : 0;
     }
+    if (introShown) camera.position.copyFrom(chaseEye);
+    introShown = false;
     // Undo last frame's touchdown thump so the eased camera never accumulates it.
     camera.position.y -= thumpApplied;
     thumpApplied = 0;
@@ -1687,7 +1731,7 @@ const WEATHER_DEPTH = 46;
     lensBase += (normalFov + framing * 0.19 + alongside * (portrait ? 0.3 : 0.08) + beatFov - sweep * (celebrating ? 0 : 0.19) - lensBase) * blend;
     // Boost widens the lens on its own faster curve, at most BOOST_FOV above cruising, and never during the beat.
     widening = boostWidening(widening, run.boost > 0 && !cutting && !reducedMotion.matches, step);
-    camera.fov = lensBase + widening * BOOST_FOV;
+    camera.fov = lensBase + widening * BOOST_FOV + kick.fov;
     if (staticBeat) {
       // Lock the shot at entry. The scooter brakes into the frame while the lens stays still.
       if (fixedCourse !== active.course) {
@@ -1748,6 +1792,29 @@ const WEATHER_DEPTH = 46;
     } else {
       camera.minZ = baseMinZ;
     }
+    if (shot && !preview && shot.chase < 1) {
+      chaseEye.copyFrom(camera.position);
+      introShown = true;
+      const heading = bike.rotation.y;
+      const cos = Math.cos(heading), sin = Math.sin(heading);
+      const local = (p: Vector3) => ({ x: (p.x - x) * cos - (p.z - z) * sin, y: p.y - y, z: (p.x - x) * sin + (p.z - z) * cos });
+      const eye = local(camera.position);
+      // The chase camera looks far down the road. The same line of sight passes the rider here, so a blend between
+      // the two keeps the scooter in frame all the way round.
+      const look = local(target);
+      const pass = Math.min(1, eye.z / (eye.z - look.z));
+      const chase: View = { yaw: Math.atan2(eye.x, eye.z), radius: Math.hypot(eye.x, eye.z), height: eye.y, fov: camera.fov, roll: 0,
+        aim: { x: eye.x + (look.x - eye.x) * pass, y: eye.y + (look.y - eye.y) * pass, z: eye.z + (look.z - eye.z) * pass } };
+      const view = blendView(shot.view, chase, shot.chase);
+      const ex = Math.sin(view.yaw) * view.radius, ez = Math.cos(view.yaw) * view.radius;
+      const wz = z - ex * sin + ez * cos;
+      camera.minZ = 0.1;
+      camera.position.set(x + ex * cos + ez * sin, Math.max(y + view.height, active.origin.y + elevation(wz - active.origin.z) + 0.2), wz);
+      target.set(x + view.aim.x * cos + view.aim.z * sin, y + view.aim.y, z - view.aim.x * sin + view.aim.z * cos);
+      camera.setTarget(target);
+      camera.rotation.z = view.roll;
+      camera.fov = view.fov;
+    }
     if (cameraOverride) {
       const [rx, ry, rz] = cameraOverride.absolute ? [active.origin.x, active.origin.y, active.origin.z] : [x, y, z];
       camera.position.set(rx + cameraOverride.eye[0], ry + cameraOverride.eye[1], rz + cameraOverride.eye[2]);
@@ -1756,7 +1823,9 @@ const WEATHER_DEPTH = 46;
       if (cameraOverride.fov) camera.fov = cameraOverride.fov;
     }
     if (rigHook) {
-      const rig = (window as unknown as { riderRig?: { garageCamera?: unknown } }).riderRig;
+      const rig = (window as unknown as { riderRig?: { garageCamera?: unknown; intro?: unknown } }).riderRig;
+      if (rig) rig.intro = { chase: shot?.chase ?? 1, drop: shot?.drop, fov: camera.fov, kick,
+        eye: [camera.position.x - x, camera.position.y - y, camera.position.z - z] };
       if (rig) rig.garageCamera = preview ? { slot: garage.slot, yaw: garage.yaw, pitch: garage.pitch, distance: garage.distance,
         focus: { ...garage.focus }, eye: camera.position.asArray(), target: target.asArray() } : undefined;
     }

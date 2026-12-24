@@ -370,7 +370,8 @@ function mixer(context: AudioContext, muted: boolean) {
     if (!flow && waterSource && waterBus.gain.value < .004) { waterSource.stop(now); waterSource = undefined; }
   }
 
-  function update(run: Run) {
+  /** `rev` is the throttle of the opening shots, 0 to 1. The scooter stands still during the countdown. */
+  function update(run: Run, rev: number) {
     const now = context.currentTime;
     if (currentRun !== run) {
       currentRun = run;
@@ -412,9 +413,9 @@ function mixer(context: AudioContext, muted: boolean) {
     const air = run.airHeight > 0;
     const steering = Math.min(1, Math.abs(run.lateral) / 11.5);
     const moving = driving && run.falling === undefined;
-    const pitch = 32 + run.speed * 1.48 + (air ? 10 : 0) + (run.boost > 0 ? 5 : 0);
+    const pitch = 32 + rev * 46 + run.speed * 1.48 + (air ? 10 : 0) + (run.boost > 0 ? 5 : 0);
     motor.frequency.setTargetAtTime(pitch - 2 * steering + .7 * Math.sin(now * 8), now, .065);
-    engine.gain.setTargetAtTime(moving ? .044 + run.speed * .00068 : 0, now, .045);
+    engine.gain.setTargetAtTime(moving ? .044 + run.speed * .00068 : rev * .06, now, .045);
     scrub.frequency.setTargetAtTime(750 + 21 * run.speed + 460 * steering, now, .045);
     const slide = moving && !air ? steering * run.speed * .0016 + .06 * run.impact : 0;
     tires.gain.setTargetAtTime(delivery ? .35 * run.speed / 44 : slide, now, .04);
@@ -472,12 +473,12 @@ export function createAudio() {
     window.addEventListener(type, resumeOnGesture, { capture: true, passive: true });
   }
 
-  function update(run: Run, paused: boolean) {
+  function update(run: Run, paused: boolean, rev = 0) {
     if (hidden !== paused) {
       hidden = paused;
       if (context) void (paused ? context.suspend() : context.resume()).catch(() => {});
     }
-    if (!paused) mix?.update(run);
+    if (!paused) mix?.update(run, rev);
   }
 
   function toggle() {

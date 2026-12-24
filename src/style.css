@@ -372,7 +372,8 @@ kbd + kbd { margin-left: 2px; }
 .hud-messages { display: grid; gap: 3px; text-align: center; }
 .hud-messages > :empty { display: none; }
 .route { color: var(--mint); font: 400 calc(var(--ps) * 27)/1 'Pizza Pixel 15'; text-transform: uppercase; }
-.callout { font: 400 calc(var(--p) * 27)/1 'Pizza Pixel 15'; text-transform: uppercase; }
+.callout { font: 400 calc(var(--p) * 27)/1 'Pizza Pixel 15'; text-transform: uppercase; transform-origin: 50% 100%; }
+#cabinet[data-phase='countdown'] .callout { transform: scale(1.5); }
 #cabinet[data-phase='delivery'] .hud-top { display: block; }
 #cabinet[data-phase='delivery'] :is(.hud-top .readout, .hud-bottom) { visibility: hidden; }
 #cabinet[data-phase='delivery'] .hud-messages { position: absolute; inset: 0 0 auto; z-index: 1; }

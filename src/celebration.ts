@@ -5,7 +5,7 @@ export type RiderPose = 'fist-pump' | 'arms-up' | 'box-flourish';
 export const CUSTOMERS: readonly CustomerId[] = ['commuter', 'market-shopper', 'record-shop-regular'];
 export const RIDER_POSES: readonly RiderPose[] = ['fist-pump', 'arms-up', 'box-flourish'];
 
-function hash(seed: number, salt: number) {
+export function hash(seed: number, salt: number) {
   let h = (Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(salt | 0, 0x85ebca6b)) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;

@@ -73,6 +73,11 @@ export function createScooterContact(scene: Scene, sprites: Sprites, rider: Tran
     /** Visible state for tests and debugging. */
     inspect: () => ({ spring: spring.offset, pack: { ...rack }, particles: landing.active, marks: marks.ribbon.live, meshes: 1, thump: drop, dust: landing.trail,
       rider: { x: rider.absolutePosition.x, y: rider.absolutePosition.y, z: rider.absolutePosition.z } }),
+    /** A knock from the opening shots: dips the body and bounces the box without a touchdown. */
+    knock(impact: number) {
+      hitSpring(spring, impact);
+      packLanding(rack, impact);
+    },
     /** True on the drawn frame that consumed a touchdown. */
     get touchedDown() { return landed !== undefined; },
     /** Chase-camera drop for this frame in metres (<= 0): the touchdown thump. */

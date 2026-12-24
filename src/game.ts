@@ -280,11 +280,15 @@ export interface Run {
   sand?: { cap: number; rate: number; start: number; limit: number };
 }
 
+/** Seconds from Start to GO, and from a retry to GO. */
+export const COUNTDOWN = 2.5;
+export const RETRY_COUNTDOWN = 0.8;
+
 export function createRun(phase: Phase = 'menu', seed = 0): Run {
   const course = makeCourse(0, seed);
   return {
     phase, section: 0, course, deliveries: 0, deliveryTime: 0, tallySkipped: false, skipArmed: false, totalTime: 0, skid: 0,
-    distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: 2.5,
+    distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: COUNTDOWN,
     charge: 35, boost: 0, boostSpeed: PAD_SPEED, airHeight: 0, airVelocity: 0, truckJump: false,
     peakHeight: 0, onRooftop: false, sliceJump: false, slicesCollected: new Set(),
     comboCount: 0, comboTicks: 0, comboBonus: 0,
@@ -300,7 +304,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
 export function retryRun(previous: Run, seed: number, daily = false): Run {
   const freshSeed = !daily && seed === previous.course.seed ? (seed + 1) >>> 0 : seed;
   const run = createRun('countdown', freshSeed);
-  run.countdown = 0.8;
+  run.countdown = RETRY_COUNTDOWN;
   return run;
 }
 

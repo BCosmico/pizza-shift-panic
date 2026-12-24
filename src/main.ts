@@ -15,6 +15,7 @@ import { comboTier, COMBO_TICKS, createRun, DELIVERY_CUT, deliverySecondsLeft, d
 import type { Run } from './game.ts';
 import type { Award, Cue, Input, Phase } from './game.ts';
 import { eventTarget, setEventPool, setEventStart, setSliceTrails, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
+import { createIntro } from './intro-camera.ts';
 import { createWorld } from './world.ts';
 import { useRecordedCourses, type CourseRecording } from './course-fixture.ts';
 import { rampToward, speedLinesTarget } from './speed-feel.ts';
@@ -275,6 +276,8 @@ async function boot() {
   const impactPause = search.has('impactPause') && !search.has('manualClock');
   const hold = createImpactHold();
   let countdownFrame = 0;
+  // ?intro=swoop|slam|crane|cuts repeats one opening shot for recordings and tests.
+  const intro = createIntro(search.has('manualClock') || search.has('debug') ? search.get('intro') : undefined);
   let padStartHeld = false;
   let padDirection = 0;
   let paused = document.hidden;
@@ -346,11 +349,13 @@ async function boot() {
     if (!acceptedKeys.has(event.code)) return;
     event.preventDefault();
     held.add(event.code);
+    if (!event.repeat && event.code !== 'KeyR') intro.skip();
     if (!event.repeat) fadeTouchControls(true);
     // The garage opened from the results owns the screen, as Start on a gamepad already respects.
     if (event.code === 'KeyR' && !event.repeat && run.phase !== 'menu' && !menu.inPanel()) start();
   });
   window.addEventListener('keyup', (event) => held.delete(event.code));
+  window.addEventListener('pointerdown', () => intro.skip());
   // A hidden tab, or an embedding page that takes focus away (iframe portals), pauses the run.
   // Regaining visibility or focus resumes it, and the first frame after resuming does not advance.
   let unfocused = false;
@@ -423,6 +428,7 @@ async function boot() {
     const seed = daily?.seed ?? (run.phase === 'menu' ? run : parked)?.course.seed ?? newSeed();
     run = run.phase === 'menu' ? createRun('countdown', seed) : retryRun(run, seed, !!daily);
     parked = undefined;
+    intro.start(run.course.seed, run.countdown, previous !== 'menu');
     session.start(run, previous, !!daily);
     cabinet.dataset.seed = String(run.course.seed);
     cabinet.dataset.mode = daily ? 'daily' : 'regular';
@@ -436,6 +442,20 @@ async function boot() {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     showPhase();
     renderHud();
+  }
+
+  // Each count lands with a punch, and GO! rushes past the camera. Transforms only, so the HUD never moves.
+  let punch: Animation | undefined;
+  function punchCount(text: string) {
+    punch?.cancel();
+    punch = undefined;
+    if (reducedMotion.matches) return;
+    if (run.phase === 'countdown' && !paused) {
+      punch = callout.animate([{ transform: 'scale(3.2) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.4) rotate(2deg)', opacity: 1, offset: .6 },
+        { transform: 'scale(1.5)', opacity: 1 }], { duration: 260, easing: 'ease-out' });
+    } else if (text === messages.go) {
+      punch = callout.animate([{ transform: 'scale(.8)' }, { transform: 'scale(2.2)', offset: .35 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+    }
   }
 
   function showPhase() {
@@ -686,7 +706,11 @@ async function boot() {
     const banner = run.phase === 'delivery' ? 'PIZZA!'
       : run.phase === 'countdown' ? String(Math.ceil(run.countdown))
         : !continuing && run.elapsed < feedback.until ? feedback.text : '';
-    setText(callout, paused ? 'PAUSED' : banner);
+    const shown = paused ? 'PAUSED' : banner;
+    if (callout.textContent !== shown) {
+      setText(callout, shown);
+      punchCount(shown);
+    }
     cabinet.classList.toggle('boosting', run.boost > 0);
     cabinet.classList.toggle('impact', run.impact > 0.47);
   }
@@ -694,6 +718,7 @@ async function boot() {
   // One fixed simulation step, with the interpolation anchors the renderer uses between steps.
   function advanceStep(input: Input) {
     const { section, phase } = run;
+    if (phase === 'countdown' && Math.abs(input.steer) > 0.2) intro.skip();
     previousDistance = run.distance;
     previousOffset = run.offset;
     previousHeight = riderHeight(run);
@@ -771,13 +796,16 @@ async function boot() {
       cabinet.style.setProperty('--lines', lines.toFixed(3));
       cabinet.toggleAttribute('data-lines', lines > 0);
     }
-    audio.update(run, paused);
+    const shot = intro.frame(run.phase === 'countdown' ? run.countdown - accumulator : undefined, paused ? 0 : delta,
+      window.innerHeight > window.innerWidth, reducedMotion.matches);
+    if (shot?.slammed) audio.play('land');
+    audio.update(run, paused, shot?.rev);
     const fraction = accumulator / STEP;
     // Presentation freezes with the simulation during an impact hold.
     if (parked) world.draw(parked, delta);
     else world.draw(run, hold.holding ? 0 : delta, previousDistance + (run.distance - previousDistance) * fraction,
       previousOffset + (run.offset - previousOffset) * fraction,
-      previousHeight + (riderHeight(run) - previousHeight) * fraction);
+      previousHeight + (riderHeight(run) - previousHeight) * fraction, shot);
     tipsView.render(world.riderScreenPosition);
   });
 }
