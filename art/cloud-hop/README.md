@@ -1,6 +1,6 @@
 # Cloud Hop art
 
-Status: built in `src/clouds.ts` from the owner's choices below (2026-12-23); released in v0.38.0. The items are listed in [Cloud Hop](../../plans/CLOUD_HOP_PLAN.md). Shapes are built in code, with no imported models. Since the PS1 art pass (2026-12-24) they use three textures from [ps1-look/build.py](../ps1-look/build.py): `cloud.png` on the blocks, `cloud-ramp.png` on the ramp and `star-coin.png` as the landing marker. The [game clips](#game-clips) show the older flat look.
+Status: built in `src/clouds.ts` from the owner's choices below (2026-12-23); released in v0.38.0. The items are listed in [Cloud Hop](../../plans/CLOUD_HOP_PLAN.md). Shapes are built in code, with no imported models. Since the PS1 art pass (2026-12-24) they use three textures from [ps1-look/build.py](../ps1-look/build.py): `cloud.png` on the cushion and puffs, `cloud-ramp.png` on the ramp and `star-coin.png` as the landing marker. The [game clips](#game-clips) show the older flat look.
 
 `python art/cloud-hop/generate.py [item ...]` regenerates the concepts (ComfyUI running, see [comfyui.md](../comfyui.md)). Each image has its prompt and seed in the matching `.api.json`. [concepts/overview.png](concepts/overview.png) shows all nine sheets.
 
@@ -31,3 +31,4 @@ Frame-stepped at game speed, without sound. Seed 3, `?events=clouds,bridge`.
 - The ramp keeps its straight collision shape, so it does not curve up like ramp A.
 - The clouds use a paler top and blue-grey sides: body B's cream blended into the beach sand.
 - The marker has an amber outline so the yellow reads on a pale cloud.
+- The landing clouds are no longer square-cut like body B. At Review C (2026-12-24) the owner asked for a better model, so each one is a rounded cushion with a scalloped edge and soft puffs. Its flat top keeps the same landable width.

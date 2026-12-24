@@ -1,7 +1,6 @@
 // Cloud Hop presentation (art choices in art/cloud-hop). Collision data comes from `course.clouds` and `cloudPath`; nothing here feeds back.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilder.js';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh.js';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
@@ -12,7 +11,6 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import type { Run } from './game.ts';
 import { clamp, CLOUD_ROLL } from './stage.ts';
 import type { Course } from './stage.ts';
-import { boxUvs } from './city.ts';
 import type { Tile } from './city.ts';
 
 type CloudEvent = NonNullable<Course['clouds']>;
@@ -44,17 +42,19 @@ const overshoot = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 
 /** Centre, radii and growth delay (share of the growth) of one puff, in metres from the middle of the cloud's top. */
 type Puff = readonly [x: number, y: number, z: number, rx: number, ry: number, rz: number, delay: number];
-/** A square-cut block of a landing cloud. The blocks stay below the top, so they never hide the wheels. */
-const SLAB_TOP: readonly Puff[] = [
-  [-2.25, -0.62, -2.5, 0.55, 0.3, 1.25, 0], [2.3, -0.68, -0.6, 0.6, 0.3, 1.5, 0], [-2.35, -0.66, 0.9, 0.6, 0.3, 1.3, 0.3],
-  [2.2, -0.62, 2.4, 0.5, 0.3, 1.2, 0.25], [0.3, -0.62, 4.6, 1.5, 0.3, 0.55, 0.35], [-0.4, -0.66, -4.6, 1.55, 0.3, 0.55, 0.2],
-  [1.5, -0.7, -3.9, 0.75, 0.28, 0.7, 0.4], [-1.55, -0.7, 3.8, 0.7, 0.28, 0.75, 0.4],
+/** Round puffs around a landing cloud's cushion. Only those beside the landable width rise a little above its top. */
+const RIM: readonly Puff[] = [
+  [-2.75, -0.75, -3.1, 1.15, 0.85, 1.2, 0], [2.7, -0.95, -3.2, 0.95, 0.75, 0.95, 0.1], [-3, -0.95, -1.5, 0.75, 0.7, 0.9, 0.15],
+  [2.95, -0.75, -1.5, 1.25, 1.05, 1.5, 0.05], [-2.95, -0.72, 0.4, 1.2, 1.08, 1.6, 0.3], [2.85, -0.95, 0.6, 0.8, 0.75, 1, 0.2],
+  [2.75, -0.72, 2.4, 1.2, 0.98, 1.5, 0.25], [-2.75, -0.95, 2.6, 0.95, 0.8, 1.1, 0.1],
+  [-1.5, -1.05, -4.1, 1.5, 0.9, 1.15, 0.2], [0.35, -1.25, -4.5, 0.95, 0.75, 0.75, 0], [1.75, -1.02, -4, 1.25, 0.85, 1.05, 0.3],
+  [-1.6, -0.9, 3.8, 1.3, 0.8, 1.05, 0.35], [0.5, -0.92, 4.2, 1.5, 0.88, 1, 0.15], [2.1, -1.05, 3.8, 0.9, 0.75, 0.9, 0.4],
 ];
-const SLAB_UNDER: readonly Puff[] = [
-  [0, -0.9, 0, 1.9, 0.35, 3.8, 0], [-0.5, -1.45, -0.7, 1.35, 0.3, 2.4, 0.15], [0.7, -1.5, 1.4, 1.1, 0.3, 1.8, 0.3],
-  [0.1, -1.95, 0.2, 0.8, 0.25, 1.5, 0.45],
+const BELLY: readonly Puff[] = [
+  [-1.25, -1.35, -2.4, 1.45, 0.8, 1.6, 0], [1.35, -1.4, -1.6, 1.4, 0.85, 1.7, 0.15], [-1.2, -1.4, 1.2, 1.5, 0.85, 1.8, 0.3],
+  [1.2, -1.35, 2.2, 1.4, 0.8, 1.6, 0.2], [0, -1.8, -0.2, 1.3, 0.75, 2.2, 0.45],
 ];
-/** The faceted puffs of the sign floating over the ramp. */
+/** The puffs of the sign floating over the ramp. */
 const SIGN_TOP: readonly Puff[] = [
   [0, 0, 0, 1.9, 1.55, 1.6, 0], [-1.9, -0.45, 0.1, 1.4, 1.1, 1.3, 0.2], [1.95, -0.5, 0, 1.35, 1.05, 1.25, 0.25],
   [0.8, 0.55, -0.3, 1.15, 1.05, 1.1, 0.35],
@@ -78,23 +78,54 @@ function coinMesh(scene: Scene) {
   return mesh;
 }
 
-/** Soft shading baked into a cloud shape: white on top, a little lilac on the sides, more underneath and on the right. */
+/** Soft shading baked into a cloud shape: white on top, lilac blue underneath and a little more on the right. */
 function shade(mesh: Mesh) {
-  const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, normals = mesh.getVerticesData(VertexBuffer.NormalKind)!;
+  const normals = mesh.getVerticesData(VertexBuffer.NormalKind)!;
   const colors: number[] = [];
-  for (let i = 0; i < positions.length; i += 3) {
-    const light = clamp(0.62 + 0.38 * normals[i + 1] - 0.1 * normals[i] + 0.14 * positions[i + 1], 0, 1);
-    colors.push(0.6 + 0.4 * light, 0.66 + 0.34 * light, 0.9 + 0.1 * light, 1);
+  for (let i = 0; i < normals.length; i += 3) {
+    const light = smooth(-0.9, 0.75, normals[i + 1] - 0.15 * normals[i]);
+    colors.push(0.56 + 0.44 * light, 0.64 + 0.36 * light, 0.9 + 0.1 * light, 1);
   }
   mesh.setVerticesData(VertexBuffer.ColorKind, colors);
   return mesh;
 }
 
-/** A 2 m block to scale, with the cloud picture sized for a finished block of w x h x d metres. */
-function blockMesh(scene: Scene, w: number, h: number, d: number) {
-  const mesh = CreateBox('cloud block', { size: 2 }, scene);
-  mesh.setVerticesData(VertexBuffer.UVKind, boxUvs(mesh.getVerticesData(VertexBuffer.PositionKind)!,
-    mesh.getVerticesData(VertexBuffer.NormalKind)!, w, h, d, 'cloud'));
+/** A round puff of radius 1. The cloud picture runs over it from the far side, across the top and down the near side. */
+function puffMesh(scene: Scene) {
+  const mesh = CreateIcoSphere('cloud puff', { radius: 1, subdivisions: 3, flat: false }, scene);
+  const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, uvs: number[] = [];
+  for (let i = 0; i < positions.length; i += 3) uvs.push(positions[i] / 2.6 + 0.3, (positions[i + 2] + positions[i + 1]) / 2.6 + 0.4);
+  mesh.setVerticesData(VertexBuffer.UVKind, uvs);
+  return shade(mesh);
+}
+
+/** Rings of the cushion from its flat top down: share of the outline, height. */
+const CUSHION: readonly (readonly [number, number])[] = [
+  [0, 0], [0.86, 0], [0.95, -0.12], [1, -0.4], [0.96, -0.85], [0.75, -1.2], [0, -1.35]];
+/** The landable top: a rounded cushion, flat across `halfWidth`, with a scalloped edge. */
+function cushionMesh(scene: Scene, halfWidth: number) {
+  const positions: number[] = [], uvs: number[] = [], indices: number[] = [], normals: number[] = [];
+  const sides = 40, lobes = 10;
+  for (const [share, y] of CUSHION) {
+    for (let i = 0; i <= sides; i++) {
+      const angle = i * 2 * Math.PI / sides, sin = Math.sin(angle), cos = Math.cos(angle);
+      const bulge = 1 + 0.07 * Math.abs(Math.sin(angle * lobes / 2));
+      // Between an ellipse and a rectangle, so the corners of the landable width stay on it.
+      const reach = share * bulge / (Math.abs(sin) ** 3.2 + Math.abs(cos) ** 3.2) ** (1 / 3.2);
+      const x = sin * reach * (halfWidth + 0.45), z = cos * reach * 4.6;
+      positions.push(x, y, z);
+      uvs.push(x / 3, (z + y) / 3);
+    }
+  }
+  for (let ring = 0; ring + 1 < CUSHION.length; ring++) {
+    for (let i = 0; i < sides; i++) {
+      const a = ring * (sides + 1) + i, b = a + sides + 1;
+      indices.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  VertexData.ComputeNormals(positions, indices, normals);
+  const mesh = new Mesh('cloud cushion', scene);
+  Object.assign(new VertexData(), { positions, indices, normals, uvs }).applyToMesh(mesh);
   return shade(mesh);
 }
 
@@ -131,8 +162,8 @@ function materials(scene: Scene, paint: Paint) {
     coin.disableLighting = true;
     coin.emissiveTexture = paint('#ffffff', 'starCoin').diffuseTexture;
     kits.set(scene, kit = {
-      body: make('cloud body', '#dcdce4', 0.15, 'cloud'), under: make('cloud underside', '#98a4d4', 0.18, 'cloud'),
-      puff: make('cloud puff', '#dcdce4', 0.18), coin, rim: make('cloud coin rim', '#d9820c', 0.45),
+      body: make('cloud body', '#dcdce4', 0.15, 'cloud'), under: make('cloud underside', '#b4bde4', 0.18),
+      puff: make('cloud puff', '#dcdce4', 0.18, 'cloud'), coin, rim: make('cloud coin rim', '#d9820c', 0.45),
     });
   }
   return kit;
@@ -155,9 +186,8 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
 
   // Shared low-poly shapes. Each cloud clones them (same geometry) so it can fade on its own, and instances the clones.
   const shapes = {
-    puff: shade(CreateIcoSphere('cloud puff', { radius: 1, subdivisions: 2, flat: true }, scene)),
-    block: blockMesh(scene, 1.5, 0.6, 2.5),
-    slab: blockMesh(scene, 2 * event.halfWidth, 0.6, 8.8),
+    puff: puffMesh(scene),
+    cushion: cushionMesh(scene, event.halfWidth),
     coin: coinMesh(scene),
   };
   for (const mesh of Object.values(shapes)) {
@@ -210,8 +240,8 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
 
   const tops = clouds.map(cloud => {
     const middle = cloud.touchdown + CLOUD_ROLL / 2;
-    const entry = body('hop cloud', shapes.block, SLAB_TOP, SLAB_UNDER, mats.body);
-    // The flat slab is the landable width. The star coin sits on it.
+    const entry = body('hop cloud', shapes.puff, RIM, BELLY, mats.puff);
+    // The cushion's flat top is the landable width. The star coin sits on it.
     const add = (shape: Mesh, material: StandardMaterial, puff: Puff) => {
       const from = source(shape, material);
       entry.sources.push(from);
@@ -221,7 +251,7 @@ export function buildClouds(scene: Scene, root: TransformNode, course: Course, e
       entry.parts.push({ mesh, puff });
       return mesh;
     };
-    add(shapes.slab, mats.body, [0, -0.3, 0, event.halfWidth, 0.3, 4.4, 0.2]);
+    add(shapes.cushion, mats.body, [0, 0, 0, 1, 1, 1, 0.2]);
     // The coin is stretched along the road against the low view from behind. An amber edge sets it off from the cloud.
     add(shapes.coin, mats.rim, [0, 0.03, 0, 2, 1, 3.55, 0.35]);
     add(shapes.coin, mats.coin, [0, 0.07, 0, 1.88, 1, 3.35, 0.4]);
