@@ -220,7 +220,9 @@ test('the squeeze slalom clears once at street and boosted speed, and each awnin
       const cues = ride(run, event.distance + 20, guide);
       assert.deepEqual(cues.filter(c => c.startsWith('freight') || c === 'awning'), ['freightWarning', 'awning', 'freightClear'], `${section} ${speed}`);
       assert.equal(run.hits, 0);
-      assert.equal(run.score, 300);
+      // At boosted speed even the guide line cuts across within 1.8 m of the second awning, a close call at x1.5.
+      assert.equal(run.closeCalls, speed > TOP_SPEED ? 1 : 0);
+      assert.equal(run.score, speed > TOP_SPEED ? 300 + 225 : 300);
     }
     for (const [awning, aim] of [[0, -event.lanes[0].offset], [1, event.lanes[0].offset]] as const) {
       const run = place(course, section, event.warning - 10);

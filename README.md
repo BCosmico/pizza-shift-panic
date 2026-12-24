@@ -35,6 +35,8 @@ The scooter accelerates on its own. On every device, hold either arrow to steer 
 
 Link close calls, crate smashes, scored landings and freight or mega-event clears less than four seconds apart. Each action refills the meter under the score. A rooftop landing or collapse escape counts once. Clearing a truck builds the chain even though the pass itself pays zero.
 
+Close calls are not only for traffic. Skim a falling container, the wrecking ball, a freight gate, cargo, a market awning or the tour bus without touching it and it counts too. So does every clean jump over the oncoming truck or the runaway train.
+
 | Chain | Action points | Extra at the gold bay |
 | --- | --- | --- |
 | 0–1 | ×1 | 0 |

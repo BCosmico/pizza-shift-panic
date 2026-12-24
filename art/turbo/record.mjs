@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Records the stacking turbo at normal speed (30 fps, no sound) from a built game, replaying the rides in scenes.mjs.
- * Usage: node art/turbo/record.mjs --out DIR [--scenes first,chain,runout,wipeout,fire] [--portrait] [--reduced]
+ * Usage: node art/turbo/record.mjs --out DIR [--scenes first,chain,runout,wipeout,fire,container,ball,truck,freight] [--portrait] [--reduced]
  *        [--sheet] [--dist DIR] [--port 4188]
  * Needs `npm run build` first. Scenes are recorded in parallel, one page each. --sheet adds a contact sheet, 10 frames
  * a second, for checking details; judge the motion from the clip.
@@ -14,7 +14,7 @@ import { preview } from 'vite';
 import { findScene } from './scenes.mjs';
 
 // The first ride each scene is found in, so a recording does not search again. A rule change searches on from there.
-const FROM = { first: 13, chain: 9, runout: 0, wipeout: 2, fire: 0 };
+const FROM = { first: 13, chain: 9, runout: 0, wipeout: 2, fire: 0, container: 1, ball: 55, truck: 0, freight: 0 };
 const args = process.argv.slice(2);
 const opt = (name, fallback) => args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback;
 const out = resolve(opt('out', '.'));

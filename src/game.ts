@@ -1,10 +1,10 @@
 import { prepareOrder, meetsOrder, type OrderId } from './orders.ts';
 import {
-  freightPose, freightContact, freightReach, busContact, FOODCART_TOP, clamp, beachBallHeight, BALL_CONTACT_HEIGHT, BALL_PUSH,
+  freightPose, freightContact, freightGap, freightReach, busFrame, FOODCART_TOP, clamp, beachBallHeight, BALL_CONTACT_HEIGHT, BALL_PUSH,
   SAND_SLOW, SAND_SPEED_SCALE, surfaceAt, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, TOP_SPEED, TRUCK_JUMP_GRAVITY,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE, onBridgeDeck, overBridgeWater,
-  craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP, trainCars, SLICE_HEIGHT, SLICE_REACH, cloudPath, CLOUD_GRAVITY,
+  craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP, trainCars, TRAIN_CARS, SLICE_HEIGHT, SLICE_REACH, cloudPath, CLOUD_GRAVITY,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -288,6 +288,10 @@ export interface Run {
   /** The road edge only clamps, without a crash: from the cloud launch until the rider is next clear of the curb. */
   cloudCurb?: boolean;
   heliHits: Set<number>;
+  /** Smallest gap so far to the event or freight obstacle being passed. Replaced, never changed, so a copied run can share it. */
+  skim?: { id: string; gap: number; side: number };
+  /** One close call per freight event, though the squeeze has two awnings. */
+  freightNear?: boolean;
   /** Side of each hazard relative to the rider at its smallest clearance (presentation only). */
   hazardSides: number[];
   /** Latest scored touchdown (presentation only). */
@@ -460,6 +464,24 @@ function closeCall(run: Run, side: number, emit: Emit) {
   run.nearMiss = { seq: run.closeCalls, time: run.totalTime, side };
   award(run, emit, 'near', 150);
   riskTurbo(run, emit, 'near', NEAR_TURBO, side);
+}
+
+/** Closer than this to an obstacle's edge, without touching it, is a close call. */
+const NEAR_GAP = 1.8;
+
+/** Keeps the smallest gap to one mega event or freight obstacle while the rider passes it. */
+function trackSkim(run: Run, id: string, gap: number, side: number) {
+  if (run.skim?.id !== id || gap < run.skim.gap) run.skim = { id, gap, side: Math.sign(side) };
+}
+
+/** Pays the close call once the rider is past the obstacle, on the terms traffic uses. */
+function settleSkim(run: Run, id: string, emit: Emit) {
+  const skim = run.skim;
+  if (skim?.id !== id) return false;
+  run.skim = undefined;
+  if (skim.gap >= NEAR_GAP || run.speed <= 12) return false;
+  closeCall(run, skim.side, emit);
+  return true;
 }
 
 function launch(run: Run, ramp: Ramp, base: number, emit: Emit) {
@@ -755,13 +777,16 @@ function updateTruck(run: Run, previousDistance: number, height: number, emit: E
   // Test in the same pitched frame as the rendered truck.
   const localHeight = rise * Math.cos(pitch) + forward * Math.sin(pitch);
   const localForward = forward * Math.cos(pitch) - rise * Math.sin(pitch);
-  if (Math.abs(localForward) <= TRUCK_HALF_LENGTH + 0.75
-    && localHeight < (localForward < TRUCK_CARGO_FRONT ? TRUCK_CAB_HEIGHT : TRUCK_HEIGHT)) {
+  const alongside = Math.abs(localForward) <= TRUCK_HALF_LENGTH + 0.75;
+  // It can only be jumped, and it passes close under the wheels every time.
+  if (alongside) trackSkim(run, 'truck', 0, 0);
+  if (alongside && localHeight < (localForward < TRUCK_CARGO_FRONT ? TRUCK_CAB_HEIGHT : TRUCK_HEIGHT)) {
     run.truckOutcome = 'hit';
     hit(run, run.offset, emit, 'truckHit');
   } else if (forward > TRUCK_HALF_LENGTH + 0.75) {
     run.truckOutcome = 'clear';
     clearEvent(run, emit, 'truckClear', 0);
+    settleSkim(run, 'truck', emit);
   }
 }
 
@@ -826,6 +851,8 @@ function updateCrane(run: Run, previousDistance: number, previousOffset: number,
   const samples = Math.max(1, Math.ceil(travel / 0.2));
   const reach = crane.radius + CRANE_RIDER_HALF - crane.rimClearance;
   const base = riderHeight(run);
+  // The ball holds its place along the road through a pass, so past this distance it can no longer be touched.
+  const behind = crane.radius + 0.75;
   for (let sample = 1; sample <= samples; sample++) {
     const t = sample / samples;
     const distance = previousDistance + (run.distance - previousDistance) * t;
@@ -833,11 +860,18 @@ function updateCrane(run: Run, previousDistance: number, previousOffset: number,
     const ball = craneBall(crane, distance);
     // The rider is a vertical segment from the road (or the jump height) up to its top.
     const closest = clamp(ball.height, base, base + CRANE_RIDER_TOP);
-    if (Math.hypot(ball.distance - distance, ball.offset - offset, ball.height - closest) >= reach) continue;
+    const range = Math.hypot(ball.distance - distance, ball.offset - offset, ball.height - closest);
+    if (range >= reach) {
+      if (distance - ball.distance <= behind) trackSkim(run, `ball ${ball.index}`, range - crane.radius, ball.offset - offset);
+      continue;
+    }
     run.craneOutcome = 'hit';
     hit(run, offset - ball.offset, emit, 'craneHit', 'wrecking ball');
     return;
   }
+  crane.passes.forEach((pass, index) => {
+    if (crossed(run, previousDistance, pass.distance + behind)) settleSkim(run, `ball ${index}`, emit);
+  });
   const last = crane.passes[crane.passes.length - 1];
   if (crossed(run, previousDistance, last.distance + CRANE_RETURN)) {
     run.craneOutcome = 'clear';
@@ -854,7 +888,12 @@ function updateHelicopter(run: Run, previousDistance: number, height: number, em
     if (crossed(run, previousDistance, swing.distance + HELI_DROP)) emit('heliSwing');
     if (Math.abs(swing.distance - run.distance) > depth || run.heliHits.has(index)) return;
     const pose = helicopterPose(heli, index, run.distance);
-    if (Math.abs(run.offset - pose.offset) >= heli.halfWidth + 0.52 || height >= heli.top) return;
+    if (height >= heli.top) return;
+    const gap = Math.abs(run.offset - pose.offset) - heli.halfWidth;
+    if (gap >= 0.52) {
+      trackSkim(run, `container ${index}`, gap, pose.offset - run.offset);
+      return;
+    }
     run.heliHits.add(index);
     run.heliOutcome = 'hit';
     hit(run, run.offset - pose.offset, emit, 'heliHit', 'container');
@@ -864,6 +903,9 @@ function updateHelicopter(run: Run, previousDistance: number, height: number, em
     run.heliOutcome = 'clear';
     clearEvent(run, emit, 'heliClear', 300);
   }
+  heli.swings.forEach((swing, index) => {
+    if (crossed(run, previousDistance, swing.distance + depth) && !run.heliHits.has(index)) settleSkim(run, `container ${index}`, emit);
+  });
   if (crossed(run, previousDistance, heli.crash.distance + 6)) emit('heliCrash');
 }
 
@@ -871,6 +913,8 @@ const TRAIN_HORN_LEAD = 55;
 /** A grounded or barely airborne rider breaks the gate before the rails. */
 const TRAIN_GATE_HEIGHT = 1.5;
 const TRAIN_RIDER_HALF = 0.52;
+/** Past the crossing by this much, every car is behind the rider. */
+const TRAIN_PASSED = Math.max(...TRAIN_CARS.map(car => car.width)) / 2 + 0.75;
 
 /** Whether a rider whose wheels are `height` above the road overlaps any car that has left the tunnel. */
 export function trainContact(train: NonNullable<Course['train']>, distance: number, offset: number, height: number) {
@@ -906,7 +950,11 @@ function updateTrain(run: Run, previousDistance: number, previousOffset: number,
     struck = trainContact(train, previousDistance + (run.distance - previousDistance) * t,
       previousOffset + (run.offset - previousOffset) * t, height);
   }
-  if (!struck) return;
+  if (!struck) {
+    // Like the truck, the train can only be jumped, close over the cars. The turbo time waits for the landing.
+    if (crossed(run, previousDistance, train.crossing + TRAIN_PASSED)) closeCall(run, 0, emit);
+    return;
+  }
   run.trainOutcome = 'hit';
   // Counts even just after another wipeout: the rider is moved past the rails, so it needs its own crash and cue.
   run.impact = 0;
@@ -966,7 +1014,7 @@ function updateBall(run: Run, index: number, gap: number, offset: number, height
   } else if (gap < -hazard.width - 0.75) {
     run.passedHazards.add(index);
     // A ball resting on the pavement is not a close call.
-    if (run.hazardGaps[index] < 1.8 && run.speed > 12 && Math.abs(offset) < run.course.roadWidth(hazard.distance)) {
+    if (run.hazardGaps[index] < NEAR_GAP && run.speed > 12 && Math.abs(offset) < run.course.roadWidth(hazard.distance)) {
       closeCall(run, run.hazardSides[index] ?? 0, emit);
     }
   }
@@ -1135,17 +1183,26 @@ export function step(run: Run, input: Input, emit: Emit) {
       // Gates and cargo stand square to the street at their own distance.
       const bend = freight.kind === 'squeeze' ? 0 : run.course.center(run.distance) - run.course.center(panel.distance);
       const dx = run.offset + bend - panel.offset;
-      const touches = freight.kind === 'pullout' ? busContact(run.course, panel, run.distance, run.offset)
-        : freightContact(panel, dx, run.distance - panel.distance);
-      if (!touches || height > panel.height + panel.lift) continue;
+      const at = freight.kind === 'pullout' ? busFrame(run.course, panel, run.distance, run.offset)
+        : { dx, dz: run.distance - panel.distance };
+      if (height > panel.height + panel.lift) continue;
+      if (!freightContact(panel, at.dx, at.dz)) {
+        trackSkim(run, `freight ${panel.distance}`, freightGap(panel, at.dx, at.dz), -dx);
+        continue;
+      }
       run.freightOutcome = 'hit';
       hit(run, dx, emit, 'freightHit', freight.kind);
       break;
     }
-    const last = freightPose(freight, freight.settle).reduce((end, panel) => Math.max(end, panel.distance + freightReach(panel)), 0);
+    const passed = freightPose(freight, freight.settle).map(panel => ({ id: `freight ${panel.distance}`, at: panel.distance + freightReach(panel) }));
+    const last = Math.max(...passed.map(panel => panel.at));
     if (!run.freightOutcome && run.distance > last && previousDistance <= last) {
       run.freightOutcome = 'clear';
       clearEvent(run, emit, 'freightClear', 300);
+    }
+    for (const { id, at } of passed) {
+      if (run.freightOutcome === 'hit' || run.freightNear || run.distance <= at || previousDistance > at) continue;
+      run.freightNear = settleSkim(run, id, emit);
     }
   }
   run.course.hazards.forEach((hazard, index) => {
@@ -1205,7 +1262,7 @@ export function step(run: Run, input: Input, emit: Emit) {
       }
     } else if (gap < -halfDepth - 0.75) {
       run.passedHazards.add(index);
-      if (!run.smashedCrates.has(index) && run.hazardGaps[index] < 1.8 && run.speed > 12) {
+      if (!run.smashedCrates.has(index) && run.hazardGaps[index] < NEAR_GAP && run.speed > 12) {
         closeCall(run, run.hazardSides[index] ?? 0, emit);
       }
     }
@@ -1266,6 +1323,8 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.cloudFlight = undefined;
     run.cloudCurb = false;
     run.freightOutcome = undefined;
+    run.freightNear = undefined;
+    run.skim = undefined;
     run.ballPush = 0;
     run.ballBump = undefined;
     run.sand = undefined;

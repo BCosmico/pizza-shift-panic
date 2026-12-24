@@ -875,7 +875,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         for (const panel of panels) panel.setEnabled(visible);
         if (visible) freightPose(event, distance).forEach(({ offset, lift, fold, distance: at, side, yaw, pull }, i) => {
           if (event.kind === 'pullout') {
-            // A rigid box at the road heading plus the pose yaw: game.ts tests the same box with busContact.
+            // A rigid box at the road heading plus the pose yaw: game.ts tests the same box through busFrame.
             panels[i].position.set(center(at) + offset, elevation(at), at);
             panels[i].rotation.y = roadHeading(center, at) + yaw;
             // The indicator toward the road blinks while the bus pulls out; it stays lit (no blink) under reduced motion.

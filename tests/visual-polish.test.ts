@@ -23,6 +23,7 @@ playRecorded('shift-1', 'shift-2', 'shift-3', 'shift-7', 'shift-42', 'shift-1234
 // Seed 42 was re-recorded when standing wipeouts were cleared from around dash pads.
 // All were re-recorded for the stacking turbo. Each first differs where an event clear lights it (1, 7, 42, 1234) or
 // where the old stored charge relit it straight after a crash (2, 3).
+// Seeds 2, 3 and 42 were re-recorded when event obstacles began to count as close calls.
 const REPLAY_SEEDS = [1, 2, 3, 7, 42, 1234];
 const fingerprint = (seed: number) => {
   const result = replay(seed);

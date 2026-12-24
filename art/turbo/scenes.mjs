@@ -33,15 +33,23 @@ export function ride(seed, { care = 6, seconds = 60 } = {}) {
     }
     const steer = run.phase === 'run' ? Math.round(toward(run, run.deliveries > run.section ? 0 : lane) * 1000) / 1000 : 0;
     const before = run.boost;
+    const passing = run.skim?.id;
     const cues = [];
     step(run, { steer }, cue => cues.push(cue));
     steers.push(steer);
-    log.push({ before, boost: run.boost, seq: run.turboGain?.seq ?? 0, source: run.turboGain?.source, side: run.turboGain?.side ?? 0,
+    log.push({ skimmed: cues.includes('near') && passing !== run.skim?.id ? passing : undefined, before, boost: run.boost, seq: run.turboGain?.seq ?? 0, source: run.turboGain?.source, side: run.turboGain?.side ?? 0,
       lost: run.turboLost, phase: run.phase, air: run.airHeight > 0, tier: comboTier(run.comboCount), cues, delivery: run.section + 1,
       distance: Math.round(run.distance), impact: run.impact, speed: run.speed });
   }
   return { seed, steers, log };
 }
+
+/** A close call with one kind of event obstacle, clean from approach to recovery. */
+const skims = kind => ({ find(log) {
+  const at = log.findIndex(t => t.skimmed?.startsWith(kind));
+  if (at < 100 || log.slice(at - 100, at + 90).some(t => t.impact || t.phase !== 'run')) return;
+  return [at - 100, at + 90];
+} });
 
 const quiet = cue => cue !== 'crosswalk' && cue !== 'cartBell' && !/warning/i.test(cue);
 /** Each scene looks for its tick in a ride and returns the ticks to film. */
@@ -82,6 +90,7 @@ export const SCENES = {
       if (log.slice(at, at + 160).filter(t => t.boost > 0 && !t.air).length > 110) return [at - 40, at + 170];
     }
   } },
+  container: skims('container'), ball: skims('ball'), truck: skims('truck'), freight: skims('freight'),
 };
 
 /** The first ride, from `from`, that contains the scene. */

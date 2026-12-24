@@ -1097,26 +1097,39 @@ export function roadHeading(center: (distance: number) => number, distance: numb
   return Math.atan2(center(distance + 1) - center(distance - 1), 2);
 }
 
-/** Whether a rider at road `distance` and `offset` touches the posed tour bus. The bus is a rigid box drawn at the road
- * heading plus its yaw, so the test runs in world space: the rider's world position is turned into the bus frame. */
-export function busContact(course: { center: (distance: number) => number },
+/** A rider at road `distance` and `offset`, seen from the posed tour bus. The bus is a rigid box drawn at the road
+ * heading plus its yaw, so this runs in world space and undoes the road heading; freightContact and freightGap then
+ * apply the pose yaw. */
+export function busFrame(course: { center: (distance: number) => number },
   panel: FreightPanel & { yaw: number }, distance: number, offset: number) {
   const heading = roadHeading(course.center, panel.distance);
   const dx = course.center(distance) + offset - course.center(panel.distance) - panel.offset;
   const dz = distance - panel.distance;
-  // Undo the road heading; freightContact then applies the pose yaw.
-  return freightContact(panel, dx * Math.cos(heading) - dz * Math.sin(heading), dx * Math.sin(heading) + dz * Math.cos(heading));
+  return { dx: dx * Math.cos(heading) - dz * Math.sin(heading), dz: dx * Math.sin(heading) + dz * Math.cos(heading) };
+}
+
+export function busContact(course: { center: (distance: number) => number },
+  panel: FreightPanel & { yaw: number }, distance: number, offset: number) {
+  const at = busFrame(course, panel, distance, offset);
+  return freightContact(panel, at.dx, at.dz);
 }
 
 /** Whether a rider at `dx` across and `dz` along the road from a panel's centre touches it. Panels with `yaw` are
  * tested as an oriented box; the rider counts as 0.52 m across and 0.75 m along, as for upright panels. */
 export function freightContact(panel: FreightPanel & { yaw?: number }, dx: number, dz: number) {
-  const yaw = panel.yaw ?? 0;
-  if (!yaw) return Math.abs(dz) <= panel.depth / 2 + .75 && Math.abs(dx) < panel.width / 2 + .52;
-  // Rotate into the bus frame: `across` along its width, `along` along its length.
-  const across = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-  const along = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  const { across, along } = panelAxes(panel, dx, dz);
   return Math.abs(across) < panel.width / 2 + .52 && Math.abs(along) <= panel.depth / 2 + .75;
+}
+
+/** Distance from the rider's centre to the panel's footprint, for close calls. */
+export function freightGap(panel: FreightPanel & { yaw?: number }, dx: number, dz: number) {
+  const { across, along } = panelAxes(panel, dx, dz);
+  return Math.hypot(Math.max(0, Math.abs(across) - panel.width / 2), Math.max(0, Math.abs(along) - panel.depth / 2));
+}
+
+/** `across` along the panel's width, `along` along its depth. */
+function panelAxes({ yaw = 0 }: { yaw?: number }, dx: number, dz: number) {
+  return { across: dx * Math.cos(yaw) - dz * Math.sin(yaw), along: dx * Math.sin(yaw) + dz * Math.cos(yaw) };
 }
 
 /** Stall fronts narrow the market road by this much per side. */
