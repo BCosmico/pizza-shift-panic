@@ -66,9 +66,15 @@ import { createTurboRing } from './turbo-ring.ts';
 import { BACKFIRE_DURATION, boostCore, createExhaustFx, IGNITION_DURATION, SMOKE_SPRITE_BUDGET } from './exhaust.ts';
 import { createLitter, LITTER_SPRITE_BUDGET } from './litter.ts';
 import { mountSign } from './signs.ts';
+import { createPizzeria, createTitleCourier, TITLE_LIGHT, TITLE_SKY } from './pizzeria.ts';
+import { leaveView, TITLE_HEADING, titleHero, titleView, type FreeArea, type TitlePose } from './title-scene.ts';
+import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
 import type { SignKind } from './signs.ts';
 
 const WHEEL_RADIUS = 0.36;
+
+/** One frame of the title screen (title-scene.ts): what moves, the push in after DELIVER and the part of the window left free. */
+export interface TitleFrame { pose: TitlePose; leave?: number; area?: FreeArea }
 
 type Width = number | ((distance: number) => number);
 const offsetAt = (value: Width, distance: number) => typeof value === 'number' ? value : value(distance);
@@ -1018,10 +1024,12 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   // Babylon checks material readiness before checking enabled state. Exclude disabled
   // meshes (including the next street under construction) and distant static batches first.
   const candidates = { data: [] as typeof scene.meshes, length: 0 };
+  // While the title screen is up this is all there is to draw, so the run's scene is left exactly as it was.
+  let titleMeshes: typeof scene.meshes | undefined;
   scene.getActiveMeshCandidates = () => {
     const data = candidates.data;
     let count = 0;
-    for (const mesh of scene.meshes) {
+    for (const mesh of titleMeshes ?? scene.meshes) {
       if (!mesh.isEnabled()) continue;
       if (mesh.isWorldMatrixFrozen && !mesh.alwaysSelectAsActiveMesh && !mesh.isInFrustum(scene.frustumPlanes)) continue;
       data[count++] = mesh;
@@ -1343,6 +1351,117 @@ const WEATHER_DEPTH = 46;
     }
   }
 
+  // The title screen: the pizzeria is built on first use and placed around wherever the run parked the scooter.
+  let titleFrame: TitleFrame | undefined;
+  let shop: ReturnType<typeof buildShop> | undefined;
+  /** What the title screen changed and no later frame would set again. */
+  let beforeTitle: { fov: number; minZ: number; lightFrom: Vector3; up: Vector3; roll: number } | undefined;
+  let warmed: Stretch | undefined;
+  function setTitle(frame?: TitleFrame) { titleFrame = frame; }
+
+  function buildShop() {
+    const root = new TransformNode('pizzeria', scene);
+    const pizzeria = createPizzeria(scene, root, {
+      sprites,
+      mountCar: node => { vehicles.mountHazard({ kind: 'taxi', width: 1.47, length: 2.71 } as Course['hazards'][number], node); },
+    });
+    const man = createTitleCourier(courier.getChildMeshes().find(mesh => mesh.name === 'Jacket and helmet') as Mesh);
+    const meshes = [...pizzeria.meshes, ...rider.getChildMeshes(), scene.getMeshByName('effect sprites')!];
+    return { root, pizzeria, man, meshes };
+  }
+
+  function drawTitle({ pose, leave, area }: TitleFrame, run: Run, delta: number, distance: number, offset: number, surfaceHeight: number) {
+    shop ??= buildShop();
+    const { center, elevation } = active.course;
+    const light = scene.getLightByName('sky light') as HemisphericLight;
+    const shown = beforeTitle !== undefined;
+    beforeTitle ??= { fov: camera.fov, minZ: camera.minZ, lightFrom: light.direction.clone(), up: camera.upVector.clone(), roll: camera.rotation.z };
+    // Compile the hidden street's shaders, so the countdown does not start with parts missing. Not on the first frame,
+    // which has the shop to build.
+    if (shown && warmed !== active) {
+      warmed = active;
+      const seen = new Set<unknown>();
+      for (const mesh of active.root.getChildMeshes()) {
+        if (mesh.material && !seen.has(mesh.material)) {
+          seen.add(mesh.material);
+          mesh.material.forceCompilation(mesh);
+        }
+      }
+    }
+
+    // The scooter stays where the run put it, level and still.
+    const x = active.origin.x + center(distance) + offset;
+    const y = active.origin.y + elevation(distance) + surfaceHeight;
+    const z = active.origin.z + distance;
+    bike.position.set(x, y + 0.02, z);
+    bike.rotation.y = Math.atan2(center(distance + 2) - center(distance), 2);
+    wheelie = brakeDip = widening = flameHold = thumpApplied = 0;
+    puffs.length = splashes.length = 0;
+    introShown = false;
+    contact.body(run, delta, false, true);
+    contact.pack(run, delta, false, true, distance, offset, active.course);
+    rider.setEnabled(true);
+    rider.scaling.setAll(1);
+    rider.rotation.setAll(0);
+    contact.effects(run, delta, { reduced: true, hidden: true, stretch: active, pose: rider.computeWorldMatrix(true),
+      distance, offset, height: surfaceHeight, surfaceHeight, speed: 0 });
+    for (const arm of riderArms) arm.rotation.x = arm.rotation.z = 0;
+    pizzaPack.setEnabled(true);
+    scooterLight.mesh.setEnabled(false);
+    wipeout.hide();
+    shop.man.pose(pose.look, pose.breathe);
+
+    // Turn and place the shop so that its parking spot is under the scooter.
+    const aspect = engine.getRenderWidth() / engine.getRenderHeight();
+    const hero = titleHero(aspect);
+    const turn = bike.rotation.y - TITLE_HEADING;
+    shop.root.rotation.y = turn;
+    shop.root.position.set(x - hero.x * Math.cos(turn) - hero.z * Math.sin(turn), y,
+      z + hero.x * Math.sin(turn) - hero.z * Math.cos(turn));
+    shop.pizzeria.setEnabled(true);
+    shop.pizzeria.draw(pose, aspect);
+
+    scene.clearColor.copyFrom(TITLE_SKY);
+    const from = TITLE_LIGHT.direction;
+    light.direction.set(from.x * Math.cos(turn) + from.z * Math.sin(turn), from.y, from.z * Math.cos(turn) - from.x * Math.sin(turn));
+    light.diffuse.copyFrom(TITLE_LIGHT.diffuse);
+    light.groundColor.copyFrom(TITLE_LIGHT.ground);
+    light.intensity = TITLE_LIGHT.intensity;
+
+    // The view is in the scooter's frame, like the opening shots.
+    const still = titleView(aspect, area);
+    const view = leave === undefined ? still : leaveView(still, leave);
+    const cos = Math.cos(bike.rotation.y), sin = Math.sin(bike.rotation.y);
+    const ex = Math.sin(view.yaw) * view.radius, ez = Math.cos(view.yaw) * view.radius;
+    camera.minZ = baseMinZ;
+    camera.position.set(x + ex * cos + ez * sin, y + view.height, z - ex * sin + ez * cos);
+    // Babylon keeps a rolled up vector from an opening shot, which would tilt this view.
+    camera.upVector.copyFromFloats(0, 1, 0);
+    target.set(x + view.aim.x * cos + view.aim.z * sin, y + view.aim.y, z - view.aim.x * sin + view.aim.z * cos);
+    camera.setTarget(target);
+    camera.rotation.z = view.roll;
+    camera.fov = view.fov;
+    titleMeshes = shop.meshes;
+    sprites.draw();
+    scene.render();
+  }
+
+  /** Puts back what drawTitle changed. True on the first frame after the title screen. */
+  function leaveTitle() {
+    if (!beforeTitle || !shop) return false;
+    shop.pizzeria.setEnabled(false);
+    shop.man.release();
+    (scene.getLightByName('sky light') as HemisphericLight).direction.copyFrom(beforeTitle.lightFrom);
+    camera.fov = beforeTitle.fov;
+    camera.minZ = beforeTitle.minZ;
+    // Babylon rebuilds the up vector when the roll changes: settle it on the old roll, then put the old vector back.
+    camera.rotation.z = beforeTitle.roll;
+    camera.getViewMatrix(true);
+    camera.upVector.copyFrom(beforeTitle.up);
+    titleMeshes = beforeTitle = undefined;
+    return true;
+  }
+
   function draw(run: Run, delta: number, distance = run.distance, offset = run.offset, surfaceHeight = riderHeight(run), shot?: IntroPose & { slammed: boolean }) {
     if (graphicsMode === 'sharp' && pixelRatio !== window.devicePixelRatio) {
       resize(canvas.clientWidth, canvas.clientHeight);
@@ -1386,6 +1505,13 @@ const WEATHER_DEPTH = 46;
       pending?.root.dispose();
       upcoming = pending = undefined;
     }
+
+    // The garage preview wins over the title screen.
+    if (titleFrame && !preview) {
+      drawTitle(titleFrame, run, delta, distance, offset, surfaceHeight);
+      return;
+    }
+    const cameBack = leaveTitle();
 
     const { center, elevation, ramps } = active.course;
     const x = active.origin.x + center(distance) + offset;
@@ -1672,7 +1798,8 @@ const WEATHER_DEPTH = 46;
       scooterLight.material.alpha = night * 0.19;
       scooterLight.mesh.scaling.set(0.25 + reach * 0.075, 0.25 + reach * 0.075, reach);
     }
-    const blend = 1 - Math.exp(-delta * 9);
+    // After the title screen the chase camera is already in place: it must not ease over from the pavement.
+    const blend = cameBack ? 1 : 1 - Math.exp(-delta * 9);
     // During the hero sweep, frame the rider, the customer and the box together: aim between the two.
     let focusX = 0, focusZ = 0, gapReach = 0, gapOrbit = 0;
     // The framing blends in by the throw (before the orbit has moved much), so the throw and catch are always seen.
@@ -1850,5 +1977,5 @@ const WEATHER_DEPTH = 46;
     return Vector3.Project(pizzaPack.position, rider.getWorldMatrix(), scene.getTransformMatrix(), camera.viewport);
   }
 
-  return { engine, draw, riderScreenPosition, setGraphicsMode, paint, limitMobileResolution, setGarageFocus, orbitGarage, releaseGarage, resetGarage };
+  return { engine, draw, setTitle, riderScreenPosition, setGraphicsMode, paint, limitMobileResolution, setGarageFocus, orbitGarage, releaseGarage, resetGarage };
 }
