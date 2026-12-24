@@ -9,7 +9,15 @@ import street from './assets/street.glb?url';
 import asphalt from './assets/asphalt.png';
 import paving from './assets/paving.png';
 import steel from './assets/steel.png';
-import stucco from './assets/stucco.png';
+import brick from './assets/brick.png';
+import bigBrick from './assets/train-brick.png';
+import plaster from './assets/plaster.png';
+import concrete from './assets/concrete.png';
+import stripes from './assets/stripes.png';
+import arrow from './assets/arrow-board.png';
+import grass from './assets/grass.png';
+import slabs from './assets/slabs.png';
+import fence from './assets/fence.png';
 import windows from './assets/windows.png';
 import shop from './assets/shop.png';
 import bolt from './assets/bolt.png';
@@ -17,15 +25,62 @@ import disc from './assets/disc.png';
 import slice from './assets/slice.png';
 import panels from './assets/road-panels.png';
 
-export const tiles = { asphalt, paving, steel, stucco, windows, shop, bolt, disc, slice, panels };
+export const tiles = { asphalt, paving, steel, brick, bigBrick, plaster, concrete, stripes, arrow, grass, slabs, fence,
+  windows, shop, bolt, disc, slice, panels };
 export const roadPanels = { jump: 0, escape: 1, pizza: 2, elevated: 3, delivery: 4, long: 5, short: 6, alley: 7 };
 export type RoadPanel = keyof typeof roadPanels;
 export type Tile = keyof typeof tiles;
+
+/** Metres per repeat, across and up, on a box. Every other tile is stretched once over its face. */
+const REPEAT: Partial<Record<Tile, readonly [number, number]>> = {
+  brick: [7, 7], bigBrick: [7, 7], plaster: [7, 7], concrete: [2.4, 2.4], stripes: [2.6, Infinity],
+};
+/** Big plain surfaces that go dark at night, unlike windows and signs. */
+export const dimsAtNight = (tile: Tile) => ['brick', 'bigBrick', 'plaster', 'concrete', 'grass', 'slabs', 'fence'].includes(tile);
+/** The cells of the two 2 x 2 atlases. A lit window may go on any floor, a shopfront only at street level. */
+export const WINDOW = { blinds: 0, curtains: 1, shutters: 2, flowers: 3 };
+export const SHOP = { lit: 0, bakery: 1, records: 2, pizzeria: 3 };
+const mod = (value: number, size: number) => ((value % size) + size) % size;
+/** Scenery variants come from the lot's own numbers: an extra random() call would move every later building. */
+export const windowCell = (block: number, sign: number) => mod(block * 3 + (sign > 0 ? 1 : 0), 4);
+export const shopCell = (block: number, sign: number) => 1 + mod(block * 2 + (sign > 0 ? 1 : 0), 3);
+
+/**
+ * UVs for a unit box scaled to w x h x d, from each corner's position and face direction, so pictures stand upright and
+ * unmirrored on every wall. CreateBox turns them sideways on the walls that face the street.
+
+ * `cell` picks an atlas picture. On the roadworks arrow 0 points right and 1 left.
+ */
+export function boxUvs(positions: ArrayLike<number>, normals: ArrayLike<number>, w: number, h: number, d: number, tile?: Tile, cell = 0) {
+  const uvs: number[] = [];
+  const [across, up] = (tile && REPEAT[tile]) ?? [Infinity, Infinity];
+  const repeat = (size: number, metres: number) => Math.max(1, Math.round(size / metres));
+  const atlas = tile === 'windows' || tile === 'shop';
+  for (let i = 0; i < positions.length; i += 3) {
+    const [x, y, z] = [0, 1, 2].map(axis => Math.sign(positions[i + axis]) / 2);
+    const side = Math.abs(normals[i]) > 0.5, flat = Math.abs(normals[i + 1]) > 0.5;
+    let u = (side ? z * Math.sign(normals[i]) : flat ? x : -x * Math.sign(normals[i + 2])) + 0.5;
+    let v = (flat ? z : y) + 0.5;
+    if (atlas) {
+      // Inside the cell's border of repeated pixels.
+      u = ((cell % 2) * 64 + 1 + 62 * u) / 128;
+      v = 1 - (Math.floor(cell / 2) * 64 + 1 + 62 * (1 - v)) / 128;
+    } else {
+      if (tile === 'arrow' && cell) u = 1 - u;
+      u *= repeat(side ? d : w, across);
+      v *= repeat(flat ? d : h, up);
+    }
+    uvs.push(u, v);
+  }
+  return uvs;
+}
 
 export function surface(name: string): Tile | undefined {
   switch (name) {
     case 'road': return 'asphalt';
     case 'sidewalk': case 'court paving': case 'drainage concrete': return 'paving';
+    case 'lawn': return 'grass';
+    case 'yard': return 'slabs';
     case 'rooftop deck': case 'rooftop descent': return 'steel';
   }
 }

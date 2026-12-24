@@ -10,6 +10,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
+import { shopCell, windowCell } from './city.ts';
 import { FX } from './effects.ts';
 import type { DistrictScenery, Lot, SceneryFrame, SceneryKit } from './scenery.ts';
 import { BUS_BAY_OFFSET, TRACK_END } from './stage.ts';
@@ -302,23 +303,24 @@ function hotel(kit: SceneryKit, lot: Pick<Lot, 'block' | 'sign' | 'z' | 'y' | 'd
   const { block, sign, z, y, depth, width, height, wall, x, front } = lot;
   const trim = TRIM[mod(block, TRIM.length)];
   // Lit lobby and shopfront under a trimmed cornice; the short end faces the chase camera between neighbours.
-  facade('#ffffff', 0.16, 2.3, depth - 1, front, y + 1.2, z, 'shop');
+  const panes = windowCell(block, sign);
+  facade('#ffffff', 0.16, 2.3, depth - 1, front, y + 1.2, z, 'shop', 0, shopCell(block, sign));
   facade(trim, 0.3, 0.2, depth, front - sign * 0.08, y + 2.5, z);
-  facade('#bdcbdf', width * 0.74, 1.65, 0.1, x, y + 1.7, z - depth / 2, 'windows');
+  facade('#bdcbdf', width * 0.74, 1.65, 0.1, x, y + 1.7, z - depth / 2, 'windows', 0, panes);
   // Rows of window bands, with a balcony slab and white rail in front of every other floor.
   for (let floor = 4, row = 0; floor < height - 1.3; floor += 3.2, row++) {
-    facade('#bdcbdf', 0.15, 1.6, depth - 1.2, front, y + floor, z, 'windows');
+    facade('#bdcbdf', 0.15, 1.6, depth - 1.2, front, y + floor, z, 'windows', 0, panes);
     if (row % 2 === 0) {
       facade(trim, 1.0, 0.14, depth - 1.4, wall - sign * 0.55, y + floor - 0.95, z);
       facade('#ffffff', 0.06, 0.5, depth - 1.4, wall - sign * 1.03, y + floor - 0.63, z);
     }
-    if (random() > 0.5) facade('#ffffff', width * 0.74, 1.6, 0.1, x, y + floor, z - depth / 2, 'windows');
+    if (random() > 0.5) facade('#ffffff', width * 0.74, 1.6, 0.1, x, y + floor, z - depth / 2, 'windows', 0, panes);
   }
   // Parapet, then a narrower upper tier: the stepped art-deco outline of the concept.
   facade(trim, width + 0.25, 0.38, depth + 0.3, x, y + height - 0.45, z);
   if (height > 10) {
-    facade(FACADES[mod(block + 1, FACADES.length)], width * 0.62, 2.6, depth * 0.62, x + sign * width * 0.08, y + height + 1.05, z, 'stucco');
-    facade('#bdcbdf', width * 0.62 + 0.04, 1.2, 0.1, x + sign * width * 0.08, y + height + 1.15, z - depth * 0.31, 'windows');
+    facade(FACADES[mod(block + 1, FACADES.length)], width * 0.62, 2.6, depth * 0.62, x + sign * width * 0.08, y + height + 1.05, z, 'plaster');
+    facade('#bdcbdf', width * 0.62 + 0.04, 1.2, 0.1, x + sign * width * 0.08, y + height + 1.15, z - depth * 0.31, 'windows', 0, panes);
     facade(trim, width * 0.62 + 0.2, 0.26, depth * 0.62 + 0.2, x + sign * width * 0.08, y + height + 2.5, z);
   }
   // Warm edge light on the corners facing the sunset: dusk only (kit.beach.rim).
@@ -458,7 +460,7 @@ function beachStreet(kit: SceneryKit) {
     const wall = x + side * (BUS_BAY_OFFSET + 5.2);
     hotel(kit, { block: 2, sign: side, z, y, depth: 22, width: 16, height: 15, wall, x: wall + side * 8, front: wall - side * 0.08 }, false);
     const foundation = y - Math.min(y, course.elevation(z - 11), course.elevation(z + 11));
-    facade(WHITE, 16, 15 + foundation, 22, wall + side * 8, y + (15 - foundation) / 2 - 0.5, z, 'stucco');
+    facade(WHITE, 16, 15 + foundation, 22, wall + side * 8, y + (15 - foundation) / 2 - 0.5, z, 'plaster');
     // Entrance: a lit lobby front and a coral canopy edge.
     facade('#ffffff', 0.16, 3, 9, wall - side * 0.1, y + 1.6, z, 'shop');
     facade(CORAL, 0.5, 0.3, 10, wall - side * 0.2, y + 3.3, z);
@@ -537,6 +539,7 @@ function beachStreet(kit: SceneryKit) {
 
 export const beachScenery: DistrictScenery = {
   facades: FACADES,
+  wallTile: () => 'plaster',
   // The seaward side is a low open beach: its lot is a hidden block, with the sea wall drawn by the lot builder.
   height: (random, sign, course) => (course && sign === seawardSide(course) ? 0.02 : 8 + random() * 8),
   lot: hotelLot,

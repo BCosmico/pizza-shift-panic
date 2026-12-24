@@ -12,11 +12,11 @@ To add art, drop the picture into sources/ and add or edit one row in TILES (wal
 import argparse
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 HERE = Path(__file__).resolve().parent
 SOURCES = HERE / 'sources'
-BASE = SOURCES / 'base'  # today's road panels and effect atlas, which this script edits
+BASE = SOURCES / 'base'  # pictures from older builders (road panels, effect atlas, ramp deck), which this script edits
 ASSETS = HERE.parents[1] / 'src/assets'
 
 
@@ -58,11 +58,12 @@ def tint(image, mean, saturation, contrast):
 
 
 # --- wall tiles --------------------------------------------------------------------------------------------------
-# A tile has a source, a crop, and one of three recipes:
+# A tile has a source, a crop, and one of these recipes:
 #   brick    the crop already holds whole brick rows, so it repeats without a seam; joints stay soft, never black
 #   surface  any even surface (plaster, concrete, road): made seamless, then tinted
+#   panel    moulded concrete or slabs, cropped to whole panels so it already repeats
 #   item     painted parts that keep their own colour (barricade boards, feet, arrow)
-# mean, saturation and contrast only matter for brick and surface.
+# mean, saturation and contrast only matter for the first three.
 
 def brick(picture, mean, saturation):
     flat = tint(small(picture, (64, 64), 1.4, 1), mean, saturation, 1)
@@ -73,19 +74,45 @@ def surface(picture, mean, saturation, contrast):
     return reduce(tint(small(seamless(picture), (64, 64)), mean, saturation, contrast))
 
 
+def panel(picture, mean, saturation, contrast):
+    return reduce(tint(small(picture, (64, 64)), mean, saturation, contrast))
+
+
 def item(picture):
     return reduce(small(picture, (64, 64)))
 
 
+def arrow_board(picture):
+    """The roadworks arrow: one shiny light bulb repeated in an arrow, in a rounded navy case with a yellow rim."""
+    k = 8  # drawn large, then shrunk like every other picture
+    board = Image.new('RGB', (64 * k, 64 * k), (22, 20, 36))
+    draw = ImageDraw.Draw(board)
+    for inset, radius, color in ((1, 11, (196, 132, 18)), (1.6, 10, (255, 216, 72)), (4, 8, (150, 96, 12)), (5, 7, (24, 30, 66))):
+        draw.rounded_rectangle([inset * k, inset * k, (64 - inset) * k, (64 - inset) * k], radius * k, color)
+    mask = Image.new('L', picture.size)
+    ImageDraw.Draw(mask).ellipse([1, 1, picture.width - 2, picture.height - 2], 255)
+    size = (int(10 * k), int(10.6 * k))
+    bulb, mask = picture.resize(size, Image.LANCZOS), mask.resize(size, Image.LANCZOS)
+    for row, line in enumerate(('..#..', '...#.', '#####', '...#.', '..#..')):
+        for column, mark in enumerate(line):
+            if mark == '#':
+                board.paste(bulb, (int((8 + column * 9.6) * k), int((7 + row * 9.9) * k)), mask)
+    return reduce(small(board, (64, 64), 1.3, 1.05))
+
+
 # name: (source, crop, recipe, recipe settings). The name is the file written to the output folder.
-# A row whose source file is missing is skipped, so the last three wait for their pictures. Fix their crops then.
+# A row whose source file is missing is skipped.
 TILES = {
-    'stucco': ('brick', (0, 3, 512, int(256 * 512 / 300)), brick, (212, .45)),  # the plan's `brick` tile
-    'train-brick': ('big-brick', (0, 3, 512, int(264 * 512 / 300)), brick, (212, .9)),  # the plan's `bigBrick` tile
+    'brick': ('brick', (0, 3, 512, int(256 * 512 / 300)), brick, (212, .45)),
+    'train-brick': ('big-brick', (0, 3, 512, int(264 * 512 / 300)), brick, (212, .9)),  # the game's `bigBrick` tile, also on the train depots
     'asphalt': ('asphalt', (0, 150, 165, 315), surface, (226, .3, .2)),
-    'plaster': ('plaster', None, surface, (212, .45, .8)),
-    'concrete': ('concrete', None, surface, (215, .3, .6)),
-    'barricade': ('barricade', None, item, ()),
+    'plaster': ('plaster', (6, 4, 508, 508), panel, (222, .45, .3)),
+    'concrete': ('concrete', (12, 12, 256, 262), panel, (215, .3, .6)),
+    'stripes': ('stripes', (98, 16, 714, 304), item, ()),  # two whole stripes, so it repeats sideways
+    'arrow-board': ('bulb', (383, 226, 443, 286), arrow_board, ()),
+    'grass': ('grass', (200, 260, 440, 500), surface, (205, .5, .32)),
+    'slabs': ('slabs', (18, 18, 496, 496), panel, (212, .3, .4)),
+    'fence': ('fence', (303, 46, 632, 292), item, ()),
 }
 
 
@@ -110,6 +137,16 @@ def three_windows():
     return reduce(small(joined, (64, 64)), 64)
 
 
+def joined(source, spans, top, bottom):
+    """Cut one window out of each span of a row and join them, without the wall between them."""
+    row = load(source)
+    width = max(right - left for left, right in spans)
+    out = Image.new('RGB', (width * len(spans), bottom - top))
+    for i, (left, right) in enumerate(spans):
+        out.paste(row.crop((left, top, right, bottom)).resize((width, bottom - top), Image.LANCZOS), (i * width, 0))
+    return reduce(small(out, (64, 64)), 64)
+
+
 def lit_window():
     """The approved warm lit window."""
     k = 1024 / 300
@@ -121,16 +158,16 @@ def lit_window():
 # (source, crop). While sources/SOURCE.png is missing, the cell shows the approved picture instead.
 CELLS = {
     'windows': (three_windows, [
-        ('window-blinds', None),
-        ('window-curtains', None),
-        ('window-shutters', None),
+        ('window-blinds', lambda: joined('window-blinds', ((37, 323), (366, 653), (701, 988)), 35, 377)),
+        ('window-curtains', lambda: joined('window-curtains', ((25, 306), (368, 653), (705, 997)), 38, 375)),
+        ('window-shutters', lambda: joined('window-shutters', ((370, 666),) * 3, 44, 369)),
         ('window-flowerbox', three_windows),  # the approved picture has its own recipe
     ]),
     'shop': (lit_window, [
         ('shop-lit', lit_window),
-        ('shop-bakery', None),
-        ('shop-records', None),
-        ('shop-pizzeria', None),
+        ('shop-bakery', (98, 8, 945, 397)),
+        ('shop-records', (80, 0, 940, 366)),
+        ('shop-pizzeria', (141, 4, 937, 392)),
     ]),
 }
 
@@ -198,6 +235,40 @@ def fit(picture, w, h, colors=16):
 def pizza():
     """The one slice design used everywhere."""
     return cut_out(load('pizza'))
+
+
+def shop_sign():
+    """The pizzeria sign's frame and red panel, carrying the game's slice in place of the picture's own."""
+    panel = load('sign')
+    # Cover the drawn slice: each row of the panel beside it, stretched across.
+    panel.paste(panel.crop((58, 58, 70, 452)).resize((392, 394), Image.NEAREST), (60, 58))
+    out = reduce(small(panel.crop((4, 4, 508, 508)), (64, 64))).convert('RGBA')
+    slice_ = fit(pizza(), 44, 46)
+    out.paste(slice_, (10, 10), slice_)
+    return out.convert('RGB')
+
+
+def ramp_deck():
+    """The SLICE RAMP deck: the old deck's checked rails, with the slice on its cream middle."""
+    deck = Image.open(BASE / 'slice-trail-deck.png').convert('RGB')
+    deck.paste(deck.getpixel((10, 4)), (7, 2, 57, 94))
+    # The ramp shows the deck about twice as long as it is wide from a low camera, so the slice is drawn tall.
+    slice_ = fit(pizza(), 48, 48).crop((0, 0, 48, 48))
+    slice_ = slice_.crop(slice_.getbbox()).resize((48, 68), Image.NEAREST)
+    deck.paste(slice_, (8, 14), slice_)
+    return deck
+
+
+# --- the courier's jacket ----------------------------------------------------------------------------------------
+
+def jacket_slice():
+    """The slice on the courier's jacket: 48 x 41, placed at atlas (8, 12) by art/courier/build_courier.py, which is
+    src/courier-atlas.ts's SLICE_BOX (the area the jacket prints paint over). The mesh mirrors the atlas, so the
+    picture is stored mirrored.
+    """
+    out = Image.new('RGBA', (48, 41))
+    out.paste(ImageOps.mirror(fit(pizza(), 42, 38)), (3, 1))
+    return out
 
 
 def road_panels():
@@ -297,7 +368,9 @@ def outputs():
         'shop': lambda: sheet('shop'),
         'bolt': lambda: sign('bolt', 6),
         'disc': lambda: sign('disc', 6),
-        'slice': lambda: sign('sign', 4),
+        'slice': shop_sign,
+        'slice-trail-deck': ramp_deck,
+        'jacket-slice': jacket_slice,  # for art/courier/build_courier.py
         'slice-trail-slice': lambda: fit(pizza(), 48, 48),
         'road-panels': road_panels,
         'effects': effects,
@@ -316,7 +389,9 @@ def main():
         parser.error(f'unknown or without a source: {", ".join(unknown)}. Known: {", ".join(table)}')
     args.out.mkdir(parents=True, exist_ok=True)
     for name in args.names or table:
-        table[name]().save(args.out / f'{name}.png')
+        # The jacket art is read by the courier's Blender builder, not by the game.
+        folder = HERE.parent / 'courier' if name == 'jacket-slice' and args.out == ASSETS else args.out
+        table[name]().save(folder / f'{name}.png')
         print(name)
 
 

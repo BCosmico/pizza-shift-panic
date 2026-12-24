@@ -11,6 +11,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
+import { shopCell, windowCell } from './city.ts';
 import { FX } from './effects.ts';
 import type { DistrictScenery, Lot, SceneryFrame, SceneryKit } from './scenery.ts';
 import { BAY_SCORE_START, kerbNarrowing, TRUCK_LEAD } from './stage.ts';
@@ -268,9 +269,10 @@ function marketLot(kit: SceneryKit, lot: Lot) {
   const { batch, steams } = stateOf(kit);
   const side = sign > 0 ? 1 : 0;
   // Lit shopfront and upper windows, like Downtown, but under a gold cornice with a coloured band.
-  facade('#ffffff', 0.16, 2.3, depth - 1, front, y + 1.2, z, 'shop');
-  facade('#bdcbdf', width * 0.74, 1.6, 0.1, x, y + 1.7, z - depth / 2, 'windows');
-  for (let floor = 4.4; floor < height - 1.3; floor += 3.2) facade('#bdcbdf', 0.15, 1.5, depth - 1.2, front, y + floor, z, 'windows');
+  facade('#ffffff', 0.16, 2.3, depth - 1, front, y + 1.2, z, 'shop', 0, shopCell(block, sign));
+  const panes = windowCell(block, sign);
+  facade('#bdcbdf', width * 0.74, 1.6, 0.1, x, y + 1.7, z - depth / 2, 'windows', 0, panes);
+  for (let floor = 4.4; floor < height - 1.3; floor += 3.2) facade('#bdcbdf', 0.15, 1.5, depth - 1.2, front, y + floor, z, 'windows', 0, panes);
   facade(GOLD, width + 0.25, 0.3, depth + 0.3, x, y + height - 0.4, z);
   facade(COUNTERS[mod(block + side, 4)], width + 0.2, 0.7, depth + 0.2, x, y + height - 1.0, z);
   // Striped canvas over the shopfront, with a lantern at each end of the valance.
@@ -453,6 +455,7 @@ function marketStreet(kit: SceneryKit) {
 
 export const marketScenery: DistrictScenery = {
   facades: FACADES,
+  wallTile: color => color === '#27747c' || color === '#9b3d49' ? 'bigBrick' : color === '#3b2b5c' ? 'plaster' : 'brick',
   height: random => 7.5 + random() * 6,
   lot: marketLot,
   street: marketStreet,

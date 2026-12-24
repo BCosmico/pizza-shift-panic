@@ -1,15 +1,30 @@
-# PS1 look: mockup
+# PS1 look
 
-Mockup art for replacing the flat textures. Not used by the game yet.
+The street textures, signs, pizza and effects of the clean PS1 style. The style itself is defined in [Art direction](../README.md#art-direction), and the work is tracked in [the plan](../../plans/PS1_ART_PLAN.md).
 
-- `audit.png`: the weak art. `before-after.jpg` and `before-after.mp4`: the same rides with today's art and with the mockup.
-- `sources/`: ComfyUI output. `graphs.json` holds each API graph with its prompt and seed. FLUX.2 klein 4B (Apache 2.0) made everything except the pizza and asphalt, which are Z-Image Turbo.
-- `textures/`: the sources reduced to 64 x 64 and 16 colors by `crunch.py`, kept as the record of the crops and settings (its paths point to the original scratch folder).
-- Smoke and dust fake transparency with a 4 x 4 ordered dither in the sprite's alpha.
-- The mockup also turns window textures upright on street-facing walls, where `facade` in `src/world.ts` draws them sideways, and repeats wall texture about every 7 m.
+## Build the textures
 
-## Clean version (current direction)
+```powershell
+python art/ps1-look/build.py            # everything, into src/assets
+python art/ps1-look/build.py shop fence # only these
+```
 
-The owner chose clean and fun over grime on 2026-12-24: no stains, cracks or run-down buildings. `clean/` holds the new walls, brick, windows, lit windows and asphalt, with `clean-before-after.jpg` and `.mp4`. Signs, pizza, flame, smoke and dust carry over from the first version. `clean/prompts.py` has the prompts and seeds.
+[build.py](build.py) needs only Pillow (checked with 13.0.0) and gives the same bytes every time. To add a texture, save its picture in `sources/` and add one row to `TILES` or `CELLS`.
 
-`still-to-do.jpg` shows the objects that still look flat beside the clean version.
+| Folder or file | What it holds |
+| --- | --- |
+| [sources/](sources) | The original pictures. `base/` has the drawn cells and panels that build.py fills in. `rejected/` is kept as a record |
+| [generate.py](generate.py) | Every prompt, model and seed, and both ComfyUI graphs. `--list` shows them, `--dry-run` prints a graph |
+| [candidates.jpg](candidates.jpg) | The three candidates for each new street picture |
+| [capture.mjs](capture.mjs), [baseline/](baseline) | Fixed views for before and after images, draw calls and frame time |
+
+FLUX.2 klein 4B (Apache 2.0) made everything except the pizza and the asphalt, which are Z-Image Turbo.
+
+## Approved mockup
+
+The owner chose clean and fun over grime on 2026-12-24.
+
+- [clean-before-after.jpg](clean-before-after.jpg) and [mp4](clean-before-after.mp4): the approved look.
+- [still-to-do.jpg](still-to-do.jpg): the 13 objects that still looked flat beside it.
+- `clean/textures/` and `textures/`: the approved pictures. The worn wall, windows, shop, brick and asphalt in `textures/` are rejected.
+- [audit.png](audit.png): the original art. [before-after.jpg](before-after.jpg) and [mp4](before-after.mp4): the first, worn mockup.

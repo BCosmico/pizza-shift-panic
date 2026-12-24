@@ -3,7 +3,7 @@ import type { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import type { Tile } from './city.ts';
+import { SHOP, shopCell, WINDOW, windowCell, type Tile } from './city.ts';
 import type { BeachAssets } from './beach.ts';
 import { beachScenery } from './beach.ts';
 import type { Sprites } from './effects.ts';
@@ -26,10 +26,12 @@ export interface SceneryKit {
   beach: BeachAssets;
   /** The stretch's seeded stream, shared with the lot loop so a district only changes what it draws. */
   random(): number;
-  /** A static box merged into the stretch's facade batches. */
-  facade(color: string, w: number, h: number, d: number, x: number, y: number, z: number, tile?: Tile, roll?: number): void;
+  /** A static box merged into the stretch's facade batches. `cell` picks from the 'windows' and 'shop' atlases (city.ts). */
+  facade(color: string, w: number, h: number, d: number, x: number, y: number, z: number, tile?: Tile, roll?: number,
+    cell?: number): void;
   /** A free-standing box that is batched with the other scenery. */
-  box(color: string, w: number, h: number, d: number, x: number, y: number, z: number, parent?: TransformNode, tile?: Tile): Mesh;
+  box(color: string, w: number, h: number, d: number, x: number, y: number, z: number, parent?: TransformNode, tile?: Tile,
+    cell?: number): Mesh;
   strip(name: string, from: number, to: number, left: Width, right: Width, paint: string, lift?: Width): void;
   material(color: string, tile?: Tile): StandardMaterial;
   /** Static meshes of this stretch: they are frozen once the stretch is complete. */
@@ -79,6 +81,8 @@ export interface SceneryFrame {
 
 export interface DistrictScenery {
   facades: readonly string[];
+  /** The wall texture of a facade colour. One per colour, so variety never adds a material. */
+  wallTile(color: string): Tile;
   /** Lot height; `sign` is the side of the road and `course` lets a district build one side low and open. */
   height(random: () => number, sign?: -1 | 1, course?: Course): number;
   lot: LotBuilder;
@@ -91,14 +95,13 @@ export interface DistrictScenery {
 
 const downtown: DistrictScenery = {
   facades: ['#d87864', '#90769e', '#e7aa7b', '#c95958', '#459293', '#efbe85'],
+  wallTile: color => color === '#90769e' || color === '#efbe85' ? 'plaster' : color === '#c95958' || color === '#e7aa7b' ? 'bigBrick' : 'brick',
   height: random => 4 + random() * 15,
   lot(kit, { s, block, sign, z, y, depth, width, height, wall, x, front }) {
     const { facade, random, neon, streetlight, truckRamp } = kit;
-    facade('#ffffff', 0.16, 2.15, depth - 1, front, y + 1.15, z, 'shop');
-    if (block % 2 === 0) {
-      facade('#433547', 0.22, 2.45, 0.95, front, y + 1.21, z, 'steel');
-      facade('#433547', 0.25, 0.24, depth, front, y + 2.48, z);
-    }
+    const panes = windowCell(block, sign);
+    facade('#ffffff', 0.16, 2.15, depth - 1, front, y + 1.15, z, 'shop', 0, shopCell(block, sign));
+    if (block % 2 === 0) facade('#433547', 0.25, 0.24, depth, front, y + 2.48, z);
     if ((block + sign) % 3 === 0) {
       const panel = wall - sign * 1.05;
       facade('#29263e', 2.12, 2.42, 0.3, panel, y + 4.65, z);
@@ -106,13 +109,13 @@ const downtown: DistrictScenery = {
       kit.glow(neon[Math.abs(block % 2)], wall - sign * 3.8, z, 0, 0.6);
     }
     // The short end faces the chase camera between neighbouring shops.
-    facade('#bdcbdf', width * 0.74, 1.65, 0.1, x, y + 1.7, z - depth / 2, 'windows');
+    facade('#bdcbdf', width * 0.74, 1.65, 0.1, x, y + 1.7, z - depth / 2, 'windows', 0, panes);
     if (truckRamp && Math.abs(z - truckRamp.lip) < TRUCK_LEAD + 25) kit.scrapeWall(wall, z - depth / 2, z + depth / 2);
     facade(height < 9 ? '#a4473b' : '#30283e', width + 0.25, 0.38, depth + 0.3, x, y + height - 0.45, z);
     for (let floor = 4; floor < height - 1.3; floor += 3.2) {
-      facade('#bdcbdf', 0.15, 1.6, depth - 1.2, front, y + floor, z, 'windows');
+      facade('#bdcbdf', 0.15, 1.6, depth - 1.2, front, y + floor, z, 'windows', 0, panes);
       if (random() > 0.42) {
-        facade('#ffffff', width * 0.74, 1.6, 0.1, x, y + floor, z - depth / 2, 'shop');
+        facade('#ffffff', width * 0.74, 1.6, 0.1, x, y + floor, z - depth / 2, 'shop', 0, SHOP.lit);
       }
     }
     if ((s > 330 && s < 480) || random() > 0.75) {
@@ -135,6 +138,7 @@ const downtown: DistrictScenery = {
 
 const docks: DistrictScenery = {
   facades: ['#23526b', '#396d7a', '#446581', '#27475c'],
+  wallTile: color => color === '#396d7a' ? 'bigBrick' : 'brick',
   height: random => 5 + random() * 4,
   lot(kit, { block, sign, z, y, depth, width, height, wall, x, front }) {
     const { facade, streetlight, truckRamp } = kit;
@@ -142,7 +146,7 @@ const docks: DistrictScenery = {
     const paint = block % 2 ? '#f37540' : '#2ab9bc';
     facade('#30283e', .2, 3.8, depth - 1, front, y + 1.9, z, 'steel');
     facade('#64ffed', .3, .18, depth, front, y + 4, z);
-    facade('#bdcbdf', width * .8, 1.15, .12, x, y + 3.5, z - depth / 2, 'windows');
+    facade('#bdcbdf', width * .8, 1.15, .12, x, y + 3.5, z - depth / 2, 'windows', 0, WINDOW.blinds);
     if (block % 4 === 0) kit.glow(streetlight, wall - sign * 3.8, z);
     facade(paint, width + .2, .4, depth + .2, x, y + height - .45, z);
     if (block % 3 === 0) {

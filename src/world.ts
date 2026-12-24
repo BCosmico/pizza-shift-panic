@@ -10,7 +10,7 @@ import { buildCrane } from './crane.ts';
 import { buildTrain, trainClears, trainFraming } from './train.ts';
 import { loadTrain } from './train-assets.ts';
 import { buildClouds, cloudFloor } from './clouds.ts';
-import { loadProps, roadPanels, surface, tiles } from './city.ts';
+import { boxUvs, dimsAtNight, loadProps, roadPanels, SHOP, surface, tiles } from './city.ts';
 import type { RoadPanel, Tile } from './city.ts';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -28,6 +28,7 @@ import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera.js';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { CreateBox, CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
@@ -116,6 +117,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const { center, elevation, approach: feature, finish, hazards, ramps, roadWidth } = course;
   const staticMeshes: Mesh[] = [];
   const scenery = new Map<string, Mesh[]>();
+  const cube = CreateBoxVertexData({ size: 1 });
 
   function batchMesh(mesh: Mesh, mat: StandardMaterial, distance: number) {
     const attributes = mesh.getVerticesDataKinds().sort().join(',');
@@ -125,9 +127,10 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     scenery.set(key, batch);
   }
 
-  function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent?: TransformNode, tile?: Tile) {
+  function box(color: string, width: number, height: number, depth: number, x: number, y: number, z: number, parent?: TransformNode, tile?: Tile, cell = 0) {
     const mat = material(color, tile);
     const mesh = boxMesh(scene, mat, width, height, depth, x, y, z, parent ?? root);
+    if (tile) mesh.setVerticesData(VertexBuffer.UVKind, boxUvs(cube.positions!, cube.normals!, width, height, depth, tile, cell));
     if (!parent) batchMesh(mesh, mat, z);
     return mesh;
   }
@@ -150,7 +153,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
         const v = (s - from) / (paint.panel === 'alley' ? 8 : to - from);
         uvs.push((column + 0.015) / 8, v, (column + 0.985) / 8, v);
       } else if (tile) {
-        const scale = tile === 'asphalt' ? 6 : 3;
+        const scale = tile === 'asphalt' || tile === 'grass' ? 6 : 3;
         const v = (s + course.section * TRACK_END) / scale;
         uvs.push(offsetAt(left, s) / scale, v, offsetAt(right, s) / scale, v);
       }
@@ -380,7 +383,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
     return seed / 4294967296;
   }
 
-  const facades = district.facades;
+  const { facades, wallTile } = district;
   const truckRamp = course.truck?.ramp;
   const scrapeWalls: ScrapeWall[] = [];
   function connector(seam: number) {
@@ -411,11 +414,10 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const gate = connector(TRACK_END);
   // Build static facades directly in their final batches. Creating and then merging
   // thousands of temporary Babylon meshes stalls the delivery while the next street loads.
-  const cube = CreateBoxVertexData({ size: 1 });
   const facadesByBlock = new Map<string, {
     mat: StandardMaterial; positions: number[]; normals: number[]; uvs: number[]; indices: number[];
   }>();
-  function facade(color: string, w: number, h: number, d: number, x: number, y: number, z: number, tile?: Tile, roll = 0) {
+  function facade(color: string, w: number, h: number, d: number, x: number, y: number, z: number, tile?: Tile, roll = 0, cell = 0) {
     const mat = material(color, tile);
     const key = Math.floor(z / 120) + ':' + mat.uniqueId;
     let batch = facadesByBlock.get(key);
@@ -431,7 +433,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       batch.positions.push(x + c * dx - s * dy, y + s * dx + c * dy, z + pos[i + 2] * d);
       batch.normals.push(c * n[i] - s * n[i + 1], s * n[i] + c * n[i + 1], n[i + 2]);
     }
-    batch.uvs.push(...cube.uvs!);
+    batch.uvs.push(...boxUvs(pos, n, w, h, d, tile, cell));
     for (const index of cube.indices!) batch.indices.push(start + index);
   }
   const kit: SceneryKit = {
@@ -461,7 +463,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       const x = wall + sign * width / 2;
       const color = facades[Math.floor(random() * facades.length)];
       const foundation = y - Math.min(y, elevation(z - depth / 2), elevation(z + depth / 2));
-      facade(color, width, height + foundation, depth, x, y + (height - foundation) / 2 - 0.5, z, 'stucco');
+      facade(color, width, height + foundation, depth, x, y + (height - foundation) / 2 - 0.5, z, wallTile(color));
       const front = wall - sign * 0.08;
       district.lot(kit, { s, block: Math.floor(s / 9), sign, z, y, depth, width, height, wall, x, front, color, foundation });
     }
@@ -522,9 +524,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   const shop = center(BAY_SCORE_START) + (roadWidth(BAY_SCORE_START) + 4) * baySide;
   const shopY = elevation(BAY_SCORE_START);
   const shopZ = BAY_SCORE_START + 3;
-  box('#d64248', 7, 5.7, 8, shop, shopY + 2.7, shopZ, undefined, 'stucco');
+  box('#d64248', 7, 5.7, 8, shop, shopY + 2.7, shopZ, undefined, 'brick');
   box('#702c46', 7.4, 0.35, 8.4, shop, shopY + 5.6, shopZ);
-  box('#ffffff', 0.16, 2.7, 6, shop - 3.54 * baySide, shopY + 2.05, shopZ, undefined, 'shop');
+  box('#ffffff', 0.16, 2.7, 6, shop - 3.54 * baySide, shopY + 2.05, shopZ, undefined, 'shop', SHOP.pizzeria);
   box('#ffffff', 3, 3, 0.1, shop, shopY + 3, shopZ - 4.05, undefined, 'slice');
   for (let i = 0; i < 10; i++) {
     box(i % 2 ? '#fff3bf' : '#de5a52', 1.7, 0.24, 0.7,
@@ -637,7 +639,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
       box('#ddab87', hazard.width * 2, 0.35, hazard.length * 2, 0, 0.16, 0, node, 'paving');
       box('#6d5268', hazard.width * 1.65, 0.62, hazard.length * 1.68, 0, 0.55, 0, node);
       for (const z of [-2.6, 0, 2.6]) {
-        box('#477565', hazard.width * 1.35, 0.62, 1.8, 0, 1, z, node, 'stucco');
+        box('#477565', hazard.width * 1.35, 0.62, 1.8, 0, 1, z, node, 'grass');
         box('#77a477', hazard.width * 0.85, 0.27, 1.35, 0, 1.33, z, node);
       }
     } else if (hazard.kind === 'pedestrian') {
@@ -1097,8 +1099,8 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
         mat.emissiveColor = Color3.Black();
         mat.emissiveTexture = texture;
       } else mat.diffuseTexture = texture;
-      if (tile === 'stucco') walls.push(mat);
-      if (['bolt', 'disc', 'shop', 'slice', 'windows'].includes(tile)) luminous.push(mat);
+      if (dimsAtNight(tile)) walls.push(mat);
+      if (['arrow', 'bolt', 'disc', 'shop', 'slice', 'windows'].includes(tile)) luminous.push(mat);
     }
     materials.set(key, mat);
     return mat;
