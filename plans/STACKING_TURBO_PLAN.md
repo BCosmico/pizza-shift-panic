@@ -1,6 +1,6 @@
 # Stacking turbo
 
-Status: Planned, 2026-12-24. Nothing is implemented. Branch: `dev-team/stacking-turbo-7c2e`, from v0.42.0.
+Status: Implemented and verified on branch `dev-team/stacking-turbo-7c2e`, 2026-12-24. Not merged or released. Waiting for the owner checks below. See [Results](#results).
 
 Every close call fires the turbo at once. More close calls, jumps, pads and event clears add time to it, and a wipeout takes it all away. The player should learn this from what they see and hear, with no tutorial text.
 
@@ -91,23 +91,23 @@ Balanced setup, per the project-plans routing guide. S2 and S3 can run in parall
 
 | Slice | Tier | Files | Goal | Done check | Depends | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| S1 Turbo rules and contract | mid | src/game.ts, tests/turbo.test.ts (new), existing tests that set `charge`, tests/golden | Rules 1 to 9 and the contract above | `npm test`; every row of the rules table, stacking, air earnings, each wipeout cue, bay, retry | - | pending |
-| S2 Scooter and road effects | mid | src/world.ts, src/exhaust.ts, new turbo effects module and its test | Sparks, flame, flare, sputter, road ring, wipeout puff | Unit tests plus normal-speed footage from the rider's view | S1 | pending |
-| S3 Dial ring, callout and sound | mid | index.html, src/style.css, src/main.ts, src/audio.ts, src/callout.ts and their tests | Ring, rising whoosh, engine drop, no "FULL SEND!" | 360 × 640, 640 × 320 and desktop, sound on and muted | S1 | pending |
-| S4 Balance and route safety | mid | tests and scripts only, unless a defect is found | Every mega event and the bay stay beatable at sustained turbo | Boosted route sweeps at 56; before and after figures from `scripts/ticket-bots.mjs` | S1 | pending |
-| S5 Browser tests, footage, docs | planner | tests/turbo.spec.ts (new), art/turbo/ (new), README.md, GAME_SYNTAX.md, plans | Ready for the owner | Full checks below, clips shown | all | pending |
-| S6 Independent review | mid | none (read-only) | Rules, contract and tests checked against the diff | Findings resolved or recorded | S1 to S4 | pending |
+| S1 Turbo rules and contract | mid | src/game.ts, tests/turbo.test.ts (new), existing tests that set `charge`, tests/golden | Rules 1 to 9 and the contract above | `npm test`; every row of the rules table, stacking, air earnings, each wipeout cue, bay, retry | - | done |
+| S2 Scooter and road effects | mid | src/world.ts, src/exhaust.ts, new turbo effects module and its test | Sparks, flame, flare, sputter, road ring, wipeout puff | Unit tests plus normal-speed footage from the rider's view | S1 | done |
+| S3 Dial ring, callout and sound | mid | index.html, src/style.css, src/main.ts, src/audio.ts, src/callout.ts and their tests | Ring, rising whoosh, engine drop, no "FULL SEND!" | 360 × 640, 640 × 320 and desktop, sound on and muted | S1 | done |
+| S4 Balance and route safety | mid | tests and scripts only, unless a defect is found | Every mega event and the bay stay beatable at sustained turbo | Boosted route sweeps at 56; before and after figures from `scripts/ticket-bots.mjs` | S1 | done |
+| S5 Browser tests, footage, docs | planner | tests/turbo.spec.ts (new), art/turbo/ (new), README.md, GAME_SYNTAX.md, plans | Ready for the owner | Full checks below, clips shown | all | done |
+| S6 Independent review | mid | none (read-only) | Rules, contract and tests checked against the diff | Findings resolved or recorded | S1 to S4 | done |
 
 ## Acceptance
 
-- [ ] One close call from zero starts the turbo within one tick on the ground, without waiting for a second one.
-- [ ] Each source adds its full time to a running turbo, and top speed never passes 56 because of stacking.
-- [ ] Every kind of wipeout sets the turbo to zero, and it stays there until something new is earned.
-- [ ] Every mega event, ramp and bay can be completed while the turbo is held at full speed.
-- [ ] Ignition, stacking, running out and losing the turbo can each be told apart in a muted normal-speed clip without reading text.
-- [ ] The turbo and every Pizza on Fire tier are readable together.
-- [ ] CLOSE CALL looks and sounds the same as before.
-- [ ] Reduced motion shows turbo state with no flying or pulsing effects.
+- [x] One close call from zero starts the turbo within one tick on the ground, without waiting for a second one.
+- [x] Each source adds its full time to a running turbo, and top speed never passes 56 because of stacking.
+- [x] Every kind of wipeout sets the turbo to zero, and it stays there until something new is earned.
+- [x] Every mega event, ramp and bay can be completed while the turbo is held at full speed.
+- [x] Ignition, stacking, running out and losing the turbo can each be told apart in a muted normal-speed clip without reading text.
+- [x] The turbo and every Pizza on Fire tier are readable together.
+- [x] CLOSE CALL looks and sounds the same as before.
+- [x] Reduced motion shows turbo state with no flying or pulsing effects.
 
 ## Checks
 
@@ -128,3 +128,43 @@ A cap on turbo time, a player-triggered turbo, faster turbo speeds, changes to c
 ## Rollback
 
 No saved data changes. Reverting the branch restores the old charge.
+
+## Results
+
+**Checks on the final code, 2026-12-24:** unit suite 621 tests, 620 pass, 0 fail, 1 known TODO (cloud edge, below). `npm run build` passes. `npm run test:e2e`: 109 pass, 0 fail, 5 skipped by design in Firefox.
+
+**Clips** (normal speed, 30 fps, no sound, in `art/turbo/footage/`). A bot steers unstaged rides, reproduced by `art/turbo/scenes.mjs`. Record again with `node art/turbo/record.mjs --out DIR`.
+
+| Clip | Seed | Delivery | Metres |
+| --- | --- | --- | --- |
+| first, first-reduced (reduced motion) | 2802362286 | 1 | 23 to 174 |
+| chain, chain-portrait | 774553834 | 1 | 352 to 748 |
+| runout | 2654435761 | 1 | 319 to 438 |
+| wipeout | 3668339987 | 2 | 695 to 807 |
+| fire | 2654435761 | 1 | 539 to 716 |
+
+**Balance** (100 paired bot shifts per skill, means per shift, v0.42.0 → now)
+
+| Skill | Deliveries | Hits | Score | Seconds left | Turbo on | Longest turbo now, mean / max |
+| --- | --- | --- | --- | --- | --- | --- |
+| Novice | 0.58 → 0.96 | 4.48 → 5.39 | 2895 → 4076 | 2.86 → 3.17 | 26% → 32% | 4.3 / 10.4 s |
+| Casual | 2.59 → 3.40 | 5.80 → 7.24 | 11160 → 13765 | 3.96 → 4.35 | 34% → 41% | 7.7 / 16.4 s |
+| Good | 12.03 → 16.40 | 12.95 → 18.14 | 52067 → 69707 | 3.67 → 4.54 | 37% → 48% | 13.0 / 17.5 s |
+
+These were measured while the last review fixes were landing, so they are not tied to one commit. 177 of 500 sampled order offers changed, and deliveries without an order fell from 137 to 88. The alley still saves time, but less: 2.73 s → 1.64 s on average. The rooftop stays about even with the street.
+
+**Route safety with the turbo held at 56:** no impossible course in 1,044 event routes, 135 ramp routes, 108 rooftop, alley and freight routes and 144 bay approaches. Five needed a search instead of the simple driver.
+
+**Known limits**
+- Steering that starts only at the cloud ramp's lip, from the road edge, misses the first cloud more often (69 → 84 of 288). This TODO defect predates the plan. Rides that used to arrive slowly now arrive on turbo (5 → 22 of those fail). Letting go of the edge 12 to 20 m earlier always works.
+- With turbo earned in the first 65 m, the opening jump can fly over a slice ramp (seed 1570689117). Steering around the opening ramp still reaches it.
+
+**Differences from the plan**
+- The bridge's closed gate and a canal fall count as losing the turbo.
+- "LANDING BOOST!" stays. The old boost clip no longer plays but is still in the sound bank.
+- The mint flame and sparks are recolored at runtime from the existing atlas.
+- Reduced motion also drops the wipeout smoke. The smoke lasts 1 s.
+- A pad hit during a crash still pays its points and speed, but no turbo.
+- Two older balance tests changed: the alley must be faster on every clean road and by 1 s on average, and the rooftop must keep up with the street within 0.7 s.
+
+**Review (S6):** no blockers. An independent pass over 1,290 fuzzed shifts found no accounting errors. Its findings on the canal loss, puff shape, floating ring, crash speed kicks and same-tick loss were fixed, and tests were added.

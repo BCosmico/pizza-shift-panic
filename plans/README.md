@@ -35,7 +35,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 
 | Plan | Status | Depends on |
 | --- | --- | --- |
-| [Stacking turbo](STACKING_TURBO_PLAN.md) | Planned. Close calls fire the turbo, time stacks and a wipeout clears it | Nothing |
+| [Stacking turbo](STACKING_TURBO_PLAN.md) | Done on branch `dev-team/stacking-turbo-7c2e`, not merged. Close calls fire the turbo, time stacks and a wipeout clears it. Waiting for the owner's feel and sound checks | Nothing |
 
 ## Planned mega events
 
