@@ -35,7 +35,7 @@ The scooter accelerates on its own. On every device, hold either arrow to steer 
 
 Link close calls, crate smashes, scored landings and freight or mega-event clears less than four seconds apart. Each action refills the meter under the score. A rooftop landing or collapse escape counts once. Clearing a truck builds the chain even though the clear itself pays zero.
 
-Close calls are not only for traffic. Skim a falling container, the wrecking ball, a freight gate, cargo, a market awning or the tour bus without touching it and it counts too. So does every clean jump over the oncoming truck or the runaway train, on top of the clear.
+Close calls are not only for traffic. Skim a falling container, the wrecking ball, a freight gate, cargo, a market awning or the tour bus without touching it and it counts too. So does riding the edge of a Street Collapse hole. Pass close to the planter in front of a bay and its turbo comes with you into the next delivery.
 
 | Chain | Action points | Extra at the gold bay |
 | --- | --- | --- |
@@ -119,6 +119,8 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Wrecking Ball.** A crane beside the road hauls its ball back, smashes a breakaway facade, then swings it across the street. Follow the arrows out of the glowing red zone into the opposite lane and pass behind it. Clearing both passes adds 300 points. Touching the ball costs two seconds.
 - **Cloud Hop.** A ramp across the whole road throws you high above the street, and clouds puff into being ahead. Steer from one to the next as each bounces you on. Every cloud is worth 50 points, and landing them all adds 300. Missing one drops you to the road and costs two seconds.
 - **Slice Trail.** On a little under half of deliveries a SLICE RAMP scatters five pizza slices down the road. Each one you ride through pays 2 tips and 50 points; all five pay 10 more tips and 200 points. A missed slice costs nothing, and the trail takes nothing away from the course.
+
+**v0.49.0** makes every close call one you choose. Ride the edge of a Street Collapse hole and it counts. The planter in front of some bays now adds turbo too, which comes with you into the next delivery. Jumping the truck or the train still pays for the clear and the landing, but is no longer a close call, so Super Turbo is a little harder to light. Roads, clocks and saves do not change. [Skimming a hole](art/turbo/footage/hole.mp4)
 
 **v0.48.0** keeps your turbo through a delivery. The moment the delivery animation ends, the rider pops a quick wheelie and leaves at the speed they braked from. Leftover turbo waits through the tunnel and only starts to drain when the next course and its clock begin. Without turbo you now leave the bay at full riding speed. Wipeouts and missed bays still take your turbo away. Strong riders will get more deliveries out of a shift. Roads, clocks and saves do not change. [Keeping Super Turbo](art/turbo/footage/keep-super.mp4)
 

@@ -55,8 +55,8 @@ function plan(seed: number, ticks: number, crashFrom = Infinity): Planned {
 }
 
 // Seed 1 route: the turbo is on from the landing at 1393, a close call adds to it at 1415, delivery beat 1535.
-// Seed 2 route: cruising, then a CLOSE CALL on the right at 752 lights the turbo, and one on the left follows at 804.
-// The crash route is the same up to 830, then rides into the kerb.
+// Seed 2 route: cruising, then a CLOSE CALL on the right at 759 lights the turbo, and one on the left follows at 811.
+// The crash route is the same up to 837, then rides into the kerb.
 // Seed 42 route: CLOSE CALL 856, launch 1329, landing 1432 with no turbo running before it.
 // The routes assume the event sits in the opening. The pages get the same pin from ?eventAt=0 (PINNED_QUERY).
 setEventPool(LEGACY_EVENTS);
@@ -64,9 +64,9 @@ setEventStart(0);
 playRecorded('shift-1', 'shift-2', 'shift-42');
 const route1 = plan(1, 2000);
 const route2 = plan(2, 1650);
-const crashRoute = plan(2, 930, 830);
+const crashRoute = plan(2, 937, 837);
 const route42 = plan(42, 1600);
-const CRASH = crashRoute.events.find(({ n, cue }) => n >= 830 && cue === 'hit')!.n;
+const CRASH = crashRoute.events.find(({ n, cue }) => n >= 837 && cue === 'hit')!.n;
 playRecorded();
 setEventStart();
 setEventPool();
@@ -173,12 +173,12 @@ test.describe('visual polish', () => {
   test('speed lines: faint cruise streaks, 90 ms boost rise to full, and a 180 ms wipeout fade', async ({ browser }) => {
     const { context, page, errors } = await openGame(browser, { seed: 2 });
     try {
-      await bulk(page, crashRoute.steers.slice(0, 719));
-      const frames = await scan(page, crashRoute.steers, 720, CRASH + 30);
+      await bulk(page, crashRoute.steers.slice(0, 726));
+      const frames = await scan(page, crashRoute.steers, 727, CRASH + 30);
       const at = (list: Frame[], n: number) => list.find((f) => f.n === n)!;
 
       // Faint streaks only near top speed before the boost.
-      for (let n = 735; n <= 751; n++) {
+      for (let n = 742; n <= 758; n++) {
         const f = at(frames, n);
         expect(f.phase, `cruise phase ${n}`).toBe('run');
         expect(f.boosting, `cruise not boosting ${n}`).toBe(false);
@@ -189,7 +189,7 @@ test.describe('visual polish', () => {
         expect(f.linesAnims, `cruise visible-span animations ${n}`).toBe(f.spans.filter((span) => span.display !== 'none').length);
       }
       // Four corner elements only; the middle 70% stays clear and visible touch prompts hide the bottom pair.
-      const cruise = at(frames, 737);
+      const cruise = at(frames, 744);
       expect(cruise.spans.length, 'four corner elements').toBe(4);
       const visible = cruise.spans.filter((span) => span.display !== 'none');
       expect(visible.length, 'at least the top pair is visible').toBeGreaterThan(0);
@@ -202,22 +202,22 @@ test.describe('visual polish', () => {
       for (const span of cruise.spans) expect(span.pseudoAnim, 'streak drift keyframes').toBe('boost-streaks');
       expect(cruise.spans.filter((span) => span.display === 'none').length, 'bottom corner spans hidden behind touch prompts').toBeGreaterThan(0);
 
-      // Boost entry at step 752: linear rise from cruise to full, not an instant toggle.
+      // Boost entry at step 759: linear rise from cruise to full, not an instant toggle.
       const boost = frames.filter((f) => f.boosting);
-      expect(boost[0].n, 'boost starts at 752').toBe(752);
+      expect(boost[0].n, 'boost starts at 759').toBe(759);
       expect(boost[boost.length - 1].n, 'boost ends on the wipeout').toBe(CRASH - 1);
       expect(Number(boost[0].lines), 'first boost frame is partially risen').toBeGreaterThan(LINES_CRUISE + 0.05);
       expect(Number(boost[0].lines), 'first boost frame is not full yet').toBeLessThan(0.7);
-      const fullIndex = frames.find((f) => f.n >= 752 && f.lines === '1.000')?.n ?? -1;
-      expect(fullIndex, 'full lines reached').toBeGreaterThanOrEqual(752);
-      expect(fullIndex - 752, 'reach full within 90 ms (+1 frame slack)').toBeLessThanOrEqual(6);
+      const fullIndex = frames.find((f) => f.n >= 759 && f.lines === '1.000')?.n ?? -1;
+      expect(fullIndex, 'full lines reached').toBeGreaterThanOrEqual(759);
+      expect(fullIndex - 759, 'reach full within 90 ms (+1 frame slack)').toBeLessThanOrEqual(6);
       for (let n = fullIndex; n < CRASH; n++) {
         const f = at(frames, n);
         expect(f.lines, `boost hold --lines ${n}`).toBe('1.000');
         expect(Number(f.linesOpacity), `boost hold opacity ${n}`).toBeCloseTo(1, 2);
         expect(f.dataLines, `boost hold data-lines ${n}`).toBe(true);
       }
-      const rise = frames.filter((f) => f.n >= 752 && f.n <= fullIndex).map((f) => Number(f.lines));
+      const rise = frames.filter((f) => f.n >= 759 && f.n <= fullIndex).map((f) => Number(f.lines));
       for (let i = 1; i < rise.length; i++) expect(rise[i], 'rise is monotonic').toBeGreaterThanOrEqual(rise[i - 1]);
 
       // Wipeout at the kerb clears boost: linear fade and data-lines removal within 250 ms.
@@ -371,18 +371,18 @@ test.describe('visual polish', () => {
     for (const { name, viewport, portrait } of cases) {
       const { context, page, errors } = await openGame(browser, { seed: 2, viewport });
       try {
-        await bulk(page, crashRoute.steers.slice(0, 686));
-        const frames = await scan(page, crashRoute.steers, 687, CRASH + 30);
+        await bulk(page, crashRoute.steers.slice(0, 693));
+        const frames = await scan(page, crashRoute.steers, 694, CRASH + 30);
         const cruise = (speed: number) => cruiseFov(portrait, speed, false);
         const excess = (f: Frame) => f.fov - cruise(f.speed);
 
         // Cruising FOV settled before the boost; this course has no helicopter to frame.
-        for (const f of frames.filter((x) => x.n >= 732 && x.n <= 751)) {
+        for (const f of frames.filter((x) => x.n >= 739 && x.n <= 758)) {
           expect(f.boosting, `${name} cruising ${f.n}`).toBe(false);
           expect(Math.abs(excess(f)), `${name} cruising excess ${f.n}`).toBeLessThan(0.003);
         }
         const boost = frames.filter((f) => f.boosting);
-        expect(boost[0].n, `${name} boost starts at 752`).toBe(752);
+        expect(boost[0].n, `${name} boost starts at 759`).toBe(759);
         expect(boost[boost.length - 1].n, `${name} boost ends in the kerb`).toBe(CRASH - 1);
 
         // The lens smoothing lags one render frame behind the boost edge; from the second boost frame the widening is
@@ -567,14 +567,14 @@ test.describe('visual polish', () => {
       }
 
       // Right edge first: this close call also lights the turbo, which must not touch its callout or streak.
-      await bulk(page, route2.steers.slice(0, 746));
+      await bulk(page, route2.steers.slice(0, 753));
       await settleStreak();
-      await scanCue(747, 758, 752, '1');
+      await scanCue(754, 765, 759, '1');
 
       // Left edge, stacking on the running turbo.
-      await bulk(page, route2.steers.slice(758, 798));
+      await bulk(page, route2.steers.slice(765, 805));
       await settleStreak();
-      await scanCue(799, 810, 804, '-1');
+      await scanCue(806, 817, 811, '-1');
 
       await page.waitForTimeout(220);
       const final = await readGame(page);

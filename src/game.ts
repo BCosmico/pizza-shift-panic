@@ -457,8 +457,8 @@ function addTurbo(run: Run, emit: Emit, source: TurboSource, seconds: number, si
 }
 
 /** Turbo for a risk taken: at once on the ground, on touchdown in the air, where it would change the jump's distance. */
-function riskTurbo(run: Run, emit: Emit, source: TurboSource, seconds: number, side = 0) {
-  if (run.impact > 0 || run.deliveries > run.section || run.distance >= TURBO_BAY_CUTOFF) return;
+function riskTurbo(run: Run, emit: Emit, source: TurboSource, seconds: number, side = 0, atBay = false) {
+  if (run.impact > 0 || run.deliveries > run.section || (run.distance >= TURBO_BAY_CUTOFF && !atBay)) return;
   if (run.airHeight > 0) {
     run.turboWaiting += seconds;
     run.turboWaitingFrom = { source, side };
@@ -482,11 +482,12 @@ function clearEvent(run: Run, emit: Emit, cue: Cue, base: number) {
   riskTurbo(run, emit, 'clear', CLEAR_TURBO);
 }
 
-function closeCall(run: Run, side: number, emit: Emit) {
+/** `atBay`: the planter in front of a bay pays its turbo there too, for the next course. */
+function closeCall(run: Run, side: number, emit: Emit, atBay = false) {
   run.closeCalls++;
   run.nearMiss = { seq: run.closeCalls, time: run.totalTime, side };
   award(run, emit, 'near', 150);
-  riskTurbo(run, emit, 'near', NEAR_TURBO, side);
+  riskTurbo(run, emit, 'near', NEAR_TURBO, side, atBay);
 }
 
 /** Closer than this to an obstacle's edge, without touching it, is a close call. */
@@ -808,15 +809,12 @@ function updateTruck(run: Run, previousDistance: number, height: number, emit: E
   const localHeight = rise * Math.cos(pitch) + forward * Math.sin(pitch);
   const localForward = forward * Math.cos(pitch) - rise * Math.sin(pitch);
   const alongside = Math.abs(localForward) <= TRUCK_HALF_LENGTH + 0.75;
-  // It can only be jumped, and it passes close under the wheels every time.
-  if (alongside) trackSkim(run, 'truck', 0, 0);
   if (alongside && localHeight < (localForward < TRUCK_CARGO_FRONT ? TRUCK_CAB_HEIGHT : TRUCK_HEIGHT)) {
     run.truckOutcome = 'hit';
     hit(run, run.offset, emit, 'truckHit');
   } else if (forward > TRUCK_HALF_LENGTH + 0.75) {
     run.truckOutcome = 'clear';
     clearEvent(run, emit, 'truckClear', 0);
-    settleSkim(run, 'truck', emit);
   }
 }
 
@@ -943,8 +941,6 @@ const TRAIN_HORN_LEAD = 55;
 /** A grounded or barely airborne rider breaks the gate before the rails. */
 const TRAIN_GATE_HEIGHT = 1.5;
 const TRAIN_RIDER_HALF = 0.52;
-/** Past the crossing by this much, every car is behind the rider. */
-const TRAIN_PASSED = Math.max(...TRAIN_CARS.map(car => car.width)) / 2 + 0.75;
 
 /** Whether a rider whose wheels are `height` above the road overlaps any car that has left the tunnel. */
 export function trainContact(train: NonNullable<Course['train']>, distance: number, offset: number, height: number) {
@@ -980,11 +976,7 @@ function updateTrain(run: Run, previousDistance: number, previousOffset: number,
     struck = trainContact(train, previousDistance + (run.distance - previousDistance) * t,
       previousOffset + (run.offset - previousOffset) * t, height);
   }
-  if (!struck) {
-    // Like the truck, the train can only be jumped, close over the cars. The turbo time waits for the landing.
-    if (crossed(run, previousDistance, train.crossing + TRAIN_PASSED)) closeCall(run, 0, emit);
-    return;
-  }
+  if (!struck) return;
   run.trainOutcome = 'hit';
   // Counts even just after another wipeout: the rider is moved past the rails, so it needs its own crash and cue.
   run.impact = 0;
@@ -1189,8 +1181,14 @@ export function step(run: Run, input: Input, emit: Emit) {
         run.collapseOutcome = 'miss';
         breakCombo(run);
         run.falling = 0;
+        run.skim = undefined;
         break;
       }
+      // Riding the edge of a hole that leaves half the road. The last one can only be jumped, so it pays none.
+      if (!gap.safe) continue;
+      const id = `hole ${gap.start}`;
+      if (run.distance >= gap.start && run.distance < gap.end && height === 0) trackSkim(run, id, gap.safe * run.offset, -gap.safe);
+      if (crossed(run, previousDistance, gap.end)) settleSkim(run, id, emit);
     }
   }
   updateSlices(run, previousDistance, previousOffset, height, emit);
@@ -1296,7 +1294,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     } else if (gap < -halfDepth - 0.75) {
       run.passedHazards.add(index);
       if (!run.smashedCrates.has(index) && run.hazardGaps[index] < NEAR_GAP && run.speed > 12) {
-        closeCall(run, run.hazardSides[index] ?? 0, emit);
+        closeCall(run, run.hazardSides[index] ?? 0, emit, hazard.kind === 'island');
       }
     }
   });
