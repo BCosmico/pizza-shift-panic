@@ -1,5 +1,6 @@
 import {
-  challenge, catalog, medalGoals, medals, stampCard, stampCount, stampItem, type Slot, type Challenge,
+  challenge, catalog, matchingHelmet, medalGoals, medals, stampCard, stampCount, stampItem,
+  type Challenge, type Look, type Slot, type Unlock,
 } from './unlocks.ts';
 import { medalArt, stampArt } from './medal-art.ts';
 import { checkIcon, drawMenuIcons, helmetIcon } from './menu-icons.ts';
@@ -12,11 +13,17 @@ import type { createProgression } from './progression.ts';
 
 const node = (id: string) => document.getElementById(id)!;
 const button = (id: string) => node(id) as HTMLButtonElement;
+// The garage's tabs by group. The ids are the saved slot ids.
+const groups = { rider: ['outfit', 'helmet', 'jacket'], scooter: ['paint', 'box'], effects: ['flame'] } as const;
+type Group = keyof typeof groups;
+const groupIds = Object.keys(groups) as Group[];
+const groupOf = (slot: Slot) => groupIds.find(group => (groups[group] as readonly Slot[]).includes(slot))!;
+
 // On import, so the icons are there even when the 3D game fails to load and no menu is created.
 drawMenuIcons();
 
 export function createMenu(progress: ReturnType<typeof createProgression>,
-  paint: (look: { paint: string; helmet: string; box: string; jacket: string; garage: boolean }) => void, begin: (daily: Challenge) => void,
+  paint: (look: Look & { garage: boolean }) => void, begin: (daily: Challenge) => void,
   session: ReturnType<typeof import('./session.ts').createSession>,
   garage: { focus(slot: Slot): void; orbit(dx: number, dy: number): void; release(): void; reset(): void; park(): void } = { focus() {}, orbit() {}, release() {}, reset() {}, park() {} },
   celebrate: () => void = () => {}) {
@@ -62,9 +69,23 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   const summary = node('summary').textContent;
   let index = 0;
   let slot: Slot = 'paint';
+  // The tab each group opens on: the last one viewed in it.
+  const viewed: Record<Group, Slot> = { rider: 'outfit', scooter: 'paint', effects: 'flame' };
   function inventory() {
     const { profile } = progress.snapshot();
     return slot === 'paint' ? profile : profile.gear[slot];
+  }
+  // What the courier wears, with a previewed item standing in for its slot.
+  function look(shown?: Partial<Look>) {
+    const { profile } = progress.snapshot();
+    const gear = Object.fromEntries(Object.entries(profile.gear).map(([key, { equipped }]) => [key, equipped]));
+    return { paint: profile.equipped, ...gear, ...shown } as Look;
+  }
+  function earnText(unlock: Unlock, stamps: number) {
+    if ('rank' in unlock) return 'Reach rank ' + unlock.rank;
+    if ('stamps' in unlock) return `Collect ${unlock.stamps} daily stamps · ${stamps}/${unlock.stamps}`;
+    if ('outfit' in unlock) return 'Comes with ' + catalog.outfit.find(item => item.id === unlock.outfit)!.name;
+    return 'Finish a shift in December';
   }
   let today = challenge();
 
@@ -199,8 +220,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     drawDaily(profile.daily[today.key], stampCount(profile.daily));
     node('wallet').textContent = profile.balance + ' tips';
     node('high-score').textContent = profile.records.score + ' pts';
-    paint({ paint: profile.equipped, helmet: profile.gear.helmet.equipped, box: profile.gear.box.equipped,
-      jacket: profile.gear.jacket.equipped, garage: false });
+    paint({ ...look(), garage: false });
     drawTickets();
   }
   refresh();
@@ -265,25 +285,38 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     node('paint-name').textContent = item.name;
     node('paint-name').style.borderColor = item.color;
     buy.textContent = equipped ? 'Equipped' : owned ? 'Equip' :
-      item.unlock ? ('rank' in item.unlock ? 'Reach rank ' + item.unlock.rank
-        : `Collect ${item.unlock.stamps} daily stamps · ${stampCount(profile.daily)}/${stampCard}`) :
+      item.unlock ? earnText(item.unlock, stampCount(profile.daily)) :
       (item.price > profile.balance ? 'Locked · ' : 'Buy & Equip · ') + item.price + ' tips';
     buy.disabled = equipped || (!owned && (!!item.unlock || item.price > profile.balance));
-    paint({ paint: slot === 'paint' ? item.id : profile.equipped,
-      helmet: slot === 'helmet' ? item.id : profile.gear.helmet.equipped,
-      box: slot === 'box' ? item.id : profile.gear.box.equipped,
-      jacket: slot === 'jacket' ? item.id : profile.gear.jacket.equipped, garage: true });
+    // The outfit leaves the headgear alone, so its own helmet is offered beside it.
+    const match = slot === 'outfit' && owned ? matchingHelmet(item.id) : undefined;
+    const set = button('wear-set');
+    const offered = !!match && profile.gear.helmet.owned.includes(match.id) && profile.gear.helmet.equipped !== match.id;
+    if (!offered && document.activeElement === set) button('next').focus();
+    set.hidden = !offered;
+    node('jacket-note').hidden = slot !== 'jacket' || profile.gear.outfit.equipped === 'own';
+    paint({ ...look({ [slot]: item.id }), garage: true });
   }
   function browse(category: Slot, show?: string) {
     slot = category;
+    const open = groupOf(slot);
+    viewed[open] = slot;
     garage.focus(slot);
-    for (const tab of slots) button('slot-' + tab).setAttribute('aria-pressed', String(slot === tab));
+    for (const group of groupIds) {
+      button('group-' + group).setAttribute('aria-pressed', String(group === open));
+      for (const tab of groups[group]) {
+        button('slot-' + tab).hidden = group !== open;
+        button('slot-' + tab).setAttribute('aria-pressed', String(slot === tab));
+      }
+    }
     const shown = show ?? inventory().equipped;
     index = catalog[slot].findIndex(item => item.id === shown);
     preview(0);
   }
-  const slots = ['paint', 'helmet', 'box', 'jacket'] as const;
-  for (const tab of slots) button('slot-' + tab).onclick = () => browse(tab);
+  for (const group of groupIds) {
+    button('group-' + group).onclick = () => browse(viewed[group]);
+    for (const tab of groups[group]) button('slot-' + tab).onclick = () => browse(tab);
+  }
   function openShop(category: Slot, show?: string) {
     // A CSS animation would start over when the hidden results show again.
     document.querySelector('.stamping')?.classList.remove('stamping');
@@ -310,10 +343,18 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     const id = catalog[slot][index].id;
     const buying = !inventory().owned.includes(id);
     if (progress.selectPaint(id, slot)) {
-      if (buying) session.unlock(id);
+      // Slots share ids, such as the gold paint and the gold flame.
+      if (buying) session.unlock(`${slot}:${id}`);
       preview(0);
     }
     button('next').focus();
+  };
+  button('wear-set').onclick = () => {
+    const id = catalog.outfit[index].id;
+    // Both are owned, so neither costs tips. An item already worn is left as it is.
+    progress.selectPaint(id, 'outfit');
+    progress.selectPaint(matchingHelmet(id)!.id, 'helmet');
+    preview(0);
   };
   button('report').onclick = () => {
     const link = document.createElement('a');

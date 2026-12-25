@@ -8,7 +8,7 @@ import { milestones } from './records.ts';
 import { version } from '../package.json';
 import { createAudio } from './audio.ts';
 import { createTurboTrace, ringFill, ringOverflows } from './turbo-feel.ts';
-import { dailyStatus, medalMessage, rankMessage, renderGarageOffer, renderResults, renderTickets, renderTips } from './results.ts';
+import { dailyStatus, foundMessage, medalMessage, rankMessage, renderGarageOffer, renderResults, renderTickets, renderTips } from './results.ts';
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
@@ -537,15 +537,18 @@ async function boot() {
     if (finished.rank) session.rank(finished.rank, run);
     for (const id of finished.medals) session.medal(id, run);
     if (finished.stamp) session.stamp(finished.stamp, run);
+    const found = finished.found ?? [];
+    for (const key of found) session.unlock(key);
     // The results celebrate achievements and the medal tips themselves.
     const resultsCheer = () => run.phase === 'timeout' && (current.tips.achievements || current.tips.daily);
     let cheered = false;
     const done = finished.tickets.length;
-    if (done || finished.medals.length) {
+    if (done || finished.medals.length || found.length) {
       // One line each, so a medal and a first ticket on the same delivery are both read.
       const lines = [
         finished.rank ? rankMessage(finished.rank) : '',
         medalMessage(finished.medals, finished.stamp),
+        ...found.map(foundMessage),
         done && !finished.rank ? `${done > 1 ? done + ' tickets' : 'Ticket'} done · +${done * ticketTips}` : '',
       ].filter(Boolean);
       const now = performance.now();

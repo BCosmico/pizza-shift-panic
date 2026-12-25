@@ -151,7 +151,9 @@ test('the results name the distance to the next medal', () => {
   assert.equal(medalGap(day(5, true)), 'All medals earned');
   assert.equal(stampLine(3), 'Stamps 3/7 · Exclusive helmet');
   assert.equal(stampLine(7), 'Card complete');
-  assert.equal(stampLine(12), 'Card complete');
+  assert.equal(stampLine(8), 'Stamps 8/14 · Bone Rattler');
+  assert.equal(stampLine(14), 'Card complete');
+  assert.equal(stampLine(20), 'Card complete');
 });
 
 test('the HUD line follows this attempt, skips earned medals and drops gold after a crash', () => {
@@ -171,6 +173,7 @@ test('one milestone line names the highest medal with all the tips', () => {
   assert.equal(medalMessage(['bronze']), 'Bronze medal · +50');
   assert.equal(medalMessage(['bronze'], 6), 'Bronze medal · +50');
   assert.equal(medalMessage(['bronze'], 7), 'Bronze +50 · Extra Cheese unlocked');
+  assert.equal(medalMessage(['bronze'], 14), 'Bronze +50 · Bone Rattler unlocked');
   assert.equal(medalMessage(['bronze', 'silver', 'gold']), 'Gold medal · +700');
 });
 
@@ -224,3 +227,20 @@ test('the daily results show medals and the card, and the seventh stamp beside a
   renderResults(run, progress.snapshot(), false);
   assert.equal(byId('daily-result').hidden, true);
 });
+
+test('the fourteenth stamp and a December shift are named and open in the garage', () => {
+  const unlocked = (stored: object, now: string, event: 'deliver' | 'timeout') => {
+    let json = JSON.stringify(stored);
+    const progress = createProgression(() => ({ getItem: () => json, setItem: (_: string, value: string) => { json = value; } }),
+      () => new Date(now));
+    progress.start(createRun('menu'), challenge(new Date(now)));
+    const run = createRun('run');
+    run.deliveries = event === 'deliver' ? 1 : 0;
+    progress.record(run, event);
+    return garageOffer(progress.snapshot());
+  };
+  const daily = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`v1-2026-05-${10 + i}`, day(1)]));
+  assert.deepEqual(unlocked({ daily }, '2026-07-14', 'deliver'), { slot: 'outfit', id: 'bones', unlocked: 'Bone Rattler' });
+  assert.deepEqual(unlocked({}, '2026-12-05', 'timeout'), { slot: 'outfit', id: 'santa', unlocked: "Santa's Courier" });
+});
+

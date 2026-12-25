@@ -186,6 +186,7 @@ test('the seventh stamp unlocks Extra Cheese beside a rank, and it can be worn a
   await page.reload();
   await expect(page.locator('#daily-stamps .sr-only')).toHaveText('Stamp card complete. Extra Cheese helmet unlocked.');
   await page.click('#garage');
+  await page.click('#group-rider');
   await page.click('#slot-helmet');
   await expect(page.locator('#paint-name')).toHaveText('Extra Cheese');
   await expect(page.locator('#purchase')).toHaveText('Equipped');
@@ -196,8 +197,9 @@ test('the locked helmet previews with the stamp count and cannot be bought', asy
   await seed(page, { balance: 50000, daily: oldDays(3) });
   await open(page);
   await page.click('#garage');
+  await page.click('#group-rider');
   await page.click('#slot-helmet');
-  await page.keyboard.press('ArrowLeft');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
   await expect(page.locator('#paint-name')).toHaveText('Extra Cheese');
   const buy = page.locator('#purchase');
   await expect(buy).toHaveText('Collect 7 daily stamps · 3/7');

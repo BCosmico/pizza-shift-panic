@@ -295,10 +295,10 @@ kbd + kbd { margin-left: 2px; }
 }
 .tips-plate .tips-label { justify-self: start; font: 400 calc(var(--ps) * 18.667)/1 'Pizza Pixel 15'; text-transform: uppercase; }
 .tips-plate strong { font: 400 calc(var(--p) * 15)/1 'Pizza Pixel 20'; color: var(--gold); justify-self: end; min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
-/* The coin icon is the coin sprite from the effects atlas (cell 29: column 5, row 3 of 8 x 7). */
+/* The coin icon is the coin sprite from the effects atlas (cell 29: column 5, row 3 of 8 x 8). */
 .tips-coin {
   --size: calc(var(--p) * 11); --k: calc(var(--size) / 24); display: block; width: var(--size); height: var(--size);
-  background: url('./assets/effects.png') calc(var(--k) * -164) calc(var(--k) * -100) / calc(var(--k) * 256) calc(var(--k) * 224) no-repeat;
+  background: url('./assets/effects.png') calc(var(--k) * -164) calc(var(--k) * -100) / calc(var(--k) * 256) calc(var(--k) * 256) no-repeat;
   image-rendering: pixelated;
 }
 /* One canvas draws every coin; the label is one node. Neither takes input. */
@@ -612,13 +612,19 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
 #orbit-pad[hidden] { display: none; }
 @media (pointer: fine) { #orbit-pad { cursor: grab; } #orbit-pad.dragging { cursor: grabbing; } }
 #shop { position: relative; z-index: 1; touch-action: manipulation; }
-#orbit-hint { margin: 0 0 .4em; color: var(--mint); font-size: .8em; opacity: .85; }
-#orbit-hint[hidden] { display: none; }
-#shop { margin: auto 0 0; text-align: center; font-size: clamp(16px, 2.4dvh, 24px); }
-#shop h2 { border-left: .8em solid; }
+/* Notes float above the panel, so showing one never moves a button. */
+.shop-notes { position: absolute; inset: auto 0 calc(100% + 4px); font-size: .8em; line-height: 1.2; pointer-events: none; }
+.shop-notes p { width: fit-content; margin: 0 auto; padding: 0 .5em; background: #1c1323f5; color: var(--mint); }
+.shop-notes p[hidden], #jacket-note:not([hidden]) + #orbit-hint { display: none; }
+#shop { margin: auto 0 0; padding-block: .5em; text-align: center; font-size: clamp(16px, 2.4dvh, 24px); }
+#shop .eyebrow { margin: 0 0 .3em; line-height: 1.1; }
+#shop h2 { border-left: .8em solid; margin-bottom: .3em; line-height: 1.1; }
 .shop-row { display: grid; grid-template-columns: 44px 1fr 44px; gap: .4em; }
 #shop #purchase:enabled { color: var(--ink); background: var(--gold); }
-#shop #exit-shop { width: 100%; margin-top: .4em; }
+/* Wear full set shares the last row, so it takes no height of its own. */
+.shop-foot { display: flex; gap: .4em; margin-top: .4em; }
+.shop-foot button { flex: 1; }
+.shop-foot button[hidden] { display: none; }
 #home-button { width: 100%; }
 #tip-boost { width: 100%; margin: .4em 0; padding: .5em .75em; border: 1px solid #725866; background: #3d2f43; color: var(--gold); }
 #tip-boost:hover { background: #59374a; }
@@ -642,13 +648,13 @@ h1.shade, .readout strong.shade, .callout.shade { --px: var(--p); }
   #shop h2 { font-size: 1.2em; }
 }
 
-.garage-tabs { display: flex; gap: .3em; margin-bottom: .45em; }
+.garage-tabs { display: flex; gap: .3em; margin-bottom: .3em; }
 #shop .garage-tabs button { flex: 1; min-width: 0; padding: .2em; font-size: .85em; }
+#shop .garage-tabs button[hidden] { display: none; }
 #shop .garage-tabs [aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: #59374a; }
-#shop #purchase { font-size: .85em; padding: .2em; }
+#shop #purchase { font-size: .85em; line-height: 1.1; padding: .2em; }
 @media (orientation: landscape) and (max-height: 390px) {
   #shop { width: min(44%, 22em); font-size: 14px; }
-  #shop .eyebrow { margin: 0 0 .3em; }
 }
 
 /* Courier tickets: on the results, under the shift stats. */
@@ -666,7 +672,7 @@ li.done .ticket-value { color: var(--gold); text-transform: uppercase; }
 .ticket-reward::before {
   --size: calc(var(--ps) * 14); --k: calc(var(--size) / 24); content: ''; display: inline-block;
   width: var(--size); height: var(--size); margin-right: .25em; vertical-align: -.05em;
-  background: url('./assets/effects.png') calc(var(--k) * -164) calc(var(--k) * -100) / calc(var(--k) * 256) calc(var(--k) * 224) no-repeat;
+  background: url('./assets/effects.png') calc(var(--k) * -164) calc(var(--k) * -100) / calc(var(--k) * 256) calc(var(--k) * 256) no-repeat;
   image-rendering: pixelated;
 }
 #result-ticket-list progress {

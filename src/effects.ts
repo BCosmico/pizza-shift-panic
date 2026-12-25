@@ -3,9 +3,11 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import atlasUrl from './assets/effects.png';
+import { FLAME_CELLS, flameCells } from './flames.ts';
 
 /** First atlas cell of each 32 x 32 sprite group (8 columns x 8 rows, see art/effects). */
 export const FX = {
@@ -68,12 +70,55 @@ export function createSprites(scene: Scene, camera: Camera, capacity = 420) {
   material.disableDepthWrite = true;
   mesh.material = material;
 
+  // The player's flame is repainted on the pixels of this one atlas, so no design adds a texture. If they cannot be
+  // read, the flame stays orange.
+  const size = COLUMNS * 32;
+  const firstTexel = Math.floor(FX.playerFlame / COLUMNS) * 32 * size + FX.playerFlame % COLUMNS * 32;
+  const rowBytes = FLAME_CELLS.width * 4;
+  let atlas: Uint8Array | undefined;
+  let cells: Uint8Array | undefined;
+  let dyed: RawTexture | undefined;
+  let wanted = 'orange';
+  let shown = 'orange';
+  texture.onLoadObservable.addOnce(() => {
+    void texture.readPixels()?.then(data => {
+      atlas = new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice();
+      cells = new Uint8Array(rowBytes * FLAME_CELLS.height);
+      for (let row = 0; row < FLAME_CELLS.height; row++) {
+        const at = (firstTexel + row * size) * 4;
+        cells.set(atlas.subarray(at, at + rowBytes), row * rowBytes);
+      }
+      dye();
+    }).catch(() => {});
+  });
+  function dye() {
+    if (!atlas || !cells || wanted === shown) return;
+    const tinted = flameCells(cells, wanted);
+    for (let row = 0; row < FLAME_CELLS.height; row++) {
+      atlas.set(tinted.subarray(row * rowBytes, (row + 1) * rowBytes), (firstTexel + row * size) * 4);
+    }
+    if (dyed) dyed.update(atlas);
+    else {
+      dyed = RawTexture.CreateRGBATexture(atlas, size, ROWS * 32, scene, false, false, Texture.NEAREST_SAMPLINGMODE);
+      dyed.hasAlpha = true;
+      material.diffuseTexture = material.emissiveTexture = dyed;
+    }
+    shown = wanted;
+  }
+
   const queue = new Float32Array(capacity * STRIDE);
   let count = 0;
   // Half a texel keeps nearest sampling inside the cell.
   const pad = 0.5 / (COLUMNS * 32);
 
   return {
+    /** Recolors the player's flame cells, as soon as the atlas has loaded. */
+    paintFlame(id: string) {
+      wanted = id;
+      dye();
+    },
+    /** The flame color in the atlas now. */
+    get flame() { return shown; },
     /** `size` is world units wide; `aspect` stretches the height; `roll` rotates in the screen plane. */
     add(frame: number, x: number, y: number, z: number, size: number, alpha = 1, roll = 0, aspect = 1) {
       if (count >= capacity || alpha <= 0.01 || size <= 0) return;

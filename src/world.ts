@@ -14,7 +14,9 @@ import { boxUvs, dimsAtNight, loadProps, roadPanels, SHOP, stripScale, surface, 
 import type { RoadPanel, Tile } from './city.ts';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
-import { catalog, isStarter, paints } from './unlocks.ts';
+import { catalog, isStarter, paints, type Look } from './unlocks.ts';
+import { BOX_TEXTURE, boxModel, type BoxModel } from './pizza-boxes.ts';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { ATLAS, composeAtlas } from './courier-atlas.ts';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
@@ -109,6 +111,58 @@ function boxMesh(scene: Scene, material: StandardMaterial, width: number, height
   return mesh;
 }
 
+/**
+ * The pizza box designs that come with pictures. One mesh and texture, cloned under each place a box is drawn (rack,
+ * thrown box and customers' hands), where it stands in for the two-color box.
+ */
+function createBoxSkins(scene: Scene) {
+  const source = new Mesh('pizza box design', scene);
+  source.isPickable = false;
+  source.setEnabled(false);
+  const material = new StandardMaterial('pizza box design', scene);
+  material.specularColor = Color3.Black();
+  // The lid's own glow, so a picture is no darker than the plain boxes.
+  material.emissiveColor = new Color3(0.26, 0.26, 0.26);
+  source.material = material;
+  let texture: RawTexture | undefined;
+  let shown: string | undefined;
+  let holders: { skin: Mesh; plain: AbstractMesh[] }[] = [];
+
+  function load(model: BoxModel) {
+    Object.assign(new VertexData(), { positions: model.positions, normals: model.normals, uvs: model.uvs, indices: model.indices })
+      .applyToMesh(source, true);
+    if (texture) texture.update(model.pixels);
+    else material.diffuseTexture = texture = RawTexture.CreateRGBATexture(model.pixels, BOX_TEXTURE.width, BOX_TEXTURE.height,
+      scene, false, false, Texture.NEAREST_SAMPLINGMODE);
+  }
+  function apply({ skin, plain }: typeof holders[number]) {
+    skin.setEnabled(Boolean(shown));
+    for (const mesh of plain) mesh.setEnabled(!shown);
+  }
+  // A picture from the start, so the shader is compiled with the rest before the menu opens.
+  load(boxModel('melon')!);
+
+  return {
+    /** Gives the box under `node` a design mesh, its bottom at `y`. */
+    dress(node: TransformNode, y = 0) {
+      const plain = node.getChildMeshes(true);
+      const skin = source.clone('pizza box design', node);
+      skin.position.y = y;
+      holders = holders.filter(holder => !holder.skin.isDisposed());
+      holders.push({ skin, plain });
+      apply(holders[holders.length - 1]);
+    },
+    show(id: string) {
+      const model = boxModel(id);
+      if (model) load(model);
+      shown = model && id;
+      holders = holders.filter(holder => !holder.skin.isDisposed());
+      holders.forEach(apply);
+    },
+    get shown() { return shown; },
+  };
+}
+
 /** How far the fence behind the buildings stands from the road edge: just past the deepest lot. */
 const FENCE = 13.6;
 
@@ -118,7 +172,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   vehicles: Awaited<ReturnType<typeof loadVehicles>>,
   mountPedestrian: Awaited<ReturnType<typeof loadPedestrians>>,
   prop: Awaited<ReturnType<typeof loadProps>>, sprites: Sprites, mountPads: ReturnType<typeof createDashPads>,
-  lid: StandardMaterial, market: MarketAssets, beach: BeachAssets,
+  lid: StandardMaterial, boxSkins: ReturnType<typeof createBoxSkins>, market: MarketAssets, beach: BeachAssets,
   mountSlices: ReturnType<typeof createSliceTrails>): Generator<void, Stretch> {
   const { center, elevation, approach: feature, finish, hazards, ramps, roadWidth } = course;
   const staticMeshes: Mesh[] = [];
@@ -596,6 +650,7 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   heldBox.parent = customerHandNode;
   boxMesh(scene, lid, 0.68, 0.12, 0.47, 0, 0, 0, heldBox);
   boxMesh(scene, material('#ffffff', 'slice'), 0.4, 0.018, 0.36, 0, 0.069, 0, heldBox);
+  boxSkins.dress(heldBox, -0.06);
   heldBox.setEnabled(false);
   let customerStop = customerHome.distance;
   // Where the customer stands now, and the clock of the last frame (to pace the run): never faster than CUSTOMER_SPEED.
@@ -1167,6 +1222,9 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const looseBox = new TransformNode('airborne pizza box', scene);
   boxMesh(scene, lid, 0.68, 0.12, 0.47, 0, 0, 0, looseBox);
   boxMesh(scene, material('#ffffff', 'slice'), 0.4, 0.018, 0.36, 0, 0.069, 0, looseBox);
+  const boxSkins = createBoxSkins(scene);
+  // The loose and held boxes turn about their middle, so a design hangs from where the thin box's bottom was.
+  boxSkins.dress(looseBox, -0.06);
   looseBox.setEnabled(false);
   // Confetti for the both-arms-up pose: a small pool of colored scraps, driven by confettiPiece().
   const confettiColors = ['#ff5d73', '#ffd04a', '#69e6af', '#5bc0ff', '#ffffff', '#c58bff'];
@@ -1217,13 +1275,21 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function releaseGarage() { release(garage); }
   function resetGarage() { Object.assign(garage, createCamera('paint')); }
   let custom: RawTexture | undefined;
-  // The crash courier shares this material. Only the helmet panel and the back print of
-  // the courier atlas are repainted (courier-atlas.ts).
+  // The crash and title couriers share this material, so they follow the look too (courier-atlas.ts).
   const coat = courier.getChildMeshes().find(mesh => mesh.name === 'Jacket and helmet')!.material as PBRMaterial;
   const stock = coat.albedoTexture!;
   const atlas = await stock.readPixels() as Uint8Array | null;
   let shell: RawTexture | undefined;
-  function paint({ paint: id, helmet, box, jacket, garage }: { paint: string; helmet: string; box: string; jacket: string; garage: boolean }) {
+  let worn: string | undefined;
+  let outfitWorn = catalog.outfit[0].id;
+  function paint({ paint: id, helmet, box, jacket, outfit, flame, garage }: Look & { garage: boolean }) {
+    preview = garage;
+    // The menu repaints every so often, mostly with the same look.
+    const look = [id, helmet, box, jacket, outfit, flame].join();
+    if (look === worn) return;
+    worn = look;
+    sprites.paintFlame(flame);
+    boxSkins.show(box);
     const design = catalog.box.find(item => item.id === box) ?? catalog.box[0];
     lid.diffuseColor = Color3.FromHexString(design.color);
     carton.diffuseColor = Color3.FromHexString(design.trim);
@@ -1231,15 +1297,17 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     carton.emissiveColor = carton.diffuseColor.scale(.26);
     coat.albedoTexture = stock;
     if (atlas && stock.getSize().width === ATLAS && stock.getSize().height === ATLAS) {
-      const copy = composeAtlas(atlas, catalog.helmet.find(item => item.id === helmet) ?? catalog.helmet[0],
-        catalog.jacket.find(item => item.id === jacket) ?? catalog.jacket[0]);
+      const clothes = catalog.outfit.find(item => item.id === outfit) ?? catalog.outfit[0];
+      outfitWorn = clothes.id;
+      const copy = composeAtlas(atlas, { outfit: clothes,
+        helmet: catalog.helmet.find(item => item.id === helmet) ?? catalog.helmet[0],
+        jacket: catalog.jacket.find(item => item.id === jacket) ?? catalog.jacket[0] });
       if (copy !== atlas) {
         if (shell) shell.update(copy);
         else shell = RawTexture.CreateRGBATexture(copy, ATLAS, ATLAS, scene, false, false, Texture.NEAREST_SAMPLINGMODE);
         coat.albedoTexture = shell;
       }
     }
-    preview = garage;
     const item = paints.find(p => p.id === id);
     if (!item || isStarter(item) || !pixels) {
       enamel.albedoTexture = original;
@@ -1280,6 +1348,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   ]);
   const straps = Mesh.MergeMeshes(strapPieces);
   if (straps) straps.parent = pizzaPack;
+  boxSkins.dress(pizzaPack);
   // The GLB rack has a level load surface at y = 0.925.
   pizzaPack.parent = rider;
   pizzaPack.position.set(0, 0.925, -0.91);
@@ -1298,6 +1367,15 @@ const RIDER_ARM_SIGN = -1;
 const RIDER_ARM_RAISE = 2.6;
 const WEATHER_DEPTH = 46;
   let puffClock = 0;
+  /** Animates the flame shown in the garage, where the run's clock stands still. */
+  let previewClock = 0;
+  /** Three flame sprites stacked behind the rack. `size` 1 is a level turbo. */
+  function flameStack(cells: number, frame: number, size: number, emit: (x: number, y: number, z: number) => Vector3) {
+    for (let i = 0; i < 3; i++) {
+      const at = emit(0, 0.5 + i * 0.1, -1.45 - i * 0.62);
+      sprites.add(cells + (frame + i * 2) % 6, at.x, at.y + 0.25, at.z, (1.7 - i * 0.3) * size, 1 - i * 0.18, 0, 1.2);
+    }
+  }
 
   const target = Vector3.Zero();
   const fixedEye = Vector3.Zero();
@@ -1350,7 +1428,7 @@ const WEATHER_DEPTH = 46;
   function prepare(course: Course, origin: Vector3) {
     const root = new TransformNode(`stretch-${course.section}`, scene);
     root.setEnabled(false);
-    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites, mountPads, lid, market, beach, mountSlices) };
+    return { root, work: buildStretch(scene, material, course, origin, root, streetlight, headlight, neon, vehicles, mountPedestrian, prop, sprites, mountPads, lid, boxSkins, market, beach, mountSlices) };
   }
 
   function finish(work: Generator<void, Stretch>) {
@@ -1674,7 +1752,9 @@ const WEATHER_DEPTH = 46;
     // Test hook (?manualClock or ?debug): what is actually drawn, so browser tests can assert the scooter is level.
     if (rigHook) (window as unknown as { riderRig?: unknown }).riderRig = { time: run.deliveryTime, phase: run.phase,
       riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y,
-      contact: contact.inspect(), meshes: scene.meshes.length, fov: camera.fov, slices: active.slices?.inspect(), turbo: turboFx.inspect(), flameFrame };
+      contact: contact.inspect(), meshes: scene.meshes.length, textures: scene.textures.length, materials: scene.materials.length,
+      look: { outfit: outfitWorn, repainted: coat.albedoTexture !== stock, box: boxSkins.shown, flame: sprites.flame,
+        garageFlame: preview && garage.slot === 'flame' }, fov: camera.fov, slices: active.slices?.inspect(), turbo: turboFx.inspect(), flameFrame };
     const step = Math.min(delta, 0.1);
     const pose = rider.computeWorldMatrix(true);
     // Win pose: arms, then the box (tossed, thrown to the customer, or already in their hands) and confetti.
@@ -1735,13 +1815,11 @@ const WEATHER_DEPTH = 46;
     });
     turboRing(cutting || run.airHeight > 0 ? undefined : turboFx.ring, bike.position, y + height, gradePitch, bike.rotation.y, turboFx.blue);
     // Turbo: stacked flame sprites behind the rack, plus smoke that stays where it was left.
-    if (flame > 0 && !cutting) {
+    if (flame > 0 && !cutting && !preview) {
       const frame = flameFrame;
-      const fire = turboFx.blue ? FX.superFlame : FX.flame;
-      for (let i = 0; i < 3; i++) {
-        const at = emit(0, 0.5 + i * 0.1, -1.45 - i * 0.62);
-        sprites.add(fire + (frame + i * 2) % 6, at.x, at.y + 0.25, at.z, (1.7 - i * 0.3) * flame, 1 - i * 0.18, 0, 1.2);
-      }
+      // Super Turbo is blue for everyone, because the color says which turbo it is.
+      const fire = turboFx.blue ? FX.superFlame : FX.playerFlame;
+      flameStack(fire, frame, flame, emit);
       if (!reducedMotion.matches) {
         // A brighter core while the turbo is fresh, inside the stack so the silhouette is unchanged.
         const core = boostCore(run.boost);
@@ -1770,7 +1848,11 @@ const WEATHER_DEPTH = 46;
     }
     if (kick.flame > 0 && run.boost <= 0) {
       const at = emit(0, 0.55, -1.45);
-      sprites.add(FX.flame + Math.floor(run.totalTime * 24) % 6, at.x, at.y + 0.2, at.z, 0.7 + kick.flame * 0.7, kick.flame, 0, 1.2);
+      sprites.add(FX.playerFlame + Math.floor(run.totalTime * 24) % 6, at.x, at.y + 0.2, at.z, 0.7 + kick.flame * 0.7, kick.flame, 0, 1.2);
+    }
+    if (preview && garage.slot === 'flame') {
+      previewClock += step;
+      flameStack(FX.playerFlame, reducedMotion.matches ? 0 : Math.floor(previewClock * 18), 1, emit);
     }
     // Tire smoke from a spinning rear wheel in the opening shots, and off the line at GO.
     const smoking = Math.max(kick.smoke, shot ? Math.min(1, shot.spin / 30) : 0);

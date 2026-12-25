@@ -171,6 +171,12 @@ test('outfits and helmets match their committed mockups in the owned areas', () 
     const copy = stock.slice();
     paintOutfit(copy, id);
     const expected = mockup(id);
+    // The ninja's red stripes on sleeves and legs came after the mockup, so that it shows at night.
+    if (id === 'ninja') for (const x0 of [22, 38, 86, 102]) for (let y = 72; y < 88; y++) for (let x = x0; x < x0 + 4; x++) {
+      const at = (y * 128 + x) * 4;
+      assert.ok(copy[at] > 200, `stripe at ${x},${y}`);
+      copy.set(expected.subarray(at, at + 4), at);
+    }
     assert.deepEqual(pixelsIn(copy, ownedBy(id)), pixelsIn(expected, ownedBy(id)), id);
   }
   for (const id of HELMETS) {

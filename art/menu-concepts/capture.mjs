@@ -39,7 +39,7 @@ async function capture(size, mode) {
     const run = createRun('menu', +options.seed);
     const world = await createWorld(document.querySelector('canvas'), run.course);
     world.setGraphicsMode(mode);
-    world.paint({ paint: options.paint, helmet: options.helmet, jacket: options.jacket, box: options.box, garage: false });
+    world.paint({ paint: options.paint, helmet: options.helmet, jacket: options.jacket, box: options.box, outfit: 'own', flame: 'orange', garage: false });
     window.title = { world, run, pose: titlePose(+options.time, false), leave: options.leave === undefined ? undefined : +options.leave };
   }, { mode, options: values });
   const measure = title => page.evaluate(async title => {

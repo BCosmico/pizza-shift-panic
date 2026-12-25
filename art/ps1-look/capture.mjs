@@ -328,9 +328,9 @@ export const VIEWS = [
   // ---- Menus (no ride).
   { name: 'title-landscape', kind: 'title' },
   { name: 'title-portrait', kind: 'title', portrait: true },
-  { name: 'garage-jacket-stock', kind: 'garage', slot: '#slot-jacket' },
+  { name: 'garage-jacket-stock', kind: 'garage', group: '#group-rider', slot: '#slot-jacket' },
   { name: 'garage-paint', kind: 'garage', slot: '#slot-paint' },
-  { name: 'garage-helmet', kind: 'garage', slot: '#slot-helmet' },
+  { name: 'garage-helmet', kind: 'garage', group: '#group-rider', slot: '#slot-helmet' },
 ];
 
 /** Runs fn with Math.random pinned to the seed, as the browser does through addInitScript. */
@@ -617,6 +617,7 @@ async function captureMenu(browser, view, out, base, manifest) {
   try {
     if (view.kind === 'garage') {
       await page.locator('#garage').click({ timeout: 20000 });
+      await page.locator(view.group ?? '#group-rider').click({ timeout: 20000 });
       await page.locator(view.slot ?? '#slot-jacket').click({ timeout: 20000 });
     }
     await frames(page);

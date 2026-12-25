@@ -148,6 +148,7 @@ test('the jacket tab previews locked prints and equips earned ones', async ({ pa
   await seed(page, { tickets: { rank: 1, progress: {}, done: [] } });
   await page.goto('/?debug');
   await page.click('#garage');
+  await page.click('#group-rider');
   await page.click('#slot-jacket');
   const name = page.locator('#paint-name');
   const buy = page.locator('#purchase');
@@ -163,7 +164,7 @@ test('the jacket tab previews locked prints and equips earned ones', async ({ pa
   await expect(buy).toBeDisabled();
   for (const size of sizes) {
     await page.setViewportSize(size);
-    for (const tab of ['paint', 'helmet', 'box', 'jacket']) {
+    for (const tab of ['outfit', 'helmet', 'jacket']) {
       const button = page.locator('#slot-' + tab);
       await expect(button).toBeInViewport({ ratio: 1 });
       expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -173,6 +174,7 @@ test('the jacket tab previews locked prints and equips earned ones', async ({ pa
   }
   await page.reload();
   await page.click('#garage');
+  await page.click('#group-rider');
   await page.click('#slot-jacket');
   await expect(name).toHaveText('Flame');
   await expect(buy).toHaveText('Equipped');
@@ -232,9 +234,10 @@ async function startRoute(page: Page, query = '') {
   await page.locator('#play').click();
 }
 async function seedRoute(page: Page, profile: object) {
+  // Santa's Courier is already owned, so a run of these in December unlocks nothing extra.
   await page.addInitScript(({ key, value }) => {
     if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, value);
-  }, { key: profileKey, value: JSON.stringify(profile) });
+  }, { key: profileKey, value: JSON.stringify({ found: ['outfit:santa'], ...profile }) });
 }
 
 test.describe('on a delivery', () => {

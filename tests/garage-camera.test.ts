@@ -210,3 +210,10 @@ test('the jacket view looks from straight behind and over the pizza box', () => 
   const t = (-0.68 - eye.z) / (back.z - eye.z);
   assert.ok(eye.y + (back.y - eye.y) * t > 1.15);
 });
+
+test('the outfit and flame views look from behind the parked scooter', () => {
+  for (const slot of ['outfit', 'flame'] as const) {
+    const { eye, target } = eyeFromState(createCamera(slot));
+    assert.ok(eye.z < target.z, `${slot} shows the back`);
+  }
+});

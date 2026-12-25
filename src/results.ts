@@ -1,6 +1,6 @@
 import {
-  catalog, medalGoals, medals, nextPaint, rankItem, stampCard, stampCount, stampItem, type DailyRecord, type Medal,
-  type Slot,
+  catalog, forSaleSlots, medalGoals, medals, nextPaint, rankItem, stampCard, stampCount, stampItemAt, type DailyRecord,
+  type Medal, type Slot,
 } from './unlocks.ts';
 import { medalArt, stampArt } from './medal-art.ts';
 import { achievements } from './achievements.ts';
@@ -32,6 +32,16 @@ export function unlockName(rank: number) {
 }
 export const rankMessage = (rank: number) => `Rank ${rank} · ${unlockName(rank)} unlocked`;
 
+/** The item behind a found key, `slot:id`. */
+function foundItem(key: string) {
+  const [slot, id] = key.split(':') as [Slot, string];
+  return { slot, item: catalog[slot].find(item => item.id === id)! };
+}
+export const foundMessage = (key: string) => `${foundItem(key).item.name} unlocked`;
+
+const stampGoals = Object.values(catalog).flat()
+  .flatMap(({ unlock }) => unlock && 'stamps' in unlock ? [unlock.stamps] : []).sort((a, b) => a - b);
+
 const goalText = ({ pizzas, clean }: (typeof medalGoals)[number]) =>
   `${pizzas} ${pizzas === 1 ? 'pizza' : 'pizzas'}${clean ? ' without a crash' : ''}`;
 const openGoals = (record?: DailyRecord) => {
@@ -62,29 +72,40 @@ export function medalMessage(ids: Medal[], stamp?: number) {
   const top = earned.at(-1);
   if (!top) return '';
   const tips = earned.reduce((sum, goal) => sum + goal.tips, 0);
-  return stamp === stampCard ? `${top.name} +${tips} · ${stampItem()!.item.name} unlocked` : `${top.name} medal · +${tips}`;
+  const won = stamp ? stampItemAt(stamp) : undefined;
+  return won ? `${top.name} +${tips} · ${won.item.name} unlocked` : `${top.name} medal · +${tips}`;
 }
 
-export const stampLine = (stamps: number) =>
-  stamps >= stampCard ? 'Card complete' : `Stamps ${stamps}/${stampCard} · Exclusive helmet`;
+/** Counts toward the next stamp reward. The card itself shows the first seven. */
+export function stampLine(stamps: number) {
+  const goal = stampGoals.find(goal => goal >= stamps);
+  if (!goal || goal === stamps) return 'Card complete';
+  return `Stamps ${stamps}/${goal} · ${goal === stampCard ? 'Exclusive helmet' : stampItemAt(goal)!.item.name}`;
+}
 
-const cardFilled = (before: ShiftProgress['before'], profile: ShiftProgress['profile']) =>
-  stampCount(before.daily) < stampCard && stampCount(profile.daily) >= stampCard;
+/** The stamp reward this shift reached, if any. */
+function stampReward(before: ShiftProgress['before'], profile: ShiftProgress['profile']) {
+  const had = stampCount(before.daily);
+  const goal = stampGoals.find(goal => goal > had && goal <= stampCount(profile.daily));
+  return goal ? stampItemAt(goal) : undefined;
+}
 
 /** What the results point to in the garage: this shift's unlock, else the cheapest item the balance covers. */
 export function garageOffer({ before, profile, shift }: ShiftProgress):
   { slot: Slot; id: string; unlocked?: string } | undefined {
   const rank = shift.finished && shift.finished.rank + 1;
   const ranked = rank ? rankItem(rank) : undefined;
-  const stamped = cardFilled(before, profile) ? stampItem() : undefined;
-  // Both can land in one shift. Both are named, and the button opens the rarer helmet.
-  const unlocked = stamped ?? ranked;
+  const stamped = stampReward(before, profile);
+  const key = profile.found.find(key => !before.found.includes(key));
+  const found = key ? foundItem(key) : undefined;
+  // Several can land in one shift. All are named, and the button opens the rarest.
+  const unlocked = found ?? stamped ?? ranked;
   if (unlocked) {
-    const names = [stamped?.item.name, ranked && unlockName(rank!)].filter(Boolean).join(' · ');
+    const names = [found?.item.name, stamped?.item.name, ranked && unlockName(rank!)].filter(Boolean).join(' · ');
     return { slot: unlocked.slot, id: unlocked.item.id, unlocked: names };
   }
   // The same order as nextPaint, so the button opens the item its line names.
-  return (['paint', 'helmet', 'box'] as const).flatMap(slot => {
+  return forSaleSlots.flatMap(slot => {
     const owned = slot === 'paint' ? profile.owned : profile.gear[slot].owned;
     return catalog[slot].filter(item => !item.unlock && !owned.includes(item.id)).map(item => ({ slot, id: item.id, price: item.price }));
   }).sort((a, b) => a.price - b.price).find(item => item.price <= profile.balance);
@@ -164,8 +185,8 @@ function renderDaily({ before, profile, daily }: ShiftProgress) {
   const fresh = stamps > stampCount(before.daily) && stamps <= stampCard ? stamps - 1 : -1;
   byId('stamp-card').innerHTML = Array.from({ length: stampCard }, (_, i) =>
     `<span class="stamp-slot${i === fresh ? ' stamping' : ''}">${stampArt(i < stamps)}</span>`).join('');
-  byId('stamp-count').textContent = stampLine(stamps)
-    + (cardFilled(before, profile) ? ` · ${stampItem()!.item.name} unlocked` : '');
+  const won = stampReward(before, profile);
+  byId('stamp-count').textContent = stampLine(stamps) + (won ? ` · ${won.item.name} unlocked` : '');
 }
 
 // Display only. Grants happen in progression, never here.

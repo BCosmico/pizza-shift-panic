@@ -11,17 +11,20 @@ test('helmet and box tabs preview without saving and restore purchases after rel
   }, profileKey);
   await page.goto('/');
   await page.locator('#garage').tap();
+  await page.locator('#group-rider').tap();
   await page.locator('#slot-helmet').tap();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#paint-name')).toHaveText('Checker Stripe');
   await page.keyboard.press('Escape');
   await expect(page.locator('#wallet')).toHaveText('850 tips');
   await page.click('#garage');
+  await page.click('#group-rider');
   await page.click('#slot-helmet');
   await expect(page.locator('#paint-name')).toHaveText('Original helmet');
   await page.click('#next');
   await page.click('#purchase');
   await page.setViewportSize({ width: 640, height: 320 });
+  await page.click('#group-scooter');
   await page.click('#slot-box');
   await page.click('#next');
   await expect(page.locator('#purchase')).toContainText('Buy & Equip');
@@ -30,8 +33,10 @@ test('helmet and box tabs preview without saving and restore purchases after rel
   await page.reload();
   await expect(page.locator('#wallet')).toHaveText('0 tips');
   await page.click('#garage');
+  await page.click('#group-scooter');
   await page.click('#slot-box');
   await expect(page.locator('#paint-name')).toHaveText('Pizzeria Special');
+  await page.click('#group-rider');
   await page.click('#slot-helmet');
   await expect(page.locator('#paint-name')).toHaveText('Checker Stripe');
 });
@@ -63,11 +68,13 @@ for (const view of [{ name: 'portrait', width: 360, height: 640, x: 140, y: 220 
     await expect(page.locator('#orbit-hint')).toBeHidden();
     await page.screenshot({ path: info.outputPath(`paint-${view.name}.png`) });
     // Helmet and box move the focus close to the item.
+    await page.click('#group-rider');
     await page.click('#slot-helmet');
     await expect.poll(async () => (await camera(page))!.distance).toBeLessThan(1.5);
     const helmet = (await camera(page))!;
     expect(helmet.slot).toBe('helmet');
     await page.screenshot({ path: info.outputPath(`helmet-${view.name}.png`) });
+    await page.click('#group-scooter');
     await page.click('#slot-box');
     await expect.poll(async () => (await camera(page))?.slot).toBe('box');
     await page.waitForTimeout(600);
@@ -136,6 +143,7 @@ for (const [name, { preferred, ended }] of Object.entries(endings)) {
     await expect(page.locator('#results')).toBeVisible();
     const results = await page.locator('#results').innerText();
     await page.click('#open-garage');
+    await page.click('#group-scooter');
     await page.click('#slot-paint');
     const drawn = () => page.evaluate(() => (window as unknown as { riderRig: Rig & { phase: string; riderX: number; riderZ: number } }).riderRig);
     await expect.poll(async () => (await drawn()).phase).toBe('menu');
@@ -179,4 +187,234 @@ test('the garage after a daily run keeps the daily course for the retry', async 
   await page.click('#play');
   await expect(page.locator('#cabinet')).toHaveAttribute('data-seed', seed!);
   await expect(page.locator('#cabinet')).toHaveAttribute('data-mode', 'daily');
+});
+
+const sizes = [{ width: 360, height: 640 }, { width: 640, height: 320 }, { width: 1280, height: 720 }];
+const tabs = { rider: ['outfit', 'helmet', 'jacket'], scooter: ['paint', 'box'], effects: ['flame'] };
+type Page = import('@playwright/test').Page;
+
+async function seedProfile(page: Page, profile: object) {
+  await page.addInitScript(({ key, value }) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+    Object.defineProperty(document, 'fullscreenEnabled', { get: () => false });
+  }, { key: profileKey, value: JSON.stringify(profile) });
+}
+const savedProfile = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getItem(key)!), profileKey);
+
+// One gamepad press, seen by the frame loop and then released.
+async function pad(page: Page, index: number) {
+  await page.evaluate(async index => {
+    const set = (pressed: number) => Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () =>
+      [{ mapping: 'standard', axes: [0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === pressed })) }] });
+    const frames = async () => {
+      for (let i = 0; i < 3; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+    };
+    set(index);
+    await frames();
+    set(-1);
+    await frames();
+  }, index);
+}
+async function padTo(page: Page, id: string) {
+  for (let i = 0; i < 16; i++) {
+    if (await page.evaluate(() => document.activeElement?.id) === id) break;
+    await pad(page, 12);
+  }
+  await expect(page.locator('#' + id)).toBeFocused();
+  await pad(page, 0);
+}
+
+test('groups and tabs work by touch, keyboard and gamepad, and remember the last tab', async ({ page }) => {
+  await seedProfile(page, {});
+  await page.goto('/');
+  await page.locator('#garage').tap();
+  const pressed = (id: string) => expect(page.locator('#' + id)).toHaveAttribute('aria-pressed', 'true');
+  await pressed('group-scooter');
+  await pressed('slot-paint');
+  await expect(page.locator('#slot-outfit')).toBeHidden();
+  await page.locator('#group-rider').tap();
+  await pressed('slot-outfit');
+  await page.locator('#slot-jacket').tap();
+  await page.locator('#group-effects').tap();
+  await pressed('slot-flame');
+  await expect(page.locator('#paint-name')).toHaveText('Original');
+  await page.locator('#group-rider').tap();
+  await pressed('slot-jacket');
+
+  await page.locator('#group-scooter').focus();
+  await page.keyboard.press('Enter');
+  await pressed('slot-paint');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#slot-paint')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await pressed('slot-box');
+
+  await page.locator('#next').focus();
+  await padTo(page, 'group-rider');
+  await pressed('slot-jacket');
+  await padTo(page, 'slot-helmet');
+  await pressed('slot-helmet');
+  await pad(page, 15);
+  await expect(page.locator('#paint-name')).toHaveText('Checker Stripe');
+  await padTo(page, 'group-effects');
+  await pressed('slot-flame');
+  await pad(page, 1);
+  await expect(page.locator('#garage')).toBeFocused();
+});
+
+test('wear full set is the only way the outfit changes the headgear', async ({ page }) => {
+  await seedProfile(page, { balance: 100, gear: { outfit: { owned: ['own', 'racer'], equipped: 'own' } } });
+  await page.goto('/');
+  await page.click('#garage');
+  await page.click('#group-rider');
+  const set = page.locator('#wear-set');
+  const buy = page.locator('#purchase');
+  await expect(set).toBeHidden();
+  const at = await buy.boundingBox();
+  await page.click('#next');
+  await page.click('#next');
+  await expect(page.locator('#paint-name')).toHaveText('Lucky Seven');
+  await expect(set).toBeVisible();
+  expect(await buy.boundingBox()).toEqual(at);
+  await buy.click();
+  await expect(buy).toHaveText('Equipped');
+  expect((await savedProfile(page)).gear.helmet.equipped).toBe('plain');
+
+  await page.click('#slot-jacket');
+  await expect(page.locator('#jacket-note')).toHaveText('Shows on your own clothes');
+  await expect(page.locator('#jacket-note')).toBeInViewport({ ratio: 1 });
+  await page.click('#slot-outfit');
+  await expect(page.locator('#jacket-note')).toBeHidden();
+  await set.click();
+  await expect(set).toBeHidden();
+  await expect(page.locator('#next')).toBeFocused();
+  await page.reload();
+  const gear = (await savedProfile(page)).gear;
+  expect([gear.outfit.equipped, gear.helmet.equipped]).toEqual(['racer', 'racer']);
+  await page.click('#garage');
+  await page.click('#group-rider');
+  await expect(page.locator('#paint-name')).toHaveText('Lucky Seven');
+  await expect(set).toBeHidden();
+});
+
+test('wear full set equips an owned outfit with its helmet, and prints can still be equipped', async ({ page }) => {
+  await seedProfile(page, { tickets: { rank: 1, progress: {}, done: [] },
+    gear: { outfit: { owned: ['own', 'racer', 'bee'], equipped: 'racer' } } });
+  await page.goto('/');
+  await page.click('#garage');
+  await page.click('#group-rider');
+  await page.click('#next');
+  await expect(page.locator('#paint-name')).toHaveText('Buzz Delivery');
+  await page.click('#wear-set');
+  const gear = (await savedProfile(page)).gear;
+  expect([gear.outfit.equipped, gear.helmet.equipped]).toEqual(['bee', 'bee']);
+  await page.click('#slot-jacket');
+  await page.click('#next');
+  await page.click('#purchase');
+  await expect(page.locator('#purchase')).toHaveText('Equipped');
+  await expect(page.locator('#jacket-note')).toBeVisible();
+});
+
+test('earned items say how to get them', async ({ page }) => {
+  const daily = Object.fromEntries([1, 2, 3].map(n => [`v1-2026-06-0${n}`, { score: 0, pizzas: 1, won: false }]));
+  await seedProfile(page, { daily });
+  await page.goto('/');
+  await page.click('#garage');
+  await page.click('#group-rider');
+  const name = page.locator('#paint-name');
+  const buy = page.locator('#purchase');
+  await page.click('#prev');
+  await expect(name).toHaveText("Santa's Courier");
+  await expect(buy).toHaveText('Finish a shift in December');
+  await page.click('#prev');
+  await expect(buy).toHaveText('Collect 14 daily stamps · 3/14');
+  await page.click('#slot-helmet');
+  await page.click('#prev');
+  await expect(name).toHaveText('Skull helmet');
+  await expect(buy).toHaveText('Comes with Bone Rattler');
+  await expect(buy).toBeDisabled();
+});
+
+test('a shift finished in December gives the outfit, and the results open the garage on it', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-10T12:00:00Z'));
+  await seedProfile(page, {});
+  await page.goto('/?manualClock');
+  await page.click('#play');
+  await page.evaluate(() => {
+    const { stepSimulation } = window as unknown as { stepSimulation(steps: number, steer: number): { phase: string } };
+    for (let i = 0; i < 1000 && stepSimulation(60, 0).phase !== 'timeout'; i++);
+  });
+  await expect(page.locator('#unlock-name')).toHaveText("Santa's Courier unlocked");
+  await page.click('#open-garage');
+  await expect(page.locator('#group-rider')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#paint-name')).toHaveText("Santa's Courier");
+  await expect(page.locator('#purchase')).toHaveText('Equip');
+});
+
+test('a save from before the groups keeps everything equipped', async ({ page }) => {
+  const equipped = { helmet: 'checker', box: 'pizzeria', jacket: 'flame' };
+  await seedProfile(page, { balance: 40, owned: ['red', 'mint'], equipped: 'mint', tickets: { rank: 1, progress: {}, done: [] },
+    gear: Object.fromEntries(Object.entries(equipped).map(([slot, id]) => [slot, { owned: [id], equipped: id }])) });
+  await page.goto('/');
+  await page.click('#garage');
+  for (const [group, slot, name] of [['scooter', 'paint', 'Fresh Mint'], ['scooter', 'box', 'Pizzeria Special'],
+    ['rider', 'outfit', 'Own clothes'], ['rider', 'helmet', 'Checker Stripe'], ['rider', 'jacket', 'Flame'],
+    ['effects', 'flame', 'Original']]) {
+    await page.click('#group-' + group);
+    await page.click('#slot-' + slot);
+    await expect(page.locator('#paint-name')).toHaveText(name);
+    await expect(page.locator('#purchase')).toHaveText('Equipped');
+  }
+});
+
+test('every tab fits with no overlapping buttons at every size', async ({ page }) => {
+  // The widest labels: a 14-stamp price and both last-row buttons.
+  await seedProfile(page, { gear: { outfit: { owned: ['own', 'racer'], equipped: 'racer' } } });
+  await page.goto('/');
+  await page.click('#garage');
+  const problems = () => page.evaluate(() => {
+    const shown = [...document.querySelectorAll<HTMLElement>('#shop button, #shop .shop-notes p')]
+      .filter(el => el.getClientRects().length);
+    return shown.flatMap((el, i) => {
+      const a = el.getBoundingClientRect();
+      const found = [];
+      if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) found.push(el.id + ' outside');
+      if (el.scrollWidth > el.clientWidth + 1) found.push(el.id + ' clipped');
+      if (el.tagName === 'BUTTON' && a.height < 44) found.push(el.id + ' low');
+      for (const other of shown.slice(i + 1)) {
+        const b = other.getBoundingClientRect();
+        if (a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5) {
+          found.push(el.id + ' over ' + other.id);
+        }
+      }
+      return found;
+    });
+  });
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    for (const [group, slots] of Object.entries(tabs)) {
+      await page.click('#group-' + group);
+      for (const slot of slots) {
+        await page.click('#slot-' + slot);
+        expect(await problems(), `${size.width} ${slot}`).toEqual([]);
+      }
+    }
+    await page.click('#group-rider');
+    await page.click('#slot-outfit');
+    await expect(page.locator('#paint-name')).toHaveText('Lucky Seven');
+    await expect(page.locator('#wear-set')).toBeVisible();
+    expect(await problems(), `${size.width} wear`).toEqual([]);
+    await page.click('#prev');
+    await page.click('#prev');
+    await page.click('#prev');
+    await page.click('#prev');
+    await expect(page.locator('#purchase')).toContainText('Collect 14 daily stamps');
+    expect(await problems(), `${size.width} long`).toEqual([]);
+    await page.click('#next');
+    await page.click('#next');
+    await page.click('#next');
+    await page.click('#next');
+  }
 });

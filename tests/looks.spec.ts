@@ -1,0 +1,59 @@
+import { expect, test, type Page } from '@playwright/test';
+import { profileKey } from '../src/progression.ts';
+
+// The look is drawn, not just saved: riderRig reports what world.ts has put on the scooter.
+interface Rig {
+  meshes: number; textures: number; materials: number;
+  look: { outfit: string; repainted: boolean; box?: string; flame: string; garageFlame: boolean };
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(key => {
+    const worn = (id: string) => ({ owned: [id], equipped: id });
+    localStorage.setItem(key, JSON.stringify({ balance: 0, gear: { outfit: worn('ninja'), box: worn('gift'), flame: worn('lime') } }));
+  }, profileKey);
+  await page.goto('/?manualClock');
+});
+
+/** The rig after two drawn frames. */
+const rig = (page: Page) => page.evaluate(async () => {
+  const frame = () => new Promise(done => requestAnimationFrame(done));
+  await frame();
+  await frame();
+  return (window as unknown as { riderRig?: Rig }).riderRig;
+});
+
+test('the equipped outfit, box and flame are on the scooter when a shift starts', async ({ page }) => {
+  await page.locator('#play').click();
+  // Into the countdown, past the title screen, where the street is drawn.
+  await page.evaluate(() => (window as unknown as { stepSimulation(steps: number, steer: number): void }).stepSimulation(200, 0));
+  await expect.poll(async () => (await rig(page))?.look)
+    .toEqual({ outfit: 'ninja', repainted: true, box: 'gift', flame: 'lime', garageFlame: false });
+});
+
+test('switching looks in the garage adds no textures, materials or meshes', async ({ page }) => {
+  await page.locator('#garage').click();
+  const tabs = [['#group-rider'], ['#group-scooter', '#slot-box'], ['#group-effects']];
+  /** `count` steps through each tab's items, with a frame drawn after every one. */
+  async function browse(count: number) {
+    for (const tab of tabs) {
+      for (const button of tab) await page.locator(button).click();
+      for (let i = 0; i < count; i++) {
+        await page.locator('#next').click();
+        await rig(page);
+      }
+    }
+  }
+  const counts = async () => {
+    const { meshes, textures, materials } = (await rig(page))!;
+    return { meshes, textures, materials };
+  };
+  // Once through every item first: the repainted copies are made when first needed.
+  await browse(9);
+  await expect.poll(async () => (await rig(page))?.look.garageFlame).toBe(true);
+  const before = await counts();
+  await browse(10);
+  expect(await counts()).toEqual(before);
+  await page.locator('#group-rider').click();
+  expect((await rig(page))!.look.garageFlame).toBe(false);
+});

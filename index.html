@@ -171,21 +171,34 @@
           </div>
           <div id="orbit-pad" hidden aria-hidden="true"></div>
           <section id="shop" hidden aria-label="Garage">
-            <p class="eyebrow" id="inventory"></p>
-            <div class="garage-tabs" role="group" aria-label="Category">
-              <button id="slot-paint">Paint</button>
-              <button id="slot-helmet">Helmet</button>
-              <button id="slot-box">Box</button>
-              <button id="slot-jacket">Jacket</button>
+            <div class="shop-notes">
+              <p id="jacket-note" hidden>Shows on your own clothes</p>
+              <p id="orbit-hint" aria-hidden="true">Drag to look around</p>
             </div>
-            <p id="orbit-hint" aria-hidden="true">Drag to look around</p>
+            <p class="eyebrow" id="inventory"></p>
+            <div class="garage-tabs" role="group" aria-label="Garage section">
+              <button id="group-rider">Rider</button>
+              <button id="group-scooter">Scooter</button>
+              <button id="group-effects">Effects</button>
+            </div>
+            <div class="garage-tabs" role="group" aria-label="Category">
+              <button id="slot-outfit">Outfit</button>
+              <button id="slot-helmet">Headgear</button>
+              <button id="slot-jacket">Jacket</button>
+              <button id="slot-paint">Paint</button>
+              <button id="slot-box">Box</button>
+              <button id="slot-flame">Flame</button>
+            </div>
             <h2 id="paint-name" aria-live="polite"></h2>
             <div class="shop-row">
               <button id="prev" aria-label="Previous item">←</button>
               <button id="purchase"></button>
               <button id="next" aria-label="Next item">→</button>
             </div>
-            <button id="exit-shop">Back to menu</button>
+            <div class="shop-foot">
+              <button id="exit-shop">Back to menu</button>
+              <button id="wear-set" hidden>Wear full set</button>
+            </div>
           </section>
           <section id="history" hidden>
             <h2>Personal bests</h2>
