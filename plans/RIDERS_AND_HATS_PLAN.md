@@ -80,7 +80,7 @@ H4 and H6 can run beside H2.
 
 ## Evidence, 2026-12-25
 
-- `npm test`: 733 passed, 0 failed. `npm run test:e2e`: 137 passed and 5 failed because the Rider tabs now start with Courier. Those specs were updated and pass. Types and build are clean. `src/game.ts` and `tests/golden/` did not change.
+- `npm test`: 733 passed, 0 failed. `npm run test:e2e`: 137 passed and 5 failed because the Rider tabs now start with Courier. Those specs were updated, and the next full run passed (144). Types and build are clean. `src/game.ts` and `tests/golden/` did not change.
 - Clip at normal speed: [riders-in-game.mp4](../art/rider-concepts/riders-in-game.mp4). Roxy (seed 1, cloud hops), Viggo in the Viking Helmet (seed 7, crash), Pepper with Bee Antennae (seed 12), Luna with bare hair (seed 12, delivery) and Nonna Rosa in Lucky Seven (seed 7).
 - Contact sheets of the 12 riders with all headgear, from behind and in front, were reviewed in the running game. Marco's default look has no changed pixels up close.
 - 30 look switches after a warm-up left mesh, material, texture and geometry counts unchanged (`tests/looks.spec.ts`).

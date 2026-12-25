@@ -39,6 +39,12 @@ export const paints: CatalogItem[] = [
   { id: 'ice', name: 'Ice Pop', price: 3000, color: '#99edff' },
   { id: 'gold', name: 'Gold Rush', price: 5000, color: '#ffe06e' },
   { id: 'black', name: 'Midnight Special', price: 10000, color: '#434864' },
+  { id: 'stripes', name: 'Racing Stripes', price: 2000, color: '#1f5fd8' },
+  { id: 'checker', name: 'Checkerboard', price: 2500, color: '#e0302c' },
+  { id: 'candy', name: 'Candy Cane', price: 3000, color: '#e0243a' },
+  { id: 'melon', name: 'Watermelon', price: 3000, color: '#ff4a5e' },
+  { id: 'pepperoni', name: 'Pepperoni', price: 4000, color: '#ffc83a' },
+  { id: 'tiger', name: 'Tiger', price: 5000, color: '#ff8a1e' },
   { id: 'rank5', name: 'Riviera', price: 0, color: '#f4efe2', trim: '#16b8b0', unlock: { rank: 5 } },
 ];
 

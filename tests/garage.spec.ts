@@ -71,6 +71,27 @@ test('a bought courier is worn after a reload, with their own jacket and headgea
   await expect.poll(worn).toMatchObject({ rider: 'roxy', nodes: { hair: 'hair.roxy', hairSwing: 'hair.roxy.swing' } });
 });
 
+test('a bought pattern is equipped and still worn after a reload', async ({ page }) => {
+  await page.addInitScript(key => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ balance: 2000 }));
+  }, profileKey);
+  const pattern = () => page.evaluate(() => (window as unknown as { riderRig?: { pattern?: string } }).riderRig?.pattern);
+  await page.goto('/?debug');
+  await page.click('#garage');
+  await page.click('#group-scooter');
+  for (let i = 0; i < 9; i++) await page.click('#next');
+  await expect(page.locator('#paint-name')).toHaveText('Racing Stripes');
+  await page.click('#purchase');
+  await expect(page.locator('#purchase')).toHaveText('Equipped');
+  await expect.poll(pattern).toBe('stripes');
+  await page.reload();
+  await expect(page.locator('#wallet')).toHaveText('0 tips');
+  await page.click('#garage');
+  await page.click('#group-scooter');
+  await expect(page.locator('#paint-name')).toHaveText('Racing Stripes');
+  await expect.poll(pattern).toBe('stripes');
+});
+
 type Rig = { garageCamera?: { slot: string; yaw: number; pitch: number; distance: number; eye: number[]; target: number[] } };
 const camera = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { riderRig?: Rig }).riderRig?.garageCamera);
 

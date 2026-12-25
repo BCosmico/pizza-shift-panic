@@ -15,6 +15,7 @@ import type { RoadPanel, Tile } from './city.ts';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { catalog, isStarter, paints, type Look } from './unlocks.ts';
+import { PATTERN_SIZE, patterns, patternUVs, scooterTexture } from './scooter-patterns.ts';
 import { BOX_TEXTURE, boxModel, type BoxModel } from './pizza-boxes.ts';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { ATLAS, composeAtlas } from './courier-atlas.ts';
@@ -1268,6 +1269,27 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const chips = [0xcc403e, 0xed6053, 0x982e37, 0x652c36];
   const pixels = await original.readPixels() as Uint8Array | null;
   const { width, height: atlasHeight } = original.getSize();
+  // A patterned paint swaps the scooter's and wheels' texture coordinates as well (scooter-patterns.ts).
+  const panels = pixels && (scooter.getChildMeshes() as Mesh[]).filter(mesh => mesh.material === enamel).map(mesh => {
+    const plain = Float32Array.from(mesh.getVerticesData(VertexBuffer.UVKind)!);
+    mesh.setVerticesData(VertexBuffer.UVKind, plain, true);
+    return { mesh, plain, wrapped: patternUVs(mesh.getVerticesData(VertexBuffer.PositionKind)!,
+      mesh.getVerticesData(VertexBuffer.NormalKind)!, plain, mesh.getIndices()!, pixels) };
+  });
+  let skin: RawTexture | undefined;
+  let pattern: string | undefined;
+  /** Draws the pattern `id` on the panels, or puts the model's coordinates back for a plain paint. */
+  function wrap(id: string | undefined) {
+    if (!pixels || !panels) return;
+    if (id) {
+      const picture = scooterTexture(pixels, id);
+      if (skin) skin.update(picture);
+      else skin = RawTexture.CreateRGBATexture(picture, PATTERN_SIZE, PATTERN_SIZE, scene, false, false, Texture.NEAREST_SAMPLINGMODE);
+      enamel.albedoTexture = skin;
+    }
+    if (!id !== !pattern) for (const { mesh, plain, wrapped } of panels) mesh.updateVerticesData(VertexBuffer.UVKind, id ? wrapped : plain);
+    pattern = id;
+  }
   const landscape = window.matchMedia('(orientation: landscape)');
   let preview = false;
   // Garage free camera: orbit state lives in garage-camera.ts, the renderer only places the eye.
@@ -1324,6 +1346,9 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
         coat.albedoTexture = shell;
       }
     }
+    // Patterns held back from the catalog are drawn too.
+    wrap(patterns.includes(id) && panels ? id : undefined);
+    if (pattern) return;
     const item = paints.find(p => p.id === id);
     if (!item || isStarter(item) || !pixels) {
       enamel.albedoTexture = original;
@@ -1794,7 +1819,7 @@ const WEATHER_DEPTH = 46;
     if (rigHook) (window as unknown as { riderRig?: unknown }).riderRig = { time: run.deliveryTime, phase: run.phase,
       riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y,
       contact: contact.inspect(), meshes: scene.meshes.length, textures: scene.textures.length, materials: scene.materials.length,
-      wardrobe: wardrobe.inspect(), geometries: scene.geometries.length,
+      wardrobe: wardrobe.inspect(), geometries: scene.geometries.length, pattern,
       look: { outfit: outfitWorn, repainted: coat.albedoTexture !== stock, box: boxSkins.shown, flame: sprites.flame,
         garageFlame: preview && garage.slot === 'flame' }, fov: camera.fov, slices: active.slices?.inspect(), turbo: turboFx.inspect(), flameFrame };
     const step = Math.min(delta, 0.1);

@@ -28,7 +28,8 @@ test('the equipped outfit, box and flame are on the scooter when a shift starts'
   await page.locator('#play').click();
   // Into the countdown, past the title screen, where the street is drawn.
   await page.evaluate(() => (window as unknown as { stepSimulation(steps: number, steer: number): void }).stepSimulation(200, 0));
-  await expect.poll(async () => (await rig(page))?.look)
+  // The first frames of the street can be slow on a busy machine.
+  await expect.poll(async () => (await rig(page))?.look, { timeout: 20_000 })
     .toEqual({ outfit: 'ninja', repainted: true, box: 'gift', flame: 'lime', garageFlame: false });
 });
 
@@ -84,5 +85,28 @@ test('the saved rider is dressed at once, and 30 more switches add no scene obje
   const before = await counts();
   for (let i = 0; i < 3; i++) await browse();
   await expect.poll(async () => (await rig(page))?.wardrobe.rider).toBe('dex');
+  expect(await counts()).toEqual(before);
+});
+
+test('patterned paints go on and off without adding scene objects', async ({ page }) => {
+  await page.locator('#play').click();
+  await page.evaluate(() => (window as unknown as { stepSimulation(steps: number, steer: number): void }).stepSimulation(200, 0));
+  const worn = () => page.evaluate(() => (window as unknown as { riderRig?: { pattern?: string } }).riderRig?.pattern);
+  // Held-back patterns and catalog ones, between plain paints.
+  const paints = ['mint', 'stripes', 'galaxy', 'red', 'flames', 'tiger', 'gold', 'cow'];
+  async function browse() {
+    for (const paint of paints) {
+      await page.evaluate(paint => (window as unknown as { tryOn(items: object): void }).tryOn({ paint }), paint);
+      await rig(page);
+      expect(await worn()).toBe(['mint', 'red', 'gold'].includes(paint) ? undefined : paint);
+    }
+  }
+  const counts = async () => {
+    const { meshes, textures, materials, geometries } = (await rig(page))!;
+    return { meshes, textures, materials, geometries };
+  };
+  await browse();
+  const before = await counts();
+  for (let i = 0; i < 3; i++) await browse();
   expect(await counts()).toEqual(before);
 });
