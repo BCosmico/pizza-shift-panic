@@ -1,10 +1,13 @@
 /**
- * The courier's 128 x 128 RGBA atlas (art/courier/build_courier.py), repainted for the equipped outfit, jacket
+ * The courier's 128 x 128 RGBA atlas (art/courier/build_courier.py), repainted for the equipped rider, outfit, jacket
  * print and headgear. Plain bytes in top-left image order: no Babylon or DOM imports.
  */
 import { prints } from './jacket-prints.ts';
 import { helmetSkins } from './outfit-skins.ts';
-import { paintOutfit, paintSkin } from './outfits.ts';
+import { masked, paintOutfit, paintSkin } from './outfits.ts';
+import { paintRider } from './riders.ts';
+import { wear } from './wardrobe.ts';
+import { hairColors, hatColors } from './wardrobe-colors.ts';
 import { isStarter, type CatalogItem } from './unlocks.ts';
 
 export { prints };
@@ -154,10 +157,14 @@ function paintHelmet(copy: Uint8Array, stock: Uint8Array, style: CatalogItem) {
   paintSwatches(copy, base);
 }
 
-function paintPrint(copy: Uint8Array, print: Print) {
+/** Clears the stock slice off Marco's back. The other riders' jackets have already covered it. */
+function clearSlice(copy: Uint8Array) {
   for (let y = SLICE_BOX.y0; y < SLICE_BOX.y1; y++) for (let x = SLICE_BOX.x0; x < SLICE_BOX.x1; x++) {
     copy.set(inside(WEDGE, x + .5, y + .5) ? ORANGE : CLAY, (ATLAS * y + x) * 4);
   }
+}
+
+function paintPrint(copy: Uint8Array, print: Print) {
   const left = PRINT_CENTER.x - Math.floor(print.rows[0].length / 2);
   const top = PRINT_CENTER.y - Math.floor(print.rows.length / 2);
   print.rows.forEach((row, dy) => {
@@ -168,18 +175,42 @@ function paintPrint(copy: Uint8Array, print: Print) {
   });
 }
 
+/** The hair and hat colors the wardrobe's meshes point at: 8 x 8 cells in row 64, hair first, then the hat. */
+function paintCells(copy: Uint8Array, colors: string[], first: number) {
+  colors.forEach((hex, k) => {
+    for (let y = 64; y < 72; y++) for (let x = 0; x < 8; x++) copy.set(rgba(hex), (ATLAS * y + (first + k) * 8 + x) * 4);
+  });
+}
+
 /**
- * One copy of the stock atlas carrying the whole look, or `stock` itself when the look is all starters. A jacket
- * print shows only on the rider's own clothes, and a jacket item without print data keeps the slice.
+ * One copy of the stock atlas carrying the whole look, or `stock` itself when nothing changes it. A jacket print shows
+ * only on the rider's own clothes, and a jacket item without print data keeps the rider's picture.
  */
-export function composeAtlas(stock: Uint8Array, { outfit, helmet, jacket }:
-  { outfit: CatalogItem; helmet: CatalogItem; jacket: CatalogItem }): Uint8Array {
+export function composeAtlas(stock: Uint8Array, { rider = 'marco', outfit, helmet, jacket }:
+  { rider?: string; outfit: CatalogItem; helmet: CatalogItem; jacket: CatalogItem }): Uint8Array {
+  const worn = wear({ rider, outfit: outfit.id, helmet: helmet.id });
   const own = isStarter(outfit);
   const print = own && !isStarter(jacket) ? prints[jacket.id] : undefined;
-  if (own && isStarter(helmet) && !print) return stock;
+  const pieces = Object.keys(worn.nodes).length > 0;
+  const marco = worn.rider === 'marco';
+  if (marco && own && !print && !pieces && worn.helmet !== 'item') return stock;
   const copy = stock.slice();
-  if (!own) paintOutfit(copy, outfit.id);
-  if (print) paintPrint(copy, print);
-  if (!isStarter(helmet)) paintHelmet(copy, stock, helmet);
+  // Outfits hold only what differs from Marco's stock, so the rider's own clothes must not be under them.
+  if (!masked.includes(outfit.id)) paintRider(copy, worn.rider, 'skin');
+  if (own) {
+    paintRider(copy, worn.rider, 'jacket');
+    if (!print) paintRider(copy, worn.rider, 'picture');
+    else {
+      if (marco) clearSlice(copy);
+      paintPrint(copy, print);
+    }
+  } else paintOutfit(copy, outfit.id);
+  if (worn.helmet === 'rider') paintRider(copy, worn.rider, 'helmet');
+  else if (worn.helmet === 'item') paintHelmet(copy, stock, helmet);
+  if (pieces) {
+    paintCells(copy, hairColors[worn.rider], 0);
+    const hat = worn.nodes.hat?.slice('hat.'.length);
+    if (hat) paintCells(copy, hatColors[hat], 8);
+  }
   return copy;
 }

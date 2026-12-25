@@ -190,7 +190,7 @@ test('the seventh stamp unlocks Extra Cheese beside a rank, and it can be worn a
   await page.click('#slot-helmet');
   await expect(page.locator('#paint-name')).toHaveText('Extra Cheese');
   await expect(page.locator('#purchase')).toHaveText('Equipped');
-  expect((await saved(page)).gear.helmet).toEqual({ owned: ['plain'], equipped: 'stamps7' });
+  expect((await saved(page)).gear.helmet).toEqual({ owned: ['plain', 'none', 'bolt'], equipped: 'stamps7' });
 });
 
 test('the locked helmet previews with the stamp count and cannot be bought', async ({ page }) => {
@@ -199,7 +199,7 @@ test('the locked helmet previews with the stamp count and cannot be bought', asy
   await page.click('#garage');
   await page.click('#group-rider');
   await page.click('#slot-helmet');
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
   await expect(page.locator('#paint-name')).toHaveText('Extra Cheese');
   const buy = page.locator('#purchase');
   await expect(buy).toHaveText('Collect 7 daily stamps · 3/7');

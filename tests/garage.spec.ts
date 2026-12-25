@@ -13,15 +13,15 @@ test('helmet and box tabs preview without saving and restore purchases after rel
   await page.locator('#garage').tap();
   await page.locator('#group-rider').tap();
   await page.locator('#slot-helmet').tap();
-  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   await expect(page.locator('#paint-name')).toHaveText('Checker Stripe');
   await page.keyboard.press('Escape');
   await expect(page.locator('#wallet')).toHaveText('850 tips');
   await page.click('#garage');
   await page.click('#group-rider');
   await page.click('#slot-helmet');
-  await expect(page.locator('#paint-name')).toHaveText('Original helmet');
-  await page.click('#next');
+  await expect(page.locator('#paint-name')).toHaveText("Rider's own");
+  for (let i = 0; i < 3; i++) await page.click('#next');
   await page.click('#purchase');
   await page.setViewportSize({ width: 640, height: 320 });
   await page.click('#group-scooter');
@@ -39,6 +39,36 @@ test('helmet and box tabs preview without saving and restore purchases after rel
   await page.click('#group-rider');
   await page.click('#slot-helmet');
   await expect(page.locator('#paint-name')).toHaveText('Checker Stripe');
+});
+
+test('a bought courier is worn after a reload, with their own jacket and headgear', async ({ page }) => {
+  await page.addInitScript(key => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ balance: 1000 }));
+  }, profileKey);
+  const worn = () => page.evaluate(() => (window as unknown as { riderRig?: { wardrobe: object } }).riderRig?.wardrobe);
+  await page.goto('/?debug');
+  await page.click('#garage');
+  await page.click('#group-rider');
+  await expect(page.locator('#paint-name')).toHaveText('Marco');
+  await page.click('#next');
+  await expect(page.locator('#purchase')).toHaveText('Equip');
+  await page.click('#next');
+  await expect(page.locator('#paint-name')).toHaveText('Roxy');
+  await page.click('#purchase');
+  await expect(page.locator('#purchase')).toHaveText('Equipped');
+  await page.reload();
+  await expect(page.locator('#wallet')).toHaveText('0 tips');
+  await page.click('#garage');
+  await page.click('#group-rider');
+  await expect(page.locator('#paint-name')).toHaveText('Roxy');
+  await expect.poll(worn).toMatchObject({ rider: 'roxy', helmet: 'rider' });
+  await page.click('#slot-jacket');
+  await expect(page.locator('#paint-name')).toHaveText("Rider's own");
+  await page.click('#slot-helmet');
+  await page.click('#next');
+  await expect(page.locator('#paint-name')).toHaveText('No headgear');
+  await page.click('#purchase');
+  await expect.poll(worn).toMatchObject({ rider: 'roxy', nodes: { hair: 'hair.roxy', hairSwing: 'hair.roxy.swing' } });
 });
 
 type Rig = { garageCamera?: { slot: string; yaw: number; pitch: number; distance: number; eye: number[]; target: number[] } };
@@ -233,7 +263,7 @@ test('groups and tabs work by touch, keyboard and gamepad, and remember the last
   await pressed('slot-paint');
   await expect(page.locator('#slot-outfit')).toBeHidden();
   await page.locator('#group-rider').tap();
-  await pressed('slot-outfit');
+  await pressed('slot-rider');
   await page.locator('#slot-jacket').tap();
   await page.locator('#group-effects').tap();
   await pressed('slot-flame');
@@ -257,7 +287,7 @@ test('groups and tabs work by touch, keyboard and gamepad, and remember the last
   await padTo(page, 'slot-helmet');
   await pressed('slot-helmet');
   await pad(page, 15);
-  await expect(page.locator('#paint-name')).toHaveText('Checker Stripe');
+  await expect(page.locator('#paint-name')).toHaveText('No headgear');
   await padTo(page, 'group-effects');
   await pressed('slot-flame');
   await pad(page, 1);
@@ -269,6 +299,7 @@ test('wear full set is the only way the outfit changes the headgear', async ({ p
   await page.goto('/');
   await page.click('#garage');
   await page.click('#group-rider');
+  await page.click('#slot-outfit');
   const set = page.locator('#wear-set');
   const buy = page.locator('#purchase');
   await expect(set).toBeHidden();
@@ -295,6 +326,7 @@ test('wear full set is the only way the outfit changes the headgear', async ({ p
   expect([gear.outfit.equipped, gear.helmet.equipped]).toEqual(['racer', 'racer']);
   await page.click('#garage');
   await page.click('#group-rider');
+  await page.click('#slot-outfit');
   await expect(page.locator('#paint-name')).toHaveText('Lucky Seven');
   await expect(set).toBeHidden();
 });
@@ -305,6 +337,7 @@ test('wear full set equips an owned outfit with its helmet, and prints can still
   await page.goto('/');
   await page.click('#garage');
   await page.click('#group-rider');
+  await page.click('#slot-outfit');
   await page.click('#next');
   await expect(page.locator('#paint-name')).toHaveText('Buzz Delivery');
   await page.click('#wear-set');
@@ -323,6 +356,7 @@ test('earned items say how to get them', async ({ page }) => {
   await page.goto('/');
   await page.click('#garage');
   await page.click('#group-rider');
+  await page.click('#slot-outfit');
   const name = page.locator('#paint-name');
   const buy = page.locator('#purchase');
   await page.click('#prev');
@@ -332,8 +366,8 @@ test('earned items say how to get them', async ({ page }) => {
   await expect(buy).toHaveText('Collect 14 daily stamps · 3/14');
   await page.click('#slot-helmet');
   await page.click('#prev');
-  await expect(name).toHaveText('Skull helmet');
-  await expect(buy).toHaveText('Comes with Bone Rattler');
+  await expect(name).toHaveText('Santa Hat');
+  await expect(buy).toHaveText("Comes with Santa's Courier");
   await expect(buy).toBeDisabled();
 });
 
@@ -402,6 +436,7 @@ test('every tab fits with no overlapping buttons at every size', async ({ page }
       }
     }
     await page.click('#group-rider');
+  await page.click('#slot-outfit');
     await page.click('#slot-outfit');
     await expect(page.locator('#paint-name')).toHaveText('Lucky Seven');
     await expect(page.locator('#wear-set')).toBeVisible();

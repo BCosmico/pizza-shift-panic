@@ -18,6 +18,8 @@ import { catalog, isStarter, paints, type Look } from './unlocks.ts';
 import { BOX_TEXTURE, boxModel, type BoxModel } from './pizza-boxes.ts';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { ATLAS, composeAtlas } from './courier-atlas.ts';
+import { createWardrobe, hats, wear } from './wardrobe.ts';
+import wardrobeUrl from './assets/wardrobe.glb?url';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import './shaders.ts';
@@ -1239,8 +1241,9 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   shadow.scaling.z = 1.55;
   const rider = new TransformNode('rider rig', scene);
   rider.parent = bike;
-  const [courier, scooter, vehicles, mountPedestrian, prop, market, beach] = await Promise.all([
+  const [courier, pieces, scooter, vehicles, mountPedestrian, prop, market, beach] = await Promise.all([
     loadModel(courierUrl, scene).then(meshes => meshes[0]),
+    loadModel(wardrobeUrl, scene).then(meshes => meshes[0]),
     loadModel(scooterUrl, scene).then(meshes => meshes[0]),
     loadVehicles(scene),
     loadPedestrians(scene),
@@ -1283,10 +1286,19 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   let shell: RawTexture | undefined;
   let worn: string | undefined;
   let outfitWorn = catalog.outfit[0].id;
-  function paint({ paint: id, helmet, box, jacket, outfit, flame, garage }: Look & { garage: boolean }) {
+  // Hair, faces and hats (wardrobe.ts), on the riding courier first and then on the crash and title ones.
+  const courierPart = (name: string) => courier.getChildMeshes().find(mesh => mesh.name === name) as Mesh;
+  const [body, shellPart] = [courierPart('Body'), courierPart('Helmet')];
+  const wardrobe = createWardrobe(pieces.getChildMeshes(), coat, body.position);
+  /** Test hook (?manualClock or ?debug): items tried on over the menu's look, including hats not on sale. */
+  let tryOn: Partial<Look> = {};
+  let asked: (Look & { garage: boolean }) | undefined;
+  function paint(next: Look & { garage: boolean }) {
+    asked = next;
+    const { paint: id, rider: who, helmet, box, jacket, outfit, flame, garage } = { ...next, ...tryOn };
     preview = garage;
     // The menu repaints every so often, mostly with the same look.
-    const look = [id, helmet, box, jacket, outfit, flame].join();
+    const look = [id, who, helmet, box, jacket, outfit, flame].join();
     if (look === worn) return;
     worn = look;
     sprites.paintFlame(flame);
@@ -1300,8 +1312,11 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
     if (atlas && stock.getSize().width === ATLAS && stock.getSize().height === ATLAS) {
       const clothes = catalog.outfit.find(item => item.id === outfit) ?? catalog.outfit[0];
       outfitWorn = clothes.id;
-      const copy = composeAtlas(atlas, { outfit: clothes,
-        helmet: catalog.helmet.find(item => item.id === helmet) ?? catalog.helmet[0],
+      // Some hats have a shape but are not in the catalog yet.
+      const headgear = catalog.helmet.find(item => item.id === helmet)
+        ?? (hats.includes(helmet) ? { id: helmet, name: helmet, price: 0, color: '#000000' } : catalog.helmet[0]);
+      wardrobe.dress(wear({ rider: who, outfit: clothes.id, helmet: headgear.id }));
+      const copy = composeAtlas(atlas, { rider: who, outfit: clothes, helmet: headgear,
         jacket: catalog.jacket.find(item => item.id === jacket) ?? catalog.jacket[0] });
       if (copy !== atlas) {
         if (shell) shell.update(copy);
@@ -1414,6 +1429,20 @@ const WEATHER_DEPTH = 46;
   let cameraOverride: { eye: [number, number, number]; aim: [number, number, number]; fov?: number; absolute?: boolean } | undefined;
   if (rigHook) (window as unknown as { setCamera?: (view?: typeof cameraOverride) => void }).setCamera = view => { cameraOverride = view; };
   const wipeout = createWipeout(scene, material, courier);
+  // The crash courier shares the body's geometry. It is added after the wipeout has cloned the courier.
+  const crashPart = (name: string) => wipeout.parts.find(mesh => mesh.name === name)!;
+  wardrobe.add({ head: body, back: body, helmet: shellPart, bodies: [body], arms: riderArms });
+  wardrobe.add({ head: crashPart('Body'), back: crashPart('Body'), helmet: crashPart('Helmet'), bodies: [],
+    arms: [crashPart('Arm.L'), crashPart('Arm.R')] });
+  if (rigHook) (window as unknown as { tryOn?: (items: Partial<Look>) => void }).tryOn = items => {
+    tryOn = items;
+    worn = undefined;
+    if (asked) paint(asked);
+  };
+  /** The clocks at the last swing step, so the motion follows the simulation. Only one of them runs at a time. */
+  let swingTime = 0;
+  let swingBeat = 0;
+  let wasAirborne = false;
   // Boost-entry tracking: the ignition puff and backfire fire once per entry, never on a refresh.
   const exhaustFx = createExhaustFx();
   const turboFx = createTurboFx(sprites, FX);
@@ -1502,8 +1531,8 @@ const WEATHER_DEPTH = 46;
       sprites,
       mountCar: node => { vehicles.mountHazard({ kind: 'taxi', width: 1.47, length: 2.71 } as Course['hazards'][number], node); },
     });
-    const part = (name: string) => courier.getChildMeshes().find(mesh => mesh.name === name) as Mesh;
-    const man = createTitleCourier(part('Body'), [part('Helmet')]);
+    const man = createTitleCourier(body, shellPart);
+    wardrobe.add({ head: man.head, back: man.torso, helmet: man.helmet, bodies: [man.torso], arms: [] });
     const meshes = [...pizzeria.meshes, ...rider.getChildMeshes(), scene.getMeshByName('effect sprites')!];
     return { root, pizzeria, man, meshes };
   }
@@ -1526,6 +1555,7 @@ const WEATHER_DEPTH = 46;
     introShown = false;
     contact.body(run, delta, false, true);
     contact.pack(run, delta, false, true, distance, offset, active.course);
+    wardrobe.rest();
     rider.setEnabled(true);
     rider.scaling.setAll(1);
     rider.rotation.setAll(0);
@@ -1742,6 +1772,15 @@ const WEATHER_DEPTH = 46;
     rider.rotation.x = (run.airHeight > 0 ? cloudRide?.pitch ?? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch + brakeDip * 0.1;
     contact.body(run, delta, !showingCrash && !preview && run.falling === undefined, reducedMotion.matches);
+    // Hair and hat parts trail the lean and the speed. The garage and a new run show them at rest.
+    const airborne = run.airHeight > 0;
+    if (preview || run.totalTime < swingTime) wardrobe.rest();
+    else wardrobe.move({ lean: -rider.rotation.z, speed: run.speed, turbo: run.boost > 0, airborne,
+      landing: wasAirborne && !airborne ? 1 : 0 },
+    run.totalTime - swingTime + Math.max(0, run.deliveryTime - swingBeat), reducedMotion.matches);
+    swingTime = run.totalTime;
+    swingBeat = run.deliveryTime;
+    wasAirborne = airborne;
     if (shot) {
       if (shot.slammed) contact.knock(9);
       // The body rocks on its springs with the throttle while the tires stay on the road.
@@ -1755,6 +1794,7 @@ const WEATHER_DEPTH = 46;
     if (rigHook) (window as unknown as { riderRig?: unknown }).riderRig = { time: run.deliveryTime, phase: run.phase,
       riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y,
       contact: contact.inspect(), meshes: scene.meshes.length, textures: scene.textures.length, materials: scene.materials.length,
+      wardrobe: wardrobe.inspect(), geometries: scene.geometries.length,
       look: { outfit: outfitWorn, repainted: coat.albedoTexture !== stock, box: boxSkins.shown, flame: sprites.flame,
         garageFlame: preview && garage.slot === 'flame' }, fov: camera.fov, slices: active.slices?.inspect(), turbo: turboFx.inspect(), flameFrame };
     const step = Math.min(delta, 0.1);
@@ -2144,7 +2184,7 @@ const WEATHER_DEPTH = 46;
    */
   async function picturesReady() {
     shop ??= buildShop();
-    const shown = new Set([...shop.meshes, ...scene.meshes.filter(mesh => mesh.isEnabled())]);
+    const shown = new Set([...shop.meshes, wardrobe.sample, ...scene.meshes.filter(mesh => mesh.isEnabled())]);
     let waiting = [...shown].filter(mesh => mesh.material);
     const total = waiting.length;
     const deadline = performance.now() + PICTURE_WAIT;

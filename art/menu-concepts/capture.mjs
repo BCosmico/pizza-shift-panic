@@ -1,6 +1,6 @@
 // Captures the live title scene beside today's menu background, with its cost.
 // node art/menu-concepts/capture.mjs --out DIR [--sizes 390x680@2,1280x720@1.5] [--modes sharp,retro]
-//   [--time 1] [--leave 0.2] [--paint ID] [--helmet ID] [--jacket ID] [--box ID] [--menu 0] [--seed 12345]
+//   [--time 1] [--leave 0.2] [--paint ID] [--rider ID] [--helmet ID] [--jacket ID] [--box ID] [--menu 0] [--seed 12345]
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -11,7 +11,7 @@ import { createServer } from 'vite';
 const { values } = parseArgs({ options: {
   out: { type: 'string' }, sizes: { type: 'string', default: '390x680@2,1280x720@1.5' },
   modes: { type: 'string', default: 'sharp,retro' }, time: { type: 'string', default: '1' }, leave: { type: 'string' },
-  paint: { type: 'string', default: '' }, helmet: { type: 'string', default: '' }, jacket: { type: 'string', default: '' },
+  paint: { type: 'string', default: '' }, rider: { type: 'string', default: '' }, helmet: { type: 'string', default: '' }, jacket: { type: 'string', default: '' },
   box: { type: 'string', default: '' }, menu: { type: 'string', default: '1' }, seed: { type: 'string', default: '12345' },
 } });
 if (!values.out) throw new Error('Pass --out DIR');
@@ -39,7 +39,7 @@ async function capture(size, mode) {
     const run = createRun('menu', +options.seed);
     const world = await createWorld(document.querySelector('canvas'), run.course);
     world.setGraphicsMode(mode);
-    world.paint({ paint: options.paint, helmet: options.helmet, jacket: options.jacket, box: options.box, outfit: 'own', flame: 'orange', garage: false });
+    world.paint({ paint: options.paint, rider: options.rider, helmet: options.helmet, jacket: options.jacket, box: options.box, outfit: 'own', flame: 'orange', garage: false });
     window.title = { world, run, pose: titlePose(+options.time, false), leave: options.leave === undefined ? undefined : +options.leave };
   }, { mode, options: values });
   const measure = title => page.evaluate(async title => {

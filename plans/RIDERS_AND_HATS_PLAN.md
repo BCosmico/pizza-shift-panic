@@ -1,6 +1,6 @@
 # Riders and hats
 
-Status — In progress 2026-12-25. Depends on [Garage looks](GARAGE_LOOKS_PLAN.md) (contracts, atlas order and tabs). Next action: H1.
+Status — Built 2026-12-25 on branch `dev-team/garage-looks`, not released. Depends on [Garage looks](GARAGE_LOOKS_PLAN.md) (contracts, atlas order and tabs). Next action: the owner watches the clip.
 
 Twelve named riders and twelve hats with real 3D shapes. Any rider can wear any outfit and any headgear.
 
@@ -58,22 +58,39 @@ Designs: [riders.png](../art/rider-concepts/outfits/riders.png) and [hats.png](.
 
 | Slice | Tier | Files | Goal | Done check | Depends | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| H1 Split the helmet, freeze node names | mid (Sonnet) | art/courier/build_courier.py, src/assets/courier.glb, src/world.ts, src/pizzeria.ts, src/wipeout.ts | No visible change | Same screenshots riding, crashing, on the title screen and in the garage | Garage looks L8 | todo |
-| H2 Hair and faces | mid | art/courier/build_wardrobe.py (hair part), src/assets/wardrobe.glb | Twelve riders, full and flat | Triangle budget; rendered from behind, front and side | H1 | todo |
-| H3 Hats | mid | the same script and GLB, after H2 | Twelve hats and the top hat | Budget; no hair pokes through on any rider. Slice Hat redrawn, because it looks wrong from the front | H2 | todo |
-| H4 Rider painting | small (Haiku) | src/riders.ts, tests/riders.test.ts (new) | Skin, face and own clothes from the mockup data | Eyes match Marco's pixel for pixel outside the lashes | H1 | todo |
-| H5 Dressing | mid | src/wardrobe.ts (new), src/courier-atlas.ts, src/world.ts, src/pizzeria.ts, src/wipeout.ts, tests | Any combination shown everywhere | Contact sheet of 12 riders × all headgear; 30 switches leave no extra meshes | H2, H3, H4 | todo |
-| H6 Movement | small | src/wardrobe-motion.ts, tests/wardrobe-motion.test.ts (new) | Swing, wobble and spin as pure functions of state | Settles to rest; zero under reduced motion. H5's owner wires it in | H1 | todo |
-| H7 Catalog and garage | small | src/unlocks.ts, src/menu.ts, index.html, tests/garage.spec.ts | Rider tab, None, prices | Buy, equip, reload; both layouts | H5 | todo |
-| H8 Review and release checks | planner | docs, plans/README.md | Ready for the owner | Acceptance below | all | todo |
+| H1 Split the helmet, freeze node names | mid (Sonnet) | art/courier/build_courier.py, src/assets/courier.glb, src/world.ts, src/pizzeria.ts, src/wipeout.ts | No visible change | Same screenshots riding, crashing, on the title screen and in the garage | Garage looks L8 | done |
+| H2 Hair and faces | mid | art/courier/build_wardrobe.py (hair part), src/assets/wardrobe.glb | Twelve riders, full and flat | Triangle budget; rendered from behind, front and side | H1 | done |
+| H3 Hats | mid | the same script and GLB, after H2 | Twelve hats and the top hat | Budget; no hair pokes through on any rider. Slice Hat redrawn, because it looks wrong from the front | H2 | done |
+| H4 Rider painting | small (Haiku) | src/riders.ts, tests/riders.test.ts (new) | Skin, face and own clothes from the mockup data | Eyes match Marco's pixel for pixel outside the lashes | H1 | done |
+| H5 Dressing | mid | src/wardrobe.ts (new), src/courier-atlas.ts, src/world.ts, src/pizzeria.ts, src/wipeout.ts, tests | Any combination shown everywhere | Contact sheet of 12 riders × all headgear; 30 switches leave no extra meshes | H2, H3, H4 | done |
+| H6 Movement | small | src/wardrobe-motion.ts, tests/wardrobe-motion.test.ts (new) | Swing, wobble and spin as pure functions of state | Settles to rest; zero under reduced motion. H5's owner wires it in | H1 | done |
+| H7 Catalog and garage | small | src/unlocks.ts, src/menu.ts, index.html, tests/garage.spec.ts | Rider tab, None, prices | Buy, equip, reload; both layouts | H5 | done |
+| H8 Review and release checks | planner | docs, plans/README.md | Ready for the owner | Acceptance below | all | done |
 
 H4 and H6 can run beside H2.
 
 ## Acceptance
 
-- [ ] Each rider is recognizable from the chase camera without seeing the face.
-- [ ] No gap or poke-through for any rider, outfit and headgear, checked on contact sheets rather than one by one.
-- [ ] Tall hats never hide the road ahead or HUD elements in portrait.
-- [ ] Loading waits for the wardrobe: no rider appears bald or late.
-- [ ] Full test suites pass, and golden replays do not change.
+- [x] Each rider is recognizable from the chase camera without seeing the face.
+- [x] No gap or poke-through for any rider, outfit and headgear, checked on contact sheets rather than one by one.
+- [x] Tall hats never hide the road ahead or HUD elements in portrait.
+- [x] Loading waits for the wardrobe: no rider appears bald or late.
+- [x] Full test suites pass, and golden replays do not change.
 - [ ] The owner sees a clip of several riders turning, jumping and crashing.
+
+## Evidence, 2026-12-25
+
+- `npm test`: 733 passed, 0 failed. `npm run test:e2e`: 137 passed and 5 failed because the Rider tabs now start with Courier. Those specs were updated and pass. Types and build are clean. `src/game.ts` and `tests/golden/` did not change.
+- Clip at normal speed: [riders-in-game.mp4](../art/rider-concepts/riders-in-game.mp4). Roxy (seed 1, cloud hops), Viggo in the Viking Helmet (seed 7, crash), Pepper with Bee Antennae (seed 12), Luna with bare hair (seed 12, delivery) and Nonna Rosa in Lucky Seven (seed 7).
+- Contact sheets of the 12 riders with all headgear, from behind and in front, were reviewed in the running game. Marco's default look has no changed pixels up close.
+- 30 look switches after a warm-up left mesh, material, texture and geometry counts unchanged (`tests/looks.spec.ts`).
+- Prices, from `node scripts/tips-balance.mjs`: 39 items cost 110,900 tips. The casual bot owns 16 by shift 25 and 32 by shift 100, the novice bot 7 and 16.
+- The Chef Hat was checked against the HUD in portrait on seed 1.
+
+## Decided while building
+
+- The Santa Hat brings a white beard and hides the rider's own. A masked outfit shows no beard.
+- Viggo's long hair and Roxy's ponytail cover part of a jacket picture or print.
+- A hat or hairstyle shown for the first time in the garage can appear one frame late. At load nothing is late.
+- `window.tryOn(items)` under `?manualClock` or `?debug` shows any combination, including hats that are not on sale.
+- Not yet on sale: the hats held back for Mystery Boxes.

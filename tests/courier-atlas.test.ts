@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { inflateSync } from 'node:zlib';
 import { ATLAS, composeAtlas, PRINT_CENTER, prints, SLICE_BOX } from '../src/courier-atlas.ts';
+import { riderSkins } from '../src/rider-skins.ts';
 import { catalog, type CatalogItem } from '../src/unlocks.ts';
+import { hats } from '../src/wardrobe.ts';
+import { hairColors, hatColors } from '../src/wardrobe-colors.ts';
 
 /** The atlas the game actually loads: the PNG inside courier.glb, as RGBA. */
 function stockAtlas() {
@@ -58,7 +61,11 @@ const compose = (hat: CatalogItem, coat: CatalogItem, outfit = own) =>
   composeAtlas(stock, { outfit, helmet: hat, jacket: coat });
 const HEADGEAR = [[64, 0, 128, 64], [64, 72, 80, 88], [64, 88, 96, 104]];
 const headgear = (x: number, y: number) => HEADGEAR.some(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1);
-const matching = (item: CatalogItem) => !!item.unlock && 'outfit' in item.unlock;
+/** Hats are shapes of their own, with no painted helmet. */
+const isHat = (item: CatalogItem) => hats.includes(item.id);
+const matching = (item: CatalogItem) => !isHat(item) && !!item.unlock && 'outfit' in item.unlock;
+/** Hair and hat colors, for the wardrobe's meshes. */
+const CELLS = [0, 64, 128, 72];
 const hex = (atlas: Uint8Array, x: number, y: number) =>
   Buffer.from(atlas.subarray((y * ATLAS + x) * 4, (y * ATLAS + x) * 4 + 3)).toString('hex');
 function changed(a: Uint8Array, b: Uint8Array) {
@@ -112,7 +119,8 @@ test('hot rod keeps the whole bolt, in gold', () => {
 test('every sold or earned helmet repaints the front and leaves no stock teal', () => {
   const teal = new Set<string>();
   for (let y = 0; y < 64; y++) for (let x = 64; x < 68; x++) teal.add(hex(stock, x, y));
-  for (const item of catalog.helmet.filter(item => item.id !== 'plain')) {
+  // 'plain', 'none' and 'bolt' wear no paint of their own.
+  for (const item of catalog.helmet.filter(item => !isHat(item) && !['plain', 'none', 'bolt'].includes(item.id))) {
     const atlas = compose(item, jacket('slice'));
     // A matching helmet takes its front color from its skin, not from the item.
     if (!matching(item)) assert.equal(hex(atlas, 72, 96), item.color.slice(1), `${item.id} front`);
@@ -215,7 +223,7 @@ test('every outfit combines with every helmet and jacket', () => {
     for (const hat of hats) for (const coat of prints) {
       // Under another outfit the print does nothing.
       expected.set(outfit === own ? coat.alone : clothes);
-      for (const [x0, y0, x1, y1] of HEADGEAR) for (let y = y0; y < y1; y++) {
+      for (const [x0, y0, x1, y1] of [...HEADGEAR, CELLS]) for (let y = y0; y < y1; y++) {
         const from = (y * ATLAS + x0) * 4;
         expected.set(hat.alone.subarray(from, from + (x1 - x0) * 4), from);
       }
@@ -224,4 +232,64 @@ test('every outfit combines with every helmet and jacket', () => {
     }
   }
   assert.deepEqual(stock, pristine);
+});
+
+const dressed = (rider: string, hat = 'plain', outfit = 'own', coat = 'slice') => composeAtlas(stock, { rider,
+  outfit: catalog.outfit.find(item => item.id === outfit)!, helmet: helmet(hat), jacket: jacket(coat) });
+const cell = (atlas: Uint8Array, k: number) => '#' + hex(atlas, k * 8 + 4, 68);
+
+test('a hat leaves the helmet paint alone and fills the hair and hat cells', () => {
+  for (const item of catalog.helmet.filter(isHat)) {
+    const atlas = compose(item, jacket('slice'));
+    for (const { x, y } of changed(stock, atlas)) assert.ok(y >= 64 && y < 72, `${item.id} at ${x},${y}`);
+    assert.equal(cell(atlas, 0), hairColors.marco[0], item.id);
+    assert.equal(cell(atlas, 8), hatColors[item.id][0], item.id);
+  }
+});
+
+test("Marco's own look and the original helmet need no paint, but his bare head does", () => {
+  assert.equal(dressed('marco', 'bolt'), stock);
+  assert.equal(cell(dressed('marco', 'none'), 0), hairColors.marco[0]);
+});
+
+test('every rider gets their own clothes, hair colors and no stock slice', () => {
+  for (const rider of Object.keys(riderSkins)) {
+    const atlas = dressed(rider);
+    assert.equal(cell(atlas, 0), hairColors[rider][0], rider);
+    assert.notEqual(hex(atlas, PRINT_CENTER.x, PRINT_CENTER.y), hex(stock, PRINT_CENTER.x, PRINT_CENTER.y), rider);
+  }
+});
+
+test("under an outfit nothing of the rider's jacket or picture shows", () => {
+  // The body panels: everything left of the helmet and above the cells, and the sleeves and legs below them.
+  const clothes = (atlas: Uint8Array) => [hex(atlas, PRINT_CENTER.x, PRINT_CENTER.y), hex(atlas, 32, 4), hex(atlas, 32, 55)];
+  for (const rider of Object.keys(riderSkins)) for (const outfit of catalog.outfit.slice(1)) {
+    const atlas = dressed(rider, 'none', outfit.id, 'flame');
+    assert.deepEqual(clothes(atlas), clothes(dressed('marco', 'none', outfit.id)), `${rider} ${outfit.id}`);
+  }
+});
+
+test("a print on another rider keeps their jacket around it, without Marco's clay", () => {
+  prints.probe = { colors: { a: '#010203' }, rows: ['a'] };
+  try {
+    for (const rider of Object.keys(riderSkins)) {
+      const atlas = dressed(rider, 'plain', 'own', 'flame');
+      const probed = composeAtlas(stock, { rider, outfit: own, helmet: helmet('plain'),
+        jacket: { ...jacket('flame'), id: 'probe' } });
+      assert.equal(hex(probed, PRINT_CENTER.x, PRINT_CENTER.y), '010203', rider);
+      assert.ok(changed(atlas, probed).length > 1, `${rider}: the flame print replaces the probe`);
+      assert.notEqual(hex(probed, 20, 30), 'cf6841', rider);
+    }
+  } finally {
+    delete prints.probe;
+  }
+});
+
+test('roxy and luna wear their painted helmet as their own look and under the extra shapes', () => {
+  for (const rider of ['roxy', 'luna']) {
+    const panel = (atlas: Uint8Array) => Buffer.from(atlas.subarray(0, ATLAS * 64 * 4)).toString('base64');
+    assert.notEqual(hex(dressed(rider), 72, 96), hex(stock, 72, 96), rider);
+    assert.equal(panel(dressed(rider, 'bolt')).length, panel(stock).length);
+    assert.equal(hex(dressed(rider, 'bolt'), 72, 96), hex(stock, 72, 96), `${rider} borrows the original`);
+  }
 });

@@ -1,5 +1,5 @@
 import {
-  challenge, catalog, matchingHelmet, medalGoals, medals, stampCard, stampCount, stampItem,
+  challenge, catalog, isStarter, matchingHelmet, medalGoals, medals, stampCard, stampCount, stampItem,
   type Challenge, type Look, type Slot, type Unlock,
 } from './unlocks.ts';
 import { medalArt, stampArt } from './medal-art.ts';
@@ -14,7 +14,7 @@ import type { createProgression } from './progression.ts';
 const node = (id: string) => document.getElementById(id)!;
 const button = (id: string) => node(id) as HTMLButtonElement;
 // The garage's tabs by group. The ids are the saved slot ids.
-const groups = { rider: ['outfit', 'helmet', 'jacket'], scooter: ['paint', 'box'], effects: ['flame'] } as const;
+const groups = { rider: ['rider', 'outfit', 'helmet', 'jacket'], scooter: ['paint', 'box'], effects: ['flame'] } as const;
 type Group = keyof typeof groups;
 const groupIds = Object.keys(groups) as Group[];
 const groupOf = (slot: Slot) => groupIds.find(group => (groups[group] as readonly Slot[]).includes(slot))!;
@@ -70,7 +70,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   let index = 0;
   let slot: Slot = 'paint';
   // The tab each group opens on: the last one viewed in it.
-  const viewed: Record<Group, Slot> = { rider: 'outfit', scooter: 'paint', effects: 'flame' };
+  const viewed: Record<Group, Slot> = { rider: 'rider', scooter: 'paint', effects: 'flame' };
   function inventory() {
     const { profile } = progress.snapshot();
     return slot === 'paint' ? profile : profile.gear[slot];
@@ -282,7 +282,8 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     const equipped = inventory().equipped === item.id;
     const buy = button('purchase');
     node('inventory').textContent = 'Garage · ' + (index + 1) + '/' + paints.length + ' · ' + profile.balance + ' tips';
-    node('paint-name').textContent = item.name;
+    // The first jacket is the courier's own, and only Marco's has the pizza slice.
+    node('paint-name').textContent = slot === 'jacket' && isStarter(item) && profile.gear.rider.equipped !== 'marco' ? "Rider's own" : item.name;
     node('paint-name').style.borderColor = item.color;
     buy.textContent = equipped ? 'Equipped' : owned ? 'Equip' :
       item.unlock ? earnText(item.unlock, stampCount(profile.daily)) :

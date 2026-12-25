@@ -164,7 +164,7 @@ test('the jacket tab previews locked prints and equips earned ones', async ({ pa
   await expect(buy).toBeDisabled();
   for (const size of sizes) {
     await page.setViewportSize(size);
-    for (const tab of ['outfit', 'helmet', 'jacket']) {
+    for (const tab of ['rider', 'outfit', 'helmet', 'jacket']) {
       const button = page.locator('#slot-' + tab);
       await expect(button).toBeInViewport({ ratio: 1 });
       expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);

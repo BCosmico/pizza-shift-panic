@@ -503,10 +503,10 @@ export function createPizzeria(scene: Scene, root: TransformNode, kit: PizzeriaK
 
 /**
  * The waiting courier. The GLB has no head joint: the head is the upper vertices of "Body". Two copies of that mesh
- * split its triangles at the neck, so it can breathe and look around, and copies of whatever is worn on the head hang
- * from the upper one. The originals, which the run, the garage and the crash pieces use, are only hidden.
+ * split its triangles at the neck, so it can breathe and look around, and a copy of the helmet hangs from the upper one.
+ * The originals, which the run, the garage and the crash pieces use, are only hidden.
  */
-export function createTitleCourier(original: Mesh, headgear: Mesh[]) {
+export function createTitleCourier(original: Mesh, shell: Mesh) {
   const positions = original.getVerticesData(VertexBuffer.PositionKind)!;
   const indices = original.getIndices()!;
   const upper: number[] = [], lower: number[] = [];
@@ -523,12 +523,14 @@ export function createTitleCourier(original: Mesh, headgear: Mesh[]) {
   });
   head.rotationQuaternion = null;
   head.setPivotPoint(new Vector3(0, 0.33, 0.05));
-  for (const piece of headgear) {
-    piece.clone('title headgear', head, true).position = piece.position.subtract(original.position);
-  }
-  const originals = [original, ...headgear];
+  const helmet = shell.clone('title headgear', head, true);
+  helmet.position = shell.position.subtract(original.position);
+  const originals = [original, shell];
   const rest = { head: head.position.y, torso: torso.position.y, scale: torso.scaling.y };
   return {
+    torso, head,
+    /** The helmet's copy on the title head. */
+    helmet,
     pose(look: number, breathe: number) {
       for (const mesh of originals) mesh.setEnabled(false);
       torso.setEnabled(true);

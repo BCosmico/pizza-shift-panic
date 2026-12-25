@@ -3,7 +3,8 @@ import { profileKey } from '../src/progression.ts';
 
 // The look is drawn, not just saved: riderRig reports what world.ts has put on the scooter.
 interface Rig {
-  meshes: number; textures: number; materials: number;
+  meshes: number; textures: number; materials: number; geometries: number;
+  wardrobe: { rider: string; helmet?: string; nodes: Record<string, string> };
   look: { outfit: string; repainted: boolean; box?: string; flame: string; garageFlame: boolean };
 }
 
@@ -33,7 +34,7 @@ test('the equipped outfit, box and flame are on the scooter when a shift starts'
 
 test('switching looks in the garage adds no textures, materials or meshes', async ({ page }) => {
   await page.locator('#garage').click();
-  const tabs = [['#group-rider'], ['#group-scooter', '#slot-box'], ['#group-effects']];
+  const tabs = [['#group-rider', '#slot-outfit'], ['#group-scooter', '#slot-box'], ['#group-effects']];
   /** `count` steps through each tab's items, with a frame drawn after every one. */
   async function browse(count: number) {
     for (const tab of tabs) {
@@ -56,4 +57,32 @@ test('switching looks in the garage adds no textures, materials or meshes', asyn
   expect(await counts()).toEqual(before);
   await page.locator('#group-rider').click();
   expect((await rig(page))!.look.garageFlame).toBe(false);
+});
+
+test('the saved rider is dressed at once, and 30 more switches add no scene objects', async ({ page }) => {
+  await page.locator('#play').click();
+  await page.evaluate(() => (window as unknown as { stepSimulation(steps: number, steer: number): void }).stepSimulation(200, 0));
+  const tryOn = (rider: string, helmet: string, outfit = 'own') => page.evaluate(items =>
+    (window as unknown as { tryOn(items: object): void }).tryOn(items), { rider, helmet, outfit });
+  await tryOn('luna', 'none');
+  await expect.poll(async () => (await rig(page))?.wardrobe.nodes)
+    .toEqual({ hair: 'hair.luna', hairSwing: 'hair.luna.swing' });
+
+  const looks = [['marco', 'plain'], ['roxy', 'santa'], ['sal', 'dino'], ['viggo', 'chef'], ['luna', 'prop'],
+    ['bianca', 'plain'], ['pepper', 'antennae'], ['rosa', 'none'], ['coco', 'checker'], ['dex', 'none']];
+  const counts = async () => {
+    const { meshes, textures, materials, geometries } = (await rig(page))!;
+    return { meshes, textures, materials, geometries };
+  };
+  async function browse() {
+    for (const [rider, helmet] of looks) {
+      await tryOn(rider, helmet);
+      await rig(page);
+    }
+  }
+  await browse();
+  const before = await counts();
+  for (let i = 0; i < 3; i++) await browse();
+  await expect.poll(async () => (await rig(page))?.wardrobe.rider).toBe('dex');
+  expect(await counts()).toEqual(before);
 });

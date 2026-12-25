@@ -156,5 +156,6 @@ export function createWipeout(scene: Scene, material: (color: string) => Standar
     });
   }
 
-  return { draw, hide: () => root.setEnabled(false) };
+  /** The tumbling courier's parts, so it can be dressed like the rider. */
+  return { draw, hide: () => root.setEnabled(false), parts };
 }
