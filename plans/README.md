@@ -43,7 +43,7 @@ In build order. The complete item list and shared contracts are in the first pla
 | [Garage looks: outfits, boxes and flames](GARAGE_LOOKS_PLAN.md) | Planned | Nothing |
 | [Riders and hats](RIDERS_AND_HATS_PLAN.md) | Planned | Garage looks |
 | [Patterned scooters](PATTERNED_SCOOTERS_PLAN.md) | Planned | Garage looks, slice L1 |
-| [Mystery Boxes](MYSTERY_BOX_PLAN.md) | Planned. The owner decides whether a crash loses the box | All three above |
+| [Mystery Boxes](MYSTERY_BOX_PLAN.md) | Planned | All three above |
 
 ## Planned mega events
 
