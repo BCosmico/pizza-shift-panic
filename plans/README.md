@@ -34,6 +34,17 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | --- | --- | --- |
 | [Mega event placement](EVENT_PLACEMENT_PLAN.md) | Released as v0.35.1 | Separates course from mega events and places events anywhere before the bay. Planned events build on it |
 
+## Planned garage
+
+In build order. The complete item list and shared contracts are in the first plan. Designs are in [art/rider-concepts/outfits](../art/rider-concepts/outfits/).
+
+| Plan | Status | Depends on |
+| --- | --- | --- |
+| [Garage looks: outfits, boxes and flames](GARAGE_LOOKS_PLAN.md) | Planned | Nothing |
+| [Riders and hats](RIDERS_AND_HATS_PLAN.md) | Planned | Garage looks |
+| [Patterned scooters](PATTERNED_SCOOTERS_PLAN.md) | Planned | Garage looks, slice L1 |
+| [Mystery Boxes](MYSTERY_BOX_PLAN.md) | Planned. The owner decides whether a crash loses the box | All three above |
+
 ## Planned mega events
 
 Each depends on [Mega event placement](EVENT_PLACEMENT_PLAN.md) and the [shared integration work](BRIDGE_OPENING_PLAN.md#shared-integration-for-all-eight-events). Rollout numbers are suggestions. Bridge Opening is number 1. Concept choices (three ComfyUI concepts per visual item) wait on the owner.
