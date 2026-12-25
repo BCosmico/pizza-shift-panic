@@ -142,3 +142,19 @@ test('a wipeout that ends the turbo drops the engine note once', () => {
   frame(riding(), 4);
   assert.deepEqual(motor.detune.calls.at(-1), ['set', 0, 4]);
 });
+
+test('Super Turbo plays its own whoosh in place of the ordinary one, and nothing when muted', () => {
+  const { audio, whooshes, frame } = setup();
+  const run = riding();
+  frame(run, 1);
+  add(run, 5);
+  FakeContext.now = 2;
+  audio.play('superTurbo');
+  const voices = whooshes().length;
+  assert.equal(voices, 3);
+  frame(run, 2);
+  assert.equal(whooshes().length, voices, 'the ordinary whoosh stands down');
+  audio.toggle();
+  audio.play('superTurbo');
+  assert.equal(whooshes().length, voices);
+});

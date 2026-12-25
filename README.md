@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) and select **Deliver**. Line up with the amber-edged ramps and steer through the traffic. Pass close to traffic and the turbo fires at once. Close calls, smashed crates, cleared events, landings and checkered Oven Rush pads all add time to it, and higher landings add more. The mint ring around the speed dial shows how long it will last. A wipeout takes it all away.
+Open [http://localhost:5173](http://localhost:5173) and select **Deliver**. Line up with the amber-edged ramps and steer through the traffic. Pass close to traffic and the turbo fires at once. Close calls, smashed crates, cleared events, landings and checkered Oven Rush pads all add time to it, and higher landings add more. The mint ring around the speed dial shows how long it will last. Fill the ring to light **Super Turbo**: blue flames and 202 km/h until it runs out. A wipeout takes it all away.
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
@@ -119,6 +119,8 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Wrecking Ball.** A crane beside the road hauls its ball back, smashes a breakaway facade, then swings it across the street. Follow the arrows out of the glowing red zone into the opposite lane and pass behind it. Clearing both passes adds 300 points. Touching the ball costs two seconds.
 - **Cloud Hop.** A ramp across the whole road throws you high above the street, and clouds puff into being ahead. Steer from one to the next as each bounces you on. Every cloud is worth 50 points, and landing them all adds 300. Missing one drops you to the road and costs two seconds.
 - **Slice Trail.** On a little under half of deliveries a SLICE RAMP scatters five pizza slices down the road. Each one you ride through pays 2 tips and 50 points; all five pay 10 more tips and 200 points. A missed slice costs nothing, and the trail takes nothing away from the course.
+
+**v0.47.0** gives every turbo the same speed, 173 km/h, so bigger risks now earn more time instead of more speed. Fill the ring around the dial to light the new **Super Turbo**: 202 km/h with blue flames, stronger speed lines and its own sound. Normal riding is a little faster at 120 km/h, and the ramp in Market Alley is a little lower. Strong riders will get more deliveries out of a shift. The clock and saves do not change. [Super Turbo](art/turbo/footage/super.mp4)
 
 **v0.46.1** repaints the three jackets you earn (flame, bolt and crown) and the pizza that fills up as you collect slices. The slice ramp now shows that whole pizza, so it's easy to tell from the pizza ramp.
 

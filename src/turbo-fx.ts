@@ -4,9 +4,9 @@
  * road is behind the camera within a tenth of a second. The timer itself lives in game.ts and its timing in turbo-feel.ts.
  */
 import { clamp } from './stage.ts';
-import type { Run } from './game.ts';
+import { superTurbo, type Run } from './game.ts';
 import type { FX, Sprites } from './effects.ts';
-import { createTurboTrace, flameLevel, MAX_CHAIN_STEP } from './turbo-feel.ts';
+import { createTurboTrace, flameLevel, MAX_CHAIN_STEP, SUPER_FLAME } from './turbo-feel.ts';
 
 /** Atlas cells used here (passed in so this module has no image import). */
 export type TurboFrames = Pick<typeof FX, 'spark' | 'smoke' | 'shadow'>;
@@ -45,6 +45,8 @@ export function createTurboFx(sprites: Pick<Sprites, 'add' | 'free'>, frames: Tu
   let puff = 0;
   let step = 0;
   let level = 0;
+  /** Super Turbo as drawn: like everything else here, it waits for a touchdown's hold to end. */
+  let blue = false;
 
   function clear() {
     sparks.length = 0;
@@ -67,11 +69,13 @@ export function createTurboFx(sprites: Pick<Sprites, 'add' | 'free'>, frames: Tu
       if (!held) {
         const turbo = read(next);
         step = turbo.step;
+        const lit = superTurbo(next) && !blue;
+        blue = superTurbo(next);
         if (reduced) clear();
         else {
           if (turbo.gain) {
             flare = FLARE_LIFE;
-            if (turbo.ignited) ring = RING_LIFE;
+            if (turbo.ignited || lit) ring = RING_LIFE;
             if (turbo.gain.source === 'near') {
               for (let i = 0; i < SPARKS_PER_CALL && sparks.length < SPARK_POOL; i++) {
                 // An unknown side sends them down both.
@@ -87,7 +91,7 @@ export function createTurboFx(sprites: Pick<Sprites, 'add' | 'free'>, frames: Tu
       }
       const steady = flameLevel(next.boost, time, reduced);
       const pop = reduced ? 0 : (flare / FLARE_LIFE) ** 2 * 0.55;
-      level = held ? 0 : steady * (1 + (step / MAX_CHAIN_STEP) * 0.4 + pop);
+      level = held ? 0 : steady * (1 + (step / MAX_CHAIN_STEP) * 0.4 + pop) * (blue ? SUPER_FLAME : 1);
       return level;
     },
     /** Queues the sparks and the wipeout puff. `place` turns rider space into world space, and `placeSmoke` the same
@@ -118,7 +122,9 @@ export function createTurboFx(sprites: Pick<Sprites, 'add' | 'free'>, frames: Tu
     },
     /** 0..1 through the road ring's life, or undefined when it is not showing. */
     get ring() { return ring > 0 ? 1 - ring / RING_LIFE : undefined; },
+    /** The flame and the road ring burn blue. */
+    get blue() { return blue; },
     /** Test hook. */
-    inspect: () => ({ level, step, sparks: sparks.length, side: sparks[0]?.side ?? 0, ring: ring > 0, puff: puff > 0, flare: flare > 0 }),
+    inspect: () => ({ level, blue, step, sparks: sparks.length, side: sparks[0]?.side ?? 0, ring: ring > 0, puff: puff > 0, flare: flare > 0 }),
   };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRun } from '../src/game.ts';
+import { createRun, SUPER_SPEED } from '../src/game.ts';
 import type { Run, TurboGain, TurboSource } from '../src/game.ts';
 import { createTurboFx, FLARE_LIFE, PUFF_LIFE, RING_LIFE, SPARK_LIFE, SPARK_POOL, sparkPath } from '../src/turbo-fx.ts';
 
@@ -29,7 +29,7 @@ test('a close call from zero throws sparks from its side, opens the ring and fla
     add(run, 'near', side);
     const flared = fx.frame(run, DT, 0, riding);
     const { level, ...seen } = fx.inspect();
-    assert.deepEqual(seen, { step: 0, sparks: 9, side, ring: true, puff: false, flare: true });
+    assert.deepEqual(seen, { blue: false, step: 0, sparks: 9, side, ring: true, puff: false, flare: true });
     assert.ok(flared > 1.4 && level === flared);
     assert.ok(draw().every(frame => frame === 6 || frame === 7));
     for (let t = 0; t < Math.max(SPARK_LIFE, RING_LIFE, FLARE_LIFE); t += DT) fx.frame(run, DT, 0, riding);
@@ -105,4 +105,24 @@ test('reduced motion keeps only a steady flame, and a new run starts clean', () 
   other.fx.frame(other.run, DT, 0, riding);
   other.fx.frame(createRun('run', 2), DT, 0, riding);
   assert.deepEqual([other.draw(), other.fx.ring], [[], undefined]);
+});
+
+test('Super Turbo opens a second ring in blue, burns larger and goes back to orange for the next turbo', () => {
+  const { fx, run } = scene();
+  add(run);
+  for (let t = 0; t < RING_LIFE + FLARE_LIFE; t += DT) fx.frame(run, DT, 0, riding);
+  const ordinary = fx.inspect().level;
+  add(run);
+  Object.assign(run, { boost: 6, boostSpeed: SUPER_SPEED });
+  fx.frame(run, DT, 0, { held: true, reduced: false });
+  assert.equal(fx.blue, false, 'a touchdown reads first');
+  fx.frame(run, DT, 0, riding);
+  assert.ok(fx.blue && fx.ring !== undefined);
+  for (let t = 0; t < RING_LIFE; t += DT) fx.frame(run, DT, 0, riding);
+  assert.equal(fx.ring, undefined, 'the ring opens once');
+  assert.ok(fx.inspect().level > ordinary);
+  assert.ok(fx.frame(run, DT, 0, still) > 0 && fx.blue, 'reduced motion keeps the color');
+  run.boost = 0;
+  fx.frame(run, DT, 0, riding);
+  assert.equal(fx.blue, false);
 });

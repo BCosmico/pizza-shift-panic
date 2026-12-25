@@ -1719,20 +1719,21 @@ const WEATHER_DEPTH = 46;
       const sin = Math.sin(bike.rotation.y), cos = Math.cos(bike.rotation.y);
       return { x: bx + px * cos + pz * sin, y: by + py, z: bz - px * sin + pz * cos };
     });
-    turboRing(cutting || run.airHeight > 0 ? undefined : turboFx.ring, bike.position, y + height, gradePitch, bike.rotation.y);
+    turboRing(cutting || run.airHeight > 0 ? undefined : turboFx.ring, bike.position, y + height, gradePitch, bike.rotation.y, turboFx.blue);
     // Turbo: stacked flame sprites behind the rack, plus smoke that stays where it was left.
     if (flame > 0 && !cutting) {
       const frame = Math.floor(run.elapsed * 18);
+      const fire = turboFx.blue ? FX.superFlame : FX.flame;
       for (let i = 0; i < 3; i++) {
         const at = emit(0, 0.5 + i * 0.1, -1.45 - i * 0.62);
-        sprites.add(FX.flame + (frame + i * 2) % 6, at.x, at.y + 0.25, at.z, (1.7 - i * 0.3) * flame, 1 - i * 0.18, 0, 1.2);
+        sprites.add(fire + (frame + i * 2) % 6, at.x, at.y + 0.25, at.z, (1.7 - i * 0.3) * flame, 1 - i * 0.18, 0, 1.2);
       }
       if (!reducedMotion.matches) {
         // A brighter core while the turbo is fresh, inside the stack so the silhouette is unchanged.
         const core = boostCore(run.boost);
         if (core > 0) {
           const at = emit(0, 0.52, -1.5);
-          sprites.add(FX.flame + frame % 3, at.x, at.y + 0.25, at.z, (0.6 + core * 0.35) * flame, 0.5 + core * 0.5, 0, 1.1);
+          sprites.add(fire + frame % 3, at.x, at.y + 0.25, at.z, (0.6 + core * 0.35) * flame, 0.5 + core * 0.5, 0, 1.1);
         }
         if (exhaust.ignition > 0) {
           const t = 1 - exhaust.ignition / IGNITION_DURATION;
@@ -1743,7 +1744,7 @@ const WEATHER_DEPTH = 46;
         if (exhaust.backfire > 0) {
           const t = 1 - exhaust.backfire / BACKFIRE_DURATION;
           const at = emit(0, 0.6, -1.45);
-          sprites.add(FX.flame, at.x, at.y + 0.22, at.z, 1.5 - t * 0.6, 1 - t * 0.45, 0, 1.3);
+          sprites.add(fire, at.x, at.y + 0.22, at.z, 1.5 - t * 0.6, 1 - t * 0.45, 0, 1.3);
         }
         if (sprites.free() > SMOKE_SPRITE_BUDGET) {
           for (puffClock += step * 28; puffClock >= 1; puffClock--) {
@@ -1767,7 +1768,7 @@ const WEATHER_DEPTH = 46;
         puffs.push({ x: at.x, y: at.y, z: at.z, age: 0, kind: 'tire', vx: (Math.random() - 0.5) * 1.2 * tireSize, size: tireSize });
       }
     }
-    if (!showingCrash && !preview) drawCombo(pose, comboTier(run.comboCount), run.totalTime, reducedMotion.matches);
+    if (!showingCrash && !preview) drawCombo(pose, comboTier(run.comboCount), run.totalTime, reducedMotion.matches, turboFx.blue);
     // Rain is read before the landing effects so a touchdown picks this frame's surface style.
     const { night, wet, frost } = updateAtmosphere(run, delta, reducedMotion.matches);
     contact.setRain(wet);

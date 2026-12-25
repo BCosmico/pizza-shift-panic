@@ -3,10 +3,12 @@
  * The simulation owns the timer (`run.boost`); the HUD, the audio and world.ts each read it through these.
  */
 import { clamp } from './stage.ts';
-import type { Run, TurboGain } from './game.ts';
+import { SUPER_TIME, type Run, type TurboGain } from './game.ts';
 
-/** Turbo seconds that fill the dial ring. More than this keeps it full, with a brighter edge. */
-export const RING_FULL = 5;
+/** Turbo seconds that fill the dial ring. A full ring is what lights Super Turbo. More keeps it full, with a brighter edge. */
+export const RING_FULL = SUPER_TIME;
+/** How much larger the flame burns in Super Turbo. */
+export const SUPER_FLAME = 1.1;
 /** The flame sputters for this long before the turbo runs out. */
 export const SPUTTER = 0.5;
 /** Additions after ignition that still raise the flame and the whoosh. */

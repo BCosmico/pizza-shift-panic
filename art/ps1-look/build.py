@@ -851,9 +851,10 @@ def glint():
 
 
 # --- effects atlas -----------------------------------------------------------------------------------------------
-# 8 x 6 cells of 32 px, addressed row by row (src/effects.ts). art/effects/build_effects.py draws every other cell
+# 8 x 7 cells of 32 px, addressed row by row (src/effects.ts). art/effects/build_effects.py draws every other cell
 # into sources/base/effects.png; this script fills flame (0-5), smoke (8-13), dust (14-16),
-# impact stars (17-19), the slice (21), the glint (23) and the coin (29-31).
+# impact stars (17-19), the slice (21), the glint (23) and the coin (29-31), and adds a seventh row with the blue
+# Super Turbo flame (48-53).
 
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
@@ -889,6 +890,12 @@ def flame(fire, k):
     return out
 
 
+def blue(cell):
+    """The same fire burning blue: red and blue trade places and the middle is lifted, so the core stays white-hot."""
+    r, g, b, a = cell.split()
+    return Image.merge('RGBA', (b, g.point(lambda v: min(255, int(v * .8 + 34))), r, a))
+
+
 def puff(smoke, size, tones, opacity, angle):
     """One smoke or dust cell: solid lit lobes, where only the thin parts and the outline break into the pattern."""
     s = (size, size)
@@ -910,7 +917,9 @@ DUST_TONES = ((104, 72, 44), (182, 142, 96), (240, 212, 164))
 
 
 def effects():
-    atlas_ = Image.open(BASE / 'effects.png').convert('RGBA')
+    base = Image.open(BASE / 'effects.png').convert('RGBA')
+    atlas_ = Image.new('RGBA', (256, 224))
+    atlas_.paste(base, (0, 0))
 
     def put(index, picture):
         atlas_.paste(picture, (index % 8 * 32, index // 8 * 32))
@@ -923,6 +932,7 @@ def effects():
     fire = bright_part('fire', 40)
     for k in range(6):
         put(k, flame(fire, k))
+        put(48 + k, blue(flame(fire, k)))
     smoke = bright_part('smoke', 30)
     for k, (size, opacity) in enumerate([(12, 1), (17, .92), (22, .78), (26, .6), (29, .42), (31, .26)]):
         put(8 + k, puff(smoke, size, SMOKE_TONES, opacity, k * 37))

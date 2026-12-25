@@ -5,25 +5,33 @@ import { ride } from '../art/turbo/scenes.mjs';
 
 // One real ride on a recorded course: a close call lights the turbo, more sources stack on it and a wipeout ends it.
 const NAME = 'shift-1';
-type Tick = { before: number; boost: number; seq: number; source?: string; side: number; lost: number; cues: string[] };
+type Tick = { before: number; boost: number; seq: number; source?: string; side: number; lost: number; cues: string[]; super: boolean };
 let steers: number[];
 let log: Tick[];
 /** Ticks of the ride: the close call that lights the turbo, the next addition, the wipeout. */
 let lit: number, stacked: number, lost: number;
+/** The tick that fills the ring. */
+let blue: number;
 
-type Look = { level: number; step: number; sparks: number; side: number; ring: boolean; puff: boolean; flare: boolean };
+type Look = { blue: boolean; level: number; step: number; sparks: number; side: number; ring: boolean; puff: boolean; flare: boolean };
 type Sim = Window & { stepSimulation(steps: number, steer: number): { boost: number }; riderRig: { turbo: Look } };
 
 test.beforeAll(() => {
   setEventStart(0);
   playRecorded(NAME);
-  ({ steers, log } = ride(RECORDINGS[NAME].seed, { care: 0, seconds: 25 }));
+  ({ steers, log } = ride(RECORDINGS[NAME].seed, { care: -2, seconds: 25 }));
   playRecorded();
   setEventStart();
-  lost = log.findIndex((t, i) => i > 0 && t.lost > log[i - 1].lost && t.before > 1);
-  lit = log.findLastIndex((t, i) => i < lost && t.before === 0 && t.boost > 0);
-  stacked = log.findIndex((t, i) => i > lit && t.seq > log[lit].seq);
-  expect(log[lit].source).toBe('near');
+  // The first turbo that a close call lights, something else adds to and a wipeout ends.
+  lit = log.findIndex((t, i) => {
+    if (t.before > 0 || t.boost <= 0 || t.source !== 'near') return false;
+    const out = log.findIndex((u, j) => j > i && u.boost === 0);
+    lost = out;
+    stacked = log.findIndex((u, j) => j > i && u.seq > t.seq);
+    return stacked > i && stacked < out && log[out].lost > log[out - 1].lost && log[out].before > 1;
+  });
+  blue = log.findIndex(t => t.super);
+  expect(lit).toBeGreaterThan(0);
   expect(stacked).toBeLessThan(lost);
 });
 
@@ -51,7 +59,8 @@ async function play(page: Page, from: number, to: number) {
     await frame();
     const dial = document.querySelector<HTMLElement>('#turbo-ring')!;
     return { boost, turbo: { ...sim.riderRig.turbo }, fill: Number(dial.style.getPropertyValue('--turbo-fill')),
-      over: dial.hasAttribute('data-over'), popping: dial.getAnimations().length > 0, callout: document.querySelector('#callout')!.textContent };
+      over: dial.hasAttribute('data-over'), popping: dial.getAnimations().length > 0,
+      superTurbo: document.querySelector('#cabinet')!.classList.contains('super-turbo'), callout: document.querySelector('#callout')!.textContent };
   }, { steers: steers.slice(from, to + 1) });
   expect(look.boost).toBeCloseTo(log[to].boost, 6);
   return look;
@@ -78,6 +87,19 @@ test('a close call lights the turbo, stacking builds it and a wipeout puts it ou
   const out = await play(page, lost, lost);
   expect(out.turbo).toMatchObject({ level: 0, step: 0, sparks: 0, ring: false, puff: true });
   expect([out.fill, out.popping]).toEqual([0, false]);
+});
+
+test('filling the ring turns the turbo blue, and the color leaves with it', async ({ page }) => {
+  expect(blue).toBeGreaterThan(0);
+  const end = log.findIndex((t, i) => i > blue && !t.super);
+  expect(end).toBeGreaterThan(blue);
+  await start(page);
+  const before = await play(page, 0, blue - 1);
+  expect([before.turbo.blue, before.superTurbo]).toEqual([false, false]);
+  const on = await play(page, blue, blue);
+  expect([on.turbo.blue, on.superTurbo, on.fill, on.turbo.ring]).toEqual([true, true, 1, true]);
+  const after = await play(page, blue + 1, end);
+  expect([after.turbo.blue, after.superTurbo]).toEqual([false, false]);
 });
 
 test('the close call callout keeps its words, and nothing says FULL SEND', async ({ page }) => {

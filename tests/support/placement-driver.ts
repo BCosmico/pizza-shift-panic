@@ -1,7 +1,7 @@
-import { createRun, deliveryLimit, deliverySecondsLeft, step, TOP_SPEED } from '../../src/game.ts';
+import { createRun, deliveryLimit, deliverySecondsLeft, step, TOP_SPEED, TURBO_SPEED } from '../../src/game.ts';
 import type { Run } from '../../src/game.ts';
 import {
-  ALLEY_END, ALLEY_START, BUS_HALF_ACROSS, clamp, CRANE_REACH, DISTRICT_POOL, eventTarget, freightPose, hazardOffset,
+  ALLEY_END, ALLEY_START, ARC_SPEED, BUS_HALF_ACROSS, clamp, CRANE_REACH, DISTRICT_POOL, eventTarget, freightPose, hazardOffset,
   legalEventStarts, makeCourse, MEGA_EVENTS, OPENING_GRADES,
 } from '../../src/stage.ts';
 import type { Course, DistrictId, MegaEvent } from '../../src/stage.ts';
@@ -106,8 +106,8 @@ function avoid(run: Run, want: number): number {
     const age = run.hazardAges[index];
     const reach = halfDepth + 0.75;
     const ageAt = (gapX: number) => {
-      // A food cart rolls on distance, timed at top speed, so boosts cannot move its pass point.
-      if (h.kind === 'foodcart') return Math.max(0, lead - gapX) / TOP_SPEED;
+      // A food cart rolls on distance, timed at ARC_SPEED, so boosts cannot move its pass point.
+      if (h.kind === 'foodcart') return Math.max(0, lead - gapX) / ARC_SPEED;
       if (age >= 0) return age + signedTime(gap - gapX, run.speed);
       const entry = gap - lead;
       const entrySpeed = entry > 0 ? speedAfter(run.speed, timeFor(entry, run.speed)) : run.speed;
@@ -184,7 +184,7 @@ export interface Hooks { lane?: Lane; before?: (run: Run) => void }
 
 // Steering-only route to the end of the delivery, or the run's end. Hits are recorded as the run counts them.
 function drive(run: Run, mode: Mode, detours: readonly Detour[], hooks: Hooks = {}) {
-  if (mode === 'boosted') Object.assign(run, { speed: 40, boost: 3, boostSpeed: 40 });
+  if (mode === 'boosted') Object.assign(run, { speed: 40, boost: 3, boostSpeed: TURBO_SPEED });
   const hits: Hit[] = [];
   let ticks = 0;
   while (run.phase === 'run' && ticks++ < 60 * 40) {

@@ -12,7 +12,7 @@ import { dailyStatus, medalMessage, rankMessage, renderGarageOffer, renderResult
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
-import { comboTier, COMBO_TICKS, COUNTDOWN, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, PAD_SPEED, retryRun, riderHeight, sliceCounterShown, step, WIPEOUT_PENALTY } from './game.ts';
+import { comboTier, COMBO_TICKS, COUNTDOWN, createRun, DELIVERY_CUT, deliverySecondsLeft, deliveryTally, loosePizzaPose, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, retryRun, superTurbo, TURBO_SPEED, riderHeight, sliceCounterShown, step, WIPEOUT_PENALTY } from './game.ts';
 import type { Run } from './game.ts';
 import type { Award, Cue, Input, Phase } from './game.ts';
 import { eventTarget, setEventPool, setEventStart, setSliceTrails, MEGA_EVENTS, PROTOTYPE_EVENTS, type MegaEvent, ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, DELIVERY_START, STEP, TRACK_END } from './stage.ts';
@@ -82,7 +82,7 @@ const messages: Record<Cue, string> = {
   awning: '', cartBell: 'RUNAWAY CART!', busPullout: '', ballBoing: 'BOING!', sand: '',
   go: 'GO!', hit: `WIPEOUT! −${WIPEOUT_PENALTY} SEC`, traffic: `TRAFFIC FLIP! −${WIPEOUT_PENALTY} SEC`,
   warning: 'CROSS TRAFFIC!', crosswalk: 'CROSSWALK!', pad: 'HOT STRIP!',
-  near: 'CLOSE CALL', boost: '', launch: 'LIFTOFF!', land: '',
+  near: 'CLOSE CALL', boost: '', superTurbo: 'SUPER TURBO!', launch: 'LIFTOFF!', land: '',
   rooftop: 'ROOFTOP BOOST',
   chain: 'CHAIN JUMP!',
   catch: `PIZZA CATCH +${PIZZA_CATCH_POINTS}`,
@@ -509,7 +509,7 @@ async function boot() {
     restart.hidden = !live;
     graphicsButton.hidden = !live;
     overlay.hidden = live;
-    if (!live) cabinet.classList.remove('boosting', 'impact');
+    if (!live) cabinet.classList.remove('boosting', 'super-turbo', 'impact');
     if (live) return;
     tipsBurst.reset(shiftTips());
     const progress = progression.snapshot();
@@ -654,7 +654,7 @@ async function boot() {
     // A struck train holds the rider still, so the dial reads zero until the recovery.
     const dialSpeed = run.trainBeat === undefined ? run.speed : 0;
     setText(speed, String(Math.round(dialSpeed * 3.6)));
-    speedDial.style.setProperty('--speed-fill', String(Math.min(1, Math.max(0, dialSpeed / PAD_SPEED))));
+    speedDial.style.setProperty('--speed-fill', String(Math.min(1, Math.max(0, dialSpeed / TURBO_SPEED))));
     const continuing = run.deliveries > run.section;
     setText(remaining, continuing ? 'DELIVERED' : `${Math.max(0, Math.ceil(DELIVERY_START - run.distance))} m`);
     progress.value = Math.min(DELIVERY_START, run.distance);
@@ -772,6 +772,7 @@ async function boot() {
       punchCount(shown);
     }
     cabinet.classList.toggle('boosting', run.boost > 0);
+    cabinet.classList.toggle('super-turbo', superTurbo(run));
     cabinet.classList.toggle('impact', run.impact > 0.47);
   }
 

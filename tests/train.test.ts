@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRun, step, trainContact, TOP_SPEED } from '../src/game.ts';
-import { ALLEY_END, ALLEY_START, BAY_SCORE_START, clamp, DISTRICT_POOL, eventTarget, legalEventStarts, makeCourse, STEP, TRAIN_CARS, TRAIN_LANDING, TRAIN_LIP, trainCars, trainPath, trainProgress } from '../src/stage.ts';
+import { ARC_SPEED, ALLEY_END, ALLEY_START, BAY_SCORE_START, clamp, DISTRICT_POOL, eventTarget, legalEventStarts, makeCourse, STEP, TRAIN_CARS, TRAIN_LANDING, TRAIN_LIP, trainCars, trainPath, trainProgress } from '../src/stage.ts';
 
 const trainCourse = (section: number, seed: number, start = 0, district?: (typeof DISTRICT_POOL)[number]) =>
   makeCourse(section, seed, district, 'train', start);
@@ -16,7 +16,7 @@ function arc(course: ReturnType<typeof trainCourse>, speed: number) {
   let velocity = ramp.kick;
   while (height > 0) {
     points.push({ distance, height });
-    const dt = speed * STEP / TOP_SPEED;
+    const dt = speed * STEP / ARC_SPEED;
     velocity -= 20 * dt;
     height += velocity * dt;
     distance += speed * STEP;

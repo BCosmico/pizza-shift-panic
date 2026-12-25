@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   ALLEY_END, ALLEY_START, CLOUD_DROP, CLOUD_HALF_WIDTH, CLOUD_LAST_TOUCHDOWN, CLOUD_PEAK, CLOUD_RECOVERY, CLOUD_ROLL,
-  clamp, cloudPath, DISTRICT_POOL, eventPayload, eventTarget, legalEventStarts, makeCourse, OPENING_GRADES, STEP, TOP_SPEED,
+  ARC_SPEED, clamp, cloudPath, DISTRICT_POOL, eventPayload, eventTarget, legalEventStarts, makeCourse, OPENING_GRADES, STEP, TOP_SPEED,
 } from '../src/stage.ts';
 import type { CloudCount, CloudEvent, Course } from '../src/stage.ts';
 import {
-  CLOUD_CLEAR_POINTS, CLOUD_HOP_POINTS, COMBO_TICKS, createRun, deliveryLimit, retryRun, step, CLEAR_TURBO, RISK_SPEED, WIPEOUT_PENALTY,
+  CLOUD_CLEAR_POINTS, CLOUD_HOP_POINTS, COMBO_TICKS, createRun, deliveryLimit, retryRun, step, CLEAR_TURBO, SUPER_SPEED, TURBO_SPEED, WIPEOUT_PENALTY,
 } from '../src/game.ts';
 import type { Cue, Run } from '../src/game.ts';
 import { drive } from './order-driver.ts';
@@ -99,7 +99,7 @@ test('the flight path leaves the lip, peaks at 18 m, rests on each cloud and lan
     assert.ok(Math.abs(peak - CLOUD_PEAK) < 0.01, label);
     // The launch arc leaves at the ramp's kick.
     const step = 1e-4;
-    assert.ok(Math.abs((cloudPath(event, ramp.lip + step) - ramp.rise) / step * TOP_SPEED - ramp.kick) < 0.01, label);
+    assert.ok(Math.abs((cloudPath(event, ramp.lip + step) - ramp.rise) / step * ARC_SPEED - ramp.kick) < 0.01, label);
     clouds.forEach((cloud, index) => {
       for (const distance of [cloud.touchdown, cloud.touchdown + 3, cloud.leave - 0.01]) {
         assert.equal(cloudPath(event, distance), cloud.height, label);
@@ -214,7 +214,7 @@ test('a guided rider clears every cloud on each hill at cruising and boosted spe
     // No jump record, order or landing boost, though the landing is drawn.
     assert.deepEqual([run.bestJump, run.airTicks, run.airHeight, run.jumps], [0, 0, 0, 1], label);
     assert.equal(run.touchdown!.seq, run.jumps, label);
-    assert.ok(run.speed <= Math.max(speed, RISK_SPEED), label);
+    assert.ok(run.speed <= speed === TOP_SPEED ? TURBO_SPEED : SUPER_SPEED, label);
     // The clear is the only turbo earned: the landing adds none of its own.
     assert.deepEqual([run.turboGain!.seq, run.turboGain!.source, run.turboGain!.seconds], [1, 'clear', CLEAR_TURBO], label);
     assert.ok(run.boost <= (speed === TOP_SPEED ? 0 : 30) + CLEAR_TURBO, label);
@@ -258,7 +258,7 @@ test('the fall covers the same road at any speed', () => {
     Object.assign(run, { speed, boost: speed > TOP_SPEED ? 30 : 0, boostSpeed: speed });
     while (run.cloudFlight) tick(run, 0, events);
     assert.equal(run.hits, 1);
-    return run.distance - distance - TOP_SPEED * Math.sqrt(2 * height / 20);
+    return run.distance - distance - ARC_SPEED * Math.sqrt(2 * height / 20);
   });
   for (const over of landed) assert.ok(over >= 0 && over < 1, `${over}`);
 });

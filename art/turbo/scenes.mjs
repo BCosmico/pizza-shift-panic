@@ -2,7 +2,7 @@
  * Finds the rides that art/turbo/record.mjs films. A bot steers the real simulation from the countdown, so every scene
  * is unstaged play that a seed and a steering list reproduce exactly.
  */
-import { comboTier, createRun, step } from '../../src/game.ts';
+import { comboTier, createRun, step, superTurbo } from '../../src/game.ts';
 import { clamp, eventTarget } from '../../src/stage.ts';
 import { copyRun, random } from '../../scripts/ticket-bots.mjs';
 
@@ -39,7 +39,7 @@ export function ride(seed, { care = 6, seconds = 60 } = {}) {
     steers.push(steer);
     log.push({ skimmed: cues.includes('near') && passing !== run.skim?.id ? passing : undefined, before, boost: run.boost, seq: run.turboGain?.seq ?? 0, source: run.turboGain?.source, side: run.turboGain?.side ?? 0,
       lost: run.turboLost, phase: run.phase, air: run.airHeight > 0, tier: comboTier(run.comboCount), cues, delivery: run.section + 1,
-      distance: Math.round(run.distance), impact: run.impact, speed: run.speed });
+      distance: Math.round(run.distance), impact: run.impact, speed: run.speed, super: superTurbo(run) });
   }
   return { seed, steers, log };
 }
@@ -70,6 +70,16 @@ export const SCENES = {
         if (log[end].seq !== log[end - 1].seq) sources.push(log[end].source);
       }
       if (sources.length >= 4 && new Set(sources).size >= 3 && end - start > 260) return [start - 60, Math.min(end + 20, start + 440)];
+    }
+  } },
+  // An ordinary turbo that fills the ring, then the Super Turbo from its start until it runs out.
+  super: { find(log) {
+    for (let at = 120; at < log.length - 60; at++) {
+      if (!log[at].super || log[at - 1].super || log.slice(at - 30, at).some(t => t.boost <= 0)) continue;
+      let end = at;
+      while (end < log.length && log[end].super) end++;
+      if (end - at < 180 || end - at > 540 || log.slice(at - 100, end + 40).some(t => t.impact)) continue;
+      return [at - 100, end + 40];
     }
   } },
   runout: { find(log) {

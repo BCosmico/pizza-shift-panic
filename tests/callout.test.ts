@@ -48,3 +48,27 @@ test('turbo ignition shows no callout and leaves the one on screen alone', () =>
   assert.equal(hud.text, 'CLOSE CALL +150');
   assert.equal(hud.until, until);
 });
+
+test('Super Turbo keeps the callout over the award that lit it, but not over a warning or a crash', () => {
+  const award = { count: 1, base: 150, points: 150, previousTier: 1, tier: 1 };
+  for (const superFirst of [true, false]) {
+    const hud = createCallout();
+    if (!superFirst) hud.show(1, 'near', 'CLOSE CALL', false, award);
+    hud.show(1, 'superTurbo', 'SUPER TURBO!', false);
+    if (superFirst) hud.show(1, 'land', 'LANDING BOOST!', false, award);
+    assert.equal(hud.text, 'SUPER TURBO!');
+    hud.show(1, 'hit', 'WIPEOUT!', true);
+    assert.equal(hud.text, 'WIPEOUT!');
+  }
+  for (const superFirst of [true, false]) {
+    const hud = createCallout();
+    if (superFirst) hud.show(1, 'superTurbo', 'SUPER TURBO!', false);
+    hud.show(1, 'trainClear', 'TRAIN JUMPED!', false, award);
+    if (!superFirst) hud.show(1, 'superTurbo', 'SUPER TURBO!', false);
+    assert.equal(hud.text, 'TRAIN JUMPED! +150', 'an event clear keeps its words');
+  }
+  const warned = createCallout();
+  warned.show(1, 'truckWarning', 'ONCOMING TRUCK!', false);
+  warned.show(1.5, 'superTurbo', 'SUPER TURBO!', false);
+  assert.equal(warned.text, 'ONCOMING TRUCK!');
+});

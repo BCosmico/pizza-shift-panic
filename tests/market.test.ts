@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import type { Cue, Run } from '../src/game.ts';
 import {
   clamp, DISTRICT_POOL, DISTRICTS, districtFor, eventTarget, FOODCART_TOP, FREIGHT_SETTLE, freightPose, hazardOffset,
-  FOODCART_TOP_SPEED, KERB_NARROWING, makeCourse, megaEvent, PAD_HALF_LENGTH, SQUEEZE_AWNINGS, SQUEEZE_OVERLAP, TRACK_END,
+  KERB_NARROWING, makeCourse, megaEvent, PAD_HALF_LENGTH, SQUEEZE_AWNINGS, SQUEEZE_OVERLAP, TRACK_END,
   BAY_SCORE_START, setEventStart,
   setSliceTrails,
 } from '../src/stage.ts';
@@ -274,10 +274,6 @@ test('the squeeze hint names the open side first', () => {
     assert.equal(Math.sign(event.target), -event.panels[0].side!, first);
     assert.equal(Math.sign(event.lanes[1].offset), -Math.sign(event.target));
   }
-});
-
-test('the food cart timing uses the game top speed', () => {
-  assert.equal(FOODCART_TOP_SPEED, TOP_SPEED);
 });
 
 // Layout hashes for Downtown and Port Electric, with the event pinned to start 0 as this file does. They were

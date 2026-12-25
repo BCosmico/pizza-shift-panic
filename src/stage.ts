@@ -19,7 +19,11 @@ export const TRACK_END = 1000;
 /** Furthest distance the scooter may brake to during the delivery beat (shared by game.ts and the customer). */
 export const DELIVERY_STOP_LIMIT = TRACK_END - 6;
 export const STEP = 1 / 60;
-export const TOP_SPEED = 32;
+/** Cruising speed in m/s: 120 km/h on the dial. */
+export const TOP_SPEED = 120 / 3.6;
+/** The pace in m/s that turns course distance into time for everything flown or rolled by distance: event jumps, clouds and
+ * food carts. It shapes the courses, so it stays put when the cruising speed is tuned. */
+export const ARC_SPEED = 32;
 export const TRUCK_JUMP_GRAVITY = 50;
 export const ALLEY_START = 357;
 export const ALLEY_END = 476;
@@ -101,7 +105,7 @@ export interface Ramp {
   slices?: boolean;
 }
 
-const alleyRamp: Ramp = { lip: 383, offset: 10.1, halfWidth: 2.1, length: 12, rise: 2.8, kick: 16 };
+const alleyRamp: Ramp = { lip: 383, offset: 10.1, halfWidth: 2.1, length: 12, rise: 2.8, kick: 14 };
 
 export const ramps: readonly Ramp[] = [
   { lip: 54, offset: 0, halfWidth: 2.35, length: 9, rise: 1.5, kick: 11 },
@@ -625,7 +629,7 @@ export const CLOUD_RECOVERY = 17;
 export const CLOUD_HALF_WIDTH = 2.2;
 /** Top of the launch arc. */
 export const CLOUD_PEAK = 18;
-/** Gravity of the hops and the final drop, at a TOP_SPEED pace. The launch uses a stronger one, see cloudPath. */
+/** Gravity of the hops and the final drop, at an ARC_SPEED pace. The launch uses a stronger one, see cloudPath. */
 export const CLOUD_GRAVITY = 20;
 /** Far heavier than real gravity, so a hop of the same length rises high and snaps back down: it reads as a bounce. */
 export const CLOUD_HOP_GRAVITY = 55;
@@ -663,7 +667,7 @@ function cloudRandom(section: number, seed: number) {
 
 /** Launch speed and gravity that leave the lip at `rise`, peak at CLOUD_PEAK and land on `height` at the first cloud. */
 function cloudLaunch(rise: number, height: number) {
-  const time = (CLOUD_FIRST_TOUCHDOWN - CLOUD_LIP) / TOP_SPEED;
+  const time = (CLOUD_FIRST_TOUCHDOWN - CLOUD_LIP) / ARC_SPEED;
   const up = CLOUD_PEAK - rise;
   const gravity = ((Math.sqrt(2 * up) + Math.sqrt(2 * (CLOUD_PEAK - height))) / time) ** 2;
   return { gravity, velocity: Math.sqrt(2 * gravity * up) };
@@ -716,14 +720,14 @@ export function cloudPath(event: CloudEvent, distance: number) {
     const first = clouds[0];
     if (distance >= first.touchdown) return first.height;
     const { gravity, velocity } = cloudLaunch(ramp.rise, first.height);
-    const time = (distance - ramp.lip) / TOP_SPEED;
+    const time = (distance - ramp.lip) / ARC_SPEED;
     return ramp.rise + velocity * time - gravity * time * time / 2;
   }
   const to = next < 0 ? undefined : clouds[next];
   if (to && distance >= to.touchdown) return to.height;
   const from = clouds[(next < 0 ? clouds.length : next) - 1];
-  const total = ((to?.touchdown ?? landing) - from.leave) / TOP_SPEED;
-  const time = (distance - from.leave) / TOP_SPEED;
+  const total = ((to?.touchdown ?? landing) - from.leave) / ARC_SPEED;
+  const time = (distance - from.leave) / ARC_SPEED;
   const gravity = to ? CLOUD_HOP_GRAVITY : CLOUD_DROP_GRAVITY;
   const velocity = ((to?.height ?? 0) - from.height) / total + gravity * total / 2;
   return Math.max(0, from.height + velocity * time - gravity * time * time / 2);
@@ -851,7 +855,7 @@ export function truckClears(ramp: Ramp, elevation: (distance: number) => number)
     for (;;) {
       distance += speed * STEP;
       if (height > 0) {
-        const dt = speed * STEP / TOP_SPEED;
+        const dt = speed * STEP / ARC_SPEED;
         velocity -= TRUCK_JUMP_GRAVITY * dt;
         height = Math.max(0, height + velocity * dt);
       }
@@ -1160,8 +1164,6 @@ function marketLayout(section: number, seed: number, blocked: Spans, rampSpans: 
 export const FOODCART_LEAD = 46;
 /** Half the cart's length along the road (its `width` while crossing). */
 const FOODCART_DEPTH = 0.8;
-/** game.ts TOP_SPEED. stage.ts cannot import game.ts, which imports it. */
-export const FOODCART_TOP_SPEED = 32;
 /** How far a cart's edge clears a rider holding the centre line. Beyond the 1.8 m close-call range, so a near
  * miss takes steering toward the cart's path. */
 const FOODCART_PASS = 2;
@@ -1193,7 +1195,7 @@ function foodcarts(random: () => number, widthAt: (distance: number) => number, 
     // clear on the far side, just outside close-call range. game.ts rolls it with the rider's distance, so speed
     // never changes that, and only steering toward the side it rolls to runs into it.
     const curb = widthAt(distance) - 1.2;
-    const reach = (FOODCART_LEAD - FOODCART_DEPTH - 0.75) / FOODCART_TOP_SPEED;
+    const reach = (FOODCART_LEAD - FOODCART_DEPTH - 0.75) / ARC_SPEED;
     const progress = (curb + FOODCART_HALF_ACROSS + FOODCART_PASS) / (2 * curb);
     carts.push({ kind: 'foodcart', distance, offset: side * curb, crossing: -side * 2 * curb,
       crossingLead: FOODCART_LEAD, crossingDuration: reach / progress, width: FOODCART_DEPTH, length: FOODCART_HALF_ACROSS });
@@ -1341,7 +1343,7 @@ export const SLICE_RAMP_HALF_WIDTH = 1.8;
 export const SLICE_RAMP_OFFSET = { min: 2.4, max: 4.5 } as const;
 /** Takeoff velocity of the slice ramp. The flight follows rider distance, so it lands at SLICE_LANDING at any speed. */
 const SLICE_RISE = 1.8;
-const SLICE_FLIGHT = (SLICE_LANDING - SLICE_LIP) / 32;
+const SLICE_FLIGHT = (SLICE_LANDING - SLICE_LIP) / ARC_SPEED;
 export const SLICE_KICK = 20 * (SLICE_FLIGHT + STEP) / 2 - SLICE_RISE / SLICE_FLIGHT;
 /** Room left beyond the rider's half width between the line through the slices and anything solid. */
 const SLICE_CLEARANCE = 0.35;
@@ -1405,7 +1407,7 @@ function addBands(bands: number[], hazard: Hazard, distance: number) {
   }
   const run = (hazard.crossingLead ?? 70) - (hazard.distance - distance);
   for (const speed of [30, 36, 42, 48, 56]) {
-    const offset = hazardOffset(hazard, Math.max(0, run) / (hazard.kind === 'foodcart' ? FOODCART_TOP_SPEED : speed));
+    const offset = hazardOffset(hazard, Math.max(0, run) / (hazard.kind === 'foodcart' ? ARC_SPEED : speed));
     bands.push(offset - reach, offset + reach);
   }
 }
@@ -1517,7 +1519,7 @@ function sliceLine(random: () => number, road: TrailRoad, landing: number, rampO
 /** How far a jump off this ramp carries at `speed`; above cruising it is a boosted takeoff. */
 function flight(ramp: Ramp, speed: number) {
   if (ramp.landing !== undefined) return ramp.landing - ramp.lip;
-  const velocity = ramp.kick * (speed > 32 ? 1.22 : 1);
+  const velocity = ramp.kick * (speed > TOP_SPEED ? 1.22 : 1);
   return speed * (velocity + Math.sqrt(velocity ** 2 + 40 * ramp.rise)) / 20;
 }
 
@@ -1528,7 +1530,7 @@ function rampRoom(road: TrailRoad, start: number) {
   const landing = start + SLICE_LANDING;
   return !overlaps(start, landing + 10, road.blocked)
     // One right beside the slice ramp is handled by keeping the two apart sideways.
-    && road.ramps.every(ramp => ramp.lip > lip - 12 || ramp.lip + flight(ramp, 32) <= lip - 10)
+    && road.ramps.every(ramp => ramp.lip > lip - 12 || ramp.lip + flight(ramp, ARC_SPEED) <= lip - 10)
     && road.hazards.every(hazard => !hazard.crossing || hazard.distance < lip - 16 || hazard.distance > landing + 8);
 }
 

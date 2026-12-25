@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BEAT_TALLY_END, BEAT_TALLY_START, comboTier, createRun as startRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, WIPEOUT_PENALTY } from '../src/game.ts';
+import { BEAT_TALLY_END, BEAT_TALLY_START, comboTier, createRun as startRun, DELIVERY_CUT, deliveryLimit, deliverySecondsLeft, deliveryTally, LIMIT, MISSED_DELIVERY_PENALTY, PIZZA_CATCH_POINTS, riderHeight, ROOFTOP_POINTS, step, TOP_SPEED, TURBO_KICK, WIPEOUT_PENALTY } from '../src/game.ts';
 import type { Cue, Input, Run } from '../src/game.ts';
 import { ALLEY_END, ALLEY_START, BAY_MISS_DISTANCE, BAY_SCORE_END, BAY_SCORE_START, clamp, collapseTarget, DISTRICT_POOL, hazardOffset, hazards, makeCourse as buildCourse, MEGA_EVENTS, PAD_HALF_LENGTH, ramps, roadWidth, setEventPool, setEventStart, STEP, TRACK_END, TRUCK_HEIGHT } from '../src/stage.ts';
 import type { Course } from '../src/stage.ts';
@@ -116,10 +116,9 @@ test('both routes deliver after lining up with the bay and the alley saves time'
   assert.ok(alley.score > 500);
 });
 
-test('across 20 sampled clean roads the alley saves at least a second on average and never costs over 0.1 s', () => {
-  // The main street passes more traffic, so close calls there earn some of the difference back as turbo. The close call
-  // for jumping a truck or train helps the street more, since the alley caps speed once the turbo ends: one train road
-  // in these 20 comes out 0.07 s slower by the alley. Wider samples hold a few slower roads, as they did before.
+test('across 20 sampled clean roads the alley saves time on average and seldom costs any', () => {
+  // The main street passes more traffic, so close calls there earn some of the difference back as turbo. Every turbo
+  // runs at one speed, so a street with a long chain can match the alley or beat it: two roads in these 20 do.
   const saved: number[] = [];
   for (let i = 1; saved.length < 20; i++) {
     const seed = Math.imul(i, 0x9e3779b1) >>> 0;
@@ -129,8 +128,9 @@ test('across 20 sampled clean roads the alley saves at least a second on average
     if ([main, alley].some((run) => run.phase !== 'delivery' || run.hits) || !alley.alley) continue;
     saved.push(main.elapsed - alley.elapsed);
   }
-  assert.ok(saved.every((seconds) => seconds > -0.1), saved.map((seconds) => seconds.toFixed(2)).join(' '));
-  assert.ok(saved.reduce((sum, seconds) => sum + seconds, 0) / saved.length >= 1);
+  const times = saved.map((seconds) => seconds.toFixed(2)).join(' ');
+  assert.ok(saved.filter((seconds) => seconds < -0.1).length <= 2 && Math.min(...saved) > -1.5, times);
+  assert.ok(saved.reduce((sum, seconds) => sum + seconds, 0) / saved.length >= 0.6, times);
 });
 
 test('steering left after takeoff catches the rooftop and keeps up with the street', (context) => {
@@ -782,7 +782,7 @@ test('a jump above the cab still hits the taller cargo roof', () => {
   assert.equal(run.truckOutcome, 'hit');
 });
 
-test('ramps launch once and higher jumps give faster and longer automatic landing boosts', (context) => {
+test('ramps launch once and higher jumps give longer automatic landing boosts', (context) => {
   // Real placement: a truck window at the start would clear the opening ramp, so this fixture needs both ramps kept.
   setEventStart();
   context.after(() => setEventStart(0));
@@ -808,16 +808,16 @@ test('ramps launch once and higher jumps give faster and longer automatic landin
   const low = land(ramps[0]);
   const high = land(ramps[6]);
   assert.ok(high.bestJump > 9 && high.bestJump > low.bestJump * 2);
-  assert.ok(high.boost > low.boost && high.boostSpeed > low.boostSpeed && high.speed > low.speed);
+  assert.ok(high.boost > low.boost && high.boostSpeed === low.boostSpeed && high.speed === low.speed);
 });
 
 test('slow and fast riders smash crates while riders high enough clear them', () => {
   const crate = hazards.find((hazard) => hazard.kind === 'crates')!;
   const index = 0;
-  for (const { speed, height, speedRetained } of [
-    { speed: 0, height: 0, speedRetained: 0.75 },
-    { speed: TOP_SPEED, height: 0, speedRetained: 0.94 },
-    { speed: TOP_SPEED, height: 4, speedRetained: 1 },
+  for (const { speed, height } of [
+    { speed: 0, height: 0 },
+    { speed: TOP_SPEED, height: 0 },
+    { speed: TOP_SPEED, height: 4 },
   ]) {
     const run = hazardRun(crate);
     run.distance = crate.distance - 1;
@@ -828,7 +828,9 @@ test('slow and fast riders smash crates while riders high enough clear them', ()
     assert.equal(run.hits, 0);
     assert.equal(run.smashedCrates.has(index), height === 0);
     assert.equal(run.score, height === 0 ? 110 : 0);
-    assert.ok(run.speed <= Math.min(TOP_SPEED, speed + 15 * STEP) * speedRetained);
+    // A smash costs speed, then lights the turbo, whose kick more than makes up for it.
+    if (height) assert.ok(run.speed <= TOP_SPEED);
+    else assert.equal(run.speed, TURBO_KICK);
   }
 });
 
@@ -966,10 +968,10 @@ test('Street Collapse alternates lanes and clears the gap at street and boost sp
       assert.equal(run.collapseOutcome, 'clear');
       assert.equal(run.comboCount, 1);
       assert.equal(run.score, 500 + Math.round(run.peakHeight * 45));
-      assert.deepEqual(cues, ['tremor', 'collapseWarning', 'fracture', 'tremor', 'fracture',
+      assert.deepEqual(cues.filter(cue => cue !== 'superTurbo'), ['tremor', 'collapseWarning', 'fracture', 'tremor', 'fracture',
         'tremor', 'fracture', 'launch', 'perfect']);
       for (const [i, drop] of drops.entries()) {
-        assert.ok(drop - warnings[i] >= (speed === TOP_SPEED ? .78 : .5));
+        assert.ok(drop - warnings[i] >= (speed === 48 ? .5 : .75));
       }
     }
   }

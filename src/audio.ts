@@ -1,5 +1,5 @@
 import type { Cue, Run } from './game.ts';
-import { BEAT_CATCH, deliverySecondsLeft } from './game.ts';
+import { BEAT_CATCH, deliverySecondsLeft, superTurbo } from './game.ts';
 import { createBeatTrigger, createTickLimiter } from './audio-beat.ts';
 import { cornerSlip, createNearMissMerge } from './speed-feel.ts';
 import { createTurboTrace } from './turbo-feel.ts';
@@ -220,6 +220,31 @@ function mixer(context: AudioContext, muted: boolean) {
     voice(air, now + .46);
   }
 
+  // Super Turbo lights: a longer, deeper whoosh under a rising fifth. It replaces the ordinary whoosh of that addition.
+  function superWhoosh() {
+    const now = context.currentTime;
+    whooshAt = now;
+    const duck = now < duckUntil ? .5 : 1;
+    for (const [from, to, level] of [[110, 440, .09], [165, 660, .06], [55, 82, .12]]) {
+      const tone = context.createOscillator();
+      tone.type = 'triangle';
+      tone.frequency.setValueAtTime(from, now);
+      tone.frequency.exponentialRampToValueAtTime(to, now + .5);
+      tone.connect(envelopeOn(level * duck, now, .06, .8));
+      voice(tone, now + .9);
+    }
+    const air = context.createBufferSource();
+    air.buffer = burstNoise;
+    air.loop = true;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = 3;
+    filter.frequency.setValueAtTime(300, now);
+    filter.frequency.exponentialRampToValueAtTime(3200, now + .5);
+    air.connect(filter).connect(envelopeOn(.13 * duck, now, .1, .75));
+    voice(air, now + .9);
+  }
+
   // A wipeout ended a running turbo: the engine note falls at once and climbs back.
   function engineDrop(now: number) {
     motor.detune.cancelScheduledValues(now);
@@ -299,6 +324,7 @@ function mixer(context: AudioContext, muted: boolean) {
   function play(cue: Sound, pan = 0) {
     // The boost cue only marks turbo ignition, which update() voices with the whoosh.
     if (muted || cue === 'boost') return;
+    if (cue === 'superTurbo') return superWhoosh();
     const now = context.currentTime;
     if (now - (last.get(cue) ?? -1) < (minGap[cue] ?? .07)) return;
     last.set(cue, now);
@@ -459,7 +485,7 @@ function mixer(context: AudioContext, muted: boolean) {
     const air = run.airHeight > 0;
     const steering = Math.min(1, Math.abs(run.lateral) / 11.5);
     const moving = driving && run.falling === undefined;
-    const pitch = 32 + rev * 46 + run.speed * 1.48 + (air ? 10 : 0) + (run.boost > 0 ? 5 : 0);
+    const pitch = 32 + rev * 46 + run.speed * 1.48 + (air ? 10 : 0) + (superTurbo(run) ? 10 : run.boost > 0 ? 5 : 0);
     motor.frequency.setTargetAtTime(pitch - 2 * steering + .7 * Math.sin(now * 8), now, .065);
     engine.gain.setTargetAtTime(moving ? .044 + run.speed * .00068 : rev * .06, now, .045);
     scrub.frequency.setTargetAtTime(750 + 21 * run.speed + 460 * steering, now, .045);

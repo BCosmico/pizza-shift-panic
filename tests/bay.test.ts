@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   BEAT_CATCH, BEAT_END, BEAT_SKIP_MIN, BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_TALLY_END, BEAT_TALLY_START, BEAT_THROW,
-  createRun, DELIVERY_CUT, deliveryTally, MISSED_DELIVERY_PENALTY, PAD_SPEED, step, TOP_SPEED,
+  createRun, DELIVERY_CUT, deliveryTally, MISSED_DELIVERY_PENALTY, TURBO_SPEED, step, TOP_SPEED,
 } from '../src/game.ts';
 import type { Cue, Run } from '../src/game.ts';
 import {
@@ -82,7 +82,7 @@ test('landing at the new start, the new end and just past it', () => {
 });
 
 test('braking from the last scoring metre at boost speed stops short of the connector', () => {
-  const run = bayRun(BAY_SCORE_END - 1.5, 0, PAD_SPEED + 8);
+  const run = bayRun(BAY_SCORE_END - 1.5, 0, TURBO_SPEED + 8);
   step(run, { steer: 0 }, silence);
   assert.equal(run.phase, 'delivery');
   advance(run, BEAT_END - 0.05);
@@ -109,7 +109,7 @@ test('an overshoot past the pad is a miss at BAY_MISS_DISTANCE: reset to the che
 });
 
 test('a normal landing falls inside the zone with margin on bay-jump sections (seed sweep)', () => {
-  const speeds = [TOP_SPEED, PAD_SPEED, 52];
+  const speeds = [TOP_SPEED, TURBO_SPEED, 52];
   let min = Infinity, max = -Infinity, count = 0;
   for (let seed = 0; seed < 200; seed++) {
     for (const section of [0, 1, 2, 3]) {
@@ -148,7 +148,7 @@ test('street-bay and other road finishes line up inside the zone with margin (se
     for (const section of [0, 1]) {
       const course = makeCourse(section, seed);
       if (course.sections.finish !== 'street-bay') continue;
-      for (const speed of [TOP_SPEED, PAD_SPEED, 52]) {
+      for (const speed of [TOP_SPEED, TURBO_SPEED, 52]) {
         const run = createRun('run', seed);
         Object.assign(run, { course, section, deliveries: section, hazardAges: course.hazards.map(() => -1), hazardGaps: course.hazards.map(() => Infinity) });
         run.distance = 880;
@@ -193,8 +193,8 @@ test('the beat timeline is ordered, about 3 s, and the tally finishes before con
   assert.ok(BEAT_SWEEP_IN + BEAT_SWEEP_OUT < DELIVERY_CUT, 'the camera reaches and leaves its hero frame inside the beat');
 });
 
-test('the delivery phase lasts DELIVERY_CUT simulated seconds and the rider is stopped by about 0.7 s', () => {
-  for (const speed of [TOP_SPEED, PAD_SPEED]) {
+test('the delivery phase lasts DELIVERY_CUT simulated seconds and the rider is stopped before the catch', () => {
+  for (const speed of [TOP_SPEED, TURBO_SPEED]) {
     const run = bayRun(BAY_SCORE_START + 1, 0, speed);
     step(run, { steer: 0 }, silence);
     let frames = 0, stopped = 0;
@@ -204,7 +204,7 @@ test('the delivery phase lasts DELIVERY_CUT simulated seconds and the rider is s
       if (!stopped && run.speed === 0) stopped = frames * STEP;
     }
     assert.ok(Math.abs(frames * STEP - DELIVERY_CUT) <= 2 * STEP, `phase length ${frames * STEP}`);
-    assert.ok(stopped > 0 && stopped <= 0.8, `stopped after ${stopped} s from ${speed} m/s`);
+    assert.ok(stopped > 0 && stopped <= 0.85, `stopped after ${stopped} s from ${speed} m/s`);
     console.log(`beat: ${(frames * STEP).toFixed(2)} s simulated, stopped after ${stopped.toFixed(2)} s from ${speed} m/s`);
   }
 });

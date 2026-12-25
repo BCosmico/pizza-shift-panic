@@ -187,3 +187,20 @@ Owner decisions: containers, the wrecking ball and freight count as close calls 
 | ball | 2619514552 | 1 | 536 to 687 |
 | freight | 2654435761 | 2 | 343 to 494 |
 | truck | 2654435761 | 1 | 458 to 597 |
+
+## Follow-up: one turbo speed and Super Turbo, 2026-12-25
+
+Status: Released as v0.47.0, 2026-12-25.
+
+Owner decisions: cruise at 120 km/h (was 115), run every turbo source at one speed so that only the time differs, and keep 202 km/h as a rare Super Turbo with blue flames and stronger speed lines.
+
+- **Speeds:** every source runs at 173 km/h and jumps a slower scooter to 137. The old speeds were 158 for pads, 173 for risks and about 130 to 202 for landings.
+- **Super Turbo:** lights when 5 s are stacked, which is a full dial ring, and lasts until the turbo runs out or a wipeout. Bots light it about once every 3 deliveries.
+- **Fixed pace:** event jumps, clouds and food carts keep their 32 m/s pace (`ARC_SPEED`), so their shapes did not move.
+- **Alley ramp:** takeoff lowered from 16 to 14, because the faster first pad carried riders over the second one. Slice trails on alley courses moved with it. Nothing else in 750 compared courses changed.
+- **Balance** (bots, v0.46.1 → now, deliveries per shift): novice 1.00 → 0.88, casual 3.98 → 4.95, good 17.75 → 25.25 (40, 40 and 12 shifts). Taking a second off the clock gave 0.63, 3.27 and 13.42, so the clock stayed at 32 to 29 s.
+- **Alley:** saves 1.10 s on average, down from 1.38 s.
+- **Callout:** "SUPER TURBO!" replaces the award that lit it, except an event clear, which keeps its words and points.
+- **Checks:** 649 Node tests, 648 pass, 0 fail, 1 known Cloud Hop to-do. Build passes. `npm run test:e2e`: 124 pass, 0 fail, 5 skipped by design in Firefox. Scripted routes were re-timed to the new speeds.
+- **Clip:** [super.mp4](../art/turbo/footage/super.mp4), seed 2654435761, delivery 2, 379 to 952 m, normal speed, no sound.
+- **Still open:** the owner's feel for the speeds and a listening check of the Super Turbo whoosh.

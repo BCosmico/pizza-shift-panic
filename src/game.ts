@@ -2,7 +2,7 @@ import { prepareOrder, meetsOrder, type OrderId } from './orders.ts';
 import {
   freightPose, freightContact, freightGap, freightReach, busFrame, FOODCART_TOP, clamp, beachBallHeight, BALL_CONTACT_HEIGHT, BALL_PUSH,
   SAND_SLOW, SAND_SPEED_SCALE, surfaceAt, BAY_MISS_DISTANCE, DELIVERY_STOP_LIMIT, BAY_SCORE_END, BAY_SCORE_START, DELIVERY_HALF_WIDTH, hazardOffset, inAlley, makeCourse, PAD_HALF_LENGTH, rooftopHeight, STEP,
-  FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, TOP_SPEED, TRUCK_JUMP_GRAVITY,
+  FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, ARC_SPEED, TOP_SPEED, TRUCK_JUMP_GRAVITY,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE, onBridgeDeck, overBridgeWater,
   craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP, trainCars, TRAIN_CARS, SLICE_HEIGHT, SLICE_REACH, cloudPath, CLOUD_GRAVITY,
 } from './stage.ts';
@@ -11,7 +11,13 @@ import type { Course, Ramp } from './stage.ts';
 export const LIMIT = 32;
 const MIN_LIMIT = 29;
 export { TOP_SPEED };
-export const PAD_SPEED = 44;
+/** Every turbo source runs at this speed in m/s: 173 km/h. What was done only decides how long it lasts. */
+export const TURBO_SPEED = 48;
+/** Super Turbo: 202 km/h, from the moment SUPER_TIME seconds are stacked until the turbo runs out. */
+export const SUPER_SPEED = 56;
+export const SUPER_TIME = 5;
+/** Every addition jumps a slower scooter to at least this speed. */
+export const TURBO_KICK = 38;
 // Delivery beat, in seconds since the delivery phase started (run.deliveryTime). The camera sweep, the tally, the
 // HUD, the atmosphere and the browser tests all read these. Timeline: brake to a stop by about 0.7 s, throw at
 // 0.4 s, catch at 0.9 s (the tally starts with it), tally done at 2.1 s, control back at 2.8 s.
@@ -65,7 +71,7 @@ export function deliveryTally(run: Run) {
   };
 }
 export type Phase = 'menu' | 'countdown' | 'run' | 'delivery' | 'timeout';
-export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | 'near' | 'boost' | 'launch' | 'land'
+export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | 'near' | 'boost' | 'superTurbo' | 'launch' | 'land'
   | 'rooftop' | 'chain' | 'catch' | 'smash' | 'deliver' | 'timeout' | 'recovery'
   | 'collapseWarning' | 'tremor' | 'fracture' | 'fall' | 'escape' | 'perfect'
   | 'freightWarning' | 'freightClear' | 'freightHit' | 'awning' | 'cartBell' | 'busPullout' | 'ballBoing' | 'sand'
@@ -111,7 +117,7 @@ export type Surface = 'road' | 'wet' | 'metal' | 'roof' | 'sand';
 
 /**
  * Cloud Hop flight, set from the step the rider crosses the ramp lip until the wheels are back on the road.
- * `run.airHeight` and `run.airVelocity` (at a TOP_SPEED pace) carry the height throughout.
+ * `run.airHeight` and `run.airVelocity` (at an ARC_SPEED pace) carry the height throughout.
  */
 export interface CloudFlight {
   /** Index into `course.clouds.clouds` of the cloud being flown to or rolled on; `clouds.length` on the final drop.
@@ -212,6 +218,7 @@ export interface Run {
   countdown: number;
   /** Turbo seconds left. Every source adds to it, with no cap, and a wipeout empties it. */
   boost: number;
+  /** TURBO_SPEED, or SUPER_SPEED once Super Turbo is lit. Only meaningful while `boost` runs. */
   boostSpeed: number;
   /** Turbo seconds earned in the air, added on touchdown. A wipeout empties it too. */
   turboWaiting: number;
@@ -317,7 +324,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
   return {
     phase, section: 0, course, deliveries: 0, deliveryTime: 0, tallySkipped: false, skipArmed: false, totalTime: 0, skid: 0,
     distance: 0, offset: 0, speed: 0, lateral: 0, elapsed: 0, countdown: COUNTDOWN,
-    boost: 0, boostSpeed: PAD_SPEED, turboWaiting: 0, turboLost: 0, airHeight: 0, airVelocity: 0, truckJump: false,
+    boost: 0, boostSpeed: TURBO_SPEED, turboWaiting: 0, turboLost: 0, airHeight: 0, airVelocity: 0, truckJump: false,
     peakHeight: 0, onRooftop: false, sliceJump: false, slicesCollected: new Set(),
     comboCount: 0, comboTicks: 0, comboBonus: 0,
     completedOrders: 0, alleyDeliveries: 0, orderWon: false, startHits: 0, startNear: 0,
@@ -399,14 +406,12 @@ function hit(run: Run, direction: number, emit: Emit, cue: 'hit' | 'traffic' | '
   emit(cue);
 }
 
-/** Turbo seconds each source adds. Landings and pads pass their own. */
+/** Turbo seconds each source adds. Ordinary landings use `landingTurbo`. */
 export const NEAR_TURBO = 1.5;
 export const SMASH_TURBO = 0.5;
 export const CLEAR_TURBO = 2;
 export const ROOFTOP_TURBO = 2.45;
 export const PAD_TURBO = 1.45;
-/** The speed close calls, crates and event clears run at. */
-export const RISK_SPEED = PAD_SPEED + 4;
 /** Close calls, crates and clears add nothing this close to the bay, so the rider can line up. */
 export const TURBO_BAY_CUTOFF = BAY_SCORE_START - 55;
 /** Seconds an ordinary landing adds, from the jump's peak height in metres. */
@@ -424,13 +429,20 @@ function loseTurbo(run: Run) {
   clearTurbo(run);
 }
 
-/** Adds turbo time. Time stacks; speed only rises to the fastest source while the turbo runs. */
-function addTurbo(run: Run, source: TurboSource, seconds: number, speed: number, side = 0) {
+export const superTurbo = (run: Pick<Run, 'boost' | 'boostSpeed'>) => run.boost > 0 && run.boostSpeed >= SUPER_SPEED;
+
+/** Adds turbo time. Every source runs at one speed, and enough stacked time lights Super Turbo. */
+function addTurbo(run: Run, emit: Emit, source: TurboSource, seconds: number, side = 0) {
   if (run.impact > 0) return;
   const ignited = run.boost <= 0;
-  run.boostSpeed = ignited ? speed : Math.max(speed, run.boostSpeed);
+  if (ignited) run.boostSpeed = TURBO_SPEED;
   run.boost += seconds;
+  run.speed = Math.max(run.speed, TURBO_KICK);
   run.turboGain = { seq: (run.turboGain?.seq ?? 0) + 1, time: run.totalTime, seconds, source, side, ignited };
+  if (run.boost >= SUPER_TIME && !superTurbo(run)) {
+    run.boostSpeed = SUPER_SPEED;
+    emit('superTurbo');
+  }
 }
 
 /** Turbo for a risk taken: at once on the ground, on touchdown in the air, where it would change the jump's distance. */
@@ -441,8 +453,8 @@ function riskTurbo(run: Run, emit: Emit, source: TurboSource, seconds: number, s
     run.turboWaitingFrom = { source, side };
     return;
   }
-  addTurbo(run, source, seconds, RISK_SPEED, side);
-  if (run.turboGain!.ignited) emit('boost');
+  if (run.boost <= 0) emit('boost');
+  addTurbo(run, emit, source, seconds, side);
 }
 
 function payWaitingTurbo(run: Run, emit: Emit) {
@@ -569,13 +581,13 @@ function updateClouds(run: Run, previousDistance: number, emit: Emit) {
   }
 
   const fall = flight.fall;
-  const time = fall ? (run.distance - fall.distance) / TOP_SPEED : 0;
+  const time = fall ? (run.distance - fall.distance) / ARC_SPEED : 0;
   const height = fall ? Math.max(0, fall.height - CLOUD_GRAVITY * time * time / 2) : cloudPath(event, run.distance);
   if (height > 0) {
     const travel = run.distance - previousDistance;
     run.airVelocity = fall ? -CLOUD_GRAVITY * time
       : launching ? event.ramp.kick
-        : flight.on || travel <= 0 ? 0 : (height - cloudPath(event, previousDistance)) * TOP_SPEED / travel;
+        : flight.on || travel <= 0 ? 0 : (height - cloudPath(event, previousDistance)) * ARC_SPEED / travel;
     run.airHeight = height;
     return true;
   }
@@ -617,7 +629,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     const previousHeight = run.airHeight;
     // Event jumps follow distance so changes in speed cannot shorten the crossing.
     const crossingGap = run.collapseJump;
-    const dt = run.truckJump || crossingGap || run.sliceJump ? (run.distance - previousDistance) / TOP_SPEED : STEP;
+    const dt = run.truckJump || crossingGap || run.sliceJump ? (run.distance - previousDistance) / ARC_SPEED : STEP;
     run.airVelocity -= (run.truckJump ? TRUCK_JUMP_GRAVITY : GRAVITY) * dt;
     run.airHeight = Math.max(0, run.airHeight + run.airVelocity * dt);
     if (run.airHeight <= supportDeck(run.course, run.distance, run.offset)) run.airHeight = 0;
@@ -640,13 +652,7 @@ function updateJump(run: Run, previousDistance: number, previousOffset: number, 
     const height = run.peakHeight;
     run.bestJump = Math.max(run.bestJump, height);
     run.jumps++;
-    // Both the immediate speed kick and the time it lasts scale with peak height.
-    const kick = 4 + height * 1.18;
-    const landingSpeed = Math.min(56, TOP_SPEED + kick);
-    const kickLimit = Math.max(landingSpeed, run.boost > 0 ? run.boostSpeed : 0);
-    addTurbo(run, 'land', run.onRooftop ? ROOFTOP_TURBO : landingTurbo(height), run.onRooftop ? 56 : landingSpeed);
-    run.speed = Math.min(kickLimit, run.speed + kick);
-    if (run.onRooftop) run.speed = Math.max(run.speed, 52);
+    addTurbo(run, emit, 'land', run.onRooftop ? ROOFTOP_TURBO : landingTurbo(height));
     let base = Math.round(height * 45);
     if (run.onRooftop) base += ROOFTOP_POINTS;
     const bridgeClear = bridge && crossingGap && onBridgeDeck(bridge, run.distance, run.offset) && !run.bridgeOutcome;
@@ -1217,7 +1223,7 @@ export function step(run: Run, input: Input, emit: Emit) {
       }
       // A food cart rolls with the rider's distance, timed as if at top speed, so a turbo cannot
       // move its pass point. Its danger is steering toward the side it rolls to.
-      run.hazardAges[index] = hazard.kind === 'foodcart' ? Math.max(run.hazardAges[index], (lead - gap) / TOP_SPEED)
+      run.hazardAges[index] = hazard.kind === 'foodcart' ? Math.max(run.hazardAges[index], (lead - gap) / ARC_SPEED)
         : Math.max(0, run.hazardAges[index]) + STEP;
     }
     if (run.passedHazards.has(index)) return;
@@ -1274,8 +1280,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     if (height > 0 || run.usedPads.has(index) || run.distance < pad.distance - PAD_HALF_LENGTH || previousDistance > pad.distance + PAD_HALF_LENGTH
       || Math.abs(run.offset - pad.offset) > pad.width) return;
     run.usedPads.add(index);
-    addTurbo(run, 'pad', PAD_TURBO, PAD_SPEED);
-    run.speed = Math.max(run.speed, 38);
+    addTurbo(run, emit, 'pad', PAD_TURBO);
     run.score += 100;
     emit('pad');
   });

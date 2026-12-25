@@ -5,12 +5,11 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 
-/** The short orange ring that opens on the road behind the rear wheel when the turbo lights. */
-export function createTurboRing(scene: Scene) {
+function ringTexture(scene: Scene, glow: string, core: string) {
   const size = 64;
   const texture = new DynamicTexture('turbo ring', size, scene, false, DynamicTexture.NEAREST_SAMPLINGMODE);
   const context = texture.getContext() as CanvasRenderingContext2D;
-  for (const [radius, width, color] of [[26, 9, 'rgba(255,140,32,.75)'], [26, 4, '#fff3d2']] as const) {
+  for (const [radius, width, color] of [[26, 9, glow], [26, 4, core]] as const) {
     context.strokeStyle = color;
     context.lineWidth = width;
     context.beginPath();
@@ -19,8 +18,15 @@ export function createTurboRing(scene: Scene) {
   }
   texture.hasAlpha = true;
   texture.update(false);
+  return texture;
+}
+
+/** The short ring that opens on the road behind the rear wheel: orange when the turbo lights, blue for Super Turbo. */
+export function createTurboRing(scene: Scene) {
+  const orange = ringTexture(scene, 'rgba(255,140,32,.75)', '#fff3d2');
+  const blue = ringTexture(scene, 'rgba(40,130,255,.8)', '#e2f4ff');
   const material = new StandardMaterial('turbo ring', scene);
-  material.diffuseTexture = material.emissiveTexture = texture;
+  material.diffuseTexture = material.emissiveTexture = orange;
   material.useAlphaFromDiffuseTexture = true;
   material.emissiveColor = Color3.White();
   material.diffuseColor = material.specularColor = Color3.Black();
@@ -34,9 +40,10 @@ export function createTurboRing(scene: Scene) {
   mesh.setEnabled(false);
 
   /** `t` is 0..1 through its life, or undefined to hide it. `ground` is the road under the scooter. */
-  return (t: number | undefined, scooter: Vector3, ground: number, pitch: number, yaw: number) => {
+  return (t: number | undefined, scooter: Vector3, ground: number, pitch: number, yaw: number, isBlue: boolean) => {
     mesh.setEnabled(t !== undefined);
     if (t === undefined) return;
+    material.diffuseTexture = material.emissiveTexture = isBlue ? blue : orange;
     const open = 1 - (1 - t) ** 2;
     const back = 1.2 + open * 1.4;
     mesh.position.set(scooter.x - Math.sin(yaw) * back, ground + 0.07 + Math.tan(pitch) * back, scooter.z - Math.cos(yaw) * back);
