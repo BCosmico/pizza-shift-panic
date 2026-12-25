@@ -43,7 +43,7 @@ import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { createComboEffects } from './combo-effects.ts';
 import { comboTier, BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_THROW, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
-import { blendView, KICK_TIME, launchKick, type IntroPose, type View } from './intro-camera.ts';
+import { blendView, KICK_TIME, launchKick, RELAUNCH_WHEELIE, relaunchKick, type IntroPose, type View } from './intro-camera.ts';
 import { boostWidening, BOOST_FOV, cruiseFov } from './speed-feel.ts';
 import { bounceHeight, crashDeck, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
 import { createTruckEffects } from './truck-effects.ts';
@@ -1614,7 +1614,10 @@ const WEATHER_DEPTH = 46;
     brakeDip += (brakeTarget - brakeDip) * (1 - Math.exp(-delta * (brakeTarget > brakeDip ? 18 : 12)));
     wheelie += (wheelieTarget - wheelie) * (1 - Math.exp(-delta * (wheelieTarget ? 15 : 5)));
     // Opening shots and the kick at GO. Presentation only: the run stands still until GO and drives as before after it.
-    const kick = launchKick(run.phase === 'run' && run.section === 0 && run.elapsed < KICK_TIME && !run.impact && !reducedMotion.matches ? run.elapsed : -1);
+    const kicking = run.phase === 'run' && !run.impact && !reducedMotion.matches;
+    // The wheelie out of the bay is timed in shift time, so after a late delivery it carries on into the next course.
+    const kick = kicking && run.relaunch ? relaunchKick(run.totalTime - run.relaunch.time, run.boost > 0)
+      : launchKick(kicking && run.section === 0 && run.elapsed < KICK_TIME ? run.elapsed : -1);
     bike.position.set(x, y + height - FALL_DROP * (run.falling ?? 0) ** 2 + 0.02 + (wheelie + (poseState?.wheelie ?? 0) * 0.6 + kick.wheelie * 1.2) * 0.21, z);
     if (!reducedMotion.matches) wheelRoll = (wheelRoll + run.speed * Math.min(delta, 0.1) / WHEEL_RADIUS) % (Math.PI * 2);
     if (shot) burnout = (burnout + shot.spin * Math.min(delta, 0.1)) % (Math.PI * 2);
@@ -1655,7 +1658,7 @@ const WEATHER_DEPTH = 46;
       : underpassDeck(active.course, distance + 1, offset) - underpassDeck(active.course, distance - 1, offset)
         + floodDeck(active.course, distance + 1, offset) - floodDeck(active.course, distance - 1, offset);
     const gradePitch = -Math.atan((elevation(distance + 1) - elevation(distance - 1) + deckSlope) / 2);
-    const wheeliePitch = wheelie * (0.24 + Math.sin(run.elapsed * 23) * 0.022) + (poseState?.wheelie ?? 0) * 0.17 + kick.wheelie * 0.3;
+    const wheeliePitch = wheelie * (0.24 + Math.sin(run.totalTime * 23) * 0.022) + (poseState?.wheelie ?? 0) * 0.17 + kick.wheelie * 0.3;
     rider.rotation.x = (run.airHeight > 0 ? cloudRide?.pitch ?? Math.max(-0.45, Math.min(0.35, -run.airVelocity * 0.032))
       : gradePitch - (rampSurface(distance + 0.22, offset, ramps) > height ? 0.2 : 0)) - wheeliePitch + brakeDip * 0.1;
     contact.body(run, delta, !showingCrash && !preview && run.falling === undefined, reducedMotion.matches);
@@ -1666,10 +1669,12 @@ const WEATHER_DEPTH = 46;
       rider.rotation.z += shot.rev * 0.02 * Math.sin(run.countdown * 71);
       rider.rotation.x -= shot.rev * 0.035;
     }
+    // Shift time, because `elapsed` stands still from a delivery to the next course while a kept turbo burns.
+    const flameFrame = Math.floor(run.totalTime * 18);
     // Test hook (?manualClock or ?debug): what is actually drawn, so browser tests can assert the scooter is level.
     if (rigHook) (window as unknown as { riderRig?: unknown }).riderRig = { time: run.deliveryTime, phase: run.phase,
       riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y,
-      contact: contact.inspect(), meshes: scene.meshes.length, fov: camera.fov, slices: active.slices?.inspect(), turbo: turboFx.inspect() };
+      contact: contact.inspect(), meshes: scene.meshes.length, fov: camera.fov, slices: active.slices?.inspect(), turbo: turboFx.inspect(), flameFrame };
     const step = Math.min(delta, 0.1);
     const pose = rider.computeWorldMatrix(true);
     // Win pose: arms, then the box (tossed, thrown to the customer, or already in their hands) and confetti.
@@ -1718,9 +1723,11 @@ const WEATHER_DEPTH = 46;
     // A touchdown holds the flame for FLAME_DELAY so the impact reads before the landing boost. The exhaust tracker is
     // not advanced meanwhile, so a fresh boost still fires its ignition puff and backfire once the hold ends.
     flameHold = contact.touchedDown && !reducedMotion.matches ? FLAME_DELAY : Math.max(0, flameHold - step);
-    const exhaust = flameHold > 0 ? { entry: false, backfire: 0, ignition: 0 } : exhaustFx.frame(run, step);
+    const exhaust = flameHold > 0 ? { entry: false, backfire: 0, ignition: 0 } : exhaustFx.frame(run, step, cutting);
     // The turbo's flame, sparks, road ring and wipeout puff (src/turbo-fx.ts). Its size carries the stacking.
-    const flame = turboFx.frame(run, step, run.totalTime, { held: flameHold > 0, reduced: reducedMotion.matches });
+    // It burns low while the scooter rears up out of the bay, so the wheelie shows.
+    const flame = turboFx.frame(run, step, run.totalTime, { held: flameHold > 0, reduced: reducedMotion.matches, resting: cutting })
+      * (run.relaunch ? 1 - 0.7 * kick.wheelie / RELAUNCH_WHEELIE : 1);
     if (!preview && !cutting) turboFx.draw(emit, (px, py, pz) => {
       const { x: bx, y: by, z: bz } = bike.position;
       const sin = Math.sin(bike.rotation.y), cos = Math.cos(bike.rotation.y);
@@ -1729,7 +1736,7 @@ const WEATHER_DEPTH = 46;
     turboRing(cutting || run.airHeight > 0 ? undefined : turboFx.ring, bike.position, y + height, gradePitch, bike.rotation.y, turboFx.blue);
     // Turbo: stacked flame sprites behind the rack, plus smoke that stays where it was left.
     if (flame > 0 && !cutting) {
-      const frame = Math.floor(run.elapsed * 18);
+      const frame = flameFrame;
       const fire = turboFx.blue ? FX.superFlame : FX.flame;
       for (let i = 0; i < 3; i++) {
         const at = emit(0, 0.5 + i * 0.1, -1.45 - i * 0.62);
@@ -1763,7 +1770,7 @@ const WEATHER_DEPTH = 46;
     }
     if (kick.flame > 0 && run.boost <= 0) {
       const at = emit(0, 0.55, -1.45);
-      sprites.add(FX.flame + Math.floor(run.elapsed * 24) % 6, at.x, at.y + 0.2, at.z, 0.7 + kick.flame * 0.7, kick.flame, 0, 1.2);
+      sprites.add(FX.flame + Math.floor(run.totalTime * 24) % 6, at.x, at.y + 0.2, at.z, 0.7 + kick.flame * 0.7, kick.flame, 0, 1.2);
     }
     // Tire smoke from a spinning rear wheel in the opening shots, and off the line at GO.
     const smoking = Math.max(kick.smoke, shot ? Math.min(1, shot.spin / 30) : 0);

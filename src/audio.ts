@@ -196,6 +196,8 @@ function mixer(context: AudioContext, muted: boolean) {
   // longer than the close call air rush, and plays under it. Each chain step is two semitones higher.
   const turboTrace = createTurboTrace();
   let whooshAt = -Infinity;
+  /** The last frame was in a delivery beat. */
+  let delivering = false;
   function turboWhoosh(step: number) {
     if (muted) return;
     const now = context.currentTime;
@@ -445,6 +447,7 @@ function mixer(context: AudioContext, muted: boolean) {
       ticks.reset();
       count = duckUntil = 0;
       whooshAt = -Infinity;
+      delivering = false;
       motor.detune.cancelScheduledValues(now);
       motor.detune.setValueAtTime(0, now);
     }
@@ -482,10 +485,13 @@ function mixer(context: AudioContext, muted: boolean) {
     const turbo = turboTrace(run);
     if (turbo.gain) turboWhoosh(turbo.step);
     if (turbo.lost) engineDrop(now);
+    // Out of the bay with turbo left: it sounds as it did when it lit.
+    if (delivering && driving && run.boost > 0 && !muted) superTurbo(run) ? superWhoosh() : turboWhoosh(0);
+    delivering = delivery;
     const air = run.airHeight > 0;
     const steering = Math.min(1, Math.abs(run.lateral) / 11.5);
     const moving = driving && run.falling === undefined;
-    const pitch = 32 + rev * 46 + run.speed * 1.48 + (air ? 10 : 0) + (superTurbo(run) ? 10 : run.boost > 0 ? 5 : 0);
+    const pitch = 32 + rev * 46 + run.speed * 1.48 + (air ? 10 : 0) + (delivery ? 0 : superTurbo(run) ? 10 : run.boost > 0 ? 5 : 0);
     motor.frequency.setTargetAtTime(pitch - 2 * steering + .7 * Math.sin(now * 8), now, .065);
     engine.gain.setTargetAtTime(moving ? .044 + run.speed * .00068 : rev * .06, now, .045);
     scrub.frequency.setTargetAtTime(750 + 21 * run.speed + 460 * steering, now, .045);

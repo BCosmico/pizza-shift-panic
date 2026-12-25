@@ -58,11 +58,11 @@ export function createExhaustFx() {
   let flash = 0;
   let puff = 0;
   return {
-    /** Call once per drawn frame, before the flame sprites. */
-    frame(run: { boost: number }, step: number) {
-      const entry = boostEntry(trace, run);
+    /** Call once per drawn frame, before the flame sprites. A turbo `resting` through a delivery fires again after it. */
+    frame(run: { boost: number }, step: number, resting = false) {
+      const entry = !resting && boostEntry(trace, run);
       trace.run = run;
-      trace.boost = run.boost;
+      trace.boost = resting ? 0 : run.boost;
       flash = backfire(flash, entry, step);
       puff = ignition(puff, entry, step);
       return { entry, backfire: flash, ignition: puff };

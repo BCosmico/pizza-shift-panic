@@ -32,7 +32,7 @@ Owner decisions, 2026-12-24: any close call fires the turbo, consecutive sources
 3. **Earned in the air, paid on touchdown.** Today a charged turbo cannot fire mid-air, which protects jump distances. Close calls, crates and clears earned in the air wait and are added on landing. A turbo already running behaves in the air as it does now.
 4. **A wipeout clears the running time and any time waiting for touchdown.** This covers every cue that goes through `hit`, falls and the train beat. Nothing is earned while `run.impact > 0`.
 5. **Not wipeouts:** a beach ball bump and sand keep the turbo.
-6. **Bay:** close calls, crates and clears add nothing in the last 55 m before `BAY_SCORE_START`, as with today's charge. Delivery, a missed bay, a timeout and a retry clear everything, so each course starts at zero.
+6. **Bay:** close calls, crates and clears add nothing in the last 55 m before `BAY_SCORE_START`, as with today's charge. Delivery, a missed bay, a timeout and a retry clear everything, so each course starts at zero. (Since 2026-12-25 a delivery keeps the turbo. See [the follow-up](#follow-up-turbo-kept-through-a-delivery-2026-12-25).)
 7. Close calls after a delivery, on the connector, add nothing. Pads and landings there work as now.
 8. A completed slice set adds nothing extra, because its landing already pays.
 9. Points, tips, Pizza on Fire and the CLOSE CALL callout, sound and edge streak do not change.
@@ -204,3 +204,20 @@ Owner decisions: cruise at 120 km/h (was 115), run every turbo source at one spe
 - **Checks:** 649 Node tests, 648 pass, 0 fail, 1 known Cloud Hop to-do. Build passes. `npm run test:e2e`: 124 pass, 0 fail, 5 skipped by design in Firefox. Scripted routes were re-timed to the new speeds.
 - **Clip:** [super.mp4](../art/turbo/footage/super.mp4), seed 2654435761, delivery 2, 379 to 952 m, normal speed, no sound.
 - **Still open:** the owner's feel for the speeds and a listening check of the Super Turbo whoosh.
+
+## Follow-up: turbo kept through a delivery, 2026-12-25
+
+Status: Released as v0.48.0, 2026-12-25.
+
+Owner decisions: the rider leaves the bay the moment the delivery animation ends, with a quick wheelie, at the speed they braked from. Turbo left over is kept and only drains once the next course begins, not in the tunnel. This replaces the part of rule 6 that cleared it on delivery.
+
+- **Without turbo:** the rider leaves at cruising speed (120 km/h, was 47) with a smaller wheelie.
+- **Still cleared by:** a wipeout, a missed bay, a timeout and a retry.
+- **Wheelie:** up within 0.05 s and down by 0.45 s. The flame burns low meanwhile, because at full size it hid the wheelie from behind. Reduced motion skips it.
+- **Balance** (bots, same seeds, v0.47.1 → now, deliveries per shift): novice 1.27 → 1.42, casual 5.28 → 5.80, good 22.4 → 29.3 (60, 60 and 16 shifts, standard errors about 0.2, 0.6 and 3). Good riders keep about 1.4 s of turbo per delivery.
+- **Route safety:** all 160 routes that enter an event at the start of a course from the last bay, with 0 to 8 s of kept turbo, have a hit-free line ([tests/turbo-carry-routes.test.ts](../tests/turbo-carry-routes.test.ts)).
+- **Golden replay 42** changed, the only one that delivers.
+- **Checks:** 663 Node tests, 662 pass, 0 fail, 1 known Cloud Hop to-do. Build passes. `npm run test:e2e`: 129 pass, 1 fail, 5 skipped by design in Firefox. The failure, a real-time steering wait in `ads.spec.ts` before the first delivery, came while the Node suite ran alongside, and that spec then passed 4 of 4 on its own. A full run after the flame fix: 131 pass, 0 fail, 5 skipped.
+- **Fixed after the owner's first look:** the flame froze in the tunnel, because its frames followed `run.elapsed`, which stands still there. It now follows `run.totalTime`, with a browser test.
+- **Clips:** [keep-super.mp4](../art/turbo/footage/keep-super.mp4) (seed 30, delivery 1 into 2, Super Turbo kept) and [keep-none.mp4](../art/turbo/footage/keep-none.mp4) (seed 36, no turbo), normal speed, no sound.
+- **Still open:** the owner's feel for it and a listening check of the whoosh out of the bay.

@@ -47,6 +47,8 @@ export function createTurboFx(sprites: Pick<Sprites, 'add' | 'free'>, frames: Tu
   let level = 0;
   /** Super Turbo as drawn: like everything else here, it waits for a touchdown's hold to end. */
   let blue = false;
+  /** The last frame was in a delivery beat, where a kept turbo does not burn. */
+  let rested = false;
 
   function clear() {
     sparks.length = 0;
@@ -56,10 +58,14 @@ export function createTurboFx(sprites: Pick<Sprites, 'add' | 'free'>, frames: Tu
   return {
     /**
      * Once per drawn frame. While `held` (a touchdown that must read first) nothing new starts, and an addition is
-     * picked up when the hold ends. Returns the flame's size, 0 when it is out.
+     * picked up when the hold ends. A turbo kept through a delivery is out while `resting` and flares up again after it.
+     * Returns the flame's size, 0 when it is out.
      */
-    frame(next: Run, dt: number, time: number, { held, reduced }: { held: boolean; reduced: boolean }) {
-      if (next !== run) clear();
+    frame(next: Run, dt: number, time: number, { held, reduced, resting = false }: { held: boolean; reduced: boolean; resting?: boolean }) {
+      if (next !== run) {
+        clear();
+        rested = false;
+      }
       run = next;
       for (const spark of sparks) spark.age += dt;
       while (sparks.length && sparks[0].age >= SPARK_LIFE) sparks.shift();
@@ -87,11 +93,16 @@ export function createTurboFx(sprites: Pick<Sprites, 'add' | 'free'>, frames: Tu
             sparks.length = ring = flare = 0;
             puff = PUFF_LIFE;
           }
+          if (rested && !resting && next.boost > 0) {
+            flare = FLARE_LIFE;
+            ring = RING_LIFE;
+          }
         }
+        rested = resting;
       }
       const steady = flameLevel(next.boost, time, reduced);
       const pop = reduced ? 0 : (flare / FLARE_LIFE) ** 2 * 0.55;
-      level = held ? 0 : steady * (1 + (step / MAX_CHAIN_STEP) * 0.4 + pop) * (blue ? SUPER_FLAME : 1);
+      level = held || resting ? 0 : steady * (1 + (step / MAX_CHAIN_STEP) * 0.4 + pop) * (blue ? SUPER_FLAME : 1);
       return level;
     },
     /** Queues the sparks and the wipeout puff. `place` turns rider space into world space, and `placeSmoke` the same

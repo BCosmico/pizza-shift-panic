@@ -32,6 +32,8 @@ export interface Job {
   label: string;
   make: () => Run;
   lane?: Lane;
+  /** Sets the turbo before each tick, in place of holding it at the cap. */
+  hold?: (run: Run) => void;
   /** Extra state seen along the way, kept on the run so the search can carry it. */
   watch?: (run: Run & { seen?: string }) => void;
   /** What the finished delivery must show, on top of arriving with no wipeout. */
@@ -79,7 +81,7 @@ function beam(job: Job, width: number) {
       const run = copy(node.run);
       let missed = false;
       for (let tick = 0; tick < DECIDE && run.phase === 'run' && !missed; tick++) {
-        hold(run);
+        (job.hold ?? hold)(run);
         const before = run.distance;
         step(run, { steer }, () => {});
         job.watch?.(run);
@@ -120,7 +122,7 @@ export function ride(job: Job) {
   const before: NonNullable<Hooks['before']> = run => {
     if (last === run) job.watch?.(run);
     last = run;
-    hold(run);
+    (job.hold ?? hold)(run);
   };
   // `route` retries with fresh runs and returns the best, so the drive is repeated to read its final state.
   const runs: (Run & { seen?: string })[] = [];

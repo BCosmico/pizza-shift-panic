@@ -158,3 +158,19 @@ test('Super Turbo plays its own whoosh in place of the ordinary one, and nothing
   audio.play('superTurbo');
   assert.equal(whooshes().length, voices);
 });
+
+test('turbo kept through a delivery whooshes once on the way out, and nothing sounds without it or muted', () => {
+  for (const [boost, muted, expected] of [[2, false, 1], [0, false, 0], [2, true, 0]] as const) {
+    const { audio, whooshes, frame } = setup();
+    const run = riding();
+    run.boost = boost;
+    frame(run, 1);
+    run.phase = 'delivery';
+    frame(run, 2);
+    if (muted) audio.toggle();
+    run.phase = 'run';
+    frame(run, 3);
+    frame(run, 3.5);
+    assert.equal(whooshes().length, expected, `boost ${boost}, muted ${muted}`);
+  }
+});

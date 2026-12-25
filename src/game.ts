@@ -216,7 +216,8 @@ export interface Run {
   lateral: number;
   elapsed: number;
   countdown: number;
-  /** Turbo seconds left. Every source adds to it, with no cap, and a wipeout empties it. */
+  /** Turbo seconds left. Every source adds to it, with no cap, and a wipeout empties it. It stands still from a delivery
+   * until the next course begins. */
   boost: number;
   /** TURBO_SPEED, or SUPER_SPEED once Super Turbo is lit. Only meaningful while `boost` runs. */
   boostSpeed: number;
@@ -226,6 +227,8 @@ export interface Run {
   turboWaitingFrom?: { source: TurboSource; side: number };
   /** Latest turbo addition (presentation only). */
   turboGain?: TurboGain;
+  /** Set by a delivery: the speed the rider leaves the bay at, and the shift time they do, which stands still until then. */
+  relaunch?: { speed: number; time: number };
   /** Wipeouts that ended a running turbo (presentation only). */
   turboLost: number;
   airHeight: number;
@@ -1061,7 +1064,8 @@ export function step(run: Run, input: Input, emit: Emit) {
     if (run.deliveryTime >= DELIVERY_CUT) {
       run.phase = 'run';
       run.comboBonus = 0;
-      run.speed = 13;
+      // Straight back to the speed the rider braked from, or cruising speed after a slow arrival.
+      run.speed = run.relaunch?.speed ?? TOP_SPEED;
       run.skid = 0;
     }
     return;
@@ -1073,7 +1077,8 @@ export function step(run: Run, input: Input, emit: Emit) {
   if (!continuing) run.elapsed = Math.min(deliveryLimit(run.section), run.elapsed + STEP);
   run.totalTime += STEP;
   run.impact = Math.max(0, run.impact - STEP);
-  run.boost = Math.max(0, run.boost - STEP);
+  // The turbo kept from the last course waits for the next one, like its clock.
+  if (!continuing) run.boost = Math.max(0, run.boost - STEP);
   if (run.falling !== undefined) {
     run.falling += STEP;
     if (deliverySecondsLeft(run) === 0) {
@@ -1351,7 +1356,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.orderWon = !!run.order && meetsOrder(run, run.order);
     if (run.orderWon) run.completedOrders++;
     run.skid = skidDirection;
-    clearTurbo(run);
+    run.relaunch = { speed: Math.max(run.speed, TOP_SPEED), time: run.totalTime };
     run.comboBonus = tierFor(run.comboCount).bonus;
     breakCombo(run);
     run.score += run.comboBonus + DELIVERY_POINTS + Math.floor(deliverySecondsLeft(run)) * POINTS_PER_SECOND;

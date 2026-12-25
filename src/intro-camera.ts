@@ -166,6 +166,22 @@ export function launchKick(t: number) {
   };
 }
 
+/** How long the wheelie out of the bay lasts. */
+export const RELAUNCH_TIME = 0.45;
+/** Much steeper than the kick at GO, or the flame and the view from behind hide it. */
+export const RELAUNCH_WHEELIE = 2.2;
+/** The wheelie out of the bay, `t` seconds after the beat ends: up almost at once, then down. Bigger with turbo left. */
+export function relaunchKick(t: number, turbo: boolean) {
+  if (!(t >= 0) || t >= RELAUNCH_TIME) return { wheelie: 0, flame: 0, smoke: 0, fov: 0 };
+  const size = turbo ? 1 : 0.7;
+  return {
+    wheelie: RELAUNCH_WHEELIE * size * (0.5 + 0.5 * smooth(t / 0.05)) * (1 - smooth((t - 0.16) / (RELAUNCH_TIME - 0.16))),
+    flame: 1 - smooth(t / 0.22),
+    smoke: 1 - smooth(t / 0.3),
+    fov: 0.07 * size * smooth(t / 0.06) * (1 - smooth((t - 0.1) / (RELAUNCH_TIME - 0.1))),
+  };
+}
+
 /** Chooses and runs the shot for each start. main.ts owns one and passes its pose to the renderer and the engine sound. */
 export function createIntro(forced?: string | null) {
   let kind: Intro | undefined;

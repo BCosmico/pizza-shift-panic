@@ -253,16 +253,13 @@ test('risks add nothing near the bay or after the delivery; landings and pads st
   assert.deepEqual([late.boost, late.turboWaiting], [0, 0]);
 });
 
-test('a delivery, a missed bay, a timeout and a retry all clear the turbo without counting it as lost', () => {
+test('a missed bay, a timeout and a retry all clear the turbo without counting it as lost', () => {
   const running = { boost: 50, boostSpeed: 48 };
-  const delivered = road({}, { ...running, distance: BAY_SCORE_START - 2 });
-  delivered.offset = delivered.course.deliveryOffset;
-  until(delivered, r => r.phase === 'delivery');
   const missed = road({}, { ...running, distance: BAY_MISS_DISTANCE - 2, turboWaiting: 3, airHeight: 9 });
   until(missed, r => r.distance < BAY_MISS_DISTANCE - 10);
   const late = road({}, { ...running, elapsed: 31.9 });
   until(late, r => r.phase === 'timeout');
-  for (const run of [delivered, missed, late, retryRun(late, 1)]) assert.deepEqual([run.boost, run.turboWaiting, run.turboLost], [0, 0, 0]);
+  for (const run of [missed, late, retryRun(late, 1)]) assert.deepEqual([run.boost, run.turboWaiting, run.turboLost], [0, 0, 0]);
 });
 
 /** Rides a real course toward its event's lane, checking every tick's turbo against its cues. */

@@ -778,7 +778,7 @@ async function boot() {
       setText(callout, shown);
       punchCount(shown);
     }
-    cabinet.classList.toggle('boosting', run.boost > 0);
+    cabinet.classList.toggle('boosting', run.boost > 0 && run.phase !== 'delivery');
     cabinet.classList.toggle('super-turbo', superTurbo(run));
     cabinet.classList.toggle('impact', run.impact > 0.47);
   }

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openRecorded, playRecorded, RECORDINGS } from './support/courses.ts';
-import { setEventStart } from '../src/stage.ts';
+import { createRun, step } from '../src/game.ts';
+import { clamp, eventTarget, setEventStart } from '../src/stage.ts';
 import { ride } from '../art/turbo/scenes.mjs';
 
 // One real ride on a recorded course: a close call lights the turbo, more sources stack on it and a wipeout ends it.
@@ -126,4 +127,52 @@ test('reduced motion shows the flame and the ring without anything flying or pul
   const out = await play(page, lost, lost);
   expect(out.turbo).toMatchObject({ level: 0, puff: false });
   expect(out.fill).toBe(0);
+});
+
+test('turbo kept through a delivery burns and flickers in the tunnel without being used', async ({ page }) => {
+  // Drive delivery 1 to the bay, which it reaches with turbo left, then on to the tick control returns.
+  setEventStart(0);
+  playRecorded(NAME);
+  const run = createRun('countdown', RECORDINGS[NAME].seed);
+  const drive: number[] = [];
+  let bay = 0;
+  while (!run.deliveries || run.phase === 'delivery') {
+    const target = run.distance > 900 ? run.course.deliveryOffset : eventTarget(run.course, run.distance)?.offset ?? 0;
+    const steer = run.phase === 'run' ? clamp((target - run.offset) * 1.4, -1, 1) : 0;
+    step(run, { steer }, () => {});
+    drive.push(steer);
+    if (!run.deliveries) bay = drive.length;
+    expect(drive.length).toBeLessThan(4000);
+  }
+  playRecorded();
+  setEventStart();
+  expect(run.boost).toBeGreaterThan(1);
+
+  await start(page);
+  const seen = await page.evaluate(async ({ drive, bay }) => {
+    const sim = window as unknown as Window & {
+      stepSimulation(steps: number, steer: number): { boost: number; section: number };
+      riderRig: { turbo: Look; flameFrame: number };
+    };
+    const frame = () => new Promise<void>(done => requestAnimationFrame(() => done()));
+    for (let i = 0; i < drive.length; i++) {
+      sim.stepSimulation(1, drive[i]);
+      if (i % 20 === 19 || i === bay + 30) await frame();
+    }
+    const tunnel: { boost: number; level: number; flameFrame: number }[] = [];
+    for (;;) {
+      await frame();
+      await frame();
+      const { boost, section } = sim.stepSimulation(0, 0);
+      if (section > 0) return tunnel;
+      tunnel.push({ boost, level: sim.riderRig.turbo.level, flameFrame: sim.riderRig.flameFrame });
+      sim.stepSimulation(4, 0);
+    }
+  }, { drive, bay });
+  expect(seen.length).toBeGreaterThan(5);
+  for (const [i, now] of seen.entries()) {
+    expect(now.boost).toBeCloseTo(run.boost, 6);
+    expect(now.level).toBeGreaterThan(0);
+    if (i) expect(now.flameFrame, `sample ${i}`).toBeGreaterThan(seen[i - 1].flameFrame);
+  }
 });
