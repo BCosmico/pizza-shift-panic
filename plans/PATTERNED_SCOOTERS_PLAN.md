@@ -1,6 +1,6 @@
 # Patterned scooters
 
-Status — Built 2026-12-25 on branch `dev-team/garage-looks`, not released. Needs L1 of [Garage looks](GARAGE_LOOKS_PLAN.md) only. Can run beside Riders and hats if one person owns `src/world.ts`. Next action: the owner watches the clip.
+Status — Built 2026-12-25 and released as v0.50.0. Needs L1 of [Garage looks](GARAGE_LOOKS_PLAN.md) only. Can run beside Riders and hats if one person owns `src/world.ts`.
 
 Twelve patterns join the ten plain paints in the Paint tab. Design: [scooters.png](../art/rider-concepts/outfits/scooters.png), painted by `scoots.py` in the same folder. Prices and sources are in the [item list](GARAGE_LOOKS_PLAN.md#complete-item-list-for-all-four-plans).
 

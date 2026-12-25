@@ -21,6 +21,10 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | [Title screen: the pizzeria menu](TITLE_SCREEN_PLAN.md) | v0.44.0 (new icons in v0.44.1; loading button in v0.47.1) | P2 | Owner's look on a real phone |
 | [Stacking turbo](STACKING_TURBO_PLAN.md) | v0.43.0 (event obstacles in v0.45.0; one speed and Super Turbo in v0.47.0; turbo kept through deliveries in v0.48.0; close calls at holes and planters in v0.49.0) | G1 | Feel, listening check of the whoosh, new-player playtest |
 | [PS1 art pass](PS1_ART_PLAN.md) | v0.46.1 | G3 | Owner's look and smoothness on a real phone. Three old pizza designs and a few flat details remain, listed in the plan |
+| [Garage looks: outfits, boxes and flames](GARAGE_LOOKS_PLAN.md) | v0.50.0 | R3, C1 | Prices are guesses |
+| [Riders and hats](RIDERS_AND_HATS_PLAN.md) | v0.50.0 | R3, C1 | Owner's look |
+| [Patterned scooters](PATTERNED_SCOOTERS_PLAN.md) | v0.50.0 | R3, C1 | Browsing smoothness on a phone |
+| [Mystery Boxes](MYSTERY_BOX_PLAN.md) | v0.50.0 | R3, C1 | Listening check, new-player test |
 
 ## Test infrastructure
 
@@ -33,17 +37,6 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | Plan | Status | Why first |
 | --- | --- | --- |
 | [Mega event placement](EVENT_PLACEMENT_PLAN.md) | Released as v0.35.1 | Separates course from mega events and places events anywhere before the bay. Planned events build on it |
-
-## Planned garage
-
-In build order. The complete item list and shared contracts are in the first plan. Designs are in [art/rider-concepts/outfits](../art/rider-concepts/outfits/).
-
-| Plan | Status | Depends on |
-| --- | --- | --- |
-| [Garage looks: outfits, boxes and flames](GARAGE_LOOKS_PLAN.md) | Built on a branch, not released | Nothing |
-| [Riders and hats](RIDERS_AND_HATS_PLAN.md) | Built on a branch, not released | Garage looks |
-| [Patterned scooters](PATTERNED_SCOOTERS_PLAN.md) | Built on a branch, not released | Garage looks, slice L1 |
-| [Mystery Boxes](MYSTERY_BOX_PLAN.md) | Built on a branch, not released | All three above |
 
 ## Planned mega events
 

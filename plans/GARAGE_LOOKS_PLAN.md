@@ -1,6 +1,6 @@
 # Garage looks: outfits, pizza boxes and turbo flames
 
-Status — Built 2026-12-25 on branch `dev-team/garage-looks`, not released. First of four garage plans: this one, [Riders and hats](RIDERS_AND_HATS_PLAN.md), [Patterned scooters](PATTERNED_SCOOTERS_PLAN.md) and [Mystery Boxes](MYSTERY_BOX_PLAN.md). Next action: the owner watches the clip and decides on a release.
+Status — Built 2026-12-25 and released as v0.50.0. First of four garage plans: this one, [Riders and hats](RIDERS_AND_HATS_PLAN.md), [Patterned scooters](PATTERNED_SCOOTERS_PLAN.md) and [Mystery Boxes](MYSTERY_BOX_PLAN.md).
 
 Players can dress the courier in a full outfit, choose from more pizza boxes and recolor the turbo flame. All of it is cosmetic and never affects play.
 

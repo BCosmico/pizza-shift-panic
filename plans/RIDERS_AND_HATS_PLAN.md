@@ -1,6 +1,6 @@
 # Riders and hats
 
-Status — Built 2026-12-25 on branch `dev-team/garage-looks`, not released. Depends on [Garage looks](GARAGE_LOOKS_PLAN.md) (contracts, atlas order and tabs). Next action: the owner watches the clip.
+Status — Built 2026-12-25 and released as v0.50.0. Depends on [Garage looks](GARAGE_LOOKS_PLAN.md) (contracts, atlas order and tabs).
 
 Twelve named riders and twelve hats with real 3D shapes. Any rider can wear any outfit and any headgear.
 
