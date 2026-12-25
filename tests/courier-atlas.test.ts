@@ -204,7 +204,7 @@ test('a print is mirrored in the atlas, because the mesh mirrors it back', () =>
 
 test('matching helmets repaint the front and touch only the headgear', () => {
   const items = catalog.helmet.filter(matching);
-  assert.equal(items.length, 6);
+  assert.equal(items.length, 7);
   for (const item of items) {
     const pixels = changed(compose(item, jacket('slice')), stock);
     assert.ok(pixels.length > 0, item.id);
@@ -223,9 +223,16 @@ test('every outfit combines with every helmet and jacket', () => {
     for (const hat of hats) for (const coat of prints) {
       // Under another outfit the print does nothing.
       expected.set(outfit === own ? coat.alone : clothes);
-      for (const [x0, y0, x1, y1] of [...HEADGEAR, CELLS]) for (let y = y0; y < y1; y++) {
-        const from = (y * ATLAS + x0) * 4;
-        expected.set(hat.alone.subarray(from, from + (x1 - x0) * 4), from);
+      // The dino outfit's back spikes keep their colors in the hair half of the cells, whatever the headgear.
+      const [left, top, right, bottom] = CELLS;
+      const middle = (left + right) / 2;
+      for (const region of [...HEADGEAR, [left, top, middle, bottom], [middle, top, right, bottom]]) {
+        const [x0, y0, x1, y1] = region;
+        const source = outfit.id === 'dino' && y0 === top && x1 === middle ? clothes : hat.alone;
+        for (let y = y0; y < y1; y++) {
+          const from = (y * ATLAS + x0) * 4;
+          expected.set(source.subarray(from, from + (x1 - x0) * 4), from);
+        }
       }
       const atlas = compose(hat.item, coat.item, outfit);
       assert.ok(Buffer.from(atlas.buffer).equals(expected), `${outfit.id} ${hat.item.id} ${coat.item.id}`);
@@ -239,11 +246,20 @@ const dressed = (rider: string, hat = 'plain', outfit = 'own', coat = 'slice') =
 const cell = (atlas: Uint8Array, k: number) => '#' + hex(atlas, k * 8 + 4, 68);
 
 test('a hat leaves the helmet paint alone and fills the hair and hat cells', () => {
-  for (const item of catalog.helmet.filter(isHat)) {
+  // The dino and shark headgear wear their own painted helmet, so they are checked by the test below.
+  for (const item of catalog.helmet.filter(item => isHat(item) && !['dino', 'shark'].includes(item.id))) {
     const atlas = compose(item, jacket('slice'));
     for (const { x, y } of changed(stock, atlas)) assert.ok(y >= 64 && y < 72, `${item.id} at ${x},${y}`);
     assert.equal(cell(atlas, 0), hairColors.marco[0], item.id);
     assert.equal(cell(atlas, 8), hatColors[item.id][0], item.id);
+  }
+});
+
+test('the dino and shark headgear wear their own painted helmet under the spikes', () => {
+  for (const id of ['dino', 'shark']) {
+    const atlas = compose(helmet(id), jacket('slice'));
+    assert.ok(changed(stock, atlas).some(({ x, y }) => headgear(x, y)), id);
+    assert.equal(cell(atlas, 8), hatColors[id][0], id);
   }
 });
 

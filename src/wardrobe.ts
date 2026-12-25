@@ -35,8 +35,9 @@ export function wear({ rider, outfit, helmet }: { rider: string; outfit: string;
   // The rider's own look: a helmet, Bianca's cap or just the hair.
   const own = helmet !== 'plain' ? helmet : id === 'marco' || painted === 'rider' ? 'plain' : id === 'bianca' ? 'cap' : 'none';
   const hat = hats.includes(own) ? own : undefined;
+  // The dino and shark headgear wear their own painted helmet under the spikes or fin.
   const shell: Wear['helmet'] = own === 'none' || (hat && !OVER_HELMET.includes(hat)) ? undefined
-    : hat || own === 'plain' ? painted : own === 'bolt' ? 'stock' : 'item';
+    : own === 'plain' ? painted : own === 'bolt' ? 'stock' : 'item';
   const nodes: Wear['nodes'] = {};
   // Marco's head already carries what shows under a helmet, so his stays exactly as it was.
   if (own === 'none') nodes.hair = `hair.${id}`;
@@ -49,7 +50,8 @@ export function wear({ rider, outfit, helmet }: { rider: string; outfit: string;
   }
   if (hat) nodes.hat = `hat.${hat}`;
   if (hat && swingKinds[`hat.${hat}.swing`]) nodes.hatSwing = `hat.${hat}.swing`;
-  if (hat === 'dino') nodes.back = 'back.dino';
+  // The dino outfit's spikes run down the jacket's back, whatever the headgear.
+  if (outfit === 'dino') nodes.back = 'back.dino';
   return { rider: id, shape: riderShapes[id] ?? 'regular', helmet: shell, nodes };
 }
 

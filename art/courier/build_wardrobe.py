@@ -8,7 +8,7 @@ Coordinates here are those of the courier's body mesh: x across, y = builder hei
 the same numbers as in the GLB. Every still node sits at (0, 1.35, 0) like the body; a swing node's
 origin is its hinge. Nodes: hair.ID (bare-headed, without the swinging part), hair.ID.flat (under
 headgear), hair.ID.swing, face.ID, hat.ID, hat.ID.swing and back.dino. Colors are 8 x 8 cells in atlas
-row 64: cells 0-7 hair and face, 8-15 hat. Flat shading, one material, no texture.
+row 64: cells 0-3 hair and face, 6-7 back.dino, 8-15 hat. Flat shading, one material, no texture.
 """
 from pathlib import Path
 import json
@@ -731,7 +731,7 @@ for name, h in hats().items():
     if name == "santa":
         print("face santa:", node("face.santa", santa_face(), 8))
     if name == "dino":
-        print("back dino:", node("back.dino", back_dino(), 8))
+        print("back dino:", node("back.dino", back_dino(), 6))
     print(f"hat {name}: {count}")
     assert count <= 250, (name, count)
 
@@ -776,10 +776,11 @@ def material(name, colors, offset):
 
 mats = {("hair", k): material(f"hair {k}", v, 0) for k, v in hair_colors.items()}
 mats.update({("hat", k): material(f"hat {k}", v, 8) for k, v in hat_colors.items()})
+mats[("back", "dino")] = material("back dino", hat_colors["dino"], 6)
 for o in bpy.context.scene.objects:
     kind, key = o.name.split(".")[:2]
-    kind = "hat" if key == "santa" or kind in ("hat", "back") else "hair"
-    o.data.materials[0] = mats[(kind, key)]
+    part = "hat" if key == "santa" or kind == "hat" else kind if kind == "back" else "hair"
+    o.data.materials[0] = mats[(part, key)]
 bpy.ops.wm.save_as_mainfile(filepath=str(HERE / "wardrobe.blend"), compress=True)
 
 objects = list(bpy.context.scene.objects)

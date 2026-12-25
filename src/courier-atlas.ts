@@ -211,6 +211,8 @@ export function composeAtlas(stock: Uint8Array, { rider = 'marco', outfit, helme
     paintCells(copy, hairColors[worn.rider], 0);
     const hat = worn.nodes.hat?.slice('hat.'.length);
     if (hat) paintCells(copy, hatColors[hat], 8);
+    // The dino outfit's back spikes have cells of their own, so any headgear can go with them.
+    if (worn.nodes.back) paintCells(copy, hatColors.dino, 6);
   }
   return copy;
 }

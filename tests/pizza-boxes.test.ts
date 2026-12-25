@@ -4,7 +4,7 @@ import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder.
 import { boxArt } from '../src/box-art.ts';
 import { BOX_TEXTURE, boxModel, type BoxModel } from '../src/pizza-boxes.ts';
 
-const IDS = ['melon', 'gift', 'cheese', 'dice'];
+const IDS = ['melon', 'gift', 'cheese', 'dice', 'check', 'ladybug', 'chest', 'boombox', 'goldbar'];
 
 /** Signed area of each triangle against its vertex normal: negative means the winding points into the box. */
 function windingSigns(positions: ArrayLike<number>, normals: ArrayLike<number>, indices: ArrayLike<number>) {
@@ -46,13 +46,13 @@ test('picture rows have the right lengths and every character has a color', () =
   }
 });
 
-test('positions fit the rack footprint and stay under the bow height', () => {
+test('positions fit the rack footprint and stay under the boombox handle', () => {
   for (const id of IDS) {
     const { positions } = boxModel(id) as BoxModel;
     for (let i = 0; i < positions.length; i += 3) {
       assert.ok(Math.abs(positions[i]) <= 0.34 + 1e-9, `${id} x ${positions[i]}`);
       assert.ok(Math.abs(positions[i + 2]) <= 0.245 + 1e-9, `${id} z ${positions[i + 2]}`);
-      assert.ok(positions[i + 1] >= 0 && positions[i + 1] <= 0.36, `${id} y ${positions[i + 1]}`);
+      assert.ok(positions[i + 1] >= 0 && positions[i + 1] <= 0.39, `${id} y ${positions[i + 1]}`);
     }
   }
 });

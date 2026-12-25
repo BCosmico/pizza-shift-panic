@@ -380,15 +380,19 @@ test('earned items say how to get them', async ({ page }) => {
   await page.click('#slot-outfit');
   const name = page.locator('#paint-name');
   const buy = page.locator('#purchase');
+  // The Mystery Box finds come after Santa's Courier, so the list wraps to them first.
   await page.click('#prev');
+  await expect(name).toHaveText('Dino Dash');
+  await expect(buy).toHaveText('Found in Mystery Boxes');
+  for (let i = 0; i < 4; i++) await page.click('#prev');
   await expect(name).toHaveText("Santa's Courier");
   await expect(buy).toHaveText('Finish a shift in December');
   await page.click('#prev');
   await expect(buy).toHaveText('Collect 14 daily stamps · 3/14');
   await page.click('#slot-helmet');
   await page.click('#prev');
-  await expect(name).toHaveText('Santa Hat');
-  await expect(buy).toHaveText("Comes with Santa's Courier");
+  await expect(name).toHaveText('Shark helmet');
+  await expect(buy).toHaveText('Comes with Big Bite');
   await expect(buy).toBeDisabled();
 });
 
@@ -462,15 +466,10 @@ test('every tab fits with no overlapping buttons at every size', async ({ page }
     await expect(page.locator('#paint-name')).toHaveText('Lucky Seven');
     await expect(page.locator('#wear-set')).toBeVisible();
     expect(await problems(), `${size.width} wear`).toEqual([]);
-    await page.click('#prev');
-    await page.click('#prev');
-    await page.click('#prev');
-    await page.click('#prev');
+    // Eight steps back reach Bone Rattler, the 14-stamp price, past the new outfits.
+    for (let i = 0; i < 8; i++) await page.click('#prev');
     await expect(page.locator('#purchase')).toContainText('Collect 14 daily stamps');
     expect(await problems(), `${size.width} long`).toEqual([]);
-    await page.click('#next');
-    await page.click('#next');
-    await page.click('#next');
-    await page.click('#next');
+    for (let i = 0; i < 8; i++) await page.click('#next');
   }
 });

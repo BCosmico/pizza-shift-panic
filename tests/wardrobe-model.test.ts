@@ -67,14 +67,16 @@ test('hairstyles and hats keep to 250 triangles', () => {
 test('every triangle uses one color cell of its half, and the cell has a color', () => {
   for (const name of NODES) {
     const [kind, id] = name.split('.');
-    const hat = kind === 'hat' || kind === 'back' || name === 'face.santa';
-    const colors = hat ? hatColors[kind === 'back' ? 'dino' : id] : hairColors[id];
-    assert.ok(colors.length <= 8, name);
+    const hat = kind === 'hat' || name === 'face.santa';
+    // The back spikes use cells 6 and 7, which no hair does.
+    const first = kind === 'back' ? 6 : 0;
+    const colors = kind === 'back' ? hatColors.dino : hat ? hatColors[id] : hairColors[id];
+    assert.ok(colors.length <= (kind === 'hair' || kind === 'face' && !hat ? 6 : 8), name);
     for (const [u, v] of mesh(name).uvs) {
       const cell = Math.round((u * 128 - 4) / 8);
       assert.ok(Math.abs(u - (8 * cell + 4) / 128) < 1e-4 && Math.abs(v - 68 / 128) < 1e-4, `${name}: uv ${u} ${v}`);
       assert.ok(cell >= (hat ? 8 : 0) && cell < (hat ? 16 : 8), `${name}: cell ${cell}`);
-      assert.match(colors[cell % 8] ?? '', /^#[0-9a-f]{6}$/, `${name}: cell ${cell}`);
+      assert.match(colors[cell % 8 - first] ?? '', /^#[0-9a-f]{6}$/, `${name}: cell ${cell}`);
     }
   }
 });

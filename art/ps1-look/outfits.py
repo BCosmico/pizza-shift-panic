@@ -1,10 +1,10 @@
-"""Paints the eight courier outfits over the stock atlas and writes src/outfit-skins.ts.
+"""Paints the twelve courier outfits over the stock atlas and writes src/outfit-skins.ts.
 
     python art/ps1-look/outfits.py [preview.png]
 
 The paintings are the trial mockups in art/rider-concepts/outfits, drawn again here in code. Each one is checked against
 its committed mockup PNG, and the script stops if an owned pixel differs. An outfit owns the clothes; the four masked
-outfits (bones, astro, ninja, robot) also own the hands and face. Headgear is a separate skin for six outfits, so no
+outfits (bones, astro, ninja, robot) also own the hands and face. Headgear is a separate skin for nine outfits, so no
 outfit changes the helmet. Only pixels that differ from the stock atlas are stored: one character per pixel, with '.'
 for the stock pixel. The stored patches are decoded again and compared with the paintings before the file is written.
 """
@@ -26,7 +26,7 @@ CLOTHES = [(0, 0, 64, 64), (0, 72, 64, 88), (80, 72, 128, 88), (0, 88, 32, 104),
 SKIN = [(32, 88, 64, 104), (32, 104, 76, 128)]  # hands and face
 HEADGEAR = [(64, 0, 128, 64), (64, 72, 80, 88), (64, 88, 96, 104)]  # helmet panel, peak, shell and crown
 MASKED = ['bones', 'astro', 'ninja', 'robot']
-HELMETS = ['racer', 'bee', 'ninja', 'robot', 'astro', 'bones']
+HELMETS = ['racer', 'bee', 'ninja', 'robot', 'astro', 'bones', 'aloha', 'dino', 'shark']
 # Printable ASCII for palette keys, minus '.' (keep stock), the quote, the backslash and the backtick.
 CHARS = [chr(code) for code in range(33, 127) if chr(code) not in ".'\\`"]
 BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
@@ -337,8 +337,68 @@ def santa():
     return im
 
 
+def aloha():
+    im, d = base('#18a8b8', '#18a8b8', '#ffffff', '#dfa47c', '#dfa47c', '#f0e2c0', '#a86a3a', '#ffffff', '#ffffff',
+                 '#ffffff')
+
+    def flower(x, y, c):
+        for a in range(5):
+            q = a * math.tau / 5
+            d.ellipse((x + math.cos(q) * 4 - 3, y + math.sin(q) * 4 - 3, x + math.cos(q) * 4 + 3, y + math.sin(q) * 4 + 3),
+                      fill=rgb(c))
+        d.ellipse((x - 1, y - 1, x + 1, y + 1), fill=rgb('#ffe45a'))
+    for x, y, c in ((12, 10, '#ff5a7a'), (34, 16, '#ffffff'), (52, 8, '#ff9a2a'), (20, 32, '#ff9a2a'), (44, 34, '#ff5a7a'),
+                    (8, 50, '#ffffff'), (32, 52, '#ff5a7a'), (56, 54, '#ffffff'), (84, 112, '#ff5a7a'), (92, 122, '#ffffff'),
+                    (110, 120, '#ff9a2a'), (120, 111, '#ff5a7a'), (24, 80, '#ff5a7a'), (40, 80, '#ffffff')):
+        flower(x, y, c)
+    return im
+
+
+def dino():
+    im, d = base('#4cb83a', '#3a9a2e', '#ffd84a', '#4cb83a', '#ffd84a', '#4cb83a', '#ffd84a', '#2a7020', '#4cb83a', '#2a7020',
+                 '#6cd850')
+    for x, y in ((8, 20), (16, 40), (52, 24), (47, 46), (56, 44), (6, 56)):
+        d.ellipse((x - 4, y - 3, x + 4, y + 3), fill=rgb('#2f8a26'))
+    for x, y in ((70, 12), (84, 30), (98, 14), (112, 34), (122, 12), (76, 48), (104, 50)):
+        d.ellipse((x - 3, y - 4, x + 3, y + 4), fill=rgb('#2f8a26'))
+    d.rectangle((90, 104, 112, 127), fill=rgb('#ffe890'))
+    for y in range(106, 128, 4):
+        d.line((90, y, 112, y), fill=rgb('#d8b850'))
+    return im
+
+
+def dapper():
+    im, d = base('#20202c', '#20202c', '#20202c', '#ffffff', '#ffffff', '#20202c', '#17151c', '#0c0a10', '#20202c', '#17151c')
+    d.line((31, 18, 31, 53), fill=rgb('#444458'))
+    d.rectangle((25, 28, 37, 30), fill=rgb('#444458'))
+    d.rectangle((27, 28, 28, 30), fill=rgb('#ffd23a'))
+    d.rectangle((34, 28, 35, 30), fill=rgb('#ffd23a'))
+    d.polygon([(90, 104), (112, 104), (101, 126)], fill=(255, 255, 255))
+    d.polygon([(94, 105), (94, 112), (101, 109), (108, 112), (108, 105), (101, 108)], fill=rgb('#e0243a'))
+    for y in (114, 119):
+        d.point((101, y), fill=(0, 0, 0))
+    return im
+
+
+def shark():
+    im, d = base('#4a86b0', '#4a86b0', '#ffffff', '#4a86b0', '#4a86b0', '#4a86b0', '#3a6a90', '#ffffff', '#4a86b0', '#3a6a90',
+                 '#6aa6d0')
+    d.chord((12, 18, 50, 54), 180, 360, fill=rgb('#a01830'))
+    d.rectangle((12, 36, 50, 44), fill=rgb('#a01830'))
+    for x in range(12, 50, 6):
+        d.polygon([(x, 20 + abs(x - 29) // 3), (x + 6, 20 + abs(x - 25) // 3), (x + 3, 29 + abs(x - 28) // 4)], fill=(255, 255, 255))
+        d.polygon([(x, 45), (x + 6, 45), (x + 3, 36)], fill=(255, 255, 255))
+    for x in (68, 88, 108):
+        d.ellipse((x + 4, 22, x + 12, 34), fill=(255, 255, 255))
+        d.ellipse((x + 7, 25, x + 11, 32), fill=rgb('#17151f'))
+    for x in range(64, 128, 6):
+        d.polygon([(x, 62), (x + 6, 62), (x + 3, 50)], fill=(255, 255, 255))
+    d.rectangle((90, 104, 112, 127), fill=rgb('#eef6fa'))
+    return im
+
+
 PAINTERS = {'chef': chef, 'racer': racer, 'bee': bee, 'ninja': ninja, 'robot': robot, 'astro': astro,
-            'bones': bones, 'santa': santa}
+            'bones': bones, 'santa': santa, 'aloha': aloha, 'dino': dino, 'dapper': dapper, 'shark': shark}
 
 
 def owned(name):
@@ -460,7 +520,7 @@ if __name__ == '__main__':
            '/** Each outfit\'s clothes, and its hands and face when masked: pixels that differ from the stock atlas. */\n' \
            'export const outfitSkins: Record<string, Skin> = {\n'
     text += ''.join(ts_entry(name, outfits[name]) for name in PAINTERS)
-    text += '};\n\n/** Each helmet\'s headgear: the panel, peak, shell and crown. Racer, bee, ninja, robot, astro and bones only. */\n'
+    text += '};\n\n/** Each helmet\'s headgear: the panel, peak, shell and crown. Racer, bee, ninja, robot, astro, bones, aloha, dino and shark only. */\n'
     text += 'export const helmetSkins: Record<string, Skin> = {\n'
     text += ''.join(ts_entry(name, helmets[name]) for name in HELMETS)
     text += '};\n'

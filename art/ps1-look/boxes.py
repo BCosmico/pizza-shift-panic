@@ -1,8 +1,8 @@
-"""Paints the four pizza box designs (melon, gift, cheese, dice) and writes src/box-art.ts.
+"""Paints the pizza box designs and writes src/box-art.ts.
 
     python art/ps1-look/boxes.py [preview.png]
 
-Drawn in code with Pillow, copied from the mockup in art/rider-concepts/outfits/scoots.py. Each box has a 64 x 48 top
+Drawn in code with Pillow, copied from the mockup in art/rider-concepts/outfits/scoots.py (bx_*). Each box has a 64 x 48 top
 and a 64 x 24 side, one picture for all four sides. src/pizza-boxes.ts places them on the cuboid and adds the gift's bow.
 """
 import sys
@@ -87,7 +87,83 @@ def bx_dice():
     return art(t, s)
 
 
-BOXES = dict(melon=bx_melon, gift=bx_gift, cheese=bx_cheese, dice=bx_dice)
+def bx_check():
+    def pattern(d, h):
+        for x in range(0, 64, 8):
+            for y in range(0, h, 8):
+                d.rectangle((x, y, x + 7, y + 7), fill=R('#f8f4ea' if (x // 8 + y // 8) % 2 else '#1c1a26'))
+    return art(lambda d: pattern(d, 48), lambda d: pattern(d, 24))
+
+
+def bx_bug():
+    def t(d):
+        d.rectangle((0, 0, 63, 47), fill=R('#e8281e'))
+        d.rectangle((30, 0, 33, 47), fill=R('#1c1620'))
+        d.rectangle((0, 0, 63, 7), fill=R('#1c1620'))
+        for x, y in ((14, 18), (49, 18), (20, 35), (43, 35), (6, 42), (57, 42)):
+            d.ellipse((x - 5, y - 5, x + 5, y + 5), fill=R('#1c1620'))
+
+    def s(d):
+        d.rectangle((0, 0, 63, 23), fill=R('#e8281e'))
+        d.rectangle((0, 17, 63, 23), fill=R('#1c1620'))
+        for x in (12, 32, 52):
+            d.ellipse((x - 4, 4, x + 4, 12), fill=R('#1c1620'))
+    return art(t, s)
+
+
+def bx_chest():
+    def t(d):
+        d.rectangle((0, 0, 63, 47), fill=R('#8a4e24'))
+        for y in range(0, 48, 8):
+            d.line((0, y, 63, y), fill=R('#5a2e14'))
+        for x in (6, 52):
+            d.rectangle((x, 0, x + 5, 47), fill=R('#ffc62e'))
+
+    def s(d):
+        d.rectangle((0, 0, 63, 23), fill=R('#7a4420'))
+        d.rectangle((0, 8, 63, 11), fill=R('#ffc62e'))
+        for x in (6, 52):
+            d.rectangle((x, 0, x + 5, 23), fill=R('#ffc62e'))
+        d.rectangle((27, 5, 36, 16), fill=R('#ffe27a'), outline=R('#5a2e14'))
+        d.rectangle((31, 9, 32, 13), fill=R('#2a1408'))
+    return art(t, s)
+
+
+def bx_boom():
+    def t(d):
+        d.rectangle((0, 0, 63, 47), fill=R('#2c2a3c'))
+        for i, c in enumerate(('#ff4a6a', '#ffd23a', '#46e080', '#46c8f0', '#c86aff', '#ffffff')):
+            d.rectangle((10 + i * 8, 18, 14 + i * 8, 28), fill=R(c))
+
+    def s(d):
+        d.rectangle((0, 0, 63, 23), fill=R('#c0c8d8'))
+        for x in (3, 42):
+            d.ellipse((x, 2, x + 18, 21), fill=R('#1c1a26'))
+            d.ellipse((x + 4, 6, x + 14, 17), fill=R('#5a5870'))
+            d.ellipse((x + 7, 9, x + 11, 14), fill=R('#ff4a6a'))
+        d.rectangle((24, 4, 39, 11), fill=R('#17324a'))
+        for i, h in enumerate((3, 5, 2, 4)):
+            d.rectangle((26 + i * 3, 10 - h, 27 + i * 3, 10), fill=R('#46e080'))
+    return art(t, s)
+
+
+def bx_gold():
+    def t(d):
+        d.rectangle((0, 0, 63, 47), fill=R('#ffc62e'))
+        d.rectangle((3, 3, 60, 44), outline=R('#fff3a0'), width=2)
+        d.polygon([(8, 44), (26, 3), (36, 3), (18, 44)], fill=R('#fff3a0'))
+        d.rectangle((3, 44, 60, 47), fill=R('#c8821a'))
+
+    def s(d):
+        d.rectangle((0, 0, 63, 23), fill=R('#f0a81e'))
+        d.rectangle((0, 0, 63, 2), fill=R('#fff3a0'))
+        d.rectangle((0, 20, 63, 23), fill=R('#b87014'))
+        d.rectangle((24, 7, 39, 16), fill=R('#ffdf60'), outline=R('#b87014'))
+    return art(t, s)
+
+
+BOXES = dict(melon=bx_melon, gift=bx_gift, cheese=bx_cheese, dice=bx_dice, check=bx_check, ladybug=bx_bug,
+             chest=bx_chest, boombox=bx_boom, goldbar=bx_gold)
 
 if __name__ == '__main__':
     pictures = {name: paint() for name, paint in BOXES.items()}

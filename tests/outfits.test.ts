@@ -10,8 +10,8 @@ type Box = [number, number, number, number];
 const CLOTHES: Box[] = [[0, 0, 64, 64], [0, 72, 64, 88], [80, 72, 128, 88], [0, 88, 32, 104], [76, 104, 128, 128], [0, 120, 32, 128]];
 const SKIN: Box[] = [[32, 88, 64, 104], [32, 104, 76, 128]];
 const HEADGEAR: Box[] = [[64, 0, 128, 64], [64, 72, 80, 88], [64, 88, 96, 104]];
-const OUTFITS = ['chef', 'racer', 'bee', 'ninja', 'robot', 'astro', 'bones', 'santa'];
-const HELMETS = ['racer', 'bee', 'ninja', 'robot', 'astro', 'bones'];
+const OUTFITS = ['chef', 'racer', 'bee', 'ninja', 'robot', 'astro', 'bones', 'santa', 'aloha', 'dino', 'dapper', 'shark'];
+const HELMETS = ['racer', 'bee', 'ninja', 'robot', 'astro', 'bones', 'aloha', 'dino', 'shark'];
 /** The only colors the ninja's face shows below its eye band: the mask cloth. */
 const MASK_CLOTH = ['#363b72'];
 
@@ -113,7 +113,7 @@ test('unmasked outfits leave the face and hands byte-identical', () => {
   }
 });
 
-test('helmet skins touch only the headgear, and exist for six helmets', () => {
+test('helmet skins touch only the headgear, and exist for nine helmets', () => {
   assert.deepEqual(Object.keys(helmetSkins).sort(), [...HELMETS].sort());
   for (const id of HELMETS) {
     const copy = stock.slice();

@@ -12,12 +12,19 @@ export interface BoxModel { pixels: Uint8Array; positions: number[]; normals: nu
 /** Main box in the pack's space: x right, y up from the rack, z forward (the rider side is +z). */
 const X = 0.34, Z = 0.245, Y0 = 0, Y1 = 0.225;
 
-/** The gift's bow, scaled from the mockup onto the new top. Each entry: bounds and the swatch color. */
+/** Extra shapes on top of a box, scaled from the mockup onto the new top. Each entry: bounds and the swatch color. */
 const BOWS: Record<string, [number, number, number, number, number, number, string][]> = {
   gift: [
     [-0.16, -0.028, Y1, 0.324, -0.058, 0.058, '#ffd23a'],
     [0.028, 0.16, Y1, 0.324, -0.058, 0.058, '#ffd23a'],
     [-0.038, 0.038, Y1, 0.288, -0.038, 0.038, '#e89a18'],
+  ],
+  // The chest's lid sits on the top, and the boombox's handle is two posts and a bar.
+  chest: [[-0.293, 0.293, Y1, 0.288, -0.183, 0.183, '#9a5a2c']],
+  boombox: [
+    [-0.283, -0.246, Y1, 0.351, -0.019, 0.019, '#c0c8d8'],
+    [0.246, 0.283, Y1, 0.351, -0.019, 0.019, '#c0c8d8'],
+    [-0.283, 0.283, 0.351, 0.387, -0.019, 0.019, '#c0c8d8'],
   ],
 };
 

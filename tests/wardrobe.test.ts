@@ -44,9 +44,14 @@ test('a helmet keeps the courier node, a hat hides it, and the extra shapes go o
   assert.equal(look('sal', 'bolt').helmet, 'stock');
   assert.equal(look('sal', 'checker').helmet, 'item');
   assert.equal(look('sal', 'chef').helmet, undefined);
-  assert.equal(look('sal', 'dino').helmet, 'stock');
-  assert.equal(look('luna', 'shark').helmet, 'rider');
-  assert.equal(look('sal', 'dino').nodes.back, 'back.dino');
+  // The dino and shark headgear wear their own painted helmet under the spikes or fin.
+  assert.equal(look('sal', 'dino').helmet, 'item');
+  assert.equal(look('luna', 'shark').helmet, 'item');
+  assert.equal(look('sal', 'dino').nodes.hat, 'hat.dino');
+  // The dino outfit's spikes show whatever the headgear.
+  assert.equal(look('sal', 'dino').nodes.back, undefined);
+  assert.equal(look('sal', 'plain', 'dino').nodes.back, 'back.dino');
+  assert.equal(look('sal', 'shark', 'dino').nodes.back, 'back.dino');
   assert.equal(look('sal', 'shark').nodes.back, undefined);
   // Marco's head already carries what shows under a helmet.
   assert.equal(look('marco', 'checker').nodes.hair, undefined);

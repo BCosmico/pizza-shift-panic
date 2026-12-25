@@ -1,6 +1,6 @@
 import {
   challenge, catalog, isStarter, matchingHelmet, medalGoals, medals, stampCard, stampCount, stampItem,
-  type Challenge, type Look, type Slot, type Unlock,
+  type CatalogItem, type Challenge, type Look, type Slot,
 } from './unlocks.ts';
 import { medalArt, stampArt } from './medal-art.ts';
 import { checkIcon, drawMenuIcons, helmetIcon } from './menu-icons.ts';
@@ -81,11 +81,15 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     const gear = Object.fromEntries(Object.entries(profile.gear).map(([key, { equipped }]) => [key, equipped]));
     return { paint: profile.equipped, ...gear, ...shown } as Look;
   }
-  function earnText(unlock: Unlock, stamps: number) {
+  function earnText(slot: string, { id, unlock }: CatalogItem, stamps: number) {
+    if (!unlock) return '';
     if ('rank' in unlock) return 'Reach rank ' + unlock.rank;
     if ('stamps' in unlock) return `Collect ${unlock.stamps} daily stamps · ${stamps}/${unlock.stamps}`;
     if ('outfit' in unlock) return 'Comes with ' + catalog.outfit.find(item => item.id === unlock.outfit)!.name;
-    return 'Finish a shift in December';
+    if (slot === 'outfit' && id === 'santa') return 'Finish a shift in December';
+    if (slot === 'helmet' && id === 'duck') return 'Beat Flash Flood to find it';
+    if (slot === 'helmet' && id === 'cone') return 'Beat the Wrecking Ball to find it';
+    return 'Found in Mystery Boxes';
   }
   let today = challenge();
 
@@ -286,7 +290,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     node('paint-name').textContent = slot === 'jacket' && isStarter(item) && profile.gear.rider.equipped !== 'marco' ? "Rider's own" : item.name;
     node('paint-name').style.borderColor = item.color;
     buy.textContent = equipped ? 'Equipped' : owned ? 'Equip' :
-      item.unlock ? earnText(item.unlock, stampCount(profile.daily)) :
+      item.unlock ? earnText(slot, item, stampCount(profile.daily)) :
       (item.price > profile.balance ? 'Locked · ' : 'Buy & Equip · ') + item.price + ' tips';
     buy.disabled = equipped || (!owned && (!!item.unlock || item.price > profile.balance));
     // The outfit leaves the headgear alone, so its own helmet is offered beside it.
