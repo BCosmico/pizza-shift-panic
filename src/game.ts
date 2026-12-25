@@ -5,6 +5,7 @@ import {
   FRACTURE_LEAD, TREMOR_LEAD, TRACK_END, TRUCK_CAB_HEIGHT, TRUCK_CARGO_FRONT, TRUCK_HALF_LENGTH, TRUCK_HEIGHT, TRUCK_LEAD, ARC_SPEED, TOP_SPEED, TRUCK_JUMP_GRAVITY,
   truckDistance, truckPitch, underpassDeck, floodDeck, helicopterPose, HELI_DROP, FLOOD_SPEED, FLOOD_DEPTH_CLEARANCE, onBridgeDeck, overBridgeWater,
   craneBall, CRANE_APPROACH, CRANE_RETURN, CRANE_RIDER_HALF, CRANE_RIDER_TOP, trainCars, TRAIN_CARS, SLICE_HEIGHT, SLICE_REACH, cloudPath, CLOUD_GRAVITY,
+  MYSTERY_HEIGHT, MYSTERY_REACH,
 } from './stage.ts';
 import type { Course, Ramp } from './stage.ts';
 
@@ -82,7 +83,8 @@ export type Cue = 'go' | 'hit' | 'traffic' | 'warning' | 'crosswalk' | 'pad' | '
   | 'craneWarning' | 'craneSwing' | 'craneHit' | 'craneClear'
   | 'trainWarning' | 'trainHorn' | 'trainHit' | 'trainClear'
   | 'sliceRamp' | 'slice' | 'sliceSet'
-  | 'cloudWarning' | 'cloudLaunch' | 'cloudHop' | 'cloudMiss' | 'cloudClear';
+  | 'cloudWarning' | 'cloudLaunch' | 'cloudHop' | 'cloudMiss' | 'cloudClear'
+  | 'mysteryGrab';
 
 export interface Input {
   steer: number;
@@ -314,6 +316,11 @@ export interface Run {
   ballBumps: number;
   /** Latest beach ball bump (presentation only). */
   ballBump?: BallBump;
+  /** Whether this delivery's course has a Mystery Box, set from outside. False again from the delivery, when the caller
+   * sets it for the next course. */
+  mysteryHere: boolean;
+  /** 'carried' from the grab until the next course begins. Presentation only: the box is already kept. */
+  mystery: 'none' | 'carried';
   /** While in a sand drift: the speed it slows the scooter to and the drift's start, so the cue fires once a drift. */
   sand?: { cap: number; rate: number; start: number; limit: number };
 }
@@ -336,6 +343,7 @@ export function createRun(phase: Phase = 'menu', seed = 0): Run {
     impact: 0, checkpoint: 0, hazardAges: course.hazards.map(() => -1),
     hazardGaps: course.hazards.map(() => Infinity), hazardSides: course.hazards.map(() => 0), passedHazards: new Set(), smashedCrates: new Map(),
     struckTraffic: new Map(), usedPads: new Set(), heliHits: new Set(), ballPush: 0, ballBumps: 0,
+    mysteryHere: false, mystery: 'none',
   };
 }
 
@@ -762,6 +770,17 @@ function updateSlices(run: Run, previousDistance: number, previousOffset: number
   });
 }
 
+// Swept between ticks like the slices. A rider in the air above MYSTERY_HEIGHT passes over it.
+function updateMystery(run: Run, previousDistance: number, previousOffset: number, height: number, emit: Emit) {
+  const box = run.course.mystery;
+  if (!box || !run.mysteryHere || run.mystery === 'carried' || !crossed(run, previousDistance, box.distance)
+    || height >= MYSTERY_HEIGHT) return;
+  const t = (box.distance - previousDistance) / (run.distance - previousDistance);
+  if (Math.abs(previousOffset + (run.offset - previousOffset) * t - box.offset) > MYSTERY_REACH) return;
+  run.mystery = 'carried';
+  emit('mysteryGrab');
+}
+
 function updateTruck(run: Run, previousDistance: number, height: number, emit: Emit) {
   const truck = run.course.truck;
   if (!truck || run.truckOutcome || run.distance < truck.ramp.lip - TRUCK_LEAD) return;
@@ -1175,6 +1194,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     }
   }
   updateSlices(run, previousDistance, previousOffset, height, emit);
+  updateMystery(run, previousDistance, previousOffset, height, emit);
   updateBridge(run, previousDistance, height, emit);
   updateTruck(run, previousDistance, height, emit);
   updateFlood(run, previousDistance, height, emit);
@@ -1340,6 +1360,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.ballPush = 0;
     run.ballBump = undefined;
     run.sand = undefined;
+    run.mystery = 'none';
   } else if (!continuing && deliverySecondsLeft(run) === 0) {
     breakCombo(run);
     run.order = undefined;
@@ -1359,6 +1380,7 @@ export function step(run: Run, input: Input, emit: Emit) {
     run.relaunch = { speed: Math.max(run.speed, TOP_SPEED), time: run.totalTime };
     run.comboBonus = tierFor(run.comboCount).bonus;
     breakCombo(run);
+    run.mysteryHere = false;
     run.score += run.comboBonus + DELIVERY_POINTS + Math.floor(deliverySecondsLeft(run)) * POINTS_PER_SECOND;
     emit('deliver');
   } else if (!continuing && run.distance > BAY_MISS_DISTANCE) {

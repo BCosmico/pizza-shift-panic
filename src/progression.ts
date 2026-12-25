@@ -1,5 +1,8 @@
 import { achievements, updateAchievements } from './achievements.ts';
 import type { Cue, Run } from './game.ts';
+import {
+  emptyMystery, finishDelivery, offerBox, readMystery, rollEventDrop, rollPrize, type MysteryEvent, type MysteryState, type Prize,
+} from './mystery.ts';
 import { emptyRecords, updateRecords, type Records } from './records.ts';
 import { emptyShift, readTickets, skipTicket, updateTickets, type TicketState } from './tickets.ts';
 import { emptyTips, rankTips, ticketTips, totalTips, updateTips, type Tips } from './tips.ts';
@@ -20,11 +23,14 @@ export interface Profile {
   tickets: TicketState;
   /** Keys, `${slot}:${id}`, of the found items the player has. */
   found: string[];
+  /** Mystery Boxes: the next offer, the limits and the prizes still to be opened. */
+  mystery: MysteryState;
 }
 
 /** What one call just finished, for messages and reports. `rank` is the newly reached rank, and `stamp` the new
- * stamp total when today's stamp is new. `found` lists the keys of items just found. */
-export interface Finished { tickets: string[]; rank?: number; medals: Medal[]; stamp?: number; found?: string[] }
+ * stamp total when today's stamp is new. `found` lists the keys of items just found, and `box` says where a Mystery Box
+ * was just won: on the road or by beating an event. */
+export interface Finished { tickets: string[]; rank?: number; medals: Medal[]; stamp?: number; found?: string[]; box?: 'road' | MysteryEvent }
 
 export const profileKey = 'pizza-panic-shift:profile:v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -32,6 +38,7 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const findable = (Object.keys(catalog) as Slot[]).flatMap(slot => catalog[slot]
   .filter(item => item.unlock && 'found' in item.unlock).map(item => `${slot}:${item.id}`));
 const december = 'outfit:santa';
+const eventDrops: Partial<Record<Cue | 'restart', MysteryEvent>> = { floodClear: 'flood', craneClear: 'crane' };
 
 // Starters are free, earned items follow what was earned, and only priced items come from the save.
 function ownedIds(slot: Slot, saved: unknown, earned: Earned) {
@@ -85,7 +92,7 @@ function readProfile(store?: Store): Profile {
   const records = emptyRecords();
   const empty = {
     records, earned: [], balance: 0, owned: ['red'], equipped: 'red', gear: readGear({ rank: 0, stamps: 0, found: [] }),
-    daily: {}, tickets: readTickets(undefined), found: [],
+    daily: {}, tickets: readTickets(undefined), found: [], mystery: emptyMystery(),
   };
   const raw = store?.getItem(profileKey);
   if (!raw) return empty;
@@ -113,10 +120,12 @@ function readProfile(store?: Store): Profile {
   const unlocked = { rank: tickets.rank, stamps: stampCount(daily), found };
   const owned = ownedIds('paint', data.owned, { ...unlocked, outfits: [] });
   const equipped = owned.includes(data.equipped) ? data.equipped : 'red';
-  return { records, earned, balance, owned, equipped, gear: readGear(unlocked, data.gear), daily, tickets, found };
+  return { records, earned, balance, owned, equipped, gear: readGear(unlocked, data.gear), daily, tickets, found,
+    mystery: readMystery(data.mystery, new Set(found)) };
 }
 
-export function createProgression(openStore: () => Store = () => window.localStorage, now: () => Date = () => new Date()) {
+export function createProgression(openStore: () => Store = () => window.localStorage, now: () => Date = () => new Date(),
+  random: () => number = Math.random) {
   let store: Store | undefined;
   let profile: Profile;
   try {
@@ -174,12 +183,27 @@ export function createProgression(openStore: () => Store = () => window.localSto
     // Finishing a shift in December (UTC) earns Santa's Courier for good.
     const gift = event === 'timeout' && now().getUTCMonth() === 11 && !profile.found.includes(december);
     if (gift) finished.found = [december];
+    // The Daily run has no boxes and no event drops. A prize is rolled and saved here, before anything can go wrong.
+    let mystery = profile.mystery;
+    if (!daily) {
+      const drop = eventDrops[event];
+      const owned = new Set(profile.found);
+      if (event === 'mysteryGrab' && mystery.offered) {
+        mystery = rollPrize(mystery, owned, random).state;
+        finished.box = 'road';
+      } else if (event === 'deliver') mystery = finishDelivery(mystery);
+      else if (drop) {
+        const rolled = rollEventDrop(mystery, drop, owned, random);
+        mystery = rolled.state;
+        if (rolled.prize) finished.box = drop;
+      }
+    }
     if (records === profile.records && earned === profile.earned && tips === nextTips && history === profile.daily
-      && ticket.state === profile.tickets && !gift) return finished;
+      && ticket.state === profile.tickets && !gift && mystery === profile.mystery) return finished;
     const balance = profile.balance + banked(nextTips) - banked(tips);
     tips = nextTips;
     const found = gift ? [...profile.found, december] : profile.found;
-    profile = { ...profile, records, earned, daily: history, balance, tickets: ticket.state, found };
+    profile = { ...profile, records, earned, daily: history, balance, tickets: ticket.state, found, mystery };
     if (ticket.rank || finished.stamp || gift) profile = withEarned(profile);
     save();
     return finished;
@@ -215,6 +239,26 @@ export function createProgression(openStore: () => Store = () => window.localSto
       profile = withEarned({ ...profile, found: [...profile.found, key] });
       save();
       return true;
+    },
+    // Whether the course about to start has a box. Decided once and saved, so a restart cannot ask again.
+    offerBox(): boolean {
+      if (daily) return false;
+      const mystery = offerBox(profile.mystery, random);
+      if (mystery !== profile.mystery) {
+        profile = { ...profile, mystery };
+        save();
+      }
+      return mystery.offered === true;
+    },
+    // Opens the box that has waited longest: gives its item for good or pays its tips, outside any shift's tips.
+    openBox(): Prize | undefined {
+      const [prize, ...unopened] = profile.mystery.unopened;
+      if (!prize) return;
+      profile = { ...profile, mystery: { ...profile.mystery, unopened } };
+      profile = 'tips' in prize ? { ...profile, balance: profile.balance + prize.tips }
+        : withEarned({ ...profile, found: [...profile.found, `${prize.slot}:${prize.id}`] });
+      save();
+      return prize;
     },
     selectPaint(id: string, slot: Slot = 'paint') {
       if (!Object.hasOwn(catalog, slot)) return false;

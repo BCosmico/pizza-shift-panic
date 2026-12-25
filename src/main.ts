@@ -102,6 +102,7 @@ const messages: Record<Cue, string> = {
   sliceRamp: 'SLICE RAMP!', slice: '', sliceSet: 'ALL FIVE SLICES!',
   cloudWarning: 'CLOUD RAMP!', cloudLaunch: '', cloudHop: '', cloudMiss: `MISSED CLOUD! −${WIPEOUT_PENALTY} SEC`,
   cloudClear: 'CLOUD HOP!',
+  mysteryGrab: 'MYSTERY BOX SAVED!',
   recovery: `MISSED IT! −${MISSED_DELIVERY_PENALTY} SEC`,
 };
 

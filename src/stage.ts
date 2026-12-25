@@ -1558,7 +1558,6 @@ function rampClear(road: TrailRoad, lip: number, landing: number, offset: number
 /** The trail for a finished course, or nothing: its own seeded stream tries starts and lines until one fits around
  * what is there, which happens on a little under half of courses. */
 function makeSliceTrail(section: number, seed: number, course: Omit<TrailRoad, 'at'>): SliceTrail | undefined {
-  if (sliceMode === 'off') return;
   const random = makeRandom(mixSeed(seed, section + 0x736c6963));
   random();
   random();
@@ -1587,6 +1586,77 @@ function makeSliceTrail(section: number, seed: number, course: Omit<TrailRoad, '
       }
     }
   }
+}
+
+/** Mystery Box (plans/MYSTERY_BOX_PLAN.md). It is taken within this far sideways and with the wheels below this height. */
+export const MYSTERY_REACH = 1.2;
+export const MYSTERY_HEIGHT = SLICE_HEIGHT;
+/** The stretch of road a box can stand on: past the start, and well before the bay approach. */
+export const MYSTERY_WINDOW = { start: 80, end: 850 } as const;
+/** A box stands this far from the road centre or further, off the line a rider holds by default. */
+export const MYSTERY_MIN_OFFSET = 2.4;
+/** And no further than this, which keeps it on the main road beside the market alley. */
+const MYSTERY_MAX_OFFSET = 6.5;
+const MYSTERY_EVENT_GAP = 10;
+/** The box's lane is clear this far before it and after it. */
+export const MYSTERY_LEAD = 18;
+export const MYSTERY_EXIT = 22;
+
+let spotsOff = false;
+/** Testing aid: leave the box spot off courses, to show that placing it changes nothing else. */
+export function setMysterySpots(on = true) {
+  spotsOff = !on;
+}
+
+interface SpotRoad extends Omit<TrailRoad, 'at'> {
+  slices: SliceTrail['slices'];
+  /** The open lane at the last freight obstacle. A box far across the road from it needs more room after it. */
+  exit?: { distance: number; offset: number };
+}
+
+/** Where this course's box would stand, from its own seeded stream: beside a standing hazard where one has a fair
+ * side, else on open road, else nowhere. Whether a box is there at all is decided outside the course. */
+function mysterySpot(section: number, seed: number, road: SpotRoad) {
+  const random = makeRandom(mixSeed(seed, section + 0x6d797374));
+  random();
+  random();
+  const at = blockedRoad(road);
+  const fair = (distance: number, offset: number, traffic: number) => {
+    const aside = Math.abs(offset);
+    if (distance < MYSTERY_WINDOW.start || distance > MYSTERY_WINDOW.end || aside < MYSTERY_MIN_OFFSET
+      || aside > Math.min(MYSTERY_MAX_OFFSET, road.widthAt(distance) - 1.2)) return false;
+    if (overlaps(distance, distance, road.blocked)) return false;
+    const { exit } = road;
+    if (exit && distance > exit.distance && distance < exit.distance + 60 && Math.abs(offset - exit.offset) > 6) return false;
+    if (road.hazards.some(hazard => hazard.crossing && Math.abs(hazard.distance - distance) < traffic)) return false;
+    if (road.pads.some(pad => Math.abs(pad.distance - distance) < 14)) return false;
+    if (road.slices.some(slice => Math.abs(slice.distance - distance) < 12)) return false;
+    // Never on a ramp, nor in the lane its jump carries over.
+    if (road.ramps.some(ramp => distance > ramp.lip - ramp.length - 12 && distance < ramp.lip + flight(ramp, 56) + 10
+      && (Math.abs(offset - ramp.offset) < ramp.halfWidth + MYSTERY_REACH + 1.2
+        || (distance > ramp.lip - ramp.length - 4 && distance < ramp.lip + 4)))) return false;
+    for (let d = distance - MYSTERY_LEAD; d <= distance + MYSTERY_EXIT; d += 0.5) {
+      const bands = at(d);
+      if (aside > bands[0]) return false;
+      for (let i = 1; i < bands.length; i += 2) if (offset > bands[i] && offset < bands[i + 1]) return false;
+    }
+    return true;
+  };
+  const pick = (spots: readonly { distance: number; offset: number }[], traffic = 24) => {
+    const left = [...spots];
+    while (left.length) {
+      const [spot] = left.splice(Math.floor(random() * left.length), 1);
+      if (fair(spot.distance, spot.offset, traffic)) return spot;
+    }
+  };
+  const beside = road.hazards.filter(hazard => !hazard.crossing).flatMap(hazard => [-1, 1].flatMap(side => {
+    const offset = hazard.offset + side * (hazard.width + 1.7);
+    return [-2, 0, 2].map(along => ({ distance: Math.round(hazard.distance) + along, offset }));
+  }));
+  const open = Array.from({ length: (MYSTERY_WINDOW.end - MYSTERY_WINDOW.start) / 5 + 1 }, (_, i) =>
+    [-5, -3.5, -2.5, 2.5, 3.5, 5].map(offset => ({ distance: MYSTERY_WINDOW.start + i * 5, offset }))).flat();
+  // A crowded night market has no quiet stretch: there a cart may cross close by, and the lane check still holds.
+  return pick(beside) ?? pick(open) ?? pick(open, 6);
 }
 
 /** Everything the road's width, curve and hills are computed from. */
@@ -1801,7 +1871,7 @@ function generateCourse(section: number, seed: number, districtId: DistrictId, f
   const placedFreight = freightReplaced ? undefined : freight;
   const courseSand = (beachSet?.sand ?? []).filter(span => !overEvent(span.start, span.end));
   const placedHazards = [...traffic.filter(h => !overEvent(h.distance) && !(vansCleared && (vans as readonly unknown[]).includes(h)) && !blocksPad(h)), ...(truck?.cars ?? [])];
-  const sliceTrail = sliceTrailFor(`${section}/${seed}/${districtId}/${event}/${eventSpan.start}/${eventSpan.end}`, section, seed, {
+  const trail = sliceTrailFor(`${section}/${seed}/${districtId}/${event}/${eventSpan.start}/${eventSpan.end}`, section, seed, {
     blocked: [
       { start: warnedFrom, end: eventSpan.end },
       ...features.map(feature => ({ start: feature.start - 10, end: feature.end + 8 })),
@@ -1810,7 +1880,21 @@ function generateCourse(section: number, seed: number, districtId: DistrictId, f
     ],
     ramps: placedRamps, pads: placedPads, hazards: placedHazards, sand: courseSand, widthAt,
   });
+  const sliceTrail = sliceMode === 'off' ? undefined : trail;
+  // Placed last, on the finished course. It keeps clear of the trail even with trails off, so it never moves.
+  const mystery = spotsOff ? undefined : mysterySpot(section, seed, {
+    ramps: trail ? [...placedRamps, trail.ramp] : placedRamps, pads: placedPads, hazards: placedHazards, sand: courseSand,
+    slices: trail?.slices ?? [], widthAt,
+    blocked: [
+      { start: warnedFrom - MYSTERY_EVENT_GAP, end: eventSpan.end + MYSTERY_EVENT_GAP },
+      ...features.map(feature => ({ start: feature.start - 10, end: feature.end + 10 })),
+      ...(roof ? [roof] : []),
+      ...(placedFreight ? [{ start: placedFreight.warning - 8, end: placedFreight.distance + 32 }] : []),
+    ],
+    exit: placedFreight?.lanes.at(-1),
+  });
   return {
+    ...(mystery ? { mystery } : {}),
     district: district.name, districtId, freight: placedFreight, kerbs, sand: courseSand,
     eventSpan, section, seed, sections, openingGrade, event, truck, collapse, flood, helicopter, bridge, crane, train, clouds, deliveryOffset, features, approach, finish, alley,
     sliceTrail,

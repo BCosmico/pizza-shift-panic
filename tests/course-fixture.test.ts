@@ -27,6 +27,8 @@ test('every recording holds its seed and every field a generated course always h
     const present = Object.entries(course).filter(([, value]) => value !== undefined).map(([key]) => key);
     fields = fields?.filter(key => present.includes(key)) ?? present;
   }
+  // Optional in the game: a course without a spot simply has no box.
+  fields = fields!.filter(key => key !== 'mystery');
   for (const [name, { seed, sections }] of Object.entries(RECORDINGS)) {
     const courses = readRecording(name as RecordingName).map(unpackCourse);
     assert.equal(courses.length, sections, name);
