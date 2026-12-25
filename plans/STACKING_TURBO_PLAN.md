@@ -221,3 +221,16 @@ Owner decisions: the rider leaves the bay the moment the delivery animation ends
 - **Fixed after the owner's first look:** the flame froze in the tunnel, because its frames followed `run.elapsed`, which stands still there. It now follows `run.totalTime`, with a browser test.
 - **Clips:** [keep-super.mp4](../art/turbo/footage/keep-super.mp4) (seed 30, delivery 1 into 2, Super Turbo kept) and [keep-none.mp4](../art/turbo/footage/keep-none.mp4) (seed 36, no turbo), normal speed, no sound.
 - **Still open:** the owner's feel for it and a listening check of the whoosh out of the bay.
+
+## Follow-up: holes and planters, not jumps, 2026-12-25
+
+Status: Released as v0.49.0, 2026-12-25.
+
+Owner decisions: jumping the truck or train is no longer a close call, because it is not one the rider chooses. This replaces that part of the event obstacle follow-up. Close calls are added at Street Collapse holes and at the planter in front of some bays.
+
+- **Holes:** each of the first two leaves half the road and pays one close call for riding within 1.8 m of its edge on the ground, once past it. The fall starts at 0.55 m. The guide lane is 3.5 m away, so following it pays nothing. The last hole can only be jumped and pays none.
+- **Planter:** it already paid points and tips, but no turbo, because it stands past the line where risks stop adding any. It is now the one exception, and the delivery keeps its turbo for the next course.
+- **Balance** (bots, same seeds, v0.48.0 → now): Super Turbo per delivery novice 0.33 → 0.12, casual 0.35 → 0.20, good 0.37 → 0.24. Deliveries per shift 1.42 → 1.27, 5.80 → 6.97 and 29.3 → 25.1 (60, 60 and 16 shifts), all within the noise.
+- **Golden replays 2, 3 and 42** changed.
+- **Clips:** [hole.mp4](../art/turbo/footage/hole.mp4) (seed 2027808452, delivery 2, 448 to 625 m) and [planter.mp4](../art/turbo/footage/planter.mp4) (seed 2528090685, delivery 1 into 2), normal speed, no sound.
+- **Checks:** 665 Node tests, 664 pass, 0 fail, 1 known Cloud Hop to-do. Build passes. `npm run test:e2e`: 126 pass, 5 fail, 5 skipped. The 5 were scripted over the old truck close call; they were re-timed or corrected, and their three spec files and the turbo spec then passed (32 tests). The release run: 129 pass, 2 Firefox page-load timeouts on a busy machine, 5 skipped. All Firefox tests then passed on their own.

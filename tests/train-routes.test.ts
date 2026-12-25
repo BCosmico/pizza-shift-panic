@@ -66,7 +66,7 @@ for (const side of [1, -1] as const) {
           assert.deepEqual(trainCues(cues), ['trainWarning', 'trainHorn', 'trainClear']);
           assert.equal(run.collapseOutcome, undefined);
           assert.ok(!cues.some(cue => cue === 'perfect' || cue === 'escape' || cue === 'land'));
-          assert.equal(cues.filter(cue => cue === 'near').length, 1, 'the jump over the train is a close call');
+          assert.equal(cues.filter(cue => cue === 'near').length, 0, 'the jump over the train is no close call');
           const clear = events.find(event => event.cue === 'trainClear')!;
           assert.ok(clear.award!.base > TRAIN_CLEAR_POINTS, 'the landing rides the clear');
           assert.ok(Math.abs(clear.distance - train(run).landing) < 2, `landed at ${clear.distance}`);

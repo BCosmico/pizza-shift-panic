@@ -100,7 +100,13 @@ export const SCENES = {
       if (log.slice(at, at + 160).filter(t => t.boost > 0 && !t.air).length > 110) return [at - 40, at + 170];
     }
   } },
-  container: skims('container'), ball: skims('ball'), truck: skims('truck'), freight: skims('freight'),
+  container: skims('container'), ball: skims('ball'), hole: skims('hole'), freight: skims('freight'),
+  // The planter in front of a bay, then its turbo kept through the delivery.
+  planter: { find(log) {
+    const at = log.findIndex(t => t.cues.includes('near') && t.distance >= 899 && t.distance < 903 && t.boost > t.before + 1);
+    if (at < 100 || log.slice(at - 100, at + 290).some(t => t.impact) || !log.slice(at, at + 90).some(t => t.phase === 'delivery')) return;
+    return [at - 100, Math.min(log.length, at + 290)];
+  } },
 };
 
 /** The first ride, from `from`, that contains the scene. */

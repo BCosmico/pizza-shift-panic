@@ -335,8 +335,7 @@ test('a clear on the landing tick pays the clear and the landing together', () =
     let before = 0;
     until(run, r => { if (r.jumps) return true; before = r.boost; return false; });
     assert.equal(before, 0, event);
-    // Jumping the train is a close call too, held until the same touchdown.
-    near(run.boost, CLEAR_TURBO + landingTurbo(run.bestJump) + (event === 'train' ? NEAR_TURBO : 0), event);
+    near(run.boost, CLEAR_TURBO + landingTurbo(run.bestJump), event);
   }
 });
 

@@ -3,9 +3,9 @@ import test from 'node:test';
 import { createCallout } from '../src/callout.ts';
 import { CLEAR_TURBO, createRun, landingTurbo, NEAR_TURBO, step, TOP_SPEED } from '../src/game.ts';
 import type { Cue, Run } from '../src/game.ts';
-import { clamp, CRANE_LANE, CRANE_REACH, freightEvent, freightGap, HELI_CONTACT, HELI_HALF_WIDTH, HELI_LANE, makeCourse, MEGA_EVENTS,
+import { clamp, CRANE_LANE, CRANE_REACH, eventTarget, freightEvent, freightGap, HELI_CONTACT, HELI_HALF_WIDTH, HELI_LANE, makeCourse, MEGA_EVENTS,
   setEventStart, setSliceTrails, STEP } from '../src/stage.ts';
-import type { Course, FreightEvent, MegaEvent } from '../src/stage.ts';
+import type { Course, FreightEvent, Hazard, MegaEvent } from '../src/stage.ts';
 
 setEventStart(0);
 setSliceTrails('off');
@@ -154,32 +154,25 @@ test('a freight gap is the distance to the footprint, turned with it', () => {
   assert.ok(Math.abs(freightGap({ ...panel, yaw: Math.PI / 2 }, 0, 2) - 1) < 1e-9);
 });
 
-test('every clean jump over the truck or train is one close call, paid with the landing', () => {
+test('jumping the truck or train is no close call, and pays its clear with the landing', () => {
   for (const [kind, key] of [['truck', 'truck'], ['train', 'train']] as const) for (const seed of [1, 2, 3]) for (const speed of [TOP_SPEED, 56]) {
     const payload = event(key, kind, seed);
     const { ramp } = payload;
     const run = only({ [key]: key === 'truck' ? { ...payload, cars: [] } : payload, ramps: [ramp] }, { distance: ramp.lip - 30 });
     let paid = 0;
-    let seq = 0;
     const cues: Cue[] = [];
     run.offset = ramp.offset;
     while (!run.jumps) {
       run.speed = speed;
-      step(run, { steer: 0 }, cue => {
-        cues.push(cue);
-        if (cue === 'near') assert.ok(run.airHeight > 0, 'in the air');
-      });
+      step(run, { steer: 0 }, cue => cues.push(cue));
       if (run.airHeight > 0) assert.equal(run.boost, 0, 'nothing is paid before the touchdown');
       paid += run.boost;
-      seq = run.turboGain?.seq ?? 0;
     }
     const label = `${kind} ${seed} at ${speed}: ${cues}`;
     assert.equal(run.hits, 0, label);
-    assert.equal(cues.filter(cue => cue === 'near').length, 1, label);
+    assert.equal(cues.filter(cue => cue === 'near').length, 0, label);
     assert.ok(cues.includes(`${kind}Clear` as Cue), label);
-    assert.ok(Math.abs(paid - CLEAR_TURBO - NEAR_TURBO - landingTurbo(run.bestJump)) < 1e-9, label);
-    assert.ok(seq >= 2, label);
-    assert.equal(run.turboGain!.source, 'near', label);
+    assert.ok(Math.abs(paid - CLEAR_TURBO - landingTurbo(run.bestJump)) < 1e-9, label);
   }
 });
 
@@ -230,11 +223,53 @@ test('no event is skimmed by following its guide on real roads', () => {
     while (run.distance < course.eventSpan.end + 20 && run.phase === 'run') {
       const swing = course.helicopter?.swings.find(s => run.distance < s.distance + 2.1);
       const pass = course.crane?.passes.find(p => run.distance < p.distance + 2.8);
-      const aim = swing ? -swing.side * HELI_LANE : pass ? -pass.side * CRANE_LANE : 0;
+      const aim = course.collapse ? eventTarget(course, run.distance)?.offset ?? 0 : swing ? -swing.side * HELI_LANE : pass ? -pass.side * CRANE_LANE : 0;
       step(run, { steer: clamp((aim - run.offset) * 2, -1, 1) }, cue => {
-        if (cue === 'near' && (course.helicopter || course.crane)) guided[kind] = (guided[kind] ?? 0) + 1;
+        if (cue === 'near' && (course.helicopter || course.crane || course.collapse)) guided[kind] = (guided[kind] ?? 0) + 1;
       });
     }
   }
   assert.deepEqual(guided, {});
+});
+
+test('riding the edge of each half-road hole is a close call on the hole\'s side; the jump, a fall and the lane are not', () => {
+  for (const seed of [1, 2, 3, 4]) for (const speed of SPEEDS) {
+    const collapse = makeCourse(0, seed, undefined, 'collapse', 0).collapse!;
+    const next = (distance: number) => collapse.breaks.find(gap => distance < gap.end + 2)!;
+    const end = collapse.ramp.lip + 60;
+    const line = (gap: number) => (distance: number) => next(Math.min(distance, collapse.ramp.lip))?.safe * gap || collapse.ramp.offset;
+    const parts = { collapse, ramps: [collapse.ramp] };
+    const label = `seed ${seed} at ${speed}`;
+    for (const gap of [0.6, 1.7]) {
+      const close = only(parts);
+      const { near } = ride(close, line(gap), end, speed);
+      assert.deepEqual(near.map(entry => entry.side), collapse.breaks.slice(0, 2).map(hole => -hole.safe), `${label}, ${gap} m`);
+      near.forEach((entry, i) => assert.ok(entry.distance >= collapse.breaks[i].end, 'paid once past the hole'));
+      assert.equal(close.hits, 0, label);
+    }
+    for (const gap of [1.9, 3.5]) assert.equal(ride(only(parts), line(gap), end, speed).near.length, 0, `${label}, ${gap} m`);
+  }
+  const collapse = makeCourse(0, 1, undefined, 'collapse', 0).collapse!;
+  const [hole] = collapse.breaks;
+  const fell = only({ collapse });
+  // Along the edge at first, then over it.
+  const { near, log } = ride(fell, d => hole.safe * (d < hole.start + 6 ? 1 : 0.2), hole.end + 10);
+  assert.ok(log.some(entry => entry.cue === 'fall'));
+  assert.equal(near.length, 0);
+});
+
+test('the planter in front of a bay is a close call that adds turbo on either side, and traffic there still adds none', () => {
+  for (const bay of [-1, 1]) for (const speed of SPEEDS) for (const past of [-1, 1]) {
+    const island = { kind: 'island', distance: 895, offset: 2.8 * bay, width: 1.8, length: 4.5 } as Hazard;
+    const at = { distance: 880, hazardAges: [-1], hazardGaps: [Infinity], hazardSides: [0] };
+    const run = only({ hazards: [island], deliveryOffset: 4 * bay }, { ...at });
+    const { near } = ride(run, () => island.offset + past * (island.width + 0.9), 905, speed);
+    assert.deepEqual(near.map(entry => entry.side), [-past]);
+    assert.ok(run.boost > NEAR_TURBO - 0.3, String(run.boost));
+    const wide = only({ hazards: [island] }, { ...at, hazardAges: [-1], hazardGaps: [Infinity], hazardSides: [0] });
+    assert.equal(ride(wide, () => island.offset - bay * (island.width + 1.9), 905, speed).near.length, 0);
+    const taxi = only({ hazards: [{ ...island, kind: 'taxi' }] }, { ...at, hazardAges: [-1], hazardGaps: [Infinity], hazardSides: [0] });
+    assert.equal(ride(taxi, () => island.offset + past * (island.width + 0.9), 905, speed).near.length, 1);
+    assert.equal(taxi.boost, 0);
+  }
 });

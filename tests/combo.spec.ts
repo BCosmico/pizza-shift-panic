@@ -77,14 +77,14 @@ test('bank a five-action chain, reset and multiply the next freight clear', asyn
 test('Inferno appears on entry, survives a pause and gives way to the next award', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await start(page, 'shift-2');
-  // Seed 2, one steering sample every 24 ticks. The jump over the truck is a close call too, so the tenth and eleventh actions occur at 585 and 637.
+  // Seed 2, one steering sample every 24 ticks. The tenth and eleventh actions occur at 591 and 642.
   const replay = (from: number, to: number) => page.evaluate(([from, to]) => {
     const { stepSimulation } = window as Clock;
     if (!from) stepSimulation(151, 0);
-    const inputs = '0044123004211313312411340011';
+    const inputs = '000234400240024221324043001';
     for (let i = from; i < to; i++) stepSimulation(1, [-1, -.4, 0, .4, 1][Number(inputs[Math.floor(i / 24)])]);
   }, [from, to]);
-  await replay(0, 585);
+  await replay(0, 591);
   await expect(page.locator('#combo-tier')).toHaveText('×5');
   await expect(page.locator('#callout')).toHaveText('PIZZA INFERNO! +750');
   const remaining = () => page.locator('#combo').evaluate(el => el.style.getPropertyValue('--life'));
@@ -94,7 +94,7 @@ test('Inferno appears on entry, survives a pause and gives way to the next award
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.locator('#callout')).toHaveText('PIZZA INFERNO! +750');
   expect(await remaining()).toBe(before);
-  await replay(585, 637);
+  await replay(591, 642);
   await expect(page.locator('#callout')).toHaveText('CLOSE CALL +750');
   await expect(page.locator('#combo-label')).toHaveText('11 chain');
 });
