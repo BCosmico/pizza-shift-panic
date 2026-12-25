@@ -1,6 +1,6 @@
 # Mystery Boxes: rare drops
 
-Status — Built 2026-12-25 on branch `dev-team/garage-looks`, not released. Last of the four garage plans, on top of [outfits](GARAGE_LOOKS_PLAN.md), [hats](RIDERS_AND_HATS_PLAN.md) and [scooters](PATTERNED_SCOOTERS_PLAN.md). Next action: the owner watches the clip and decides on release. `src/game.ts` must be merged with the unfinished turbo work.
+Status — Built 2026-12-25 on branch `dev-team/garage-looks`, not released. Last of the four garage plans, on top of [outfits](GARAGE_LOOKS_PLAN.md), [hats](RIDERS_AND_HATS_PLAN.md) and [scooters](PATTERNED_SCOOTERS_PLAN.md). Next action: the owner watches the clip and decides on release. Merge v0.49.0 from main first, which also changed `src/game.ts` (a trial merge had no conflicts).
 
 A glowing pizza box sometimes waits on the road. Grab it and it is yours for good. It opens on the results screen with a prize.
 
