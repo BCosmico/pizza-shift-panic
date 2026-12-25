@@ -29,6 +29,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera.js';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { BoundingBox } from '@babylonjs/core/Culling/boundingBox.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
@@ -1276,7 +1277,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   function resetGarage() { Object.assign(garage, createCamera('paint')); }
   let custom: RawTexture | undefined;
   // The crash and title couriers share this material, so they follow the look too (courier-atlas.ts).
-  const coat = courier.getChildMeshes().find(mesh => mesh.name === 'Jacket and helmet')!.material as PBRMaterial;
+  const coat = courier.getChildMeshes().find(mesh => mesh.name === 'Body')!.material as PBRMaterial;
   const stock = coat.albedoTexture!;
   const atlas = await stock.readPixels() as Uint8Array | null;
   let shell: RawTexture | undefined;
@@ -1501,7 +1502,8 @@ const WEATHER_DEPTH = 46;
       sprites,
       mountCar: node => { vehicles.mountHazard({ kind: 'taxi', width: 1.47, length: 2.71 } as Course['hazards'][number], node); },
     });
-    const man = createTitleCourier(courier.getChildMeshes().find(mesh => mesh.name === 'Jacket and helmet') as Mesh);
+    const part = (name: string) => courier.getChildMeshes().find(mesh => mesh.name === name) as Mesh;
+    const man = createTitleCourier(part('Body'), [part('Helmet')]);
     const meshes = [...pizzeria.meshes, ...rider.getChildMeshes(), scene.getMeshByName('effect sprites')!];
     return { root, pizzeria, man, meshes };
   }
@@ -2054,10 +2056,12 @@ const WEATHER_DEPTH = 46;
       if (!helmetMeasured) {
         // Measure the helmet once from the courier mesh, in rider space.
         helmetMeasured = true;
-        const mesh = courier.getChildMeshes().find(m => m.name === 'Jacket and helmet');
-        if (mesh) {
-          mesh.computeWorldMatrix(true);
-          const box = mesh.getBoundingInfo().boundingBox;
+        const [body, shell] = ['Body', 'Helmet'].map(name => courier.getChildMeshes().find(m => m.name === name));
+        if (body && shell) {
+          // Both share the body's origin, so their own boxes join into one.
+          const a = body.getBoundingInfo().boundingBox, b = shell.getBoundingInfo().boundingBox;
+          const box = new BoundingBox(Vector3.Minimize(a.minimum, b.minimum), Vector3.Maximize(a.maximum, b.maximum),
+            body.computeWorldMatrix(true));
           const top = Vector3.TransformCoordinates(new Vector3(box.centerWorld.x, box.maximumWorld.y, box.centerWorld.z),
             rider.computeWorldMatrix(true).clone().invert());
           setSlotFocus('helmet', { x: top.x, y: top.y - 0.13, z: top.z });

@@ -2,12 +2,14 @@
 export type Unlock = { rank: number } | { stamps: number } | { outfit: string } | { found: true };
 /** What earned ownership follows: courier rank, daily stamps, found keys and owned outfit ids. */
 export type Earned = { rank: number; stamps: number; found: string[]; outfits: string[] };
-/** Price 0 without `unlock` means starter. Items with `unlock` cannot be bought. */
-export interface CatalogItem { id: string; name: string; price: number; color: string; trim?: string; unlock?: Unlock }
+/** Price 0 without `unlock` means starter. Items with `unlock` cannot be bought. One with `with` is for sale and also
+ * comes with that outfit. */
+export interface CatalogItem { id: string; name: string; price: number; color: string; trim?: string; unlock?: Unlock; with?: string }
 
 export const isStarter = (item: CatalogItem) => !item.price && !item.unlock;
 /** Whether this earned item is granted. */
-export function earnedAt(slot: string, { id, unlock }: CatalogItem, earned: Earned) {
+export function earnedAt(slot: string, { id, unlock, with: set }: CatalogItem, earned: Earned) {
+  if (set && earned.outfits.includes(set)) return true;
   if (!unlock) return false;
   if ('rank' in unlock) return earned.rank >= unlock.rank;
   if ('stamps' in unlock) return earned.stamps >= unlock.stamps;
@@ -47,10 +49,14 @@ export const catalog: {
   jacket: CatalogItem[];
   outfit: CatalogItem[];
   flame: CatalogItem[];
+  rider: CatalogItem[];
 } = {
   paint: paints,
   helmet: [
-    { id: 'plain', name: 'Original helmet', price: 0, color: '#318a90' },
+    // What the rider wears without a choice: a helmet, a cap or just the hair (riders.ts).
+    { id: 'plain', name: "Rider's own", price: 0, color: '#318a90' },
+    { id: 'none', name: 'No headgear', price: 0, color: '#dfa47c' },
+    { id: 'bolt', name: 'Original helmet', price: 0, color: '#318a90' },
     { id: 'checker', name: 'Checker Stripe', price: 350, color: '#ffcb44' },
     { id: 'hotrod', name: 'Hot Rod', price: 900, color: '#ef3935' },
     { id: 'rank3', name: 'Hot Streak', price: 0, color: '#6a2bd9', unlock: { rank: 3 } },
@@ -62,6 +68,10 @@ export const catalog: {
     { id: 'robot', name: 'Robo helmet', price: 0, color: '#8fa3b8', unlock: { outfit: 'robot' } },
     { id: 'astro', name: 'Moon helmet', price: 0, color: '#ff7a1c', unlock: { outfit: 'astro' } },
     { id: 'bones', name: 'Skull helmet', price: 0, color: '#f7f1da', unlock: { outfit: 'bones' } },
+    { id: 'chef', name: 'Chef Hat', price: 800, color: '#f4f0f4', with: 'chef' },
+    { id: 'antennae', name: 'Bee Antennae', price: 1200, color: '#ffc51c' },
+    { id: 'viking', name: 'Viking', price: 3000, color: '#a8b4c4' },
+    { id: 'santa', name: 'Santa Hat', price: 0, color: '#d3202c', unlock: { outfit: 'santa' } },
   ],
   box: [
     { id: 'kraft', name: 'Original box', price: 0, color: '#ffe6a5', trim: '#e8bc78' },
@@ -96,6 +106,20 @@ export const catalog: {
     { id: 'grape', name: 'Grape', price: 2000, color: '#a850ff' },
     { id: 'gold', name: 'Gold', price: 6000, color: '#ffc81e' },
   ],
+  rider: [
+    { id: 'marco', name: 'Marco', price: 0, color: '#cf6841' },
+    { id: 'pepper', name: 'Pepper', price: 0, color: '#ffc22a' },
+    { id: 'roxy', name: 'Roxy', price: 1000, color: '#18a09a' },
+    { id: 'sal', name: 'Big Sal', price: 1500, color: '#d8372c' },
+    { id: 'otis', name: 'Otis', price: 1500, color: '#2f9e5a' },
+    { id: 'luna', name: 'Luna', price: 2000, color: '#7a56d8' },
+    { id: 'kenji', name: 'Kenji', price: 2500, color: '#e0463a' },
+    { id: 'bianca', name: 'Bianca', price: 2500, color: '#ff6fae' },
+    { id: 'coco', name: 'Coco', price: 3500, color: '#ff5fb0' },
+    { id: 'dex', name: 'Dex', price: 3500, color: '#7dff3a' },
+    { id: 'viggo', name: 'Viggo', price: 5000, color: '#c8b090' },
+    { id: 'rosa', name: 'Nonna Rosa', price: 8000, color: '#c84a6a' },
+  ],
 };
 
 export type Slot = keyof typeof catalog;
@@ -124,7 +148,7 @@ export const stampItem = () => stampItemAt(stampCard);
 
 /** The helmet that comes with an outfit, if it has one. */
 export const matchingHelmet = (outfitId: string): CatalogItem | undefined =>
-  catalog.helmet.find(item => item.unlock && 'outfit' in item.unlock && item.unlock.outfit === outfitId);
+  catalog.helmet.find(item => item.with === outfitId || (item.unlock && 'outfit' in item.unlock && item.unlock.outfit === outfitId));
 
 /** Slots with something to buy, in the order that breaks a price tie. */
 export const forSaleSlots: Slot[] = (Object.keys(catalog) as Slot[]).filter(slot => catalog[slot].some(item => item.price));

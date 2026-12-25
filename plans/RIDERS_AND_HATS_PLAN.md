@@ -1,6 +1,6 @@
 # Riders and hats
 
-Status — Planned 2026-12-25. Nothing built. Depends on [Garage looks](GARAGE_LOOKS_PLAN.md) (contracts, atlas order and tabs). Next action: H1.
+Status — In progress 2026-12-25. Depends on [Garage looks](GARAGE_LOOKS_PLAN.md) (contracts, atlas order and tabs). Next action: H1.
 
 Twelve named riders and twelve hats with real 3D shapes. Any rider can wear any outfit and any headgear.
 
@@ -43,6 +43,16 @@ Designs: [riders.png](../art/rider-concepts/outfits/riders.png) and [hats.png](.
 - `src/wardrobe.ts` owns `dress(look)`: it enables the right nodes and returns them, so the crash, title screen and garage use one source.
 - The crash courier is **cloned once at startup** and the title courier splits the mesh at the neck by height. Both must follow a change of rider. Long hair hangs below that split and must move with the head.
 - Movement: ponytail, braids, Santa pom-pom and antennae swing with lean and landing. The propeller spins faster in turbo. All of it is drawn from state, still under reduced motion, and never touches the simulation.
+
+### Contracts frozen before building (2026-12-25)
+
+- **Courier nodes:** `Jacket and helmet` becomes `Body` (jacket, neck, head) and `Helmet` (shell and peak). Both keep today's origin at (0, 1.35, 0). Limb names stay.
+- **`src/assets/wardrobe.glb` nodes**, in the same space as `Body`: `hair.ID` (full, without the hanging part), `hair.ID.flat` (a close shell that fits inside every helmet and hat, plus whatever hangs still), `hair.ID.swing` (the part that swings, shown with both), `face.ID` (beard or moustache), `hat.ID`, `hat.ID.swing`, and `back.dino`. A swing node's origin is its hinge. Only nodes that are needed exist.
+- **Hat ids:** `chef antennae viking santa party prop cowboy slice wizard king cone duck tophat dino shark`, and `cap` (Bianca's own). `dino` and `shark` are extra shapes worn over the painted helmet. All shapes are built now. The garage lists only the ones on sale or earned.
+- **Colors:** atlas rows 64 to 71 hold sixteen 8 x 8 cells: 0 to 7 for hair and face, 8 to 15 for the hat. The build script writes the colors to `src/wardrobe-colors.ts`, so shapes and colors have one source.
+- **Headgear items:** `plain` is the rider's own look: Marco's teal helmet, Roxy's and Luna's painted helmets, Bianca's cap, and bare hair for the rest. `none` shows the full hairstyle. `bolt` is the original teal helmet for anyone. All three are free.
+- **Jacket items:** the starter shows the rider's own picture. `src/riders.ts` keeps jacket and picture apart, so a print replaces the picture and keeps the jacket's color.
+- **`with`** on a catalog item: it can be bought, and it also comes with that outfit. The Chef Hat uses it.
 
 ## Execution slices
 

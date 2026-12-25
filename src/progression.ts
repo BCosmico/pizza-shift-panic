@@ -49,7 +49,7 @@ function readGear(earned: Omit<Earned, 'outfits'>, data?: Partial<Gear>): Gear {
   }
   const outfit = load('outfit');
   outfits = outfit.owned;
-  return { outfit, helmet: load('helmet'), box: load('box'), jacket: load('jacket'), flame: load('flame') };
+  return { outfit, helmet: load('helmet'), box: load('box'), jacket: load('jacket'), flame: load('flame'), rider: load('rider') };
 }
 
 /** Adds what has been earned to the owned lists, after a new rank, stamp, outfit or found item. */

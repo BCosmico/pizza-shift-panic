@@ -46,7 +46,7 @@ test('invalid equipment falls back independently and failed saves retain in-memo
     setItem: () => { throw new Error('quota'); },
   }));
   const { gear } = progress.snapshot().profile;
-  assert.deepEqual(gear.helmet, { owned: ['plain', 'checker'], equipped: 'checker' });
+  assert.deepEqual(gear.helmet, { owned: ['plain', 'none', 'bolt', 'checker'], equipped: 'checker' });
   assert.deepEqual(gear.box, { owned: ['kraft'], equipped: 'kraft' });
   assert.equal(progress.selectPaint('midnight', 'box'), true);
   assert.equal(progress.snapshot().profile.balance, 0);
@@ -54,7 +54,7 @@ test('invalid equipment falls back independently and failed saves retain in-memo
 });
 
 test('the full garage has no remaining unlock', () => {
-  const progress = createProgression(store({ balance: 100000 }));
+  const progress = createProgression(store({ balance: 1000000 }));
   for (const slot of forSaleSlots) {
     for (const item of catalog[slot]) if (item.price) assert.ok(progress.selectPaint(item.id, slot));
   }
@@ -85,7 +85,7 @@ test('earned items follow the rank alone: never bought, early or from a damaged 
 });
 
 test('earned items are neither suggested nor needed for a full collection', () => {
-  const progress = createProgression(store({ balance: 100000 }));
+  const progress = createProgression(store({ balance: 1000000 }));
   for (const slot of forSaleSlots) {
     for (const item of catalog[slot]) if (item.price) assert.ok(progress.selectPaint(item.id, slot));
   }
@@ -115,7 +115,8 @@ test('a v0.48 save keeps its tips, items and look, with starters in the new slot
   assert.equal(profile.balance, 1234);
   assert.deepEqual(profile.owned, ['red', 'taxi']);
   assert.equal(profile.equipped, 'taxi');
-  assert.deepEqual(profile.gear.helmet, gear.helmet);
+  assert.deepEqual(profile.gear.helmet, { owned: ['plain', 'none', 'bolt', 'checker'], equipped: 'checker' });
+  assert.deepEqual(profile.gear.rider, { owned: ['marco', 'pepper'], equipped: 'marco' });
   assert.deepEqual(profile.gear.box, gear.box);
   assert.deepEqual(profile.gear.jacket, { owned: ['slice', 'flame'], equipped: 'slice' });
   assert.deepEqual(profile.gear.outfit, { owned: ['own'], equipped: 'own' });
@@ -163,7 +164,22 @@ test('an outfit brings its matching helmet, which is derived and never saved', (
   assert.equal(helmet.equipped, 'bee');
   assert.ok(helmet.owned.includes('bee'));
   assert.ok(!load.saved().gear.helmet.owned.includes('bee'));
-  for (const id of ['own', 'chef', 'santa']) assert.equal(matchingHelmet(id), undefined);
+  assert.equal(matchingHelmet('own'), undefined);
+});
+
+test('the Chef Hat is for sale and also comes with Head Chef, and the Santa Hat follows its outfit', () => {
+  const load = memory({ balance: 2300 });
+  const progress = createProgression(load.open, july);
+  assert.equal(matchingHelmet('chef')!.id, 'chef');
+  assert.equal(progress.selectPaint('chef', 'helmet'), true);
+  assert.equal(progress.snapshot().profile.balance, 1500);
+  const other = createProgression(memory({ balance: 1500 }).open, july);
+  assert.equal(other.selectPaint('chef', 'outfit'), true);
+  assert.equal(other.selectPaint('chef', 'helmet'), true);
+  assert.equal(other.snapshot().profile.balance, 0);
+  // Also for a courier who found the outfit before the hat existed.
+  const santa = createProgression(memory({ found: ['outfit:santa'] }).open, july).snapshot().profile.gear;
+  assert.ok(santa.helmet.owned.includes('santa'));
 });
 
 test('the fourteenth stamp brings Bone Rattler and its helmet at once', () => {

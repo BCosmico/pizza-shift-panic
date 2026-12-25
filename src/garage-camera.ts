@@ -3,7 +3,7 @@
  * Angles are radians. Yaw 0 puts the eye on the +z side of the focus; pitch rises toward +y.
  */
 
-export type Slot = 'paint' | 'helmet' | 'box' | 'jacket' | 'outfit' | 'flame';
+export type Slot = 'paint' | 'helmet' | 'box' | 'jacket' | 'outfit' | 'flame' | 'rider';
 
 export interface Vec3 {
   x: number;
@@ -69,6 +69,8 @@ const DEFAULTS: Record<Slot, SlotDefaults> = {
   jacket: { focus: { x: 0, y: 1.25, z: -0.2 }, distance: 2.2, yaw: Math.PI, pitch: 0.4 },
   // Behind and to the side, far enough back for the jacket, legs and shoes.
   outfit: { focus: { x: 0, y: 0.7, z: -0.1 }, distance: 3.5, yaw: 2.2, pitch: 0.25 },
+  // From the front quarter, where the face and the hair both show.
+  rider: { focus: { x: 0, y: 1.2, z: 0 }, distance: 2.4, yaw: 0.75, pitch: 0.2 },
   // Side on enough that the flame trails beside the scooter and does not hide it.
   flame: { focus: { x: 0, y: 0.55, z: -1.1 }, distance: 5.2, yaw: 2.05, pitch: 0.25 },
 };

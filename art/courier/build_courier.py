@@ -157,7 +157,9 @@ def panel_uv(x0,x1,y0,y1):
     return [(x/SIZE,1-y/SIZE) for x,y in [(x0,y0),(x1,y0),(x1,y1),(x0,y1)]]
 
 
-body = Part("Jacket and helmet",(0,1.35,0))
+body = Part("Body",(0,1.35,0))
+# Its own node at the body's origin, so hats and hair can take its place.
+helmet = Part("Helmet",(0,1.35,0))
 def jacket(i,j):
     # Three adjoining rear faces share the graphic across the shoulder blades.
     if j in (3,4,5):
@@ -176,7 +178,7 @@ body.loft([(0,1.68,.09,.11,.14),(0,1.77,.14,.15,.17),(0,1.95,.11,.16,.18)],6,["s
 # Bridged nose under the open brow and a short rubber peak in profile.
 body.loft([(0,1.81,.278,.032,.024),(0,1.835,.298,.040,.035),
            (0,1.885,.275,.024,.016)],4,["skin","cheek"])
-body.loft([(0,1.938,.205,.152,.096),(0,1.966,.208,.161,.108)],
+helmet.loft([(0,1.938,.205,.152,.096),(0,1.966,.208,.161,.108)],
           4,["ink"])
 def shell(i,j):
     if i in (1,2) and j in (7,0,1):
@@ -186,10 +188,11 @@ def shell(i,j):
         return panel_uv(65,126,[0,61,23][i],[0,23,2][i])
     if i in (0,1) and j in (3,4,5):
         return False
-body.loft([(0,1.76,.05,.17,.18),(0,1.80,.05,.205,.215),
+helmet.loft([(0,1.76,.05,.17,.18),(0,1.80,.05,.205,.215),
            (0,1.95,.06,.21,.23),(0,2.035,.06,.16,.18),(0,2.07,.06,.09,.10)],
           8,["ink","teal","teal","light"],shell)
 body.finish()
+helmet.finish()
 
 for sign,side in [(-1,"L"),(1,"R")]:
     def mirrored(rows):
