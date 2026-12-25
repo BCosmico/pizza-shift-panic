@@ -280,14 +280,102 @@ def shop_sign():
     return reduce(out)
 
 
+def whole_pizza(size, gap=0.0, pan=None, count=5):
+    """The finished pizza: five wedges cut from twelve o'clock, one pepperoni each, `size` pixels across.
+
+    The source has six wedges. The one at the top is dropped and the other five are spread to fill the circle. The
+    spreading happens between the pepperoni, so they stay round, and no wedge turns far enough to bend the light.
+    `gap` is the width of the cuts in output pixels. Wedges past `count` show the `pan` picture instead.
+    """
+    source = cut_out(load('whole-pizza')).resize((512, 512), Image.LANCZOS)
+    # As rich as the single slice, so both read as the same pizza.
+    source = Image.merge('RGBA', (*ImageEnhance.Color(source.convert('RGB')).enhance(1.25).split(), source.getchannel('A')))
+    big = 512
+    out = Image.new('RGBA', (big, big))
+    read, write = source.load(), out.load()
+    mid, half_gap = (big - 1) / 2, gap * big / size / 2
+    for y in range(big):
+        for x in range(big):
+            dx, dy = x - mid, y - mid
+            r, angle = math.hypot(dx, dy), math.degrees(math.atan2(dx, -dy)) % 360
+            wedge = int(angle // 72)
+            off = angle - (wedge * 72 + 36)
+            if r > mid or wedge >= count or r * math.sin(math.radians(36 - abs(off))) < half_gap:
+                continue
+            # 15 degrees either side of the pepperoni are copied as they are; the rest is stretched from 15 to 21.
+            wide = abs(off)
+            wide = wide if wide <= 15 else 15 + (wide - 15) * 15 / 21
+            turn = math.radians((wedge + 1) * 60 + math.copysign(wide, off))
+            write[x, y] = read[round(mid + r * math.sin(turn)), round(mid - r * math.cos(turn))]
+    drawn = out.resize((size, size), Image.LANCZOS)
+    alpha = drawn.getchannel('A').point(lambda v: 255 if v > 120 else 0)
+    color = reduce(small(flatten(out), (size, size))).convert('RGBA')
+    color.putalpha(alpha)
+    if pan:
+        base = pan.copy()
+        base.paste(color, ((pan.width - size) // 2, (pan.height - size) // 2), color)
+        return base
+    return color
+
+
+def flatten(picture, color=(96, 24, 16)):
+    """The picture over a dark crust colour, so shrinking does not bleed black into the cut edges."""
+    back = Image.new('RGB', picture.size, color)
+    back.paste(picture, (0, 0), picture)
+    return back
+
+
+def counter_pan(size, full):
+    """The round pan under the counter's pizza: a shaded rim (gold for a full set) and five faint places."""
+    rim = ('7a3c08', 'c87818', 'f0b030', 'ffe078', 'fff8c8') if full else ('301020', '501828', '782838', 'a04848', 'd07860')
+    floor = ('381028', '481830', '582038')
+    rgb = lambda text: tuple(int(text[i:i + 2], 16) for i in (0, 2, 4))
+    out = Image.new('RGBA', (size, size))
+    mid = (size - 1) / 2
+    for y in range(size):
+        for x in range(size):
+            dx, dy = x - mid, y - mid
+            r = math.hypot(dx, dy)
+            if r > size / 2 - .3:
+                continue
+            # Light from the upper left; a 2 x 2 dither between the tones.
+            light = -(dx + dy) / (r * 1.4142 + .01)
+            dither = ((x + y) % 2 - .5) * .5
+            if r > size / 2 - 2.6:
+                level = round((light + 1) / 2 * 4 + dither)
+                color = rgb(rim[max(0, min(4, level))])
+            else:
+                angle = math.degrees(math.atan2(dx, -dy)) % 72
+                cut = r * math.sin(math.radians(min(angle, 72 - angle))) < .7
+                level = 0 if cut else max(1, min(2, round(1.5 - light * r / size * 1.6 + dither)))
+                color = rgb(floor[level])
+            out.putpixel((x, y), (*color, 255))
+    return out
+
+
+def slice_counter():
+    """The HUD counter: six 48 px frames, 0 to 5 slices. Wedges fill clockwise from twelve o'clock."""
+    sheet = Image.new('RGBA', (48 * 6, 48))
+    for count in range(6):
+        sheet.paste(whole_pizza(44, 1.3, counter_pan(48, count == 5), count), (count * 48, 0))
+    return sheet
+
+
 def ramp_deck():
-    """The SLICE RAMP deck: the old deck's checked rails, with the slice on its cream middle."""
+    """The SLICE RAMP deck: the old deck's checked rails, with the whole five-slice pizza on its cream middle.
+
+    The other pizza ramp (road_panels) carries an arrow and one slice, so this one shows the finished pizza.
+    """
     deck = Image.open(BASE / 'slice-trail-deck.png').convert('RGB')
     deck.paste(deck.getpixel((10, 4)), (7, 2, 57, 94))
-    # The ramp shows the deck about twice as long as it is wide from a low camera, so the slice is drawn tall.
-    slice_ = fit(pizza(), 48, 48).crop((0, 0, 48, 48))
-    slice_ = slice_.crop(slice_.getbbox()).resize((48, 68), Image.NEAREST)
-    deck.paste(slice_, (8, 14), slice_)
+    deck = deck.resize((128, 192), Image.NEAREST)
+    # The ramp shows the deck about twice as long as it is wide from a low camera, so the pizza is drawn tall.
+    pie = whole_pizza(144, 4).resize((98, 144), Image.NEAREST)
+    # One shadow under the whole pizza also fills the cuts evenly.
+    draw = ImageDraw.Draw(deck)
+    for x, y in ((15, 24), (18, 29)):
+        draw.ellipse((x + 1, y + 1, x + 96, y + 142), fill=(176, 112, 72))
+    deck.paste(pie, (15, 24), pie)
     return deck
 
 
@@ -876,6 +964,8 @@ def outputs():
         'sand-drift': lambda: rippled(*DRIFT_SAND),
         'sand-fringe': sand_fringe,
         'shore-foam': shore_foam,
+        'slice-trail-counter': slice_counter,
+        'slice-trail-sunburst': lambda: faceted(12, .74, .98, 64, GOLD_RAMP[:5]),
         'slice-trail-star': lambda: faceted(5, .46, .98, 32, GOLD_RAMP[:5]),
         'effects': effects,
     })

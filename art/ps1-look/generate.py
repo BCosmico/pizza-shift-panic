@@ -129,6 +129,9 @@ PROMPTS = {
     # sources/sign.png
     'sign': (SHIPPED, 'klein', 512, 512, 2103, 'klein2/sign',
         CGI + 'square illuminated pizzeria sign, glossy pepperoni pizza slice pointing down with melted cheese, deep red metal panel with screws and a gold metal border, specular highlights.' + EDGE),
+    # sources/whole-pizza.png
+    'whole-pizza': (SHIPPED, 'zit', 512, 512, 1996, 'zit/whole-pizza',
+        'Glossy pre-rendered 1990s 3D game item: one whole round pepperoni pizza, perfectly circular, chunky exaggerated puffy golden crust all around the edge, thin ring of red tomato sauce, thick melted orange-yellow cheese, exactly five very big round shiny red pepperoni in a ring, one at each point of a star, nothing in the middle, strong highlights from the top left and dark shading at the bottom right, seen straight from directly above, centered, complete, isolated on plain pure black background, no plate.'),
     # sources/pizza.png
     'pizza': (SHIPPED, 'zit', 512, 512, 1995, 'zit/pizza',
         'Glossy pre-rendered 1990s 3D game item: one triangular slice of pepperoni pizza, chunky exaggerated puffy golden crust along the top, tip pointing straight down, thick melted orange-yellow cheese dripping over the edges, big curled shiny pepperoni, strong highlight and dark shading, seen straight from the front, isolated on plain pure black background.'),

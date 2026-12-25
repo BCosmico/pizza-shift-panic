@@ -221,7 +221,7 @@ kbd + kbd { margin-left: 2px; }
 .time-plate > strong, .score-plate > strong { padding-top: calc(var(--p) * 2); }
 /* Left column: Time with the Slice Trail counter under it. */
 .hud-left { display: grid; gap: calc(var(--p) * 3); justify-items: start; align-content: start; }
-/* The counter is a pizza of five wedges: frame --count of a six-frame strip (art/slice-trail/build_assets.py). */
+/* The counter is a pizza of five wedges: frame --count of a six-frame strip (art/ps1-look/build.py). */
 .slice-pie {
   --size: calc(var(--p) * 48); width: var(--size); height: var(--size); justify-self: start; position: relative;
 }

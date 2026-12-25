@@ -1,6 +1,6 @@
 // Slice Trail presentation: the SLICE RAMP, the five slices with their ribbon burst, glow and road
 // shadow, and the collect and full-set effects. Everything is derived from the course and the run; nothing here
-// changes play. The textures are cut from the chosen concepts by art/slice-trail/build_assets.py.
+// changes play. The textures are built by art/ps1-look/build.py.
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';

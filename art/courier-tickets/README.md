@@ -10,7 +10,7 @@ Concepts for the five rank rewards, made with the saved [ComfyUI graph](../comfy
 | 4 | Crown jacket print | A, large gold crown |
 | 5 | Scooter paint | A, white and turquoise |
 
-The concepts are references only. The final prints and helmet are original pixel art, stored as text rows in [courier-atlas.ts](../../src/courier-atlas.ts), and names and colors live in [unlocks.ts](../../src/unlocks.ts).
+The concepts are references only. The final prints and helmet are original pixel art. [jackets.py](../ps1-look/jackets.py) paints the prints and writes [jacket-prints.ts](../../src/jacket-prints.ts), and [courier-atlas.ts](../../src/courier-atlas.ts) draws the helmet. Names and colors live in [unlocks.ts](../../src/unlocks.ts).
 
 `python generate.py [server] [name ...]` makes any missing concept, with its prompt and seed in the script. `python make_sheets.py` rebuilds the sheets.
 

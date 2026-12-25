@@ -20,7 +20,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | [Countdown camera](COUNTDOWN_CAMERA_PLAN.md) | v0.42.0 | G4 | Listening check of the engine revs |
 | [Title screen: the pizzeria menu](TITLE_SCREEN_PLAN.md) | v0.44.0 (new icons in v0.44.1) | P2 | Owner's look on a real phone |
 | [Stacking turbo](STACKING_TURBO_PLAN.md) | v0.43.0 (event obstacles in v0.45.0) | G1 | Feel, listening check of the whoosh, new-player playtest |
-| [PS1 art pass](PS1_ART_PLAN.md) | v0.46.0 | G3 | Owner's look and smoothness on a real phone. Four old pizza designs and a few flat details remain, listed in the plan |
+| [PS1 art pass](PS1_ART_PLAN.md) | v0.46.1 | G3 | Owner's look and smoothness on a real phone. Three old pizza designs and a few flat details remain, listed in the plan |
 
 ## Test infrastructure
 

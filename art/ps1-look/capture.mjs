@@ -187,6 +187,13 @@ export const VIEWS = [
   close('ramp-502', SEED.bridgeMarket, 0, rampSide(502, -1)),
   chase('ramp-721-approach', SEED.bridgeMarket, 0, (c) => ({ d: rampAt(c, 721).lip - 40 })),
 
+  // The two pizza ramps as the rider meets them: they must be easy to tell apart.
+  chase('slice-ramp-approach', SEED.downtownPizza, 0, (c) => ({ d: c.sliceTrail.ramp.lip - c.sliceTrail.ramp.length - 9 })),
+  chase('pizza-ramp-approach', SEED.downtownPizza, 0, (c) => {
+    const r = c.ramps.find((ramp) => ramp.tossesPizza);
+    return { d: r.lip - r.length - 9 };
+  }),
+
   // ---- Slice pickup, seen on approach.
   chase('slice-pickup-approach', SEED.bridgeMarket, 0, (c) => ({ d: c.sliceTrail.slices[0].distance - 25 })),
 

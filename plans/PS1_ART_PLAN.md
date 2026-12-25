@@ -1,6 +1,6 @@
 # PS1 art pass
 
-Status: Released as v0.46.0 on 2026-12-24. Every slice is done and the owner approved Reviews A to D (2026-12-24). The [final check](../art/ps1-look/final/README.md) and independent review are finished. Related: roadmap G3.
+Status: Released as v0.46.0 on 2026-12-24, with a follow-up in v0.46.1 on 2026-12-25. Every slice is done and the owner approved Reviews A to D (2026-12-24). The [final check](../art/ps1-look/final/README.md) and independent review are finished. Related: roadmap G3.
 
 Replace the flat, basic artwork with textures that look like a real mid-90s PlayStation game: clean, chunky, colorful and shaded like pre-rendered CGI of the time.
 
@@ -18,8 +18,8 @@ Replace the flat, basic artwork with textures that look like a real mid-90s Play
   - The approved pizza sign keeps its frame and red panel, but its pale slice is replaced by the shared pizza.
   - Beach hotels already use plaster (part of item 13).
   - The dark steel door on Downtown shops is gone, because the shopfronts have their own door.
-- **Still flat on the courier:** the three earned jacket prints (flame, bolt and crown).
-- **Old pizza designs that remain:** the light on the delivery shop roof, the HUD pizza counter, the title screen's neon slice and the DELIVER icon. No slice covers them yet.
+- **Repainted in v0.46.1:** the three earned jacket prints (flame, bolt and crown), by [jackets.py](../art/ps1-look/jackets.py), and the whole pizza on the slice counter and the slice ramp, by [build.py](../art/ps1-look/build.py). The owner approved both on 2026-12-25.
+- **Old pizza designs that remain:** the light on the delivery shop roof, the title screen's neon slice and the DELIVER icon. No slice covers them yet.
 - **Fixed after Review B:** the tour bus's blinking lamps were hidden under the bus. They now sit on its sides.
 - **Decided at Review C:** the flood water is teal. The owner asked for a better cloud model, so the hop clouds are now round and puffy.
 - **Blockers:** none.

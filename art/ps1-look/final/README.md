@@ -64,3 +64,7 @@ Draw calls rise by 3% at most. Repeat runs of one build differ by up to 0.4 ms, 
 
 - Look and smoothness on a real phone or on the RTX card
 - Portrait in conditions other than day and snow, and Retro in conditions other than day and night
+
+## Follow-up in v0.46.1
+
+[Slice counter and slice ramp](whole-pizza.png) and [earned jackets](jackets.png), v0.46.0 against v0.46.1, and a [normal-speed clip](slices.mp4) of both pizza ramps and a full set (seed 290420901, delivery 1).

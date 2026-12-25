@@ -27,9 +27,11 @@ python art/ps1-look/people.py            # pedestrian atlases, courier face and 
 python art/ps1-look/build.py helmet jacket-slice
 ```
 
+The three jacket prints a courier earns come from `python art/ps1-look/jackets.py`, which needs nothing else.
+
 [people.py](people.py) draws everything in code, so it has no source pictures. It writes beside the Blender builders, which must run next: [pedestrians](../pedestrians/README.md) and [courier](../courier/README.md). The owner chose the faces on 2026-12-24: white eyes with a black pupil, no iris, no outline, no glint, and a short neutral mouth. The courier's eyes are taller and closer to the nose. [Before and after](review-a/people.jpg).
 
-FLUX.2 klein 4B (Apache 2.0) made everything except the pizza and the asphalt, which are Z-Image Turbo.
+FLUX.2 klein 4B (Apache 2.0) made everything except the pizzas and the asphalt, which are Z-Image Turbo.
 
 ## Approved mockup
 
