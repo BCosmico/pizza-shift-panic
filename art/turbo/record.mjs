@@ -41,7 +41,7 @@ async function record(name) {
     Object.defineProperty(document, 'fullscreenEnabled', { value: false });
   }, scene.seed);
   await page.goto(`http://localhost:${port}/?manualClock`);
-  await page.locator('#play').waitFor({ timeout: 30_000 });
+  await page.locator('#play:enabled').waitFor({ timeout: 30_000 });
   // The scooter model needs real time to load before the clock stops.
   await page.waitForTimeout(1500);
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));

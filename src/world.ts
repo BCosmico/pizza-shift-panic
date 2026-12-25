@@ -18,7 +18,8 @@ import { catalog, isStarter, paints } from './unlocks.ts';
 import { ATLAS, composeAtlas } from './courier-atlas.ts';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
-import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import './shaders.ts';
+import { loadModel, watchModels } from './models.ts';
 import courierUrl from './assets/courier.glb?url';
 import scooterUrl from './assets/scooter.glb?url';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
@@ -73,6 +74,8 @@ import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.j
 import type { SignKind } from './signs.ts';
 
 const WHEEL_RADIUS = 0.36;
+/** How long the menu may wait for the first pictures, in milliseconds. After that it opens with what there is. */
+const PICTURE_WAIT = 20_000;
 
 /** One frame of the title screen (title-scene.ts): what moves, the push in after DELIVER and the part of the window left free. */
 export interface TitleFrame { pose: TitlePose; leave?: number; area?: FreeArea }
@@ -1040,7 +1043,9 @@ function* buildStretch(scene: Scene, material: (color: string, tile?: Tile) => S
   };
 }
 
-export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course) {
+/** `progress` hears how much has loaded, from 0 to 1. It can step back, as the first street may ask for more models. */
+export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course, progress: (share: number) => void = () => {}) {
+  watchModels(share => progress(share * 0.7));
   const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, disableWebGL2Support: false }, false);
   if (engine.webGLVersion < 2) {
     engine.dispose();
@@ -1176,8 +1181,8 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   const rider = new TransformNode('rider rig', scene);
   rider.parent = bike;
   const [courier, scooter, vehicles, mountPedestrian, prop, market, beach] = await Promise.all([
-    ImportMeshAsync(courierUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
-    ImportMeshAsync(scooterUrl, scene, { pluginExtension: '.glb' }).then(({ meshes }) => meshes[0]),
+    loadModel(courierUrl, scene).then(meshes => meshes[0]),
+    loadModel(scooterUrl, scene).then(meshes => meshes[0]),
     loadVehicles(scene),
     loadPedestrians(scene),
     loadProps(scene),
@@ -1309,6 +1314,8 @@ const WEATHER_DEPTH = 46;
   if (rigHook) (window as unknown as { sceneStats?: () => unknown }).sceneStats = () => ({
     // The pizzeria's picture, while that is what is drawn.
     title: titleMeshes && { fov: camera.fov, yaw: camera.rotation.y, pitch: camera.rotation.x },
+    // What this frame should show but Babylon leaves out, because a shader or texture is not ready.
+    missing: (titleMeshes ?? scene.meshes).filter(mesh => mesh.material && mesh.isEnabled() && !mesh.isReady(true)).map(mesh => mesh.name),
     meshes: scene.meshes.length, enabledMeshes: scene.meshes.filter(mesh => mesh.isEnabled()).length,
     activeMeshes: scene.getActiveMeshes().length, activeIndices: scene.getActiveIndices(),
     drawCalls: (engine as unknown as { _drawCalls: { current: number } })._drawCalls.current,
@@ -2037,6 +2044,29 @@ const WEATHER_DEPTH = 46;
     sprites.draw();
     scene.render();
   }
+
+  /**
+   * Waits until the title screen and the first street can be drawn whole. Babylon leaves out any mesh whose shader or
+   * textures are not ready, so opening the menu earlier shows a shop without its scooter.
+   */
+  async function picturesReady() {
+    shop ??= buildShop();
+    const shown = new Set([...shop.meshes, ...scene.meshes.filter(mesh => mesh.isEnabled())]);
+    let waiting = [...shown].filter(mesh => mesh.material);
+    const total = waiting.length;
+    const deadline = performance.now() + PICTURE_WAIT;
+    while (performance.now() < deadline) {
+      // A texture that failed to load never becomes ready. It must not hold up the rest.
+      waiting = waiting.filter(mesh => !mesh.isReady(true)
+        && !mesh.material!.getActiveTextures().some(texture => texture.loadingError));
+      progress(1 - 0.3 * waiting.length / total);
+      if (!waiting.length) return;
+      await new Promise(resolve => setTimeout(resolve, 16));
+    }
+    console.warn('Still loading:', waiting.map(mesh => mesh.name));
+  }
+  watchModels();
+  await picturesReady();
 
   // Project the pack through the same camera as the rendered frame, in normalized screen coordinates.
   function riderScreenPosition() {

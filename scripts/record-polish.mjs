@@ -112,7 +112,8 @@ try {
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.addInitScript((s) => { Math.random = () => s / 2 ** 32; }, seed);
   await page.goto(`${base}/?manualClock${flag('impactPause') ? '&impactPause' : ''}`);
-  await page.clock.pauseAt(new Date('2026-01-01T00:00:05Z'));
+  await page.locator('#play:enabled').waitFor({ timeout: 30_000 });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'));
   await page.locator('#play').click({ timeout: 15_000 });
   for (let i = 0; i < 5; i++) await page.clock.runFor(FRAME_MS);
 

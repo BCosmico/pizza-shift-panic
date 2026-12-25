@@ -12,7 +12,7 @@ Scope: the game running inside an embedding page (iframe portal such as CrazyGam
 | Pause | Previously paused only on `visibilitychange`. An iframe losing focus (`window` blur) did not pause. | `src/main.ts`: pause on `document.hidden` or window blur, resume on visibility or focus. The first frame after resuming does not advance (as before). |
 | Audio autoplay | `AudioContext` is created on the first Start, Restart or Sound press. A gamepad Start press is not user activation, so the context could stay suspended with nothing to resume it. | `src/audio.ts`: the next pointer, key or touch gesture resumes a suspended context, unless the game is paused. Not covered by an automated test. |
 | Storage | `progression.ts` and graphics selection wrap `localStorage` access in try/catch. A throwing getter falls back to in-memory state. Writes are no-ops. | None needed. Verified by the spec with a `localStorage` getter that throws in every frame. |
-| Loading | Start is disabled until `createWorld` resolves. A failed load shows a message. | None needed. |
+| Loading | The start button reads LOADING and fills up until `createWorld` resolves. A failed load shows a message and Try again, which reloads the page. | None needed. |
 | Restart | Restart button, `R` key and gamepad Start all call `start()`. | None needed. Verified via the restart button. |
 | Fullscreen | `launch()` calls `requestFullscreen` silently and ignores rejection. No fullscreen UI exists. | Left as is. See the deferred list. |
 

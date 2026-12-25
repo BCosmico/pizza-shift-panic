@@ -135,6 +135,8 @@ async function openGame(browser: Browser, options: {
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await openRecorded(page, `shift-${options.seed}`);
   await page.goto(`${baseURL}/${options.path ?? '?manualClock'}&${PINNED_QUERY}`);
+  // The game loads on this clock, so stopping it sooner would leave the menu loading.
+  await expect(page.locator('#play')).toBeEnabled({ timeout: 15_000 });
   await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'));
   await page.locator('#play').click({ timeout: 15_000 });
   // Warm up a few countdown frames so the engine delta and CSS state settle before stepping.
@@ -601,6 +603,8 @@ test.describe('visual polish', () => {
         await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
         await openRecorded(page, 'shift-1');
         await page.goto(`${baseURL}/${path ? `${path}&` : '?'}${PINNED_QUERY}`);
+        // The game loads on this clock, so stopping it sooner would leave the menu loading.
+        await expect(page.locator('#play')).toBeEnabled({ timeout: 15_000 });
         await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'));
         for (let i = 0; i < 3; i++) await page.clock.runFor(FRAME_MS);
         await page.locator('#play').click({ timeout: 15_000 });

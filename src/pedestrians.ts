@@ -1,4 +1,4 @@
-import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import { loadModel } from './models.ts';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import shopperUrl from './assets/market-shopper.glb?url';
@@ -17,7 +17,7 @@ export const PEDESTRIAN_SCALE = { height: 1.22, width: 1.5 } as const;
 
 export async function loadPedestrians(scene: Scene) {
   const templates = await Promise.all(urls.map(async (url) => {
-    const { meshes } = await ImportMeshAsync(url, scene, { pluginExtension: '.glb' });
+    const meshes = await loadModel(url, scene);
     const root = meshes[0];
     root.setEnabled(false);
     for (const mesh of meshes) mesh.isPickable = false;

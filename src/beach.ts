@@ -1,4 +1,4 @@
-import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import { loadModel } from './models.ts';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -95,7 +95,7 @@ function canopyMesh(scene: Scene, name: string, [a, b]: readonly [string, string
 
 export async function loadBeach(scene: Scene): Promise<BeachAssets> {
   const [ball, palm] = await Promise.all([ballUrl, palmUrl].map(async (url) => {
-    const { meshes } = await ImportMeshAsync(url, scene, { pluginExtension: '.glb' });
+    const meshes = await loadModel(url, scene);
     for (const mesh of meshes) mesh.isPickable = false;
     return meshes;
   }));

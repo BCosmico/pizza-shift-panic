@@ -47,7 +47,6 @@ gameSurface?.addEventListener('selectstart', (event) => event.preventDefault());
 gameSurface?.addEventListener('contextmenu', (event) => event.preventDefault());
 const overlay = element('overlay');
 const hud = element('hud');
-const summary = element('summary');
 const play = element<HTMLButtonElement>('play');
 const sound = element<HTMLButtonElement>('sound');
 const restart = element<HTMLButtonElement>('restart');
@@ -159,11 +158,17 @@ async function boot() {
   let world: Awaited<ReturnType<typeof createWorld>>;
   play.disabled = true;
   try {
-    world = await createWorld(canvas, run.course);
+    // The code itself is the first tenth of the bar.
+    let loaded = 0.1;
+    world = await createWorld(canvas, run.course, share => {
+      loaded = Math.max(loaded, 0.1 + 0.9 * share);
+      play.style.setProperty('--loaded', loaded.toFixed(3));
+    });
   } catch (error) {
     console.error(error);
-    setText(summary, 'Could not load the 3D game. Check your connection and WebGL 2 support, then reload.');
-    play.disabled = true;
+    if (/webgl/i.test(String(error))) setText(element('load-error'), 'This browser cannot show the game. It needs WebGL 2.');
+    // index.html sets the same mark when this script itself does not arrive.
+    document.documentElement.dataset.loadFailed = '';
     sound.disabled = true;
     return;
   }
@@ -203,6 +208,8 @@ async function boot() {
   }
   graphics.disabled = false;
   play.disabled = false;
+  setText(play.querySelector<HTMLElement>('.shade')!, 'Deliver');
+  cabinet.removeAttribute('data-loading');
   for (const id of ['title-sound', 'open-settings']) element<HTMLButtonElement>(id).disabled = false;
   const audio = createAudio();
   // Browsers require a gesture before the title theme can start.

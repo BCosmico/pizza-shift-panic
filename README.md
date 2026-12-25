@@ -120,6 +120,8 @@ Each delivery begins with one mega event, drawn from the shift seed and never re
 - **Cloud Hop.** A ramp across the whole road throws you high above the street, and clouds puff into being ahead. Steer from one to the next as each bounces you on. Every cloud is worth 50 points, and landing them all adds 300. Missing one drops you to the road and costs two seconds.
 - **Slice Trail.** On a little under half of deliveries a SLICE RAMP scatters five pizza slices down the road. Each one you ride through pays 2 tips and 50 points; all five pay 10 more tips and 200 points. A missed slice costs nothing, and the trail takes nothing away from the course.
 
+**v0.47.1** fixes the title screen sometimes opening without the scooter and its rider. The big button now reads LOADING and fills up while the game loads, then becomes DELIVER once everything is ready. If something can't be downloaded, a Try again button appears. Roads, clocks, scores and saves do not change.
+
 **v0.47.0** gives every turbo the same speed, 173 km/h, so bigger risks now earn more time instead of more speed. Fill the ring around the dial to light the new **Super Turbo**: 202 km/h with blue flames, stronger speed lines and its own sound. Normal riding is a little faster at 120 km/h, and the ramp in Market Alley is a little lower. Strong riders will get more deliveries out of a shift. The clock and saves do not change. [Super Turbo](art/turbo/footage/super.mp4)
 
 **v0.46.1** repaints the three jackets you earn (flame, bolt and crown) and the pizza that fills up as you collect slices. The slice ramp now shows that whole pizza, so it's easy to tell from the pizza ramp.

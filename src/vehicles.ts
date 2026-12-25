@@ -1,4 +1,4 @@
-import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import { loadModel } from './models.ts';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import busUrl from './assets/city-bus.glb?url';
@@ -38,7 +38,7 @@ const urls = [busUrl, taxiUrl, vanUrl, cartUrl, truckUrl, helicopterUrl, contain
 
 export async function loadVehicles(scene: Scene) {
   const templates = new Map(await Promise.all(urls.map(async (url) => {
-    const { meshes } = await ImportMeshAsync(url, scene, { pluginExtension: '.glb' });
+    const meshes = await loadModel(url, scene);
     const template = meshes[0];
     template.setEnabled(false);
     for (const mesh of meshes) mesh.isPickable = false;

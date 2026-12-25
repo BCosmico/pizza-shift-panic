@@ -499,7 +499,7 @@ async function openGame(browser, { seed, retro, portrait, base, clock = true, co
   page.on('pageerror', (e) => errors.push(e.message));
   if (clock) await page.clock.install({ time: CLOCK_START });
   await page.goto(`${base}/?manualClock`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.locator('#play').waitFor({ timeout: 120000 });
+  await page.locator('#play:enabled').waitFor({ timeout: 120000 });
   await page.waitForTimeout(1500); // the rider model loads in real time; pausing sooner draws the scene without it (gotcha #83)
   if (clock) await page.clock.pauseAt(CLOCK_PAUSE);
   return { context, page, errors };

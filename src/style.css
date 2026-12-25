@@ -744,17 +744,29 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
   margin: max(0px, (100dvh - var(--safe-top) * 2 - var(--m) * 544) / 2) 0 auto;
 }
 [data-title] #summary:empty { display: none; }
-/* Only a failed load writes here. */
-[data-title] #summary {
-  max-width: none; margin: 0; padding: .5em .7em; color: var(--cream); background: #241a30f8; border-left: 4px solid var(--heat);
+
+/* Loading, and a load that failed: only the logo, one line and the button. index.html starts like this, before any code. */
+#load-slow, #load-error, #retry { display: none; }
+[data-loading] #home > :is(#load-slow, #load-error) {
+  flex: none; max-width: none; margin: 0; padding: .6em .7em; color: var(--cream); background: #241a30f8;
 }
-/* Nothing else works without the game. */
-[data-title] #home:has(> #summary:not(:empty)) > #menu-actions, .overlay:has(#summary:not(:empty)) > .tools { visibility: hidden; }
-[data-title] #summary:not(:empty) ~ #play { filter: grayscale(.8); cursor: default; }
+[data-loading] #home > #load-slow { display: block; visibility: hidden; animation: load-slow 0s 8s forwards; }
+@keyframes load-slow { to { visibility: visible; } }
+[data-loading] #menu-actions { display: none; }
+[data-loading] .tools { visibility: hidden; }
+/* The line goes under the button, or over it in portrait, so the button never moves. */
+[data-loading] #home > :is(#play, #retry) { order: 1; }
+[data-loading] #home > :is(#load-slow, #load-error) { order: 2; }
+#cabinet[data-loading] { background: #1c1438; }
+[data-loading] #road { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { [data-title] #road { transition: opacity .35s; } }
+[data-load-failed] [data-loading] #home > :is(#load-slow, #play) { display: none; }
+[data-load-failed] [data-loading] #home > #load-error { display: block; border-left: 4px solid var(--heat); }
+[data-load-failed] [data-loading] #home > #retry { display: flex; }
 [data-title] #headline { margin: 0 0 calc(var(--m) * 10); }
 [data-title] .logo { width: min(100%, var(--m) * 350, 48.6dvh); }
 
-[data-title] #play {
+[data-title] :is(#play, #retry) {
   position: relative; isolation: isolate; overflow: hidden; flex: none; justify-content: center; gap: calc(var(--m) * 16);
   width: 100%; min-height: max(52px, var(--m) * 66); margin: 0 0 calc(var(--m) * 17); padding: 4px 8px; border: 0;
   background: linear-gradient(#ffe88a 0 12%, #ffc93f 12% 55%, #ff9d2b 55%); color: #3a1420;
@@ -763,11 +775,20 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
 }
 [data-title] .play .arrow { display: none; }
 [data-title] .play .shade { --px: max(1px, var(--m) * 2); font: 400 calc(var(--m) * 50)/1 'Pizza Pixel 25'; letter-spacing: .04em; }
-[data-title] #play:active { transform: translateY(calc(var(--m) * 6)); box-shadow: 0 var(--m) #b0343f, 0 calc(var(--m) * 4) #18151f; }
-@media (hover: hover) and (pointer: fine) { [data-title] #play:hover:enabled { filter: brightness(1.08); } }
+[data-title] :is(#play, #retry):active { transform: translateY(calc(var(--m) * 6)); box-shadow: 0 var(--m) #b0343f, 0 calc(var(--m) * 4) #18151f; }
+@media (hover: hover) and (pointer: fine) { [data-title] :is(#play, #retry):hover:enabled { filter: brightness(1.08); } }
+[data-loading] #play {
+  background: #3a2a45; box-shadow: 0 calc(var(--m) * 7) #241a30, 0 calc(var(--m) * 10) #18151f; cursor: progress;
+}
+/* The bar that fills the button. */
+[data-loading] #play::before {
+  content: ''; position: absolute; z-index: -1; inset: 0; transform: scaleX(var(--loaded, .04)); transform-origin: left;
+  background: linear-gradient(#ffe88a 0 12%, #ffc93f 12% 55%, #ff9d2b 55%); transition: transform .2s;
+}
+[data-loading] #play::after { display: none; }
 /* The sweep passes behind the lettering, so it never washes it out. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-title] #play::after {
+  [data-title] :is(#play, #retry)::after {
     content: ''; position: absolute; z-index: -1; inset: 0 auto 0 0; width: 16%; background: #fff8;
     transform: translateX(-200%) skewX(-20deg); animation: title-sweep 4s linear infinite;
   }
@@ -898,7 +919,8 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
   [data-title] #headline { margin: 0; }
   [data-title] .logo { width: min(100%, 28.8dvh); }
   [data-title] #tickets { margin-top: auto; }
-  [data-title] #play { margin: 0 0 calc(var(--m) * 7); }
+  [data-loading] #home > :is(#load-slow, #load-error) { order: 0; margin-top: auto; }
+  [data-title] :is(#play, #retry) { margin: 0 0 calc(var(--m) * 7); }
   .rank-body {
     position: absolute; z-index: 6; inset: auto 0 100%; max-height: 40dvh; overflow: auto;
     background: #241a30f8; border-top: 3px solid var(--gold);
@@ -933,10 +955,10 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
   [data-title] .overlay { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   [data-title] #home { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px 10px; }
   [data-title] #home > * { grid-column: span 2; }
-  [data-title] #home > :is(#headline, #play) { grid-column: auto; }
+  [data-title] #home > :is(#headline, #play, #retry) { grid-column: auto; }
   [data-title] .logo { width: 30dvh; }
-  [data-title] #play { margin-bottom: 10px; }
+  [data-title] :is(#play, #retry) { margin-bottom: 10px; }
   #menu-actions { gap: 5px; }
-  [data-title] #play .shade { font-size: calc(var(--m) * 42); }
+  [data-title] :is(#play, #retry) .shade { font-size: calc(var(--m) * 42); }
   .ticket-top { min-height: 0; padding-block: 4px; }
 }

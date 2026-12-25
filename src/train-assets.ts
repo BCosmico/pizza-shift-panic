@@ -1,6 +1,6 @@
 // Runaway Train models and materials, loaded only once a course with the train exists.
 // Models and textures come from art/runaway-train/ (build_train.py, build_textures.py).
-import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import { loadModel } from './models.ts';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
@@ -24,7 +24,7 @@ const WINDOW_LIT = Color3.FromHexString('#ffd47e');
 
 async function load(scene: Scene) {
   const import_ = async (url: string) => {
-    const { meshes } = await ImportMeshAsync(url, scene, { pluginExtension: '.glb' });
+    const meshes = await loadModel(url, scene);
     meshes[0].setEnabled(false);
     for (const mesh of meshes) mesh.isPickable = false;
     return meshes;

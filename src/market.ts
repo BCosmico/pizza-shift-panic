@@ -1,4 +1,4 @@
-import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import { loadModel } from './models.ts';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Quaternion, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -72,7 +72,7 @@ function textured(scene: Scene, name: string, url: string, unlit: boolean) {
 
 export async function loadMarket(scene: Scene): Promise<MarketAssets> {
   const [cart, awning] = await Promise.all([cartUrl, awningUrl].map(async (url) => {
-    const { meshes } = await ImportMeshAsync(url, scene, { pluginExtension: '.glb' });
+    const meshes = await loadModel(url, scene);
     meshes[0].setEnabled(false);
     for (const mesh of meshes) mesh.isPickable = false;
     return meshes;

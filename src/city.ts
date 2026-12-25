@@ -1,4 +1,4 @@
-import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import { loadModel } from './models.ts';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
@@ -115,7 +115,7 @@ export function surface(name: string): Tile | undefined {
 export const stripScale = (tile: Tile) => ({ asphalt: 6, grass: 6, sand: 6, canalWater: 7, deckPlate: 2.25, concrete: 2.4 } as Partial<Record<Tile, number>>)[tile] ?? 3;
 
 export async function loadProps(scene: Scene) {
-  const { meshes } = await ImportMeshAsync(street, scene, { pluginExtension: '.glb' });
+  const meshes = await loadModel(street, scene);
   const root = meshes[0];
   root.setEnabled(false);
   return (name: 'Crate' | 'Drum' | 'Cone' | 'Beacon', parent: TransformNode) => {
