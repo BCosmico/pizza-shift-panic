@@ -34,6 +34,7 @@
  *                        On a Cloud Hop course the autopilot also rides the cloud ramp and follows the clouds.
  *     --after <m>        with --until, start the clip when the rider passes this course distance
  *     --until <m>        end the clip once the rider passes this course distance (delivery is not completed)
+ *     --look <a=b,...>   ride with garage items equipped, e.g. outfit=ninja,helmet=ninja,box=gift,flame=lime,paint=grape
  *     --overshoot        deliberately miss the bay (stay in the middle of the road past it) and record through the
  *                        overshoot hint and the miss reset, instead of delivering
  *
@@ -102,9 +103,11 @@ if (!url) {
   }
 }
 
-const tmp = resolve('art/delivery/.record-tmp');
+// One folder per run, so several clips can be recorded at once.
+const tmp = resolve(`art/delivery/.record-tmp-${process.pid}`);
 rmSync(tmp, { recursive: true, force: true });
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: process.platform === 'win32' && !process.env.E2E_SOFTWARE
+  ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader'] });
 const portrait = viewport.height > viewport.width;
 const context = await browser.newContext({
   viewport, reducedMotion: reducedMotion ? 'reduce' : 'no-preference',
@@ -115,6 +118,23 @@ const t0 = Date.now();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 await page.addInitScript((s) => { Math.random = () => s / 2 ** 32; }, seed);
+if (opt('look')) {
+  const { profileKey } = await import('../src/progression.ts');
+  const { catalog } = await import('../src/unlocks.ts');
+  const look = Object.fromEntries(opt('look').split(',').map(pair => pair.split('=')));
+  for (const [slot, id] of Object.entries(look)) if (!catalog[slot]?.some(item => item.id === id)) throw new Error(`No ${slot} ${id}`);
+  const all = slot => catalog[slot].map(item => item.id);
+  // Enough of everything earned, so any item counts as owned.
+  const profile = {
+    owned: all('paint'), equipped: look.paint ?? 'red',
+    gear: Object.fromEntries(Object.keys(catalog).filter(slot => slot !== 'paint')
+      .map(slot => [slot, { owned: all(slot), equipped: look[slot] ?? all(slot)[0] }])),
+    found: Object.keys(catalog).flatMap(slot => all(slot).map(id => `${slot}:${id}`)),
+    tickets: { rank: 5, progress: {}, done: [] },
+    daily: Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`v1-2026-01-${String(i + 1).padStart(2, '0')}`, { score: 1, pizzas: 1, won: false }])),
+  };
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [profileKey, JSON.stringify(profile)]);
+}
 await page.goto(`${url}/?manualClock${eventsOpt ? `&events=${eventsOpt}` : ''}${eventAt ? `&eventAt=${eventAt}` : ''}`);
 await page.keyboard.press('KeyG'); // Sharp is the default: this picks Retro.
 await page.waitForTimeout(500);

@@ -1,6 +1,6 @@
 # Garage looks: outfits, pizza boxes and turbo flames
 
-Status — Planned 2026-12-25. Nothing built. First of four garage plans: this one, [Riders and hats](RIDERS_AND_HATS_PLAN.md), [Patterned scooters](PATTERNED_SCOOTERS_PLAN.md) and [Mystery Boxes](MYSTERY_BOX_PLAN.md). Next action: L1.
+Status — Built 2026-12-25 on branch `dev-team/garage-looks`, not released. First of four garage plans: this one, [Riders and hats](RIDERS_AND_HATS_PLAN.md), [Patterned scooters](PATTERNED_SCOOTERS_PLAN.md) and [Mystery Boxes](MYSTERY_BOX_PLAN.md). Next action: the owner watches the clip and decides on a release.
 
 Players can dress the courier in a full outfit, choose from more pizza boxes and recolor the turbo flame. All of it is cosmetic and never affects play.
 
@@ -71,24 +71,39 @@ Balanced setup. The owner approved Sonnet and Haiku subagents on 2026-12-25. One
 
 | Slice | Tier | Files | Goal | Done check | Depends | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| L1 Contracts, catalog, saving | mid (Sonnet) | src/unlocks.ts, src/progression.ts, tests/garage.test.ts, tests/progression.test.ts, tests/unlocks.test.ts | Contracts above work with old saves | v0.48 save loads unchanged; found items cannot be bought; grant twice adds once; December rule at both month edges | - | todo |
-| L2 Outfit painting | small (Haiku) | src/outfits.ts, tests/outfits.test.ts (new) | Port the bought and earned outfits from `skins.py` | Only allowed atlas areas change; unmasked outfits leave face and skin identical; pixels match the mockup | L1 | todo |
-| L3 Atlas order and matching helmets | mid | src/courier-atlas.ts, tests/courier-atlas.test.ts | Outfit, print and helmet combine | Every outfit with every helmet and print; all starters return `stock` | L2 | todo |
-| L4 Boxes | small | src/pizza-boxes.ts, tests/pizza-boxes.test.ts (new) | Port the bought boxes from `scoots.py` as plain data | Right sizes, opaque, footprint within the rack | L1 | todo |
-| L5 Flames | small | art/effects/build_effects.py, src/assets/effects.png, src/effects.ts, src/flames.ts, tests/flames.test.ts (new) | Flame row and recolor | Old cells byte-identical; alpha unchanged; no Rainbow pixel in the Super Turbo blue range | L1 | todo |
-| L6 Drawing | mid | src/world.ts, src/turbo-fx.ts, src/garage-camera.ts, tests/garage-camera.test.ts | All three show riding, crashing, delivering, on the title screen and in the garage | Seen in the running game; switching 30 times leaves texture and mesh counts flat | L3, L4, L5 | todo |
-| L7 Garage tabs and buttons | mid | src/menu.ts, src/results.ts, src/main.ts, index.html, src/style.css, tests/garage.spec.ts | Groups, Wear full set, jacket note | Keyboard, touch and gamepad at 360 × 640, 640 × 320 and desktop | L1, L6 | todo |
-| L8 Review and release checks | planner | docs, plans/README.md | Ready for the owner | Acceptance below | all | todo |
+| L1 Contracts, catalog, saving | mid (Sonnet) | src/unlocks.ts, src/progression.ts, tests/garage.test.ts, tests/progression.test.ts, tests/unlocks.test.ts | Contracts above work with old saves | v0.48 save loads unchanged; found items cannot be bought; grant twice adds once; December rule at both month edges | - | done |
+| L2 Outfit painting | small (Haiku) | src/outfits.ts, tests/outfits.test.ts (new) | Port the bought and earned outfits from `skins.py` | Only allowed atlas areas change; unmasked outfits leave face and skin identical; pixels match the mockup | L1 | done |
+| L3 Atlas order and matching helmets | mid | src/courier-atlas.ts, tests/courier-atlas.test.ts | Outfit, print and helmet combine | Every outfit with every helmet and print; all starters return `stock` | L2 | done |
+| L4 Boxes | small | src/pizza-boxes.ts, tests/pizza-boxes.test.ts (new) | Port the bought boxes from `scoots.py` as plain data | Right sizes, opaque, footprint within the rack | L1 | done |
+| L5 Flames | small | art/effects/build_effects.py, src/assets/effects.png, src/effects.ts, src/flames.ts, tests/flames.test.ts (new) | Flame row and recolor | Old cells byte-identical; alpha unchanged; no Rainbow pixel in the Super Turbo blue range | L1 | done |
+| L6 Drawing | mid | src/world.ts, src/turbo-fx.ts, src/garage-camera.ts, tests/garage-camera.test.ts | All three show riding, crashing, delivering, on the title screen and in the garage | Seen in the running game; switching 30 times leaves texture and mesh counts flat | L3, L4, L5 | done |
+| L7 Garage tabs and buttons | mid | src/menu.ts, src/results.ts, src/main.ts, index.html, src/style.css, tests/garage.spec.ts | Groups, Wear full set, jacket note | Keyboard, touch and gamepad at 360 × 640, 640 × 320 and desktop | L1, L6 | done |
+| L8 Review and release checks | planner | docs, plans/README.md | Ready for the owner | Acceptance below | all | done |
 
 L2, L4 and L5 can run at the same time.
 
 ## Acceptance
 
-- [ ] An old save keeps its tips, items and equipped look.
-- [ ] Each outfit is recognizable from the chase camera by day and by night. Night Ninja gets a brighter trim if it is lost at night.
-- [ ] Super Turbo is still obvious with every flame.
-- [ ] `npm test`, `npm run build` and `npm run test:e2e` pass. Golden replays do not change.
+- [x] An old save keeps its tips, items and equipped look.
+- [x] Each outfit is recognizable from the chase camera by day and by night. Night Ninja gets a brighter trim if it is lost at night.
+- [x] Super Turbo is still obvious with every flame.
+- [x] `npm test`, `npm run build` and `npm run test:e2e` pass. Golden replays do not change.
 - [ ] The owner sees a clip of outfits, boxes and flames in play.
+
+## Evidence, 2026-12-25
+
+- `npm test`: 696 passed, 0 failed. `npm run test:e2e`: 140 passed, 5 skipped as before (Firefox). Build and types are clean. `tests/golden/` and `src/game.ts` did not change.
+- Clip at normal speed: [in-game.mp4](../art/rider-concepts/outfits/in-game.mp4). Night Ninja with Gift Wrap and Slime (seed 1), Head Chef with Watermelon and Hot Pink including a crash (seed 7), Moon Crust with Big Cheese and Grape including a delivery (seed 12). Record more with `scripts/record-delivery.mjs --look outfit=ninja,flame=lime`.
+- 20 switches after every item was shown once left mesh, material and texture counts unchanged (`tests/looks.spec.ts`).
+- Prices, from `node scripts/tips-balance.mjs`: a casual bot earns about 720 tips a shift at first and 570 later, a novice 210 and 150. Buying the cheapest item each time, the casual bot has 14 of 26 items by shift 25 and 19 by shift 50. The target holds for about 30 shifts, then only expensive items are left. Prices are unchanged.
+
+**Differences from the plan**
+
+- Night Ninja got red stripes on sleeves and legs, because the navy vanished on night roads. The mockup check allows for them.
+- The flame row is added in `art/ps1-look/build.py`, which assembles the atlas, not in `build_effects.py`.
+- Only Santa's Courier uses `found` so far. The other "Drop" items are not in the catalog. Their flame colors are already in `src/flames.ts`.
+- Outfit and box pictures are stored as data written by `art/ps1-look/outfits.py` and `boxes.py`, so they match the mockups exactly.
+- Any shift finished in December also unlocks Santa's Courier in browser tests. Tests that count unlocks start with it owned.
 
 ## Risks
 
