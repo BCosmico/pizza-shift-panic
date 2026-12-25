@@ -108,11 +108,28 @@
                   <small id="daily-new"></small>
                 </span>
               </button>
-              <button id="garage" disabled><span class="scooter-icon" aria-hidden="true"></span><span><span class="shade cream">Garage</span> <small id="wallet"></small></span></button>
+              <button id="garage" disabled><span class="scooter-icon" aria-hidden="true"></span><span><span class="shade cream">Garage</span> <small id="wallet"></small></span><span id="garage-badge" hidden><span id="garage-badge-count" aria-hidden="true"></span><span class="sr-only">Mystery Box waiting</span></span></button>
               <button id="bests" disabled><span class="cup-icon" aria-hidden="true"></span><span><span class="shade cream">Records</span> <small id="high-score"></small></span></button>
             </nav>
             <section id="results" aria-label="Shift results" hidden>
               <dl id="shift-stats"></dl>
+              <section id="mystery-card" aria-labelledby="mystery-title" hidden>
+                <canvas id="mystery-art" width="64" height="64" aria-hidden="true"></canvas>
+                <div class="mystery-text">
+                  <h2 id="mystery-title">Mystery Box</h2>
+                  <p id="mystery-count"></p>
+                  <div aria-live="polite" aria-atomic="true">
+                    <p id="mystery-rarity"></p>
+                    <p id="mystery-name"></p>
+                    <p id="mystery-note"></p>
+                  </div>
+                </div>
+                <div class="mystery-actions">
+                  <button id="mystery-open" type="button">Open</button>
+                  <button id="mystery-close" type="button" hidden>Back</button>
+                </div>
+                <p id="mystery-odds"></p>
+              </section>
               <section id="daily-result" aria-label="Daily run" hidden>
                 <p id="daily-best"></p>
                 <ul id="daily-medal-list"></ul>
@@ -198,6 +215,7 @@
             </div>
             <div class="shop-foot">
               <button id="exit-shop">Back to menu</button>
+              <button id="shop-box" type="button" hidden></button>
               <button id="wear-set" hidden>Wear full set</button>
             </div>
           </section>

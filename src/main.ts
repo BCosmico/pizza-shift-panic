@@ -8,7 +8,8 @@ import { milestones } from './records.ts';
 import { version } from '../package.json';
 import { createAudio } from './audio.ts';
 import { createTurboTrace, ringFill, ringOverflows } from './turbo-feel.ts';
-import { dailyStatus, foundMessage, medalMessage, rankMessage, renderGarageOffer, renderResults, renderTickets, renderTips } from './results.ts';
+import { dailyStatus, firstBox, foundMessage, medalMessage, rankMessage, renderGarageOffer, renderResults, renderTickets, renderTips } from './results.ts';
+import { boxHint } from './mystery-fx.ts';
 import { createProgression } from './progression.ts';
 import { createAdController } from './ads.ts';
 import { adProvider } from './adsConfig.ts';
@@ -147,10 +148,24 @@ async function boot() {
   // Test hook: browser tests hand the page recorded courses, so their routes do not depend on course generation.
   const recorded = navigator.webdriver ? (window as { courseRecordings?: CourseRecording[] }).courseRecordings : undefined;
   if (recorded) useRecordedCourses(recorded);
-  const playtest = setEventPool(requested) || eventAt !== null || slices !== null
+  // Playtest hook: ?mystery=on offers a Mystery Box on every delivery it may, ?mystery=off on none. Like the other
+  // hooks, it keeps to this tab's own save.
+  const boxes = new URLSearchParams(location.search).get('mystery');
+  const boxSwitch = boxes === 'on' || boxes === 'off' ? boxes : undefined;
+  const playtest = setEventPool(requested) || eventAt !== null || slices !== null || boxSwitch !== undefined
     || recorded !== undefined;
   let run = createRun('menu', newSeed());
-  const progression = createProgression(playtest ? () => window.sessionStorage : undefined);
+  let forcing = false;
+  const progression = createProgression(playtest ? () => window.sessionStorage : undefined, undefined,
+    () => forcing ? 0 : Math.random());
+  /** Whether the course about to start has a box. The Daily never has one. */
+  function offerBox() {
+    if (boxSwitch === 'off') return false;
+    forcing = boxSwitch === 'on';
+    const offered = progression.offerBox();
+    forcing = false;
+    return offered;
+  }
   // HUD tips plate. The burst model only displays gains read from the progression snapshot.
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const tipsBurst = createTipsBurst(() => reducedMotion.matches, 7, () => audio.coinTick());
@@ -326,6 +341,8 @@ async function boot() {
   // A ticket, rank or medal message keeps the milestone line: a later New best does not replace it.
   let ticketUntil = 0;
   let medalUntil = 0;
+  // While a Mystery Box message is on screen.
+  let boxUntil = 0;
   let announcedHits = 0;
   const nearStreak = element('near-streak-anchor');
   let lines = 0;
@@ -348,7 +365,8 @@ async function boot() {
     parked.phase = 'menu';
   }
   const menu = createMenu(progression, world.paint, challenge => launch(challenge), session,
-    { focus: world.setGarageFocus, orbit: world.orbitGarage, release: world.releaseGarage, reset: world.resetGarage, park }, () => audio.celebrate());
+    { focus: world.setGarageFocus, orbit: world.orbitGarage, release: world.releaseGarage, reset: world.resetGarage, park }, () => audio.celebrate(),
+    kind => { audio.unlock(); audio.box(kind); });
   element('home-button').onclick = () => {
     daily = parked = undefined;
     run = createRun('menu', newSeed());
@@ -473,6 +491,8 @@ async function boot() {
     clearTouch();
     const seed = daily?.seed ?? (run.phase === 'menu' ? run : parked)?.course.seed ?? newSeed();
     run = run.phase === 'menu' ? createRun('countdown', seed) : retryRun(run, seed, !!daily);
+    run.mysteryHere = offerBox();
+    boxUntil = 0;
     parked = undefined;
     intro.start(run.course.seed, run.countdown, previous !== 'menu');
     if (previous === 'menu') title.leave();
@@ -522,6 +542,7 @@ async function boot() {
     tipsBurst.reset(shiftTips());
     const progress = progression.snapshot();
     renderResults(run, progress, adSource.ready());
+    menu.results();
     if (progress.tips.achievements || progress.tips.daily) audio.celebrate();
     document.querySelector<HTMLAnchorElement>('#results .feedback')!.href =
       feedbackUrl(`\nShift seed: ${run.course.seed}\nDelivery at timeout: ${run.section + 1}`);
@@ -531,6 +552,8 @@ async function boot() {
     session.cue(run, cue);
     const previous = progression.snapshot();
     const finished = progression.record(run, cue);
+    // The delivery settled this course's box: decide the next one.
+    if (cue === 'deliver') run.mysteryHere = offerBox();
     const current = progression.snapshot();
     tipsBurst.earn(previous.tips, current.tips, run.phase);
     // Before the impact check, which returns early: a crash cue can finish a ticket too.
@@ -540,6 +563,13 @@ async function boot() {
     if (finished.stamp) session.stamp(finished.stamp, run);
     const found = finished.found ?? [];
     for (const key of found) session.unlock(key);
+    if (finished.box) {
+      session.box(finished.box, run);
+      boxUntil = celebrationUntil = ticketUntil = performance.now() + 2600;
+      setText(milestone, messages.mysteryGrab + (firstBox(previous.profile) ? '\nYours to keep · Opens after the shift' : ''));
+      // An event's drop sounds after the event's own success.
+      if (finished.box !== 'road') audio.box('grab', 0.6);
+    }
     // The results celebrate achievements and the medal tips themselves.
     const resultsCheer = () => run.phase === 'timeout' && (current.tips.achievements || current.tips.daily);
     let cheered = false;
@@ -554,11 +584,12 @@ async function boot() {
       ].filter(Boolean);
       const now = performance.now();
       // A medal and a message still on screen stack, whichever came first.
-      if (now < medalUntil || (finished.medals.length && now < ticketUntil)) {
+      if (now < medalUntil || now < boxUntil || (finished.medals.length && now < ticketUntil)) {
         lines.unshift(...(milestone.textContent ?? '').split('\n').filter(line => !lines.includes(line)));
       }
-      // Two lines at most: the tally sits right below on a short screen. The oldest has been read the longest.
-      lines.splice(0, lines.length - 2);
+      // Two lines at most: the tally sits right below on a short screen. The oldest has been read the longest, but a
+      // Mystery Box just saved keeps its line.
+      lines.splice(now < boxUntil ? 1 : 0, lines.length - 2);
       setText(milestone, lines.join('\n'));
       celebrationUntil = ticketUntil = now + (lines.length > 1 ? 2600 : 1800);
       if (finished.medals.length) medalUntil = celebrationUntil;
@@ -590,7 +621,7 @@ async function boot() {
     }
     if (cue === 'truckSmash' || cue === 'tremor' || cue === 'fracture'
       || cue === 'heliSwing' || cue === 'heliCrash' || cue === 'bridgeLift' || cue === 'craneSwing'
-      || cue === 'trainHorn' || cue === 'slice') return;
+      || cue === 'trainHorn' || cue === 'slice' || cue === 'mysteryGrab') return;
     const label = cue === 'land' ? `${run.peakHeight.toFixed(1)} M · LANDING BOOST!`
       : cue === 'fall' && run.course.bridge ? `IN THE CANAL! −${WIPEOUT_PENALTY} SEC` : messages[cue];
     feedback.show(run.elapsed, cue, label, impact, award);
@@ -752,9 +783,10 @@ async function boot() {
       : run.distance > 885 ? bayHint
         : alley && run.distance > ALLEY_END - 20 && run.distance < ALLEY_END + 30 && run.offset > 7 ? 'MERGE LEFT ←'
           : alley && run.distance > ALLEY_START - 54 && run.distance < ALLEY_START + 9 ? 'MARKET ALLEY →'
-            : steepDrop ? 'STEEP DESCENT ↓' : '';
+            : steepDrop ? 'STEEP DESCENT ↓' : boxHint(run);
     setText(route, hint);
     if (performance.now() >= celebrationUntil) setText(milestone, '');
+    milestone.toggleAttribute('data-box', performance.now() < boxUntil);
     const lesson = !firstDelivery || run.section ? ''
       : continuing ? 'Next stop · Fresh clock, same score'
       : run.phase === 'countdown' ? 'Steer to the gold bay'

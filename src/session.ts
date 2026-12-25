@@ -79,6 +79,8 @@ export function createSession(build: string, test: boolean, now = performance.no
       if (cue === 'timeout' || cue === 'deliver') riding(false);
     },
     unlock(id: string) { log('unlock', undefined, id); },
+    /** A Mystery Box just won, on the road or by beating an event. The prize is left out. */
+    box(where: string, run: Run) { log('box', run, where); },
     ticket(id: string, run?: Run) { log('ticket', run, id); },
     rank(rank: number, run?: Run) { log('rank', run, String(rank)); },
     medal(id: string, run?: Run) { log('medal', run, id); },

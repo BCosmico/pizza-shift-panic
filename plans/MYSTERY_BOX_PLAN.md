@@ -1,6 +1,6 @@
 # Mystery Boxes: rare drops
 
-Status — Planned 2026-12-25. Nothing built. Last of the four garage plans, once [outfits](GARAGE_LOOKS_PLAN.md), [hats](RIDERS_AND_HATS_PLAN.md) and [scooters](PATTERNED_SCOOTERS_PLAN.md) are in. Next action: M1.
+Status — Built 2026-12-25 on branch `dev-team/garage-looks`, not released. Last of the four garage plans, on top of [outfits](GARAGE_LOOKS_PLAN.md), [hats](RIDERS_AND_HATS_PLAN.md) and [scooters](PATTERNED_SCOOTERS_PLAN.md). Next action: the owner watches the clip and decides on release. `src/game.ts` must be merged with the unfinished turbo work.
 
 A glowing pizza box sometimes waits on the road. Grab it and it is yours for good. It opens on the results screen with a prize.
 
@@ -38,19 +38,45 @@ A glowing pizza box sometimes waits on the road. Grab it and it is yours for goo
 
 | Slice | Tier | Files | Goal | Done check | Depends | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| M1 Contracts and drop rules | mid (Sonnet) | src/mystery.ts, tests/mystery.test.ts (new) | Tables, limits and rolls | Limits hold over 100,000 rolls; odds within 0.5 points; complete rarity pays tips | Garage looks L1 | todo |
-| M2 Spot on the course | mid | src/stage.ts, tests/mystery-course.test.ts (new) | A fair spot on every course | 2,000 courses: reachable, clear of events, ramps and bay; no other course field changes | M1 | todo |
-| M3 Pickup and keeping | mid | src/game.ts, tests/mystery-run.test.ts (new) | Simulation rules and cues | Grab at top speed; one cue per box; kept after crash, missed bay, timeout and restart; golden replays unchanged | M2 | todo |
-| M4 Saving and event drops | mid | src/progression.ts, src/session.ts, src/unlocks.ts, tests/progression.test.ts | Pays once | Reload between grab and opening keeps the same prize; 50 restarts in a row give at most one box; damaged save falls back | M1, M3 | todo |
-| M5 Road, scooter and results | mid | src/mystery-fx.ts (new), src/world.ts, src/main.ts, src/audio.ts, src/results.ts, src/menu.ts, index.html, src/style.css, tests/mystery.spec.ts (new) | Everything the player sees and hears | Keyboard, touch and gamepad; both phone layouts; reduced motion | M3, M4 | todo |
-| M6 Pacing study | small (Haiku) | scripts/mystery-balance.mjs (new) | Boxes and rarities per shift for each bot | Table recorded here, in about a minute | M4 | todo |
-| M7 Drop-only items | small | src/unlocks.ts, src/outfits.ts, src/pizza-boxes.ts, src/flames.ts, their tests | Add the items held back until now | Every prize in the tables can be drawn and equipped | M4 | todo |
-| M8 Review and release checks | planner | docs, plans/README.md | Ready for the owner | Acceptance below | all | todo |
+| M1 Contracts and drop rules | mid (Sonnet) | src/mystery.ts, tests/mystery.test.ts (new) | Tables, limits and rolls | Limits hold over 100,000 rolls; odds within 0.5 points; complete rarity pays tips | Garage looks L1 | done |
+| M2 Spot on the course | mid | src/stage.ts, tests/mystery-course.test.ts (new) | A fair spot on every course | 2,000 courses: reachable, clear of events, ramps and bay; no other course field changes | M1 | done |
+| M3 Pickup and keeping | mid | src/game.ts, tests/mystery-run.test.ts (new) | Simulation rules and cues | Grab at top speed; one cue per box; kept after crash, missed bay, timeout and restart; golden replays unchanged | M2 | done |
+| M4 Saving and event drops | mid | src/progression.ts, src/session.ts, src/unlocks.ts, tests/progression.test.ts | Pays once | Reload between grab and opening keeps the same prize; 50 restarts in a row give at most one box; damaged save falls back | M1, M3 | done |
+| M5 Road, scooter and results | mid | src/mystery-fx.ts (new), src/world.ts, src/main.ts, src/audio.ts, src/results.ts, src/menu.ts, index.html, src/style.css, tests/mystery.spec.ts (new) | Everything the player sees and hears | Keyboard, touch and gamepad; both phone layouts; reduced motion | M3, M4 | done |
+| M6 Pacing study | small (Haiku) | scripts/mystery-balance.mjs (new) | Boxes and rarities per shift for each bot | Table recorded here, in about a minute | M4 | done |
+| M7 Drop-only items | small | src/unlocks.ts, src/outfits.ts, src/pizza-boxes.ts, src/flames.ts, their tests | Add the items held back until now | Every prize in the tables can be drawn and equipped | M4 | done |
+| M8 Review and release checks | planner | docs, plans/README.md | Ready for the owner | Acceptance below | all | done |
 
 ## Acceptance
 
 - [ ] A new player understands the box without help: what it is, and that it is theirs from the moment they grab it.
-- [ ] The box tempts but never traps: taking it does not force a crash on any tested course.
-- [ ] Deliveries per shift for the bots stay within 5% of today when they ignore boxes.
-- [ ] No prize is lost or doubled across reload, restart, timeout and two results in a row.
-- [ ] Full test suites pass, and the owner sees a clip of grab, crash, delivery and opening.
+- [x] The box tempts but never traps: taking it does not force a crash on any tested course.
+- [x] Deliveries per shift for the bots stay within 5% of today when they ignore boxes.
+- [x] No prize is lost or doubled across reload, restart, timeout and two results in a row.
+- [x] Full test suites pass, and the owner sees a clip of grab, crash, delivery and opening.
+
+## Evidence
+
+- `npm test`: 767 pass, 0 fail, 1 todo. `npm run test:e2e`: 152 passed, 5 skipped. Saved replays in `tests/golden/` did not change.
+- 2,000 courses are the same as before apart from the box's spot. 5 of 20,000 courses have no fair spot, so they never show a box. On 300 test routes a rider could take the box every time without a crash.
+- [Clip](../art/rider-concepts/mystery-box-in-game.mp4): grab, crash, delivery and opening at normal speed, seed 3, with cuts between scenes. The box was forced with `?mystery=on`, and the epic prize was staged.
+- The first acceptance item needs someone who has not seen the game. The sounds are tested to play but nobody has listened to them yet.
+
+Simulated players from `node scripts/mystery-balance.mjs` (about 45 seconds):
+
+| | Casual | Novice |
+| --- | ---: | ---: |
+| Boxes per shift | 0.82 | 0.26 |
+| First box, median shift | 1 | 3 |
+| First epic or better, median shift | 8 | 23 |
+| First legendary, median shift | 41 | 133 |
+| Box items found by shift 10 / 25 / 50 / 100, of 30 | 9.1 / 17.8 / 23.4 / 27.9 | 3.1 / 7.5 / 13.8 / 19.8 |
+| All 30 found, median shift | 155 | 452 (76% of players get there) |
+
+Ignoring boxes changes deliveries per shift by 0%. The bots pay for the detour: with a box on every delivery, going for it cuts deliveries from 5.27 to 3.62 for the casual bot and from 1.40 to 1.25 for the novice bot. Real shifts have a box on about one delivery in three.
+
+## Decisions while building
+
+- The Rubber Duck and Traffic Cone show as Rare.
+- The Daily run has no event drops either, for the same reason it has no boxes.
+- `?mystery=on` and `?mystery=off` are playtest switches. They save to the tab only.

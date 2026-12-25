@@ -6,7 +6,11 @@ import { medalArt, stampArt } from './medal-art.ts';
 import { checkIcon, drawMenuIcons, helmetIcon } from './menu-icons.ts';
 import { dailyGoal, goalsDone, newRunIn, shortUnlock } from './menu-text.ts';
 import { allRanksEarned, canSkip, menuTickets } from './tickets.ts';
-import { count, garageOffer, rankMessage, renderGarageOffer, unlockName } from './results.ts';
+import { boxLine, count, garageOffer, oddsLine, prizeText, rankMessage, renderGarageOffer, unlockName } from './results.ts';
+import { closedBoxPicture, prizePicture } from './mystery-fx.ts';
+import { FLAME_CELLS } from './flames.ts';
+import effectsUrl from './assets/effects.png';
+import type { Prize } from './mystery.ts';
 import { rankTips } from './tips.ts';
 import { createDragTracker } from './garage-camera.ts';
 import type { createProgression } from './progression.ts';
@@ -26,7 +30,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   paint: (look: Look & { garage: boolean }) => void, begin: (daily: Challenge) => void,
   session: ReturnType<typeof import('./session.ts').createSession>,
   garage: { focus(slot: Slot): void; orbit(dx: number, dy: number): void; release(): void; reset(): void; park(): void } = { focus() {}, orbit() {}, release() {}, reset() {}, park() {} },
-  celebrate: () => void = () => {}) {
+  celebrate: () => void = () => {}, boxSound: (kind: 'shake' | 'pop') => void = () => {}) {
   const home = node('home');
   const shop = node('shop');
   const history = node('history');
@@ -89,7 +93,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     if (slot === 'outfit' && id === 'santa') return 'Finish a shift in December';
     if (slot === 'helmet' && id === 'duck') return 'Beat Flash Flood to find it';
     if (slot === 'helmet' && id === 'cone') return 'Beat the Wrecking Ball to find it';
-    return 'Found in Mystery Boxes';
+    return boxLine(slot, id) ?? 'Found in Mystery Boxes';
   }
   let today = challenge();
 
@@ -218,8 +222,131 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     drawCountdown();
   }
 
+  // The Mystery Box card: on the results, or over the garage's controls (data-box on the shop).
+  const card = node('mystery-card');
+  const art = node('mystery-art') as HTMLCanvasElement;
+  const openBox = button('mystery-open');
+  const shopBox = button('shop-box');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  /** The prize shaking in its box, and the one on show. Both are already saved. */
+  let opening: Prize | undefined;
+  let shown: Prize | undefined;
+  let shaking = 0;
+  const waiting = () => progress.snapshot().profile.mystery.unopened.length;
+  // A flame's picture is the player's own flame cell, recolored.
+  let flame: Uint8Array | undefined;
+  const sheet = new Image();
+  sheet.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = sheet.width;
+    canvas.height = sheet.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    context.drawImage(sheet, 0, 0);
+    flame = new Uint8Array(context.getImageData(0, 224, FLAME_CELLS.width, FLAME_CELLS.height).data);
+    drawBox();
+  };
+  sheet.src = effectsUrl;
+  node('mystery-odds').textContent = oddsLine();
+  function drawBox() {
+    const boxes = waiting();
+    const inShop = card.parentElement === shop;
+    card.hidden = inShop ? !shop.hasAttribute('data-box') : !boxes && !opening && !shown;
+    card.dataset.state = opening ? 'opening' : shown ? 'open' : 'waiting';
+    const picture = (shown && prizePicture(shown, flame)) || closedBoxPicture();
+    art.width = picture.width;
+    art.height = picture.height;
+    art.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(picture.data), picture.width, picture.height), 0, 0);
+    node('mystery-count').textContent = shown ? (boxes ? `${boxes} more waiting` : 'Yours')
+      : opening ? '' : boxes === 1 ? '1 box waiting' : `${boxes} boxes waiting`;
+    const text = shown && prizeText(shown);
+    const rarity = node('mystery-rarity');
+    rarity.textContent = text?.rarity ?? '';
+    rarity.dataset.rarity = shown?.rarity ?? '';
+    node('mystery-name').textContent = text?.name ?? '';
+    node('mystery-note').textContent = text?.note ?? '';
+    openBox.textContent = opening ? 'Opening…' : boxes ? (shown ? `Open next · ${boxes} left` : 'Open')
+      : shown && !('tips' in shown) ? (inShop ? 'Try it on' : 'See it in the garage') : 'Done';
+    openBox.setAttribute('aria-disabled', String(Boolean(opening)));
+    button('mystery-close').hidden = !inShop;
+    shopBox.hidden = !boxes;
+    shopBox.textContent = boxes > 1 ? `Open box · ${boxes}` : 'Open box';
+    shopBox.setAttribute('aria-label', boxes > 1 ? `Open box · ${boxes} Mystery Boxes waiting` : 'Open box · Mystery Box waiting');
+    node('garage-badge').hidden = !boxes;
+    node('garage-badge-count').textContent = boxes > 1 ? String(boxes) : '!';
+  }
+  function reveal() {
+    window.clearTimeout(shaking);
+    if (!opening) return;
+    shown = opening;
+    opening = undefined;
+    boxSound('pop');
+    drawBox();
+    // The balance, the unlock line and Open garage now include the prize.
+    if (!results.hidden) renderGarageOffer(progress.snapshot());
+    node('wallet').textContent = progress.snapshot().profile.balance + ' tips';
+  }
+  function clearBox() {
+    window.clearTimeout(shaking);
+    opening = shown = undefined;
+    shop.removeAttribute('data-box');
+    node('shift-stats').after(card);
+    drawBox();
+  }
+  openBox.onclick = () => {
+    if (opening) return;
+    if (waiting()) {
+      // Granted now, so leaving before the animation ends loses nothing.
+      opening = progress.openBox();
+      shown = undefined;
+      if (still.matches) return reveal();
+      boxSound('shake');
+      drawBox();
+      shaking = window.setTimeout(reveal, 1200);
+      return;
+    }
+    const prize = shown;
+    const inShop = card.parentElement === shop;
+    if (prize && !('tips' in prize)) {
+      if (inShop) {
+        closeBox();
+        browse(prize.slot as Slot, prize.id);
+        button('next').focus();
+      } else {
+        resultsScroll = node('overlay').scrollTop;
+        openShop(prize.slot as Slot, prize.id);
+        node('overlay').scrollTop = 0;
+      }
+    } else if (inShop) closeBox();
+    else {
+      shown = undefined;
+      button('play').focus({ preventScroll: true });
+      drawBox();
+    }
+  };
+  function closeBox() {
+    reveal();
+    shop.removeAttribute('data-box');
+    node('shift-stats').after(card);
+    preview(0);
+    drawBox();
+    (shopBox.hidden ? button('next') : shopBox).focus();
+  }
+  button('mystery-close').onclick = closeBox;
+  shopBox.onclick = () => {
+    shown = undefined;
+    shop.prepend(card);
+    shop.setAttribute('data-box', '');
+    drawBox();
+    openBox.focus();
+  };
+  /** Called once the results are drawn. Opening is never automatic and takes no focus. */
+  function showResults() {
+    clearBox();
+  }
+
   function refresh() {
     const { profile } = progress.snapshot();
+    drawBox();
     today = challenge();
     drawDaily(profile.daily[today.key], stampCount(profile.daily));
     node('wallet').textContent = profile.balance + ' tips';
@@ -259,6 +386,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   // Where the results were scrolled to when their Open garage button left them.
   let resultsScroll = 0;
   function back() {
+    if (shop.hasAttribute('data-box')) return closeBox();
     const from = !shop.hidden ? 'garage' : !history.hidden ? 'bests' : 'open-settings';
     const toResults = !results.hidden;
     shop.hidden = history.hidden = settings.hidden = true;
@@ -273,6 +401,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
     const progressNow = progress.snapshot();
     renderGarageOffer(progressNow);
     node('overlay').scrollTop = resultsScroll;
+    drawBox();
     // A bought item can end the offer, so never leave focus on the hidden button.
     if (button('open-garage').hidden) button('play').focus({ preventScroll: true });
     else button('open-garage').focus();
@@ -402,7 +531,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
       if (home.hidden) back();
       else dismiss();
     }
-    if (!shop.hidden && ['ArrowLeft', 'ArrowRight'].includes(event.code)) preview(event.code === 'ArrowRight' ? 1 : -1);
+    if (!shop.hidden && !shop.hasAttribute('data-box') && ['ArrowLeft', 'ArrowRight'].includes(event.code)) preview(event.code === 'ArrowRight' ? 1 : -1);
   });
 
   // The skip question goes first, then the open strip.
@@ -415,6 +544,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   }
 
   function reset() {
+    clearBox();
     node('headline').innerHTML = headline;
     node('summary').textContent = summary;
     node('results').hidden = true;
@@ -435,7 +565,7 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
       else dismiss();
       return;
     }
-    if (!shop.hidden && (action === 'left' || action === 'right')) {
+    if (!shop.hidden && !shop.hasAttribute('data-box') && (action === 'left' || action === 'right')) {
       preview(action === 'left' ? -1 : 1);
       return;
     }
@@ -453,9 +583,12 @@ export function createMenu(progress: ReturnType<typeof createProgression>,
   }
   // A shift can start with the skip question still open. It is not carried into the ride or the results.
   function leave() {
+    // A shift can start while a box is shaking. It is already saved.
+    window.clearTimeout(shaking);
+    opening = undefined;
     if (!confirming) return;
     confirming = undefined;
     drawTickets();
   }
-  return { reset, navigate, leave, inPanel: () => home.hidden };
+  return { reset, navigate, leave, results: showResults, inPanel: () => home.hidden };
 }

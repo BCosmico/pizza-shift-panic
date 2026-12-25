@@ -35,6 +35,8 @@
  *     --after <m>        with --until, start the clip when the rider passes this course distance
  *     --until <m>        end the clip once the rider passes this course distance (delivery is not completed)
  *     --look <a=b,...>   ride with garage items equipped, e.g. outfit=ninja,helmet=ninja,box=gift,flame=lime,paint=grape
+ *     --mystery          put a Mystery Box on every course that has a spot, and steer to take it. Without it the
+ *                        recorder shows no boxes.
  *     --overshoot        deliberately miss the bay (stay in the middle of the road past it) and record through the
  *                        overshoot hint and the miss reset, instead of delivering
  *
@@ -64,6 +66,7 @@ const viewportName = opt('viewport', 'landscape');
 const reducedMotion = flag('reducedMotion');
 const tail = Number(opt('tail', 2));
 const overshoot = flag('overshoot');
+const mystery = flag('mystery');
 const lineUpAt = Number(opt('lineUpAt', '0'));
 const fromStart = opt('from', '') === 'start';
 const squeezeHit = flag('squeezeHit');
@@ -133,9 +136,11 @@ if (opt('look')) {
     tickets: { rank: 5, progress: {}, done: [] },
     daily: Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`v1-2026-01-${String(i + 1).padStart(2, '0')}`, { score: 1, pizzas: 1, won: false }])),
   };
-  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [profileKey, JSON.stringify(profile)]);
+  // The ?mystery hook keeps to the tab's own save, so the look goes there too.
+  await page.addInitScript(([key, value]) => [localStorage, sessionStorage].forEach(store => store.setItem(key, value)),
+    [profileKey, JSON.stringify(profile)]);
 }
-await page.goto(`${url}/?manualClock${eventsOpt ? `&events=${eventsOpt}` : ''}${eventAt ? `&eventAt=${eventAt}` : ''}`);
+await page.goto(`${url}/?manualClock&mystery=${mystery ? 'on' : 'off'}${eventsOpt ? `&events=${eventsOpt}` : ''}${eventAt ? `&eventAt=${eventAt}` : ''}`);
 await page.keyboard.press('KeyG'); // Sharp is the default: this picks Retro.
 await page.waitForTimeout(500);
 
@@ -213,9 +218,16 @@ function sliceTarget(run) {
   const { offset } = slices[index];
   return slicesMode === 'partial' && index % 2 ? offset - Math.sign(offset || 1) * 3 : offset;
 }
+// --mystery: ride over to the box in time, and hold its line until it is taken.
+function mysteryTarget(run) {
+  const box = run.course.mystery;
+  if (mystery && box && run.mystery !== 'carried' && run.distance > box.distance - 70 && run.distance < box.distance + 2) return box.offset;
+}
 function plan() {
   let overshootAt = -1;
   const run = createRun('countdown', seed);
+  run.mysteryHere = mystery;
+  let boxes = 0;
   const steers = [];
   let controlAt = -1;
   let trig = -1;
@@ -228,7 +240,7 @@ function plan() {
     // --overshoot also chases the boost pads: a plain run reaches the miss line too late for the 6 s penalty to leave any clock.
     const padAhead = overshoot ? run.course.pads.find((p, i) => p.distance > run.distance - 5 && p.distance < run.distance + 80 && !run.usedPads.has(i)) : undefined;
     const target = run.distance > 900 ? (overshoot || (lineUpAt && run.distance < lineUpAt) ? 0 : jump && run.distance < jump.landing ? jump.offset : run.course.deliveryOffset)
-      : cloudTarget(run) ?? sliceTarget(run) ?? craneTarget(run) ?? trainTarget(run) ?? rampTarget ?? eventTarget(run.course, run.distance)?.offset ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
+      : cloudTarget(run) ?? sliceTarget(run) ?? craneTarget(run) ?? trainTarget(run) ?? rampTarget ?? eventTarget(run.course, run.distance)?.offset ?? mysteryTarget(run) ?? featureTarget(run) ?? beachTarget(run) ?? padAhead?.offset ?? 0;
     const squeeze = squeezeHit && run.section === delivery - 1 && run.course.freight?.kind === 'squeeze' ? run.course.freight : undefined;
     const aim = squeeze && run.distance > squeeze.warning + 40 && run.distance < squeeze.panels[0].distance + 2 ? -squeeze.lanes[0].offset : target;
     const steer = run.phase === 'run' && run.deliveries <= run.section ? clamp((aim - run.offset) * 1.4, -1, 1) : 0;
@@ -236,23 +248,29 @@ function plan() {
     const before = run.section;
     const d0 = run.deliveries;
     let missed = false;
-    step(run, { steer }, (cue) => { if (cue === 'recovery') missed = true; });
+    step(run, { steer }, (cue) => {
+      if (cue === 'recovery') missed = true;
+      if (cue === 'mysteryGrab') boxes++;
+      // As the game does: the next course has its own box.
+      if (cue === 'deliver') run.mysteryHere = mystery;
+    });
     if (after && afterAt < 0 && run.section === delivery - 1 && run.distance >= after) afterAt = steers.length;
     if (overshoot && missed) overshootAt = steers.length;
     if (overshoot && overshootAt >= 0) {
-      if (steers.length - overshootAt >= tail * 60) return { steers, sectionStart, trig: overshootAt };
+      if (steers.length - overshootAt >= tail * 60) return { steers, sectionStart, trig: overshootAt, boxes };
       continue;
     }
-    if (until && run.section === delivery - 1 && run.distance >= until) return { steers, sectionStart, trig: 0, afterAt, collected: run.slicesCollected.size, hits: run.hits };
+    if (until && run.section === delivery - 1 && run.distance >= until) return { steers, sectionStart, boxes, trig: 0, afterAt, collected: run.slicesCollected.size, hits: run.hits };
     if (run.phase === 'timeout') throw new Error(`seed ${seed}: timed out in delivery ${run.section + 1} (autopilot failed)`);
     if (run.section > before && run.section === delivery - 1) sectionStart = steers.length;
     if (run.section === delivery - 1 && run.deliveries > d0 && trig < 0) trig = steers.length;
     if (run.section === delivery && controlAt < 0) controlAt = steers.length;
-    if (controlAt >= 0 && steers.length - controlAt >= tail * 60) return { steers, sectionStart, trig };
+    if (controlAt >= 0 && steers.length - controlAt >= tail * 60) return { steers, sectionStart, trig, boxes };
   }
   throw new Error(`seed ${seed}: no delivery ${delivery} within the plan limit`);
 }
-const { steers, sectionStart, trig, afterAt, collected, hits } = plan();
+const { steers, sectionStart, trig, afterAt, collected, hits, boxes } = plan();
+if (mystery) console.log(JSON.stringify({ plannedBoxes: boxes }));
 if (slicesMode) console.log(JSON.stringify({ plannedSlices: collected, plannedHits: hits }));
 
 await page.locator('#play').click();

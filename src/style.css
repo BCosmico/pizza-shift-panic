@@ -968,3 +968,47 @@ main:has(#cabinet[data-scene]) .masthead { display: none; }
   [data-title] :is(#play, #retry) .shade { font-size: calc(var(--m) * 42); }
   .ticket-top { min-height: 0; padding-block: 4px; }
 }
+
+/* Mystery Boxes: the message at the grab, the opening card and the garage's badge. */
+#milestone[data-box] { color: #e4b8ff; background: #2a0f46e6; box-shadow: 0 0 0 2px #a654f2; }
+#mystery-card {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .35em .75em;
+  padding: .55em .75em; border: 2px solid #a654f2; background: #2d174af5; text-align: left;
+}
+#mystery-card :is(h2, p) { margin: 0; }
+#mystery-card h2 { font-size: 1em; text-transform: uppercase; color: #e4b8ff; border: 0; }
+#mystery-art { width: 4.6em; height: 4.6em; object-fit: contain; image-rendering: pixelated; }
+.mystery-text { line-height: 1.15; }
+#mystery-count { color: var(--muted); }
+#mystery-rarity:not(:empty) {
+  display: inline-block; margin-block: .15em; padding: .05em .45em; color: var(--ink); text-transform: uppercase; background: #c9d3e0;
+}
+#mystery-rarity[data-rarity="rare"] { background: #5ab4ff; }
+#mystery-rarity[data-rarity="epic"] { background: #d38bff; }
+#mystery-rarity[data-rarity="legendary"] { background: #ffc62e; }
+#mystery-name { color: var(--gold); text-transform: uppercase; }
+#mystery-note { color: var(--cream); }
+.mystery-actions { grid-column: 1 / -1; display: flex; gap: .4em; }
+/* As strong as the garage's own button rules, hover included. */
+#mystery-card .mystery-actions button:is(:enabled, :hover) {
+  flex: 1; min-height: 44px; padding: .38em .7em; border: 1px solid #ffe9a0; background: var(--gold); color: var(--ink); font-size: 1em;
+}
+#mystery-card .mystery-actions #mystery-close { flex: 0 1 auto; background: #302036; border-color: #87627b; color: var(--cream); }
+#mystery-card .mystery-actions button[aria-disabled="true"] { background: #6c545f; color: var(--cream); cursor: default; }
+#mystery-odds { grid-column: 1 / -1; color: var(--muted); font-size: .8em; line-height: 1.15; text-align: center; }
+@media (prefers-reduced-motion: no-preference) {
+  #mystery-card[data-state="opening"] #mystery-art { animation: mystery-shake .3s linear infinite, mystery-swell 1.2s ease-in forwards; }
+  #mystery-card[data-state="open"] #mystery-art { animation: mystery-pop .35s ease-out; }
+}
+@keyframes mystery-shake { 25% { translate: -4px 0; rotate: -9deg; } 75% { translate: 4px 0; rotate: 9deg; } }
+@keyframes mystery-swell { to { scale: 1.18; } }
+@keyframes mystery-pop { from { scale: .3; filter: brightness(3); } 70% { scale: 1.15; } }
+/* It shares the garage's last row, so the drawer grows no taller. */
+#shop #shop-box { padding-inline: .3em; color: var(--ink); background: #d38bff; border-color: #f0d0ff; }
+#shop[data-box] > :not(#mystery-card) { display: none !important; }
+#shop #mystery-card { font-size: .9em; }
+#menu-actions #garage { position: relative; }
+#garage-badge {
+  position: absolute; top: -6px; right: -4px; min-width: 1.5em; padding: .1em .3em; border: 2px solid #f0d0ff;
+  background: #8a36dc; color: #fff; text-align: center; line-height: 1.1;
+}

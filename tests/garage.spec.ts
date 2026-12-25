@@ -383,7 +383,7 @@ test('earned items say how to get them', async ({ page }) => {
   // The Mystery Box finds come after Santa's Courier, so the list wraps to them first.
   await page.click('#prev');
   await expect(name).toHaveText('Dino Dash');
-  await expect(buy).toHaveText('Found in Mystery Boxes');
+  await expect(buy).toHaveText('Mystery Boxes · Epic 10%');
   for (let i = 0; i < 4; i++) await page.click('#prev');
   await expect(name).toHaveText("Santa's Courier");
   await expect(buy).toHaveText('Finish a shift in December');

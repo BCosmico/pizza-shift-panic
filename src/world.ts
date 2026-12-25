@@ -3,6 +3,7 @@ import { createCamera, eyeFromState, orbit as orbitCamera, release, setSlot, set
 import { buildDeliveryZone } from './delivery-zone.ts';
 import { createDashPads } from './dash-pads.ts';
 import { createSliceTrails } from './slices.ts';
+import { createMysteryFx } from './mystery-fx.ts';
 import { buildBridge, FALL_DROP } from './bridge.ts';
 import { buildFlood } from './flood.ts';
 import { buildHelicopter } from './helicopter.ts';
@@ -1395,6 +1396,7 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   pizzaPack.position.set(0, 0.925, -0.91);
   // Suspension, rack rattle, landing effects and tyre marks (src/scooter-contact.ts).
   const contact = createScooterContact(scene, sprites, rider, pizzaPack, wheels);
+  const mystery = createMysteryFx(scene, sprites, FX, bike, rider, pizzaPack, material('#563e36'));
   // Billboard effects: exhaust smoke, landing dust and rain splashes keep their world position once emitted.
   const puffs: { x: number; y: number; z: number; age: number; kind: 'smoke' | 'dust' | 'tire'; vx: number; size?: number }[] = [];
   const splashes: { x: number; y: number; z: number; age: number }[] = [];
@@ -1820,6 +1822,7 @@ const WEATHER_DEPTH = 46;
       riderX: rider.rotation.x, riderY: rider.rotation.y, riderZ: rider.rotation.z, scooterY: bike.rotation.y,
       contact: contact.inspect(), meshes: scene.meshes.length, textures: scene.textures.length, materials: scene.materials.length,
       wardrobe: wardrobe.inspect(), geometries: scene.geometries.length, pattern,
+      get mystery() { return mystery.inspect(); },
       look: { outfit: outfitWorn, repainted: coat.albedoTexture !== stock, box: boxSkins.shown, flame: sprites.flame,
         garageFlame: preview && garage.slot === 'flame' }, fov: camera.fov, slices: active.slices?.inspect(), turbo: turboFx.inspect(), flameFrame };
     const step = Math.min(delta, 0.1);
@@ -2014,6 +2017,21 @@ const WEATHER_DEPTH = 46;
     const gateOpen = celebrating && upcoming ? (reducedMotion.matches ? Number(!cutting) : 1 - sweepRemaining) : 0;
     active.update(run, distance, night, reducedMotion.matches, gateOpen, wet, frost);
     active.slices?.update(run, distance, reducedMotion.matches, bike.position);
+    // The box ahead: this course's until it is taken, then the incoming course's from the delivery on.
+    const delivered = run.deliveries > run.section;
+    const boxed = delivered ? (active.course.section > run.section ? active : upcoming)
+      : run.mystery === 'none' ? active : undefined;
+    const spot = run.mysteryHere ? boxed?.course.mystery : undefined;
+    mystery.update(run, {
+      road: spot && boxed && {
+        x: boxed.origin.x + boxed.course.center(spot.distance) + spot.offset,
+        y: boxed.origin.y + boxed.course.elevation(spot.distance),
+        z: boxed.origin.z + spot.distance,
+        ahead: boxed.origin.z + spot.distance - z,
+      },
+      preview, reduced: reducedMotion.matches, crash: showingCrash ? crashAge : undefined,
+      drop: FALL_DROP * (run.falling ?? 0) ** 2, skin: boxSkins.shown,
+    });
     const scooterLit = night > 0 && !showingCrash;
     scooterLight.mesh.setEnabled(scooterLit);
     if (scooterLit) {
@@ -2209,7 +2227,8 @@ const WEATHER_DEPTH = 46;
    */
   async function picturesReady() {
     shop ??= buildShop();
-    const shown = new Set([...shop.meshes, wardrobe.sample, ...scene.meshes.filter(mesh => mesh.isEnabled())]);
+    // The Mystery Box is hidden until a course has one, so it is listed to be compiled with the rest.
+    const shown = new Set([...shop.meshes, wardrobe.sample, ...mystery.meshes, ...scene.meshes.filter(mesh => mesh.isEnabled())]);
     let waiting = [...shown].filter(mesh => mesh.material);
     const total = waiting.length;
     const deadline = performance.now() + PICTURE_WAIT;

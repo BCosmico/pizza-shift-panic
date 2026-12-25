@@ -5,6 +5,7 @@ import {
 import { medalArt, stampArt } from './medal-art.ts';
 import { achievements } from './achievements.ts';
 import { allRanksEarned, resultTickets, type TicketView } from './tickets.ts';
+import { eventPrizes, odds, prizes, type Prize, type Rarity } from './mystery.ts';
 import type { Run } from './game.ts';
 import type { ShiftProgress } from './progression.ts';
 import { rankTips, ticketTips, totalTips } from './tips.ts';
@@ -38,6 +39,30 @@ function foundItem(key: string) {
   return { slot, item: catalog[slot].find(item => item.id === id)! };
 }
 export const foundMessage = (key: string) => `${foundItem(key).item.name} unlocked`;
+
+export const rarityNames: Record<Rarity, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
+export const rarities = Object.keys(odds) as Rarity[];
+export const oddsLine = () => rarities.map(rarity => `${rarityNames[rarity]} ${odds[rarity]}%`).join(' · ');
+/** The garage's line for an item found in boxes, or undefined for one that is not in their tables. */
+export function boxLine(slot: string, id: string) {
+  const rarity = rarities.find(rarity => prizes[rarity].some(item => item.slot === slot && item.id === id));
+  return rarity && `Mystery Boxes · ${rarityNames[rarity]} ${odds[rarity]}%`;
+}
+
+const kinds: Record<string, string> = { outfit: 'Outfit', helmet: 'Headgear', box: 'Box', flame: 'Flame', paint: 'Paint' };
+/** What the opening card says about a prize: the rarity, the name or the tips, and what it is or why tips. */
+export function prizeText(prize: Prize) {
+  const rarity = rarityNames[prize.rarity];
+  if ('tips' in prize) return { rarity, name: `+${count(prize.tips)} tips`, note: 'You have them all' };
+  return { rarity, name: foundItem(`${prize.slot}:${prize.id}`).item.name, note: kinds[prize.slot] };
+}
+
+const boxItems = [...Object.values(prizes).flat(), ...Object.values(eventPrizes)].map(({ slot, id }) => `${slot}:${id}`);
+/** Whether no box has ever been won: none counted, waiting or opened. Read from the profile before the new one. */
+export function firstBox({ mystery, found }: Pick<ShiftProgress['profile'], 'mystery' | 'found'>) {
+  return !mystery.sinceEpic && !mystery.sinceLegendary && !mystery.unopened.length
+    && !found.some(key => boxItems.includes(key));
+}
 
 const stampGoals = Object.values(catalog).flat()
   .flatMap(({ unlock }) => unlock && 'stamps' in unlock ? [unlock.stamps] : []).sort((a, b) => a - b);
@@ -96,7 +121,8 @@ export function garageOffer({ before, profile, shift }: ShiftProgress):
   const rank = shift.finished && shift.finished.rank + 1;
   const ranked = rank ? rankItem(rank) : undefined;
   const stamped = stampReward(before, profile);
-  const key = profile.found.find(key => !before.found.includes(key));
+  // The latest one, such as the last Mystery Box opened.
+  const key = profile.found.filter(key => !before.found.includes(key)).at(-1);
   const found = key ? foundItem(key) : undefined;
   // Several can land in one shift. All are named, and the button opens the rarest.
   const unlocked = found ?? stamped ?? ranked;

@@ -9,6 +9,7 @@ import musicUrl from './assets/audio/music.mp3?url';
 
 type Sound = Exclude<Cue, 'freightWarning' | 'freightHit' | 'freightClear'> | 'count';
 type Track = 'menu' | 'drive';
+export type BoxSound = 'grab' | 'shake' | 'pop';
 // The customer cheers just after the catch lands.
 const CHEER_AFTER = .14;
 const priority = new Set<Sound>(['warning', 'crosswalk', 'cartBell', 'truckWarning', 'collapseWarning', 'floodWarning',
@@ -322,11 +323,37 @@ function mixer(context: AudioContext, muted: boolean) {
     voice(accent, now + .18);
   }
 
+  // Mystery Box sounds, synthesized: a bright climbing chime at the grab, rattles while it shakes and a pop when it
+  // opens. `delay` puts an event's drop after the event's own jingle.
+  function box(kind: BoxSound, delay = 0) {
+    if (muted) return;
+    const start = context.currentTime + delay;
+    function note(frequency: number, at: number, length: number, level: number, type: OscillatorType = 'triangle') {
+      const tone = context.createOscillator();
+      tone.type = type;
+      tone.frequency.value = frequency;
+      tone.connect(envelopeOn(level, at, .006, length));
+      voice(tone, at + length + .05);
+    }
+    if (kind === 'shake') {
+      for (let i = 0; i < 9; i++) note(190 + i * 38, start + i * .128, .06, .1 + i * .012, 'square');
+      return;
+    }
+    if (kind === 'pop') note(120, start, .22, .45, 'sine');
+    duckUntil = Math.max(duckUntil, start + .7);
+    const chime = kind === 'grab' ? [1047, 1319, 1568, 2093, 2637] : [784, 1047, 1319, 1568, 2093];
+    chime.forEach((frequency, i) => {
+      note(frequency, start + i * .065, i === chime.length - 1 ? .5 : .16, .2);
+      note(frequency * 2, start + i * .065, .09, .045, 'square');
+    });
+  }
+
   // pan runs from -1 (left) to 1 (right). Browsers without a stereo panner play the cue centred.
   function play(cue: Sound, pan = 0) {
     // The boost cue only marks turbo ignition, which update() voices with the whoosh.
     if (muted || cue === 'boost') return;
     if (cue === 'superTurbo') return superWhoosh();
+    if (cue === 'mysteryGrab') return box('grab');
     const now = context.currentTime;
     if (now - (last.get(cue) ?? -1) < (minGap[cue] ?? .07)) return;
     last.set(cue, now);
@@ -522,7 +549,7 @@ function mixer(context: AudioContext, muted: boolean) {
     active.add(tone);
     tone.onended = () => active.delete(tone);
   }
-  return { update, play, setMuted, celebrate, coinTick, combo, airRush };
+  return { update, play, box, setMuted, celebrate, coinTick, combo, airRush };
 }
 
 export function createAudio() {
@@ -565,7 +592,8 @@ export function createAudio() {
     return muted;
   }
 
-  return { unlock, combo: (tier: number) => { if (!hidden) mix?.combo(tier); },
+  return { unlock, box: (kind: BoxSound, delay = 0) => { if (!hidden) mix?.box(kind, delay); },
+    combo: (tier: number) => { if (!hidden) mix?.combo(tier); },
     celebrate: () => mix?.celebrate(), nearMiss: (side: number) => { if (!hidden) mix?.airRush(side); }, coinTick: () => { if (!hidden) mix?.coinTick(); }, play: (cue: Cue, pan = 0) => mix?.play(cue === 'freightWarning' ? 'warning'
     : cue === 'freightHit' ? 'hit' : cue === 'freightClear' ? 'truckClear' : cue, pan), update, toggle };
 }
