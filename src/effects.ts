@@ -7,7 +7,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import atlasUrl from './assets/effects.png';
 
-/** First atlas cell of each 32 x 32 sprite group (8 columns x 7 rows, see art/effects). */
+/** First atlas cell of each 32 x 32 sprite group (8 columns x 8 rows, see art/effects). */
 export const FX = {
   flame: 0, // 6 frames
   spark: 6, // spark, streak
@@ -25,10 +25,11 @@ export const FX = {
   foam: 45, // 2 frames: sea foam wash along the shore
   shadow: 47, // soft ball shadow, drawn flat on the road by beach.ts
   superFlame: 48, // 6 frames: the flame in blue, for Super Turbo
+  playerFlame: 56, // 6 frames: the player's turbo flame, recolored for the garage (flames.ts)
 } as const;
 
 const COLUMNS = 8;
-const ROWS = 7;
+const ROWS = 8;
 const STRIDE = 8;
 
 /**

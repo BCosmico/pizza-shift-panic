@@ -1,8 +1,10 @@
 /**
- * The courier's 128 x 128 RGBA atlas (art/courier/build_courier.py), repainted for the equipped helmet and jacket
- * print. Plain bytes in top-left image order: no Babylon or DOM imports.
+ * The courier's 128 x 128 RGBA atlas (art/courier/build_courier.py), repainted for the equipped outfit, jacket
+ * print and headgear. Plain bytes in top-left image order: no Babylon or DOM imports.
  */
 import { prints } from './jacket-prints.ts';
+import { helmetSkins } from './outfit-skins.ts';
+import { paintOutfit, paintSkin } from './outfits.ts';
 import { isStarter, type CatalogItem } from './unlocks.ts';
 
 export { prints };
@@ -129,6 +131,8 @@ function goldBolt(green: number) {
 }
 
 function paintHelmet(copy: Uint8Array, stock: Uint8Array, style: CatalogItem) {
+  // A helmet that matches an outfit is painted pixels, not a recolor of the stock enamel.
+  if (style.unlock && 'outfit' in style.unlock) return paintSkin(copy, helmetSkins[style.id]);
   if (style.id === 'rank3') return paintFlames(copy, stock, style);
   if (style.id === 'stamps7') return paintCheese(copy, stock, style);
   const base = rgba(style.color);
@@ -165,14 +169,17 @@ function paintPrint(copy: Uint8Array, print: Print) {
 }
 
 /**
- * One copy of the stock atlas carrying both the helmet and the jacket print, or `stock` itself when both are the
- * starters. A jacket item without print data keeps the slice.
+ * One copy of the stock atlas carrying the whole look, or `stock` itself when the look is all starters. A jacket
+ * print shows only on the rider's own clothes, and a jacket item without print data keeps the slice.
  */
-export function composeAtlas(stock: Uint8Array, helmet: CatalogItem, jacket: CatalogItem): Uint8Array {
-  const print = isStarter(jacket) ? undefined : prints[jacket.id];
-  if (isStarter(helmet) && !print) return stock;
+export function composeAtlas(stock: Uint8Array, { outfit, helmet, jacket }:
+  { outfit: CatalogItem; helmet: CatalogItem; jacket: CatalogItem }): Uint8Array {
+  const own = isStarter(outfit);
+  const print = own && !isStarter(jacket) ? prints[jacket.id] : undefined;
+  if (own && isStarter(helmet) && !print) return stock;
   const copy = stock.slice();
-  if (!isStarter(helmet)) paintHelmet(copy, stock, helmet);
+  if (!own) paintOutfit(copy, outfit.id);
   if (print) paintPrint(copy, print);
+  if (!isStarter(helmet)) paintHelmet(copy, stock, helmet);
   return copy;
 }

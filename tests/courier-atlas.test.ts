@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { inflateSync } from 'node:zlib';
 import { ATLAS, composeAtlas, PRINT_CENTER, prints, SLICE_BOX } from '../src/courier-atlas.ts';
-import { catalog } from '../src/unlocks.ts';
+import { catalog, type CatalogItem } from '../src/unlocks.ts';
 
 /** The atlas the game actually loads: the PNG inside courier.glb, as RGBA. */
 function stockAtlas() {
@@ -52,6 +52,13 @@ function stockAtlas() {
 const stock = stockAtlas();
 const helmet = (id: string) => catalog.helmet.find(item => item.id === id)!;
 const jacket = (id: string) => catalog.jacket.find(item => item.id === id)!;
+const own = catalog.outfit[0];
+/** The atlas for the rider's own clothes with this helmet and jacket. */
+const compose = (hat: CatalogItem, coat: CatalogItem, outfit = own) =>
+  composeAtlas(stock, { outfit, helmet: hat, jacket: coat });
+const HEADGEAR = [[64, 0, 128, 64], [64, 72, 80, 88], [64, 88, 96, 104]];
+const headgear = (x: number, y: number) => HEADGEAR.some(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1);
+const matching = (item: CatalogItem) => !!item.unlock && 'outfit' in item.unlock;
 const hex = (atlas: Uint8Array, x: number, y: number) =>
   Buffer.from(atlas.subarray((y * ATLAS + x) * 4, (y * ATLAS + x) * 4 + 3)).toString('hex');
 function changed(a: Uint8Array, b: Uint8Array) {
@@ -63,8 +70,8 @@ function changed(a: Uint8Array, b: Uint8Array) {
   return pixels;
 }
 
-test('both starters return the stock atlas itself', () => {
-  assert.equal(composeAtlas(stock, helmet('plain'), jacket('slice')), stock);
+test('all starters return the stock atlas itself', () => {
+  assert.equal(compose(helmet('plain'), jacket('slice')), stock);
 });
 
 test('every earned print has data, and only starter jackets do without', () => {
@@ -77,12 +84,12 @@ test('every earned print has data, and only starter jackets do without', () => {
 
 test('a price of 0 does not make an earned item the original', () => {
   for (const [hat, coat] of [['rank3', 'slice'], ['plain', 'flame']]) {
-    assert.ok(changed(stock, composeAtlas(stock, helmet(hat), jacket(coat))).length > 0, `${hat} ${coat}`);
+    assert.ok(changed(stock, compose(helmet(hat), jacket(coat))).length > 0, `${hat} ${coat}`);
   }
 });
 
 test('checker has a checked band on an enamel shell', () => {
-  const atlas = composeAtlas(stock, helmet('checker'), jacket('slice'));
+  const atlas = compose(helmet('checker'), jacket('slice'));
   assert.equal(hex(atlas, 76, 28), 'fff9da', 'a light check');
   assert.equal(hex(atlas, 68, 28), '191521', 'a dark check beside it');
   assert.equal(hex(atlas, 76, 36), '191521', 'the second row is offset');
@@ -90,7 +97,7 @@ test('checker has a checked band on an enamel shell', () => {
 });
 
 test('hot rod keeps the whole bolt, in gold', () => {
-  const atlas = composeAtlas(stock, helmet('hotrod'), jacket('slice'));
+  const atlas = compose(helmet('hotrod'), jacket('slice'));
   const golds = ['fffbd0', 'ffe840', 'ffd020', 'ffa818', 'c05a10'];
   let bolt = 0;
   for (let y = 0; y < 64; y++) for (let x = 64; x < 128; x++) {
@@ -106,8 +113,9 @@ test('every sold or earned helmet repaints the front and leaves no stock teal', 
   const teal = new Set<string>();
   for (let y = 0; y < 64; y++) for (let x = 64; x < 68; x++) teal.add(hex(stock, x, y));
   for (const item of catalog.helmet.filter(item => item.id !== 'plain')) {
-    const atlas = composeAtlas(stock, item, jacket('slice'));
-    assert.equal(hex(atlas, 72, 96), item.color.slice(1), `${item.id} front`);
+    const atlas = compose(item, jacket('slice'));
+    // A matching helmet takes its front color from its skin, not from the item.
+    if (!matching(item)) assert.equal(hex(atlas, 72, 96), item.color.slice(1), `${item.id} front`);
     for (let y = 0; y < 64; y++) for (let x = 64; x < 128; x++) assert.ok(!teal.has(hex(atlas, x, y)), `${item.id} at ${x},${y}`);
   }
 });
@@ -115,7 +123,7 @@ test('every sold or earned helmet repaints the front and leaves no stock teal', 
 test('a print removes the whole slice and leaves the wedge, hem and everything else alone', () => {
   prints.blank = { colors: {}, rows: ['.'] };
   try {
-    const bare = composeAtlas(stock, helmet('plain'), { ...jacket('flame'), id: 'blank' });
+    const bare = compose(helmet('plain'), { ...jacket('flame'), id: 'blank' });
     // Only slice pixels changed: the clay and wedge restored under it match the artwork around it.
     for (const { x, y } of changed(stock, bare)) {
       assert.ok(!['cf6841', 'e6864b'].includes(hex(stock, x, y)), `background changed at ${x},${y}`);
@@ -131,7 +139,7 @@ test('a print removes the whole slice and leaves the wedge, hem and everything e
 });
 
 test('Hot Streak flames sit low on the shell and turn the flat swatches purple', () => {
-  const atlas = composeAtlas(stock, helmet('rank3'), jacket('slice'));
+  const atlas = compose(helmet('rank3'), jacket('slice'));
   const shell = helmet('rank3').color.slice(1);
   const rgb = (x: number, y: number) => [0, 2, 4].map(at => parseInt(hex(atlas, x, y).slice(at, at + 2), 16));
   const purple = ([r, g, b]: number[]) => b > r && r > g;
@@ -145,7 +153,7 @@ test('Hot Streak flames sit low on the shell and turn the flat swatches purple',
 });
 
 test('Extra Cheese drips down a green shell, the same on every face, and covers the crown', () => {
-  const atlas = composeAtlas(stock, helmet('stamps7'), jacket('slice'));
+  const atlas = compose(helmet('stamps7'), jacket('slice'));
   const shell = helmet('stamps7').color.slice(1);
   const green = (x: number, y: number) => {
     const [r, g, b] = [0, 2, 4].map(at => parseInt(hex(atlas, x, y).slice(at, at + 2), 16));
@@ -165,9 +173,9 @@ test('Extra Cheese drips down a green shell, the same on every face, and covers 
 
 test('helmet and print combine without erasing each other', () => {
   for (const hat of ['checker', 'hotrod', 'rank3', 'stamps7']) for (const id of Object.keys(prints)) {
-    const both = composeAtlas(stock, helmet(hat), jacket(id));
-    const hatOnly = composeAtlas(stock, helmet(hat), jacket('slice'));
-    const printOnly = composeAtlas(stock, helmet('plain'), jacket(id));
+    const both = compose(helmet(hat), jacket(id));
+    const hatOnly = compose(helmet(hat), jacket('slice'));
+    const printOnly = compose(helmet('plain'), jacket(id));
     assert.deepEqual(changed(both, hatOnly), changed(printOnly, stock), `${hat} ${id}: print`);
     assert.deepEqual(changed(both, printOnly), changed(hatOnly, stock), `${hat} ${id}: helmet`);
     for (const { x, y } of changed(printOnly, stock)) {
@@ -179,9 +187,41 @@ test('helmet and print combine without erasing each other', () => {
 test('a print is mirrored in the atlas, because the mesh mirrors it back', () => {
   prints.probe = { colors: { a: '#010203', b: '#040506' }, rows: ['a.b'] };
   try {
-    const atlas = composeAtlas(stock, helmet('plain'), { ...jacket('flame'), id: 'probe' });
+    const atlas = compose(helmet('plain'), { ...jacket('flame'), id: 'probe' });
     assert.deepEqual([30, 31, 32].map(x => hex(atlas, x, PRINT_CENTER.y)), ['040506', 'cf6841', '010203']);
   } finally {
     delete prints.probe;
   }
+});
+
+test('matching helmets repaint the front and touch only the headgear', () => {
+  const items = catalog.helmet.filter(matching);
+  assert.equal(items.length, 6);
+  for (const item of items) {
+    const pixels = changed(compose(item, jacket('slice')), stock);
+    assert.ok(pixels.length > 0, item.id);
+    for (const { x, y } of pixels) assert.ok(headgear(x, y), `${item.id} at ${x},${y}`);
+  }
+});
+
+test('every outfit combines with every helmet and jacket', () => {
+  const pristine = stock.slice();
+  const hats = catalog.helmet.map(item => ({ item, alone: compose(item, jacket('slice')) }));
+  const prints = catalog.jacket.map(item => ({ item, alone: compose(helmet('plain'), item) }));
+  const expected = new Uint8Array(stock.length);
+  for (const outfit of catalog.outfit) {
+    const clothes = compose(helmet('plain'), jacket('slice'), outfit);
+    assert.equal(clothes === stock, outfit === own, outfit.id);
+    for (const hat of hats) for (const coat of prints) {
+      // Under another outfit the print does nothing.
+      expected.set(outfit === own ? coat.alone : clothes);
+      for (const [x0, y0, x1, y1] of HEADGEAR) for (let y = y0; y < y1; y++) {
+        const from = (y * ATLAS + x0) * 4;
+        expected.set(hat.alone.subarray(from, from + (x1 - x0) * 4), from);
+      }
+      const atlas = compose(hat.item, coat.item, outfit);
+      assert.ok(Buffer.from(atlas.buffer).equals(expected), `${outfit.id} ${hat.item.id} ${coat.item.id}`);
+    }
+  }
+  assert.deepEqual(stock, pristine);
 });

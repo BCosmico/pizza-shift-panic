@@ -146,7 +146,7 @@ export async function loadBeach(scene: Scene): Promise<BeachAssets> {
   shadow.zOffset = -2;
   const column = FX.shadow % 8, row = Math.floor(FX.shadow / 8);
   const pad = 0.5 / 256;
-  const [u0, u1, v0, v1] = [column / 8 + pad, (column + 1) / 8 - pad, row / 7 + pad, (row + 1) / 7 - pad];
+  const [u0, u1, v0, v1] = [column / 8 + pad, (column + 1) / 8 - pad, row / 8 + pad, (row + 1) / 8 - pad];
 
   const assets: BeachAssets = {
     materials: { sea, drift, fringe, foam, parasol, shadow },

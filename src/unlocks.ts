@@ -1,12 +1,19 @@
-/** How an item is earned instead of bought. */
-export type Unlock = { rank: number } | { stamps: number };
+/** How an item is earned instead of bought. `found` items are owned only when `${slot}:${id}` is in the profile's list. */
+export type Unlock = { rank: number } | { stamps: number } | { outfit: string } | { found: true };
+/** What earned ownership follows: courier rank, daily stamps, found keys and owned outfit ids. */
+export type Earned = { rank: number; stamps: number; found: string[]; outfits: string[] };
 /** Price 0 without `unlock` means starter. Items with `unlock` cannot be bought. */
 export interface CatalogItem { id: string; name: string; price: number; color: string; trim?: string; unlock?: Unlock }
 
 export const isStarter = (item: CatalogItem) => !item.price && !item.unlock;
-/** Whether the courier rank or the daily stamps grant this earned item. */
-export const earnedAt = (item: CatalogItem, earned: { rank: number; stamps: number }) => !!item.unlock
-  && ('rank' in item.unlock ? earned.rank >= item.unlock.rank : earned.stamps >= item.unlock.stamps);
+/** Whether this earned item is granted. */
+export function earnedAt(slot: string, { id, unlock }: CatalogItem, earned: Earned) {
+  if (!unlock) return false;
+  if ('rank' in unlock) return earned.rank >= unlock.rank;
+  if ('stamps' in unlock) return earned.stamps >= unlock.stamps;
+  if ('outfit' in unlock) return earned.outfits.includes(unlock.outfit);
+  return earned.found.includes(`${slot}:${id}`);
+}
 
 export const dailyGoal = 5;
 export const dailyReward = 500;
@@ -38,6 +45,8 @@ export const catalog: {
   helmet: CatalogItem[];
   box: (CatalogItem & { trim: string })[];
   jacket: CatalogItem[];
+  outfit: CatalogItem[];
+  flame: CatalogItem[];
 } = {
   paint: paints,
   helmet: [
@@ -46,11 +55,22 @@ export const catalog: {
     { id: 'hotrod', name: 'Hot Rod', price: 900, color: '#ef3935' },
     { id: 'rank3', name: 'Hot Streak', price: 0, color: '#6a2bd9', unlock: { rank: 3 } },
     { id: 'stamps7', name: 'Extra Cheese', price: 0, color: '#35b83c', unlock: { stamps: stampCard } },
+    // Each comes with its outfit and shares its id.
+    { id: 'racer', name: 'Lucky Seven helmet', price: 0, color: '#e42a2e', unlock: { outfit: 'racer' } },
+    { id: 'bee', name: 'Buzz helmet', price: 0, color: '#ffc51c', unlock: { outfit: 'bee' } },
+    { id: 'ninja', name: 'Ninja hood', price: 0, color: '#5a60a8', unlock: { outfit: 'ninja' } },
+    { id: 'robot', name: 'Robo helmet', price: 0, color: '#8fa3b8', unlock: { outfit: 'robot' } },
+    { id: 'astro', name: 'Moon helmet', price: 0, color: '#ff7a1c', unlock: { outfit: 'astro' } },
+    { id: 'bones', name: 'Skull helmet', price: 0, color: '#f7f1da', unlock: { outfit: 'bones' } },
   ],
   box: [
     { id: 'kraft', name: 'Original box', price: 0, color: '#ffe6a5', trim: '#e8bc78' },
     { id: 'pizzeria', name: 'Pizzeria Special', price: 500, color: '#f54441', trim: '#32b47e' },
     { id: 'midnight', name: 'Midnight Neon', price: 1200, color: '#542390', trim: '#39ffec' },
+    { id: 'melon', name: 'Watermelon', price: 800, color: '#58c04a', trim: '#1f7a34' },
+    { id: 'gift', name: 'Gift Wrap', price: 1000, color: '#d8243a', trim: '#ffd23a' },
+    { id: 'cheese', name: 'Big Cheese', price: 2000, color: '#ffd84a', trim: '#d8921a' },
+    { id: 'dice', name: 'Lucky Dice', price: 2500, color: '#fffaf0', trim: '#1c1a26' },
   ],
   jacket: [
     { id: 'slice', name: 'Pizza Slice', price: 0, color: '#ffc247' },
@@ -58,9 +78,29 @@ export const catalog: {
     { id: 'bolt', name: 'Lightning Bolt', price: 0, color: '#ffd93d', unlock: { rank: 2 } },
     { id: 'crown', name: 'Crown', price: 0, color: '#ffc62e', unlock: { rank: 4 } },
   ],
+  outfit: [
+    { id: 'own', name: 'Own clothes', price: 0, color: '#cf6841' },
+    { id: 'chef', name: 'Head Chef', price: 1500, color: '#f6f1e6' },
+    { id: 'racer', name: 'Lucky Seven', price: 2500, color: '#e42a2e' },
+    { id: 'bee', name: 'Buzz Delivery', price: 3500, color: '#ffc51c' },
+    { id: 'ninja', name: 'Night Ninja', price: 5000, color: '#5a60a8' },
+    { id: 'robot', name: 'Robo-Rider', price: 7500, color: '#8fa3b8' },
+    { id: 'astro', name: 'Moon Crust', price: 12000, color: '#ff7a1c' },
+    { id: 'bones', name: 'Bone Rattler', price: 0, color: '#f7f1da', unlock: { stamps: 14 } },
+    { id: 'santa', name: "Santa's Courier", price: 0, color: '#d3202c', unlock: { found: true } },
+  ],
+  flame: [
+    { id: 'orange', name: 'Original', price: 0, color: '#ff7a14' },
+    { id: 'lime', name: 'Slime', price: 1200, color: '#54e028' },
+    { id: 'pink', name: 'Hot Pink', price: 1200, color: '#ff5ab8' },
+    { id: 'grape', name: 'Grape', price: 2000, color: '#a850ff' },
+    { id: 'gold', name: 'Gold', price: 6000, color: '#ffc81e' },
+  ],
 };
 
 export type Slot = keyof typeof catalog;
+/** The id to draw for every slot. */
+export type Look = Record<Slot, string>;
 export type Gear = Record<Exclude<Slot, 'paint'>, { owned: string[]; equipped: string }>;
 
 /** The item unlocked by reaching `rank`, if any. */
@@ -71,22 +111,30 @@ export function rankItem(rank: number): { slot: Slot; item: CatalogItem } | unde
   }
 }
 
-/** The item unlocked by the full stamp card. */
-export function stampItem(): { slot: Slot; item: CatalogItem } | undefined {
+/** The item unlocked at exactly this many stamps, if any. */
+export function stampItemAt(stamps: number): { slot: Slot; item: CatalogItem } | undefined {
   for (const slot of Object.keys(catalog) as Slot[]) {
-    const item = catalog[slot].find(i => i.unlock && 'stamps' in i.unlock && i.unlock.stamps === stampCard);
+    const item = catalog[slot].find(i => i.unlock && 'stamps' in i.unlock && i.unlock.stamps === stamps);
     if (item) return { slot, item };
   }
 }
 
+/** The item unlocked by the full stamp card. */
+export const stampItem = () => stampItemAt(stampCard);
+
+/** The helmet that comes with an outfit, if it has one. */
+export const matchingHelmet = (outfitId: string): CatalogItem | undefined =>
+  catalog.helmet.find(item => item.unlock && 'outfit' in item.unlock && item.unlock.outfit === outfitId);
+
+/** Slots with something to buy, in the order that breaks a price tie. */
+export const forSaleSlots: Slot[] = (Object.keys(catalog) as Slot[]).filter(slot => catalog[slot].some(item => item.price));
+
 export function nextPaint(owned: string[], balance: number, gear?: Gear) {
   // Earned items are never for sale, so they are neither suggested nor needed for a full collection.
   const forSale = (items: CatalogItem[], have: string[]) => items.filter(item => !item.unlock && !have.includes(item.id));
-  const available = forSale(paints, owned);
-  if (gear) for (const slot of ['helmet', 'box'] as const) {
-    available.push(...forSale(catalog[slot], gear[slot].owned));
-  }
-  // Stable sort gives paints priority over boxes at the same price.
+  const available = forSaleSlots.flatMap(slot => slot === 'paint' ? forSale(paints, owned)
+    : gear ? forSale(catalog[slot], gear[slot].owned) : []);
+  // Stable sort gives paints priority over gear at the same price.
   const next = available.sort((a, b) => a.price - b.price)[0];
   if (!next) return gear ? 'Garage collection complete!' : 'All paints collected!';
   return next.price > balance ? next.name + ' · ' + (next.price - balance) + ' more tips'

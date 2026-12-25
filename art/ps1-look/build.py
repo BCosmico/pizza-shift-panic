@@ -851,10 +851,11 @@ def glint():
 
 
 # --- effects atlas -----------------------------------------------------------------------------------------------
-# 8 x 7 cells of 32 px, addressed row by row (src/effects.ts). art/effects/build_effects.py draws every other cell
+# 8 x 8 cells of 32 px, addressed row by row (src/effects.ts). art/effects/build_effects.py draws every other cell
 # into sources/base/effects.png; this script fills flame (0-5), smoke (8-13), dust (14-16),
 # impact stars (17-19), the slice (21), the glint (23) and the coin (29-31), and adds a seventh row with the blue
-# Super Turbo flame (48-53).
+# Super Turbo flame (48-53). Cells 56-61 are the player's own turbo flame, the same orange frames as 0-5; src/flames.ts
+# recolors them at runtime. The shared orange cells 0-5 stay as they are. Cells 62-63 are left empty.
 
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
@@ -918,7 +919,7 @@ DUST_TONES = ((104, 72, 44), (182, 142, 96), (240, 212, 164))
 
 def effects():
     base = Image.open(BASE / 'effects.png').convert('RGBA')
-    atlas_ = Image.new('RGBA', (256, 224))
+    atlas_ = Image.new('RGBA', (256, 256))
     atlas_.paste(base, (0, 0))
 
     def put(index, picture):
@@ -932,6 +933,7 @@ def effects():
     fire = bright_part('fire', 40)
     for k in range(6):
         put(k, flame(fire, k))
+        put(56 + k, flame(fire, k))  # the player's flame, recolored at runtime
         put(48 + k, blue(flame(fire, k)))
     smoke = bright_part('smoke', 30)
     for k, (size, opacity) in enumerate([(12, 1), (17, .92), (22, .78), (26, .6), (29, .42), (31, .26)]):

@@ -6,7 +6,7 @@ import { emptyTips, rankTips, ticketTips, totalTips, updateTips, type Tips } fro
 
 import {
   catalog, dailyGoal, earnedAt, isStarter, medalGoals, medals, stampCount, type CatalogItem, type Challenge,
-  type DailyRecord, type Gear, type Medal, type Slot,
+  type DailyRecord, type Earned, type Gear, type Medal, type Slot,
 } from './unlocks.ts';
 
 export interface Profile {
@@ -18,44 +18,57 @@ export interface Profile {
   gear: Gear;
   daily: Record<string, DailyRecord>;
   tickets: TicketState;
+  /** Keys, `${slot}:${id}`, of the found items the player has. */
+  found: string[];
 }
 
 /** What one call just finished, for messages and reports. `rank` is the newly reached rank, and `stamp` the new
- * stamp total when today's stamp is new. */
-export interface Finished { tickets: string[]; rank?: number; medals: Medal[]; stamp?: number }
+ * stamp total when today's stamp is new. `found` lists the keys of items just found. */
+export interface Finished { tickets: string[]; rank?: number; medals: Medal[]; stamp?: number; found?: string[] }
 
 export const profileKey = 'pizza-panic-shift:profile:v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-type Earned = Parameters<typeof earnedAt>[1];
+const findable = (Object.keys(catalog) as Slot[]).flatMap(slot => catalog[slot]
+  .filter(item => item.unlock && 'found' in item.unlock).map(item => `${slot}:${item.id}`));
+const december = 'outfit:santa';
 
-// Starters are free, earned items follow rank and stamps alone, and only priced items come from the save.
-function ownedIds(items: CatalogItem[], saved: unknown, earned: Earned) {
-  return items.filter(item => isStarter(item) || earnedAt(item, earned)
+// Starters are free, earned items follow what was earned, and only priced items come from the save.
+function ownedIds(slot: Slot, saved: unknown, earned: Earned) {
+  return catalog[slot].filter(item => isStarter(item) || earnedAt(slot, item, earned)
     || (!item.unlock && Array.isArray(saved) && saved.includes(item.id))).map(item => item.id);
 }
 
-function readGear(earned: Earned, data?: Partial<Gear>): Gear {
+function readGear(earned: Omit<Earned, 'outfits'>, data?: Partial<Gear>): Gear {
+  // Outfits load first, because matching helmets follow them.
+  let outfits: string[] = [];
   function load(slot: keyof Gear) {
     const saved = data?.[slot];
-    const owned = ownedIds(catalog[slot], saved?.owned, earned);
+    const owned = ownedIds(slot, saved?.owned, { ...earned, outfits });
     return { owned, equipped: saved && owned.includes(saved.equipped) ? saved.equipped : owned[0] };
   }
-  return { helmet: load('helmet'), box: load('box'), jacket: load('jacket') };
+  const outfit = load('outfit');
+  outfits = outfit.owned;
+  return { outfit, helmet: load('helmet'), box: load('box'), jacket: load('jacket'), flame: load('flame') };
 }
 
-/** Adds what has been earned to the owned lists, after a new rank or stamp. */
+/** Adds what has been earned to the owned lists, after a new rank, stamp, outfit or found item. */
 function withEarned(profile: Profile): Profile {
-  const earned = { rank: profile.tickets.rank, stamps: stampCount(profile.daily) };
-  const add = (items: CatalogItem[], owned: string[]) => {
-    const fresh = items.filter(item => earnedAt(item, earned) && !owned.includes(item.id));
+  const earned = {
+    rank: profile.tickets.rank, stamps: stampCount(profile.daily), found: profile.found,
+    outfits: profile.gear.outfit.owned,
+  };
+  const add = (slot: Slot, owned: string[]) => {
+    const fresh = catalog[slot].filter(item => earnedAt(slot, item, earned) && !owned.includes(item.id));
     return fresh.length ? owned.concat(fresh.map(item => item.id)) : owned;
   };
+  // Outfits first, so one earned just now brings its helmet with it.
+  earned.outfits = add('outfit', earned.outfits);
   const gear = { ...profile.gear };
   for (const slot of Object.keys(gear) as (keyof Gear)[]) {
-    gear[slot] = { ...gear[slot], owned: add(catalog[slot], gear[slot].owned) };
+    gear[slot] = { ...gear[slot], owned: add(slot, gear[slot].owned) };
   }
-  return { ...profile, owned: add(catalog.paint, profile.owned), gear };
+  return { ...profile, owned: add('paint', profile.owned), gear };
 }
 
 // Earned ownership is derived on load, so it is never written beside the purchases.
@@ -71,8 +84,8 @@ function saved(profile: Profile): Profile {
 function readProfile(store?: Store): Profile {
   const records = emptyRecords();
   const empty = {
-    records, earned: [], balance: 0, owned: ['red'], equipped: 'red', gear: readGear({ rank: 0, stamps: 0 }), daily: {},
-    tickets: readTickets(undefined),
+    records, earned: [], balance: 0, owned: ['red'], equipped: 'red', gear: readGear({ rank: 0, stamps: 0, found: [] }),
+    daily: {}, tickets: readTickets(undefined), found: [],
   };
   const raw = store?.getItem(profileKey);
   if (!raw) return empty;
@@ -96,13 +109,14 @@ function readProfile(store?: Store): Profile {
       daily[key] = { score: value.score, pizzas: value.pizzas, won: value.won === true };
     }
   }
-  const unlocked = { rank: tickets.rank, stamps: stampCount(daily) };
-  const owned = ownedIds(catalog.paint, data.owned, unlocked);
+  const found = findable.filter(key => Array.isArray(data.found) && data.found.includes(key));
+  const unlocked = { rank: tickets.rank, stamps: stampCount(daily), found };
+  const owned = ownedIds('paint', data.owned, { ...unlocked, outfits: [] });
   const equipped = owned.includes(data.equipped) ? data.equipped : 'red';
-  return { records, earned, balance, owned, equipped, gear: readGear(unlocked, data.gear), daily, tickets };
+  return { records, earned, balance, owned, equipped, gear: readGear(unlocked, data.gear), daily, tickets, found };
 }
 
-export function createProgression(openStore: () => Store = () => window.localStorage) {
+export function createProgression(openStore: () => Store = () => window.localStorage, now: () => Date = () => new Date()) {
   let store: Store | undefined;
   let profile: Profile;
   try {
@@ -157,12 +171,16 @@ export function createProgression(openStore: () => Store = () => window.localSto
         if (!best.pizzas && next.pizzas) finished.stamp = stampCount(history);
       }
     }
+    // Finishing a shift in December (UTC) earns Santa's Courier for good.
+    const gift = event === 'timeout' && now().getUTCMonth() === 11 && !profile.found.includes(december);
+    if (gift) finished.found = [december];
     if (records === profile.records && earned === profile.earned && tips === nextTips && history === profile.daily
-      && ticket.state === profile.tickets) return finished;
+      && ticket.state === profile.tickets && !gift) return finished;
     const balance = profile.balance + banked(nextTips) - banked(tips);
     tips = nextTips;
-    profile = { ...profile, records, earned, daily: history, balance, tickets: ticket.state };
-    if (ticket.rank || finished.stamp) profile = withEarned(profile);
+    const found = gift ? [...profile.found, december] : profile.found;
+    profile = { ...profile, records, earned, daily: history, balance, tickets: ticket.state, found };
+    if (ticket.rank || finished.stamp || gift) profile = withEarned(profile);
     save();
     return finished;
   }
@@ -190,6 +208,14 @@ export function createProgression(openStore: () => Store = () => window.localSto
       save();
       return { tickets: [id], ...(result.completed && { rank: result.state.rank }), medals: [] };
     },
+    // Gives a found item for good. False if it is already owned or is not a found item.
+    grant(slot: Slot, id: string): boolean {
+      const key = `${slot}:${id}`;
+      if (!findable.includes(key) || profile.found.includes(key)) return false;
+      profile = withEarned({ ...profile, found: [...profile.found, key] });
+      save();
+      return true;
+    },
     selectPaint(id: string, slot: Slot = 'paint') {
       if (!Object.hasOwn(catalog, slot)) return false;
       const inventory = slot === 'paint' ? profile : profile.gear[slot];
@@ -201,7 +227,7 @@ export function createProgression(openStore: () => Store = () => window.localSto
       if (profile.balance < cost) return false;
       const selection = { owned: owned ? inventory.owned : [...inventory.owned, id], equipped: id };
       const change = slot === 'paint' ? selection : { gear: { ...profile.gear, [slot]: selection } };
-      profile = { ...profile, ...change, balance: profile.balance - cost };
+      profile = withEarned({ ...profile, ...change, balance: profile.balance - cost });
       save();
       return true;
     },
