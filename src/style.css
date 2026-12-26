@@ -304,6 +304,8 @@ kbd + kbd { margin-left: 2px; }
 /* One canvas draws every coin; the label is one node. Neither takes input. */
 .tips-coins { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .tip-label { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; font: 400 calc(var(--p) * 30)/1 'Pizza Pixel 20'; text-transform: uppercase; --px: var(--p); }
+/* Above the courier, who fills the middle of a portrait screen during the delivery close-up. */
+@media (orientation: portrait) { .tip-label { top: 24%; } }
 .tip-label[hidden], .driving-tip[hidden] { display: none; }
 .driving-tip {
   position: absolute; right: calc(100% + var(--p) * 4); top: 50%;

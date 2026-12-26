@@ -6,7 +6,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 
 | Plan | Release | Roadmap | Still open |
 | --- | --- | --- | --- |
-| [Delivery overhaul](DELIVERY_OVERHAUL_PLAN.md) | v0.26.0 (fixes in v0.26.1, v0.26.2) | P7, G1, G5, R2 | Nothing recorded |
+| [Delivery overhaul](DELIVERY_OVERHAUL_PLAN.md) | v0.26.0 (fixes in v0.26.1, v0.26.2; camera close-up in v0.50.1) | P7, G1, G5, R2 | Nothing recorded |
 | [HUD redesign](HUD_REDESIGN_PLAN.md) | v0.25.0 | P6 | Nothing recorded |
 | [Pizza on Fire](PIZZA_ON_FIRE_PLAN.md) | v0.27.0 | G1, P6, P7, R1 | Five-player playtest |
 | [Progression and replayability](PROGRESSION_REPLAYABILITY_PLAN.md) | v0.28.0 | R1–R6, G1 | Player observation |

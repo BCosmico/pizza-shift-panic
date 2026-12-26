@@ -50,6 +50,7 @@ import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { createComboEffects } from './combo-effects.ts';
 import { comboTier, BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_THROW, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
+import { closeUpAmount, closeUpView } from './delivery-camera.ts';
 import { blendView, KICK_TIME, launchKick, RELAUNCH_WHEELIE, relaunchKick, type IntroPose, type View } from './intro-camera.ts';
 import { boostWidening, BOOST_FOV, cruiseFov } from './speed-feel.ts';
 import { bounceHeight, crashDeck, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
@@ -1723,6 +1724,20 @@ const WEATHER_DEPTH = 46;
     const cameBack = leaveTitle();
 
     const { center, elevation, ramps } = active.course;
+    /** Puts a view in the scooter's frame into the world, for a scooter at `base` facing `heading`. */
+    const placeView = (view: View, base: Vector3, heading: number, eye: Vector3, aim: Vector3) => {
+      const cos = Math.cos(heading), sin = Math.sin(heading);
+      const ex = Math.sin(view.yaw) * view.radius, ez = Math.cos(view.yaw) * view.radius;
+      const wz = base.z - ex * sin + ez * cos;
+      eye.set(base.x + ex * cos + ez * sin, Math.max(base.y + view.height, active.origin.y + elevation(wz - active.origin.z) + 0.2), wz);
+      aim.set(base.x + view.aim.x * cos + view.aim.z * sin, base.y + view.aim.y, base.z - view.aim.x * sin + view.aim.z * cos);
+    };
+    /** Keeps the delivery close-up on this side of the underpass walls and shop fronts. */
+    const keepOnRoad = (eye: Vector3) => {
+      const along = eye.z - active.origin.z;
+      const middle = active.origin.x + center(along), edge = active.course.roadWidth(along) - 0.4;
+      eye.x = Math.max(middle - edge, Math.min(middle + edge, eye.x));
+    };
     const x = active.origin.x + center(distance) + offset;
     const y = active.origin.y + elevation(distance);
     const z = active.origin.z + distance;
@@ -2048,10 +2063,9 @@ const WEATHER_DEPTH = 46;
     // After the title screen the chase camera is already in place: it must not ease over from the pavement.
     const blend = cameBack ? 1 : 1 - Math.exp(-delta * 9);
     // During the hero sweep, frame the rider, the customer and the box together: aim between the two.
-    let focusX = 0, focusZ = 0, gapReach = 0, gapOrbit = 0;
+    let focusX = 0, focusZ = 0, gapReach = 0, gapOrbit = 0, closeUp = 0;
     // The framing blends in by the throw (before the orbit has moved much), so the throw and catch are always seen.
-    // Reduced motion: one fixed framing for the whole beat (a cut in and out, no swing, no zoom), tilted down so the
-    // tally card does not cover the rider and the customer beside the road stays in view.
+    // Reduced motion: the close-up as one fixed framing for the whole beat (a cut in and out, no swing, no zoom).
     const staticBeat = celebrating && cutting && reducedMotion.matches;
     const pairFraming = celebrating && !reducedMotion.matches ? ease(run.deliveryTime / (BEAT_THROW * 0.6)) * sweepRemaining : 0;
     if (pairFraming > 0) {
@@ -2060,6 +2074,7 @@ const WEATHER_DEPTH = 46;
       // portrait, round behind the rider so the gap runs into the screen) until both stay in frame.
       const dx = hand.x - x, dz = hand.z - z;
       const gap = Math.hypot(dx, dz);
+      if (cutting) closeUp = closeUpAmount(run.deliveryTime, gap);
       const pull = (Math.max(0.5 - 2 / Math.max(gap, 4), Math.min(0.55, 2.4 / Math.max(0.01, gap)))) * pairFraming;
       focusX = dx * pull;
       focusZ = dz * pull;
@@ -2122,14 +2137,15 @@ const WEATHER_DEPTH = 46;
       // Lock the shot at entry. The scooter brakes into the frame while the lens stays still.
       if (fixedCourse !== active.course) {
         fixedCourse = active.course;
-        const hand = active.customerHand(throwTarget);
-        const midX = (x + hand.x) / 2;
-        fixedEye.set(midX, y + 5.2, z - (portrait ? 12 : 10));
-        fixedAim.set(midX, y + 0.7, z + Math.max(4, (hand.z - z) / 2));
+        const stop = riderStopDistance(distance, run.speed);
+        const view = closeUpView(offset > 0 ? -1 : 1, engine.getAspectRatio(camera));
+        const base = new Vector3(active.origin.x + center(stop) + offset, active.origin.y + elevation(stop), active.origin.z + stop);
+        placeView(view, base, Math.atan2(center(stop + 1) - center(stop - 1), 2), fixedEye, fixedAim);
+        keepOnRoad(fixedEye);
       }
       camera.position.copyFrom(fixedEye);
       camera.setTarget(fixedAim);
-      camera.fov = lensBase = portrait ? 1.35 : 0.93;
+      camera.fov = lensBase = closeUpView(1, engine.getAspectRatio(camera)).fov;
       widening = 0;
       thumpApplied = 0;
     } else {
@@ -2180,7 +2196,9 @@ const WEATHER_DEPTH = 46;
     } else {
       camera.minZ = baseMinZ;
     }
-    if (shot && !preview && shot.chase < 1) {
+    const closeShot = shot && !preview && shot.chase < 1 ? shot
+      : closeUp > 0 ? { view: closeUpView(offset > 0 ? -1 : 1, engine.getAspectRatio(camera), run.deliveryTime), chase: 1 - closeUp } : undefined;
+    if (closeShot) {
       chaseEye.copyFrom(camera.position);
       introShown = true;
       const heading = bike.rotation.y;
@@ -2190,15 +2208,16 @@ const WEATHER_DEPTH = 46;
       // The chase camera looks far down the road. The same line of sight passes the rider here, so a blend between
       // the two keeps the scooter in frame all the way round.
       const look = local(target);
-      const pass = Math.min(1, eye.z / (eye.z - look.z));
+      // During the delivery stop it may already be beside the rider, so take the point of that line nearest to them.
+      const dx = look.x - eye.x, dz = look.z - eye.z;
+      const pass = closeShot === shot ? Math.min(1, eye.z / (eye.z - look.z))
+        : Math.min(1, Math.max(0, -(eye.x * dx + eye.z * dz) / (dx * dx + dz * dz)));
       const chase: View = { yaw: Math.atan2(eye.x, eye.z), radius: Math.hypot(eye.x, eye.z), height: eye.y, fov: camera.fov, roll: 0,
         aim: { x: eye.x + (look.x - eye.x) * pass, y: eye.y + (look.y - eye.y) * pass, z: eye.z + (look.z - eye.z) * pass } };
-      const view = blendView(shot.view, chase, shot.chase);
-      const ex = Math.sin(view.yaw) * view.radius, ez = Math.cos(view.yaw) * view.radius;
-      const wz = z - ex * sin + ez * cos;
+      const view = blendView(closeShot.view, chase, closeShot.chase);
       camera.minZ = 0.1;
-      camera.position.set(x + ex * cos + ez * sin, Math.max(y + view.height, active.origin.y + elevation(wz - active.origin.z) + 0.2), wz);
-      target.set(x + view.aim.x * cos + view.aim.z * sin, y + view.aim.y, z - view.aim.x * sin + view.aim.z * cos);
+      placeView(view, new Vector3(x, y, z), heading, camera.position, target);
+      if (closeShot !== shot) keepOnRoad(camera.position);
       camera.setTarget(target);
       camera.rotation.z = view.roll;
       camera.fov = view.fov;

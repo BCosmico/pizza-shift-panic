@@ -28,6 +28,8 @@ interface Active { coins: Coin[]; age: number; rate: number; amount: number }
 export interface Geometry {
   /** Screen centre where coins pop, and the plate coin icon they land on, in the same pixel space. */
   cx: number; cy: number; tx: number; ty: number;
+  /** Height the delivery burst pops at, the screen centre by default. */
+  popY?: number;
   /** Pixels per 480-scale pixel. */
   unit: number;
 }
@@ -196,7 +198,7 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () =>
     /** Poses for every visible coin, back to front. */
     coins(geometry: Geometry, riderPosition: () => Origin): CoinPose[] {
       const poses: CoinPose[] = [];
-      const { cx, cy, unit } = geometry;
+      const { cx, cy, popY = cy, unit } = geometry;
       for (const coin of stream) {
         if (coin.age < 0) continue;
         // Anchor each launch once so steering cannot drag airborne coins sideways.
@@ -210,11 +212,11 @@ export function createTipsBurst(reduced: () => boolean, seed = 7, onTick?: () =>
       for (const coin of coins) {
         if (coin.landed || age < coin.pop) continue;
         const bx = cx + coin.bx * CLUSTER_RADIUS * unit;
-        const by = cy + coin.by * CLUSTER_RADIUS * unit;
+        const by = popY + coin.by * CLUSTER_RADIUS * unit;
         const spinFrame = [0, 1, 2, 1][Math.floor(age * 9 + coin.spin) % 4];
         if (age < coin.depart) {
           const k = ease(Math.min(1, (age - coin.pop) / POP_TIME));
-          poses.push({ x: cx + (bx - cx) * k, y: cy + (by - cy) * k, scale: coin.size * 1.3 * k, alpha: 1, frame: spinFrame, rot: coin.rot });
+          poses.push({ x: cx + (bx - cx) * k, y: popY + (by - popY) * k, scale: coin.size * 1.3 * k, alpha: 1, frame: spinFrame, rot: coin.rot });
         } else {
           const k = Math.min(1, (age - coin.depart) / coin.flight);
           poses.push(flightPose(geometry, bx, by, k, spinFrame, coin));

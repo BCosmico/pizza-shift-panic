@@ -1,6 +1,6 @@
 # Delivery overhaul plan (target v0.26.0, roadmap task P7)
 
-Status: released in v0.26.0 (roadmap task P7), with fixes in v0.26.1 and v0.26.2. Plan below is the original. Last updated 2026-12-18. One release at the end (see [versioning](../AGENTS.md#versioning)). Related roadmap tasks: G1 (players confused about the bay), G5 (bay geometry must match what is drawn), R2 (tips).
+Status: released in v0.26.0 (roadmap task P7), with fixes in v0.26.1 and v0.26.2 and a camera close-up in v0.50.1 ([src/delivery-camera.ts](../src/delivery-camera.ts)). Plan below is the original. Last updated 2026-12-18. One release at the end (see [versioning](../AGENTS.md#versioning)). Related roadmap tasks: G1 (players confused about the bay), G5 (bay geometry must match what is drawn), R2 (tips).
 
 ## Goal
 

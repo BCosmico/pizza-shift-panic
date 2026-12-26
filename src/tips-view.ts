@@ -58,7 +58,8 @@ export function createTipsView(burst: TipsBurst, cabinet: HTMLElement, plate: HT
     const portrait = height > width;
     const unit = width / (portrait ? 360 : 480);
     const poses = burst.coins({
-      cx: width / 2, cy: height / 2, tx: target.left + target.width / 2 - box.left, ty: target.top + target.height / 2 - box.top, unit,
+      // The delivery close-up fills the middle of a portrait screen, so the coins pop above the courier.
+      cx: width / 2, cy: height / 2, popY: height * (portrait ? 0.32 : 0.5), tx: target.left + target.width / 2 - box.left, ty: target.top + target.height / 2 - box.top, unit,
     }, riderPosition);
     ctx.clearRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = false;
