@@ -22,6 +22,8 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { ATLAS, composeAtlas } from './courier-atlas.ts';
 import { createWardrobe, hats, wear } from './wardrobe.ts';
 import wardrobeUrl from './assets/wardrobe.glb?url';
+import headsUrl from './assets/heads.glb?url';
+import { expression } from './expression.ts';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import './shaders.ts';
@@ -50,7 +52,7 @@ import type { Course } from './stage.ts';
 import type { Run } from './game.ts';
 import { createComboEffects } from './combo-effects.ts';
 import { comboTier, BEAT_SWEEP_IN, BEAT_SWEEP_OUT, BEAT_THROW, DELIVERY_CUT, loosePizzaPose, riderHeight } from './game.ts';
-import { closeUpAmount, closeUpView } from './delivery-camera.ts';
+import { closeUpAmount, closeUpView, headTurn } from './delivery-camera.ts';
 import { blendView, KICK_TIME, launchKick, RELAUNCH_WHEELIE, relaunchKick, type IntroPose, type View } from './intro-camera.ts';
 import { boostWidening, BOOST_FOV, cruiseFov } from './speed-feel.ts';
 import { bounceHeight, crashDeck, createWipeout, WIPEOUT_DURATION } from './wipeout.ts';
@@ -76,7 +78,7 @@ import { createTurboRing } from './turbo-ring.ts';
 import { BACKFIRE_DURATION, boostCore, createExhaustFx, IGNITION_DURATION, SMOKE_SPRITE_BUDGET } from './exhaust.ts';
 import { createLitter, LITTER_SPRITE_BUDGET } from './litter.ts';
 import { mountSign } from './signs.ts';
-import { createPizzeria, createTitleCourier, TITLE_LIGHT, TITLE_SKY } from './pizzeria.ts';
+import { createPizzeria, createTitleCourier, NECK, TITLE_LIGHT, TITLE_SKY } from './pizzeria.ts';
 import { leaveView, TITLE_HEADING, titleHero, titleView, type FreeArea, type TitlePose } from './title-scene.ts';
 import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
 import type { SignKind } from './signs.ts';
@@ -1244,9 +1246,10 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   shadow.scaling.z = 1.55;
   const rider = new TransformNode('rider rig', scene);
   rider.parent = bike;
-  const [courier, pieces, scooter, vehicles, mountPedestrian, prop, market, beach] = await Promise.all([
+  const [courier, pieces, heads, scooter, vehicles, mountPedestrian, prop, market, beach] = await Promise.all([
     loadModel(courierUrl, scene).then(meshes => meshes[0]),
     loadModel(wardrobeUrl, scene).then(meshes => meshes[0]),
+    loadModel(headsUrl, scene).then(meshes => meshes[0]),
     loadModel(scooterUrl, scene).then(meshes => meshes[0]),
     loadVehicles(scene),
     loadPedestrians(scene),
@@ -1310,10 +1313,10 @@ export async function createWorld(canvas: HTMLCanvasElement, firstCourse: Course
   let shell: RawTexture | undefined;
   let worn: string | undefined;
   let outfitWorn = catalog.outfit[0].id;
-  // Hair, faces and hats (wardrobe.ts), on the riding courier first and then on the crash and title ones.
+  // Heads, hair and hats (wardrobe.ts), on the riding courier first and then on the crash and title ones.
   const courierPart = (name: string) => courier.getChildMeshes().find(mesh => mesh.name === name) as Mesh;
   const [body, shellPart] = [courierPart('Body'), courierPart('Helmet')];
-  const wardrobe = createWardrobe(pieces.getChildMeshes(), coat, body.position);
+  const wardrobe = createWardrobe(pieces.getChildMeshes(), heads.getChildMeshes(), coat, body.position);
   /** Test hook (?manualClock or ?debug): items tried on over the menu's look, including hats not on sale. */
   let tryOn: Partial<Look> = {};
   let asked: (Look & { garage: boolean }) | undefined;
@@ -1459,9 +1462,15 @@ const WEATHER_DEPTH = 46;
   const wipeout = createWipeout(scene, material, courier);
   // The crash courier shares the body's geometry. It is added after the wipeout has cloned the courier.
   const crashPart = (name: string) => wipeout.parts.find(mesh => mesh.name === name)!;
-  wardrobe.add({ head: body, back: body, helmet: shellPart, bodies: [body], arms: riderArms });
+  // The riding courier's neck: the head pieces and the helmet turn on it.
+  const neck = new TransformNode('courier neck', scene);
+  neck.parent = body;
+  neck.setPivotPoint(NECK);
+  shellPart.parent = neck;
+  shellPart.position.setAll(0);
+  wardrobe.add({ head: neck, back: body, helmet: shellPart, bodies: [body], arms: riderArms });
   wardrobe.add({ head: crashPart('Body'), back: crashPart('Body'), helmet: crashPart('Helmet'), bodies: [],
-    arms: [crashPart('Arm.L'), crashPart('Arm.R')] });
+    arms: [crashPart('Arm.L'), crashPart('Arm.R')], expression: 'shock' });
   if (rigHook) (window as unknown as { tryOn?: (items: Partial<Look>) => void }).tryOn = items => {
     tryOn = items;
     worn = undefined;
@@ -1816,6 +1825,8 @@ const WEATHER_DEPTH = 46;
     contact.body(run, delta, !showingCrash && !preview && run.falling === undefined, reducedMotion.matches);
     // Hair and hat parts trail the lean and the speed. The garage and a new run show them at rest.
     const airborne = run.airHeight > 0;
+    wardrobe.express(preview ? 'smirk' : expression({ falling: run.falling !== undefined, reduced: reducedMotion.matches,
+      crashAge: crash?.section === run.section ? crashAge : Infinity, delivered: celebrating ? run.deliveryTime : undefined }));
     if (preview || run.totalTime < swingTime) wardrobe.rest();
     else wardrobe.move({ lean: -rider.rotation.z, speed: run.speed, turbo: run.boost > 0, airborne,
       landing: wasAirborne && !airborne ? 1 : 0 },
@@ -2082,6 +2093,8 @@ const WEATHER_DEPTH = 46;
       gapReach = wide * (portrait ? 0.7 : 0.85);
       gapOrbit = portrait ? Math.min(1, wide / 12) : 0;
     }
+    // The loader's frame is mirrored across x, so a turn to the rider's right is negative.
+    neck.rotation.y = -headTurn(offset > 0 ? -1 : 1, staticBeat ? 1 : closeUp);
     if (introShown) camera.position.copyFrom(chaseEye);
     introShown = false;
     // Undo last frame's touchdown thump so the eased camera never accumulates it.
@@ -2247,7 +2260,7 @@ const WEATHER_DEPTH = 46;
   async function picturesReady() {
     shop ??= buildShop();
     // The Mystery Box is hidden until a course has one, so it is listed to be compiled with the rest.
-    const shown = new Set([...shop.meshes, wardrobe.sample, ...mystery.meshes, ...scene.meshes.filter(mesh => mesh.isEnabled())]);
+    const shown = new Set([...shop.meshes, ...wardrobe.samples, ...mystery.meshes, ...scene.meshes.filter(mesh => mesh.isEnabled())]);
     let waiting = [...shown].filter(mesh => mesh.material);
     const total = waiting.length;
     const deadline = performance.now() + PICTURE_WAIT;

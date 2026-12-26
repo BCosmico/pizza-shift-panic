@@ -1,27 +1,29 @@
-"""Build the riders' hair, faces and hats with Blender.
+"""Build the riders' hats, Santa's beard and the dino's back spikes with Blender.
 
     blender --background --python art/courier/build_wardrobe.py
 
 Writes src/assets/wardrobe.glb, src/wardrobe-colors.ts, wardrobe.blend and wardrobe-preview.png.
 
-Coordinates here are those of the courier's body mesh: x across, y = builder height - 1.35, z forward,
-the same numbers as in the GLB. Every still node sits at (0, 1.35, 0) like the body; a swing node's
-origin is its hinge. Nodes: hair.ID (bare-headed, without the swinging part), hair.ID.flat (under
-headgear), hair.ID.swing, face.ID, hat.ID, hat.ID.swing and back.dino. Colors are 8 x 8 cells in atlas
-row 64: cells 0-3 hair and face, 6-7 back.dino, 8-15 hat. Flat shading, one material, no texture.
+Hats are drawn in the old head's coordinates: x across, y = height - 1.35, z forward, crown at about .75.
+mesh.head() scales and lifts them onto the courier's head when they are written. Every still node sits at
+(0, 1.35, 0) like the body; a swing node's origin is its hinge. Nodes: hat.ID, hat.ID.swing, face.santa and
+back.dino. Colors are 8 x 8 cells in atlas row 64: cells 6-7 back.dino, 8-15 hat. Flat shading, one material, no
+texture. Heads, hair and beards are in build_heads.py.
 """
 from pathlib import Path
 import json
 import struct
+import sys
 from math import cos, sin, tau, pi, hypot, radians
 import bpy
 from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from mesh import head
 ROOT = HERE.parents[1]
 GLB = ROOT / "src/assets/wardrobe.glb"
 BODY_Y = 1.35
-MARCO = ["#4a2a1c", "#643a26", "#7a4a30"]
 
 
 def add(a, b): return tuple(x + y for x, y in zip(a, b))
@@ -134,251 +136,7 @@ class Geo:
         self.tube([(base, rx, rz), (mid, rx*bend, rz*bend), (tip, 0, 0)], n, cells, (False, False))
 
 
-# --- hair -------------------------------------------------------------------------------------------
-# The courier's head is open at y .60; its rim corners at the front are (+-.08, .266).
-FRONT = (3, 4, 5)
-
-
-def dome(g, rows, color, rim=.60, burns=True, fringe=.266):
-    """Hair over the head, open at the face below the `rim` section."""
-    rings = [ring(*row) for row in rows]
-    at = [row[0] for row in rows].index(rim)
-    rings[at][4] = (.08, rim, fringe)
-    rings[at][5] = (-.08, rim, fringe)
-    g.loft(rings, color, (False, True), skip=lambda i, j: i < at and j in FRONT)
-    if burns:
-        # Close the front edge of each side onto the cheek, so nothing is hollow from the front.
-        low = next((i for i in range(at) if rows[i][0] >= .44), 0)
-        for s, c in ((1, 3), (-1, 6)):
-            edge = [rings[i][c] for i in range(low, at+1)]
-            cheek = [(s*.112, edge[0][1], .20), (s*.118, rim, .19)]
-            for k in range(1, len(edge)-1):
-                g.tri(edge[k-1], edge[k], cheek[0], color(low+k-1, c), (0, .5, 0))
-            g.quad(edge[-2], edge[-1], cheek[1], cheek[0], color(at-1, c), (0, .5, 0))
-
-
-# Under headgear: one shell for everyone, at least .012 inside the painted helmet.
-SKULL = [(.41, .05, .150, .160), (.46, .05, .188, .195), (.60, .06, .190, .205),
-         (.675, .06, .145, .165), (.702, .06, .080, .090)]
-# A rounder shell for bare heads.
-FULL = [(.42, .07, .168, .165), (.49, .07, .192, .195), (.60, .07, .198, .212),
-        (.69, .075, .158, .170), (.745, .08, .080, .090)]
-BALD = [(.42, .08, .165, .170), (.50, .075, .180, .190), (.60, .085, .180, .192),
-        (.69, .09, .146, .156), (.74, .095, .072, .080)]
-
-
-def flat(color):
-    g = Geo()
-    dome(g, SKULL, color)
-    return g
-
-
-def two(a, b):
-    """Alternating columns, with a lighter top."""
-    return lambda i, j: b if (i >= 3 or j % 3 == 1) else a
-
-
-def fringe(g, pts, cell):
-    for a, b, c in pts:
-        g.tri(a, b, c, cell, (0, .5, 0))
-
-
-def hairdos():
-    out = {}
-
-    def rider(name, colors, full, under, swing=None, face=None):
-        out[name] = dict(colors=colors, full=full, flat=under, swing=swing, face=face)
-
-    # Marco: short brown hair with a swept fringe.
-    g = Geo()
-    dome(g, FULL, two(0, 1))
-    fringe(g, [((-.12, .645, .235), (.02, .665, .262), (-.075, .575, .285)),
-               ((-.02, .66, .258), (.11, .645, .24), (.055, .585, .283))], 1)
-    g.spike((0, .72, .14), (.05, .80, .21), .07, .05, [1, 2])
-    g.spike((-.04, .71, .02), (-.02, .785, -.04), .06, .05, [0, 1])
-    rider("marco", MARCO, g, flat(two(0, 1)))
-
-    # Pepper: big curls over a red headband, gold-white earrings.
-    def pepper_side(g, y, r):
-        for s in (-1, 1):
-            g.gem((s*.19, y, -.005), r, [0, 1], 5, 2)
-
-    g = Geo()
-    dome(g, [FULL[0], FULL[2], FULL[4]], lambda i, j: 0, burns=False)
-    g.up([(.578, .075, .203, .222), (.645, .078, .192, .208)], lambda i, j: 2, 8, (False, False))
-    g.gem((0, .80, .05), .13, [0, 1], 6, 2, .9)
-    for x, z, y, c in ((.125, .14, .715, 1), (-.125, .14, .715, 0), (.12, -.04, .71, 0), (-.12, -.04, .71, 1)):
-        g.gem((x, y, z), .10, [c, 1 - c], 5, 2)
-    pepper_side(g, .48, .095)
-    g.gem((0, .49, -.11), .12, [1, 0], 5, 2)
-    for s in (-1, 1):
-        g.gem((s*.19, .385, .15), .028, [3], 4, 1)
-    u = flat(lambda i, j: 1 if j % 3 == 1 else 0)
-    for s in (-1, 1):
-        u.gem((s*.165, .385, -.01), .065, [0, 1], 5, 2)
-    u.gem((0, .37, -.12), .08, [1, 0], 5, 2)
-    rider("pepper", ["#2e1a18", "#4c2c26", "#ff5a3c", "#ffe9c4"], g, u)
-
-    # Roxy: copper hair swept back into a ponytail with a teal tie.
-    def roxy_front(g):
-        for s in (-1, 1):
-            g.tube([((s*.155, .50, .185), .03, .045), ((s*.17, .38, .195), .032, .045),
-                    ((s*.148, .28, .175), .006, .006)], 4, [1, 0], (False, False))
-
-    def tie(g):
-        g.tube([((0, .43, -.11), .055, .055), ((0, .433, -.20), .06, .06)], 6, [3], (False, True))
-
-    g = Geo()
-    dome(g, FULL, lambda i, j: 2 if i == 3 else 1 if j % 2 else 0)
-    fringe(g, [((-.13, .655, .235), (.06, .69, .24), (-.02, .59, .286)),
-               ((.02, .68, .245), (.13, .65, .23), (.10, .575, .262))], 1)
-    tie(g)
-    roxy_front(g)
-    u = flat(two(0, 1))
-    tie(u)
-    roxy_front(u)
-    s = Geo()
-    s.tube([((0, .45, -.19), .05, .045), ((0, .455, -.27), .088, .072), ((.01, .37, -.35), .10, .08),
-            ((.03, .23, -.385), .095, .075), ((.065, .09, -.38), .072, .058), ((.12, -.02, -.355), .045, .036),
-            ((.17, -.09, -.325), .005, .005)], 6, [1, 2, 1, 2, 1, 0], (False, False))
-    rider("roxy", ["#c8421c", "#f06a28", "#ff9a48", "#18a09a"], g, u, swing=((0, .45, -.19), s))
-
-    # Luna: dark indigo hair parted down the middle into two braids.
-    g = Geo()
-    dome(g, FULL, lambda i, j: 1 if j in (0, 4) else 0)
-    g.tube([((0, .752, .17), .012, .012), ((0, .752, .02), .012, .012), ((0, .70, -.092), .012, .012),
-            ((0, .60, -.135), .012, .012)], 3, [3], (False, False))
-    for s in (-1, 1):
-        fringe(g, [((s*.01, .70, .25), (s*.15, .645, .225), (s*.13, .565, .262))], 1)
-    u = flat(lambda i, j: 1 if j % 3 == 1 else 0)
-    s = Geo()
-    for side in (-1, 1):
-        for i, p in enumerate([(.11, .40, -.095), (.165, .325, -.165), (.205, .225, -.225),
-                               (.22, .12, -.255), (.22, .015, -.268)]):
-            s.gem((side*p[0], p[1], p[2]), .068 - .004*i, [1, 0] if i % 2 else [0, 1], 6, 1, 1.15)
-        s.gem((side*.22, -.07, -.27), .042, [2], 4, 1)
-        s.tube([((side*.22, -.095, -.27), .026, .026), ((side*.22, -.145, -.27), .055, .048),
-                ((side*.22, -.215, -.27), .006, .006)], 4, [1, 0], (False, False))
-    rider("luna", ["#241c3c", "#43346e", "#ff5fa2", "#8a70c8"], g, u, swing=((0, .41, -.09), s))
-
-    # Big Sal: bald, a rim of hair and a large moustache.
-    def sal_color(i, j):
-        if i < 2 and j not in FRONT:
-            return 0 if j % 3 else 1
-        return 3 if (i >= 3 or j % 3 == 0 and i == 2) else 2
-
-    g = Geo()
-    dome(g, BALD, sal_color)
-    u = flat(lambda i, j: (0 if j % 3 else 1) if i < 2 and j not in FRONT else (3 if i >= 3 else 2))
-    f = Geo()
-    f.tube([((-.165, .43, .265), .006, .006), ((-.095, .462, .312), .033, .028), ((0, .472, .335), .024, .024),
-            ((.095, .462, .312), .033, .028), ((.165, .43, .265), .006, .006)], 5, [0], (False, False))
-    rider("sal", ["#2c1c18", "#4a3026", "#eab48e", "#f6caa8"], g, u, face=f)
-
-    # Otis: flat-top with a yellow line cut into it.
-    g = Geo()
-    dome(g, FULL, lambda i, j: 0)
-    g.up([(.605, .085, .203, .218), (.635, .085, .205, .220)], lambda i, j: 2, 8, (False, False))
-    g.up([(.62, .085, .192, .202), (.71, .082, .198, .205), (.80, .078, .198, .205), (.825, .078, .172, .178)],
-         lambda i, j: 1 if (i == 2 or j % 3 == 1) else 0)
-    rider("otis", ["#1e1614", "#3c2c28", "#ffd23a"], g, flat(lambda i, j: 1 if j % 3 == 1 else 0))
-
-    # Kenji: spikes over a red headband.
-    g = Geo()
-    dome(g, FULL, lambda i, j: 0)
-    g.up([(.58, .075, .204, .222), (.64, .078, .194, .210)], lambda i, j: 3, 8, (False, False))
-    for k, (x, y, z, dx, dy, dz) in enumerate((
-            (0, .68, .20, .02, .16, .11), (-.11, .68, .16, -.11, .13, .08), (.11, .68, .16, .13, .13, .06),
-            (0, .72, .06, 0, .20, -.02), (-.12, .68, .03, -.16, .12, -.03), (.12, .68, .03, .16, .12, -.05),
-            (-.08, .67, -.05, -.09, .12, -.15), (.09, .66, -.05, .09, .11, -.15), (0, .56, -.09, 0, .03, -.18))):
-        g.spike((x, y - .03, z), (x+dx, y+dy, z+dz), .082, .082, [0, 1 if k % 2 else 2], 5)
-    rider("kenji", ["#17151f", "#2e2c40", "#4a4866", "#e0463a"], g, flat(two(0, 1)))
-
-    # Bianca: blonde bob with a fringe.
-    bob = [(.28, .07, .175, .200), (.34, .065, .220, .235), (.45, .065, .228, .235), (.60, .075, .202, .220),
-           (.69, .08, .165, .178), (.75, .08, .080, .090)]
-    g = Geo()
-    dome(g, bob, lambda i, j: 2 if i >= 3 and j % 3 == 1 else 1 if (j % 2 or i >= 4) else 0)
-    for x0, x1, x2 in ((-.14, -.02, -.085), (-.045, .075, .02), (.055, .15, .11)):
-        fringe(g, [((x0, .655, .255), (x1, .66, .262), (x2, .565, .29))], 2 if x2 == .02 else 1)
-    u = flat(two(0, 1))
-    # The bob shows below the helmet rim.
-    hem = [ring(.29, .07, .175, .200), ring(.345, .065, .215, .232), ring(.445, .06, .195, .215)]
-    u.loft(hem, lambda i, j: 1 if j % 2 else 0, skip=lambda i, j: j in FRONT)
-    for s, c in ((1, 3), (-1, 6)):
-        u.quad(hem[0][c], hem[1][c], (s*.118, .345, .18), (s*.11, .29, .18), 0, (0, .4, 0))
-        u.quad(hem[1][c], hem[2][c], (s*.115, .445, .19), (s*.118, .345, .18), 0, (0, .4, 0))
-    rider("bianca", ["#e0a030", "#ffd45a", "#fff0a0"], g, u)
-
-    # Coco: pink buns with cyan ties, side strands.
-    def strands(g, top):
-        for s in (-1, 1):
-            path = [((s*.163, .575, .185), .03, .042), ((s*.174, .47, .196), .028, .040),
-                    ((s*.16, .34, .19), .006, .006)]
-            if not top:
-                path[0] = ((s*.158, .50, .175), .022, .028)
-            g.tube(path, 4, [1, 2], (False, False))
-
-    g = Geo()
-    dome(g, FULL, lambda i, j: 0 if j % 3 else 1)
-    for s in (-1, 1):
-        g.gem((s*.17, .80, .03), .118, [0, 1, 2], 6, 2, .95)
-        g.tube([((s*.13, .69, .04), .085, .085), ((s*.148, .725, .038), .075, .075)], 6, [3], (False, False))
-        fringe(g, [((s*.002, .70, .255), (s*.15, .645, .23), (s*.10, .565, .278))], 1)
-    strands(g, True)
-    u = flat(two(0, 1))
-    strands(u, False)
-    rider("coco", ["#d83f92", "#ff74bc", "#ffa8d8", "#46e0e8"], g, u)
-
-    # Dex: shaved, with a tall green mohawk.
-    def stubble(g_i, j):
-        return 3 if (g_i >= 3 or j % 3 == 1) else 4
-
-    g = Geo()
-    dome(g, BALD, lambda i, j: 3 if j % 3 == 1 else 4)
-    for k, (z, y, h) in enumerate(((.20, .665, .19), (.12, .72, .23), (.03, .72, .24), (-.05, .665, .22),
-                                   (-.085, .56, .19))):
-        a = (z - .075) * 1.6
-        g.tube([((0, y-.05, z), .05, .072), ((0, y+h*.5, z + a*h*.5), .044, .058), ((0, y+h, z + a*h), .009, .012)],
-               4, [0, 1 if k % 2 else 2], (False, False))
-    rider("dex", ["#38a81e", "#7dff3a", "#c8ff70", "#cfa184", "#e8b898"], g,
-          flat(lambda i, j: 4 if j % 3 == 1 and i < 3 else 3))
-
-    # Viggo: long blond hair, full beard and moustache.
-    long = [(.15, .02, .200, .262), (.30, .035, .228, .235), (.45, .06, .215, .222), (.60, .075, .198, .215),
-            (.69, .08, .160, .172), (.75, .08, .080, .090)]
-    g = Geo()
-    dome(g, long, lambda i, j: 2 if (i >= 4 or j % 3 == 1) else 1 if j % 2 else 0)
-    for s in (-1, 1):
-        fringe(g, [((s*.004, .71, .255), (s*.155, .645, .23), (s*.145, .545, .262))], 2)
-    u = flat(two(0, 1))
-    mane = [ring(.15, .02, .195, .258), ring(.30, .035, .222, .232), ring(.445, .06, .195, .212)]
-    u.loft(mane, lambda i, j: 2 if j % 3 == 1 else 1 if j % 2 else 0, skip=lambda i, j: j in FRONT)
-    for s, c in ((1, 3), (-1, 6)):
-        u.quad(mane[0][c], mane[1][c], (s*.13, .30, .17), (s*.12, .17, .15), 0, (0, .3, 0))
-        u.quad(mane[1][c], mane[2][c], (s*.115, .445, .19), (s*.13, .30, .17), 0, (0, .3, 0))
-    f = Geo()
-    f.up([(.16, .175, .012, .012), (.265, .18, .105, .112), (.37, .158, .158, .158), (.462, .14, .174, .172)],
-         lambda i, j: 0 if i == 1 or j % 3 == 2 else 1, 8, (False, True))
-    f.tube([((-.14, .425, .268), .006, .006), ((-.07, .462, .322), .032, .027), ((0, .47, .34), .023, .023),
-            ((.07, .462, .322), .032, .027), ((.14, .425, .268), .006, .006)], 4, [2], (False, False))
-    f.gem((0, .195, .235), .034, [3], 4, 1)
-    rider("viggo", ["#b8741e", "#e0a03a", "#f6c860", "#5a4636"], g, u, face=f)
-
-    # Nonna Rosa: grey double bun with a red needle and side curls.
-    g = Geo()
-    dome(g, FULL, lambda i, j: 2 if i >= 3 else 1 if j % 3 == 1 else 0)
-    g.gem((0, .755, .055), .15, [0, 1, 2], 7, 2, .7)
-    g.gem((0, .855, -.04), .11, [1, 2, 2], 6, 2, .85)
-    g.tube([((-.16, .91, -.06), .012, .012), ((.155, .80, -.035), .012, .012)], 4, [3])
-    g.gem((.17, .795, -.033), .032, [3], 4, 1)
-    for s in (-1, 1):
-        g.gem((s*.19, .53, .11), .056, [1, 2], 5, 2)
-    u = flat(two(0, 1))
-    for s in (-1, 1):
-        u.gem((s*.172, .392, .13), .05, [1, 2], 5, 2)
-    rider("rosa", ["#a8a4b8", "#d4d0de", "#f0eef6", "#e0384a"], g, u)
-    return out
+FRONT = (3, 4, 5)  # the open face, in columns of an eight-sided ring
 
 
 # --- hats -------------------------------------------------------------------------------------------
@@ -615,7 +373,7 @@ def santa_face():
 def back_dino():
     """Three spikes down the jacket's back."""
     g = Geo()
-    for y, z, h in ((.155, -.205, .14), (.0, -.232, .13), (-.155, -.26, .11)):
+    for y, z, h in ((.155, -.170, .14), (.0, -.190, .13), (-.155, -.212, .11)):
         base = [(0, y + .06, z + .015), (.034, y - .01, z + .01), (0, y - .065, z + .012), (-.034, y - .01, z + .01)]
         tip = (0, y + .035, z - h)
         for k in range(4):
@@ -636,8 +394,10 @@ def blender(p):
 nodes = []  # (name, faces relative to the node's origin, translation)
 
 
-def node(name, g, offset=0, hinge=(0, 0, 0)):
-    faces = [([sub(p, hinge) for p in pts], cell + offset) for pts, cell in g.faces]
+def node(name, g, offset=0, hinge=None):
+    place = (lambda p: p) if name.startswith("back.") else head
+    hinge = place(hinge) if hinge else (0, 0, 0)
+    faces = [([sub(place(p), hinge) for p in pts], cell + offset) for pts, cell in g.faces]
     nodes.append((name, faces, add((0, BODY_Y, 0), hinge)))
     verts, loops = [], []
     for pts, _ in faces:
@@ -711,25 +471,16 @@ def write_glb(path):
                      + struct.pack("<I4s", len(body), b"BIN\0") + body)
 
 
-hair_colors, hat_colors = {}, {}
-for name, h in hairdos().items():
-    hair_colors[name] = h["colors"]
-    full = node(f"hair.{name}", h["full"])
-    under = node(f"hair.{name}.flat", h["flat"])
-    extra = 0
-    if h["swing"]:
-        extra += node(f"hair.{name}.swing", h["swing"][1], 0, h["swing"][0])
-    if h["face"]:
-        extra += node(f"face.{name}", h["face"])
-    print(f"hair {name}: full {full+extra} flat {under+extra} (full {full}, flat {under}, swing+face {extra})")
-    assert max(full, under) + extra <= 250, name
+hat_colors = {}
 for name, h in hats().items():
     hat_colors[name] = h["colors"]
     count = node(f"hat.{name}", h["hat"], 8)
     if h["swing"]:
         count += node(f"hat.{name}.swing", h["swing"][1], 8, h["swing"][0])
     if name == "santa":
-        print("face santa:", node("face.santa", santa_face(), 8))
+        beard = santa_face()  # drawn for a longer chin: tucked under the nose of this one
+        beard.faces = [([add(p, (0, -.030, -.034)) for p in pts], cell) for pts, cell in beard.faces]
+        print("face santa:", node("face.santa", beard, 8))
     if name == "dino":
         print("back dino:", node("back.dino", back_dino(), 6))
     print(f"hat {name}: {count}")
@@ -746,8 +497,8 @@ def record(name, table):
 
 (ROOT / "src/wardrobe-colors.ts").write_text(
     "// GENERATED by art/courier/build_wardrobe.py. Do not edit.\n"
-    "// Atlas cells in row 64: hairColors[rider][k] is cell k, hatColors[hat][k] is cell 8 + k.\n\n"
-    + record("hairColors", hair_colors) + "\n" + record("hatColors", hat_colors), encoding="utf-8", newline="\n")
+    "// Atlas cells in row 64: hatColors[hat][k] is cell 8 + k.\n\n"
+    + record("hatColors", hat_colors), encoding="utf-8", newline="\n")
 
 write_glb(GLB)
 
@@ -774,23 +525,19 @@ def material(name, colors, offset):
     return m
 
 
-mats = {("hair", k): material(f"hair {k}", v, 0) for k, v in hair_colors.items()}
-mats.update({("hat", k): material(f"hat {k}", v, 8) for k, v in hat_colors.items()})
+mats = {("hat", k): material(f"hat {k}", v, 8) for k, v in hat_colors.items()}
 mats[("back", "dino")] = material("back dino", hat_colors["dino"], 6)
 for o in bpy.context.scene.objects:
     kind, key = o.name.split(".")[:2]
-    part = "hat" if key == "santa" or kind == "hat" else kind if kind == "back" else "hair"
-    o.data.materials[0] = mats[(part, key)]
+    o.data.materials[0] = mats[("back" if kind == "back" else "hat", key)]
 bpy.ops.wm.save_as_mainfile(filepath=str(HERE / "wardrobe.blend"), compress=True)
 
 objects = list(bpy.context.scene.objects)
-groups = [[f"hair.{k}", f"hair.{k}.swing", f"face.{k}"] for k in hair_colors]
-groups += [[f"hair.{k}.flat", f"hair.{k}.swing", f"face.{k}"] for k in hair_colors]
-groups += [[f"hat.{k}", f"hat.{k}.swing"] + (["face.santa"] if k == "santa" else []) for k in hat_colors]
+groups = [[f"hat.{k}", f"hat.{k}.swing"] + (["face.santa"] if k == "santa" else []) for k in hat_colors]
 pitch = radians(24)
 right, upward = Vector((-1, 0, 0)), Vector((0, -sin(pitch), cos(pitch)))
 toward = Vector((0, -cos(pitch), -sin(pitch)))
-COLS, W, H = 8, .95, .95
+COLS, W, H = 6, 1.2, 1.15
 rows = (len(groups) + COLS - 1) // COLS
 for i, names in enumerate(groups):
     shift = right * ((i % COLS - (COLS-1)/2) * W) + upward * (((rows-1)/2 - i//COLS) * H)
@@ -807,7 +554,7 @@ camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
 scene.collection.objects.link(camera)
 camera.data.type = "ORTHO"
 camera.data.ortho_scale = max(COLS*W, rows*H)
-camera.location = Vector((0, 0, 1.95)) - toward*10
+camera.location = Vector((0, 0, 2.05)) - toward*10
 camera.rotation_euler = toward.to_track_quat("-Z", "Y").to_euler()
 scene.camera = camera
 scene.render.engine = "BLENDER_WORKBENCH"

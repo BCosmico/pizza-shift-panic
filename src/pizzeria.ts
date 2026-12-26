@@ -501,30 +501,25 @@ export function createPizzeria(scene: Scene, root: TransformNode, kit: PizzeriaK
   };
 }
 
+/** Where a courier's head turns, from the body's origin. */
+export const NECK = new Vector3(0, 0.33, 0.05);
+
 /**
- * The waiting courier. The GLB has no head joint: the head is the upper vertices of "Body". Two copies of that mesh
- * split its triangles at the neck, so it can breathe and look around, and a copy of the helmet hangs from the upper one.
- * The originals, which the run, the garage and the crash pieces use, are only hidden.
+ * The waiting courier: a copy of the body that breathes, and a neck joint that carries a copy of the helmet and the
+ * wardrobe's head pieces, so it can look around. The originals, which the run, the garage and the crash pieces use, are
+ * only hidden.
  */
 export function createTitleCourier(original: Mesh, shell: Mesh) {
-  const positions = original.getVerticesData(VertexBuffer.PositionKind)!;
-  const indices = original.getIndices()!;
-  const upper: number[] = [], lower: number[] = [];
-  for (let i = 0; i < indices.length; i += 3) {
-    const triangle = [indices[i], indices[i + 1], indices[i + 2]];
-    (triangle.every(vertex => positions[vertex * 3 + 1] > 0.31) ? upper : lower).push(...triangle);
-  }
-  const [torso, head] = [['title torso', lower], ['title head', upper]].map(([name, part]) => {
-    const mesh = original.clone(name as string, original.parent, true);
-    mesh.makeGeometryUnique();
-    mesh.setIndices(part as number[]);
-    mesh.setEnabled(false);
-    return mesh;
-  });
-  head.rotationQuaternion = null;
-  head.setPivotPoint(new Vector3(0, 0.33, 0.05));
+  const torso = original.clone('title torso', original.parent, true);
+  torso.makeGeometryUnique();
+  torso.setEnabled(false);
+  const head = new TransformNode('title head', original.getScene());
+  head.parent = original.parent;
+  head.position.copyFrom(original.position);
+  head.setPivotPoint(NECK);
+  head.setEnabled(false);
   const helmet = shell.clone('title headgear', head, true);
-  helmet.position = shell.position.subtract(original.position);
+  helmet.position.setAll(0);
   const originals = [original, shell];
   const rest = { head: head.position.y, torso: torso.position.y, scale: torso.scaling.y };
   return {

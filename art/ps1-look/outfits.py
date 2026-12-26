@@ -2,11 +2,11 @@
 
     python art/ps1-look/outfits.py [preview.png]
 
-The paintings are the trial mockups in art/rider-concepts/outfits, drawn again here in code. Each one is checked against
-its committed mockup PNG, and the script stops if an owned pixel differs. An outfit owns the clothes; the four masked
-outfits (bones, astro, ninja, robot) also own the hands and face. Headgear is a separate skin for nine outfits, so no
-outfit changes the helmet. Only pixels that differ from the stock atlas are stored: one character per pixel, with '.'
-for the stock pixel. The stored patches are decoded again and compared with the paintings before the file is written.
+The designs come from the trial mockups in art/rider-concepts/outfits. An outfit owns the clothes; the four masked outfits
+(bones, astro, ninja, robot) also own the hands. Their faces are in art/courier/build_heads.py. Headgear is a separate skin
+for nine outfits, so no outfit changes the helmet. Only pixels that differ from the stock atlas are stored: one character per
+pixel, with '.' for the stock pixel. The stored patches are decoded again and compared with the paintings before the file is
+written.
 """
 import io
 import json
@@ -19,16 +19,15 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 GLB = ROOT / 'src/assets/courier.glb'
-MOCKUPS = ROOT / 'art/rider-concepts/outfits'
 OUT = ROOT / 'src/outfit-skins.ts'
 ATLAS = 128
-CLOTHES = [(0, 0, 64, 64), (0, 72, 64, 88), (80, 72, 128, 88), (0, 88, 32, 104), (76, 104, 128, 128), (0, 120, 32, 128)]
-SKIN = [(32, 88, 64, 104), (32, 104, 76, 128)]  # hands and face
+CLOTHES = [(0, 0, 64, 64), (0, 72, 64, 88), (80, 72, 128, 88), (0, 88, 32, 104), (76, 104, 128, 128)]
+SKIN = [(32, 88, 64, 104)]  # hands
 HEADGEAR = [(64, 0, 128, 64), (64, 72, 80, 88), (64, 88, 96, 104)]  # helmet panel, peak, shell and crown
 MASKED = ['bones', 'astro', 'ninja', 'robot']
 HELMETS = ['racer', 'bee', 'ninja', 'robot', 'astro', 'bones', 'aloha', 'dino', 'shark']
-# Printable ASCII for palette keys, minus '.' (keep stock), the quote, the backslash and the backtick.
-CHARS = [chr(code) for code in range(33, 127) if chr(code) not in ".'\\`"]
+# Printable ASCII, then Latin letters, for palette keys, minus '.' (keep stock), the quote, the backslash and the backtick.
+CHARS = [chr(code) for code in [*range(33, 127), *range(0xC0, 0x180)] if chr(code) not in ".'\\`"]
 BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 
 
@@ -58,14 +57,12 @@ def dith(x, y):
 
 
 def shaded(im, box, color, lift=.28, drop=.38):
-    """Dithered top light to bottom shade, in five steps like the stock enamel."""
+    """Top light to bottom shade in eight steps. Dither turned to noise on the rounded sleeves."""
     c = rgb(color)
-    x0, y0, x1, y1 = box
-    ramp = [mix(c, (255, 255, 255), lift), mix(c, (255, 255, 255), lift / 2), c,
-            mix(c, (20, 14, 40), drop / 2), mix(c, (20, 14, 40), drop)]
-    for y in range(y0, y1):
-        for x in range(x0, x1):
-            im.putpixel((x, y), ramp[min(4, int((y - y0) / (y1 - y0) * 4 + dith(x, y)))])
+    high, low = mix(c, (255, 255, 255), lift * .7), mix(c, (20, 14, 40), drop * .8)
+    for y in range(box[1], box[3]):
+        t = round((y - box[1]) / max(1, box[3] - box[1] - 1) * 7) / 7
+        im.paste(mix(high, low, t), (box[0], y, box[2], y + 1))
 
 
 def ribs(im, box, color):
@@ -87,7 +84,7 @@ def star(cx, cy, r, q=.42):
 
 
 def paint_skin(im, color):
-    """Hands and face for the masked outfits."""
+    """Hands."""
     shaded(im, (32, 88, 48, 104), color, .15, .15)
     shaded(im, (48, 88, 64, 104), color, .25, .1)
 
@@ -113,10 +110,9 @@ def base(coat, yoke, trim, collar, cuff, pants, shoe, sole, helm, peak, crown=No
     d.rectangle((64, 88, 79, 103), fill=rgb(helm))
     d.rectangle((80, 88, 95, 103), fill=rgb(crown) if crown else mix(rgb(helm), (255, 255, 255), .25))
     shaded(im, (76, 104, 128, 128), coat, .12, .2)
-    d.polygon([(76, 104), (97, 104), (100, 109), (94, 108)], fill=rgb(yoke))
-    d.polygon([(105, 104), (127, 104), (108, 109), (102, 110)], fill=rgb(yoke))
-    d.rectangle((100, 105, 101, 127), fill=rgb(trim))
-    shaded(im, (0, 120, 32, 128), pants)
+    # A straight zip between dark seams. The collar takes the yoke's color.
+    d.rectangle((99, 104, 102, 127), fill=mix(rgb(coat), (30, 10, 40), .35))
+    d.rectangle((100, 104, 101, 127), fill=rgb(trim))
     return im, d
 
 
@@ -124,7 +120,6 @@ def chef():
     im, d = base('#f6f1e6', '#ffffff', '#d8372c', '#d8372c', '#ffffff', '#5a6070', '#2c2a33', '#e8e4da',
                  '#fbf7ee', '#d8372c', '#ffffff')
     checkers(im, (80, 72, 112, 88), '#f4f1ea', '#3a3f4c')
-    checkers(im, (0, 120, 32, 128), '#f4f1ea', '#3a3f4c')
     for x in range(64, 128, 5):
         d.line((x, 0, x, 45), fill=rgb('#d6cdb9'))
         d.line((x + 1, 0, x + 1, 45), fill=(255, 255, 255))
@@ -142,9 +137,6 @@ def chef():
     for y in (112, 118, 124):
         for x in (92, 110):
             d.rectangle((x, y, x + 1, y + 1), fill=rgb('#d8372c'))
-    # The moustache (x 45..62, y 117..119) is on the face, so outfits.py drops it for chef.
-    d.line((47, 119, 60, 119), fill=rgb('#3b2018'), width=2)
-    d.point([(46, 118), (61, 118), (45, 117), (62, 117)], fill=rgb('#3b2018'))
     return im
 
 
@@ -163,13 +155,7 @@ def astro():
     d.rectangle((64, 24, 127, 33), fill=rgb('#ff7a1c'))
     d.rectangle((64, 24, 127, 25), fill=rgb('#ffb06a'))
     d.rectangle((64, 33, 127, 33), fill=rgb('#9a4208'))
-    for y in range(104, 128):
-        for x in range(32, 76):
-            t = (y - 104) / 24 + dith(x, y) * .2
-            im.putpixel((x, y), rgb('#fff2a8') if t < .2 else rgb('#ffc93a') if t < .5
-                        else rgb('#ee8f1c') if t < .85 else rgb('#a04c18'))
-    d.polygon([(38, 106), (44, 106), (38, 119), (35, 119)], fill=(255, 255, 255))
-    paint_skin(im, '#f0a42c')
+    paint_skin(im, '#eef1f6')
     return im
 
 
@@ -190,7 +176,6 @@ def bones():
     d.rectangle((38, 72, 41, 87), fill=b)
     for x in (86, 102):
         d.rectangle((x, 72, x + 3, 87), fill=b)
-    d.rectangle((0, 122, 31, 125), fill=b)
     # Skull on the shell, seen on every side.
     for ox in (64, 84, 104):
         d.ellipse((ox + 2, 8, ox + 18, 40), fill=b)
@@ -199,14 +184,7 @@ def bones():
         d.ellipse((ox + 12, 20, ox + 17, 33), fill=rgb('#1d1b2c'))
         for x in (8, 10, 12):
             d.line((ox + x, 42, ox + x, 48), fill=rgb('#1d1b2c'))
-    d.rectangle((32, 104, 75, 127), fill=b)
     paint_skin(im, '#f2ecd4')
-    for x in (39, 56):
-        d.ellipse((x, 106, x + 10, 117), fill=rgb('#1d1b2c'))
-        d.rectangle((x + 4, 110, x + 6, 112), fill=rgb('#ff5a2a'))
-    d.line((40, 122, 67, 122), fill=rgb('#1d1b2c'))
-    for x in range(42, 67, 4):
-        d.line((x, 120, x, 125), fill=rgb('#1d1b2c'))
     return im
 
 
@@ -275,13 +253,6 @@ def robot():
         for x in range(66, 128, 5):
             d.rectangle((x, y, x + 1, y + 2), fill=k)
     paint_skin(im, '#aebccb')
-    d.rectangle((32, 104, 75, 127), fill=rgb('#aebccb'))
-    d.rectangle((36, 107, 71, 116), fill=rgb('#17202c'))
-    for x in (42, 59):
-        d.rectangle((x, 109, x + 6, 114), fill=rgb('#ff3a24'))
-        d.rectangle((x + 2, 110, x + 3, 111), fill=rgb('#ffd9a0'))
-    for x in range(42, 66, 4):
-        d.rectangle((x, 120, x + 1, 125), fill=k)
     d.line((23, 72, 23, 87), fill=k)
     d.rectangle((80, 78, 111, 79), fill=k)
     return im
@@ -291,6 +262,10 @@ def ninja():
     im, d = base('#2b2f5c', '#363b72', '#e0243a', '#e0243a', '#e0243a', '#23264b', '#15162c', '#e0243a',
                  '#2b2f5c', '#e0243a', '#363b72')
     d.polygon([(0, 40), (63, 8), (63, 15), (0, 47)], fill=rgb('#e0243a'))
+    # Stripes on sleeves and legs: plain navy was lost against a night road.
+    for x in (22, 38, 86, 102):
+        d.rectangle((x, 72, x + 3, 87), fill=rgb('#e0243a'))
+        d.line((x, 72, x, 87), fill=rgb('#ff7180'))
     d.line((0, 40, 63, 8), fill=rgb('#ff7180'))
     c = (31, 29)
     pts = [(c[0] + math.sin(i * math.pi / 4) * (17 if i % 2 == 0 else 5.5),
@@ -303,11 +278,6 @@ def ninja():
     d.rectangle((64, 30, 127, 31), fill=rgb('#ff7180'))
     d.rectangle((64, 42, 127, 42), fill=rgb('#7d1022'))
     paint_skin(im, '#363b72')
-    # Mask cloth from the eyes down: everything below y 116 is cloth.
-    d.rectangle((32, 116, 75, 127), fill=rgb('#363b72'))
-    d.line((32, 116, 75, 116), fill=rgb('#5a60a8'))
-    d.line((40, 106, 48, 108), fill=rgb('#2a1712'), width=2)
-    d.line((56, 108, 64, 106), fill=rgb('#2a1712'), width=2)
     return im
 
 
@@ -330,9 +300,6 @@ def santa():
         for x in range(64, 128):
             im.putpixel((x, y), (255, 255, 255) if dith(x, y) > .35 else rgb('#e2ddec'))
     d.rectangle((80, 88, 95, 103), fill=(255, 255, 255))
-    # The beard and mouth (x 38..69, y 117..127) are on the face, so outfits.py drops them for santa.
-    d.rectangle((38, 117, 69, 127), fill=(255, 255, 255))
-    d.rectangle((47, 120, 60, 121), fill=rgb('#8f4a3a'))
     d.rectangle((96, 104, 105, 127), fill=rgb('#fff8ee'))
     return im
 
@@ -475,49 +442,32 @@ def ts_entry(name, skin):
     return '\n'.join(lines) + '\n'
 
 
-def brighten(name, im):
-    """Changes made after the mockup was checked. The ninja's navy sleeves and legs were lost against a night road."""
-    if name == 'ninja':
-        d = ImageDraw.Draw(im)
-        for x in (22, 38, 86, 102):
-            d.rectangle((x, 72, x + 3, 87), fill=rgb('#e0243a'))
-            d.line((x, 72, x, 87), fill=rgb('#ff7180'))
-    return im
-
-
 if __name__ == '__main__':
     everything = (0, 0, ATLAS, ATLAS)
     outfits, helmets, looks, failed = {}, {}, [], []
     for name, paint in PAINTERS.items():
-        mockup = paint()
-        committed = Image.open(MOCKUPS / f'{name}.png').convert('RGB')
-        result = paste(stock, mockup, owned(name))
-        wrong = len(differing(result, committed, owned(name)))
-        stray = [p for p in differing(mockup, stock, [everything]) if not within(CLOTHES + SKIN + HEADGEAR, *p)]
-        print(f'{name}: {wrong} owned pixels differ from the mockup PNG, {len(stray)} changes outside every area')
-        if wrong or stray:
+        painted = paint()
+        look = result = paste(stock, painted, owned(name))
+        stray = [p for p in differing(painted, stock, [everything]) if not within(CLOTHES + SKIN + HEADGEAR, *p)]
+        print(f'{name}: {len(stray)} changes outside every area')
+        if stray:
             failed.append(name)
-        look = result = brighten(name, result)
         outfits[name] = encode(result, owned(name))
         if differing(decode(outfits[name]), result, [everything]):
             failed.append(name + ' (patches)')
         if name in HELMETS:
-            helmet = paste(stock, mockup, HEADGEAR)
-            wrong = len(differing(helmet, committed, HEADGEAR))
-            print(f'  headgear: {wrong} pixels differ from the mockup PNG')
-            if wrong:
-                failed.append(name + ' (headgear)')
+            helmet = paste(stock, painted, HEADGEAR)
             helmets[name] = encode(helmet, HEADGEAR)
             if differing(decode(helmets[name]), helmet, [everything]):
                 failed.append(name + ' (headgear patches)')
-            look = paste(result, mockup, HEADGEAR)
+            look = paste(result, painted, HEADGEAR)
         looks.append(look)
     if failed:
         sys.exit('mismatch: ' + ', '.join(failed))
 
     text = '// Generated by art/ps1-look/outfits.py. Do not edit by hand.\n' \
            "import type { Skin } from './outfits.ts';\n\n" \
-           '/** Each outfit\'s clothes, and its hands and face when masked: pixels that differ from the stock atlas. */\n' \
+           '/** Each outfit\'s clothes, and its hands when masked: pixels that differ from the stock atlas. */\n' \
            'export const outfitSkins: Record<string, Skin> = {\n'
     text += ''.join(ts_entry(name, outfits[name]) for name in PAINTERS)
     text += '};\n\n/** Each helmet\'s headgear: the panel, peak, shell and crown. Racer, bee, ninja, robot, astro, bones, aloha, dino and shark only. */\n'

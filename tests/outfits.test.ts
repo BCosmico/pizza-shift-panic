@@ -7,13 +7,11 @@ import { masked, paintOutfit, paintSkin } from '../src/outfits.ts';
 
 const ATLAS = 128;
 type Box = [number, number, number, number];
-const CLOTHES: Box[] = [[0, 0, 64, 64], [0, 72, 64, 88], [80, 72, 128, 88], [0, 88, 32, 104], [76, 104, 128, 128], [0, 120, 32, 128]];
-const SKIN: Box[] = [[32, 88, 64, 104], [32, 104, 76, 128]];
+const CLOTHES: Box[] = [[0, 0, 64, 64], [0, 72, 64, 88], [80, 72, 128, 88], [0, 88, 32, 104], [76, 104, 128, 128]];
+const SKIN: Box[] = [[32, 88, 64, 104]];
 const HEADGEAR: Box[] = [[64, 0, 128, 64], [64, 72, 80, 88], [64, 88, 96, 104]];
 const OUTFITS = ['chef', 'racer', 'bee', 'ninja', 'robot', 'astro', 'bones', 'santa', 'aloha', 'dino', 'dapper', 'shark'];
 const HELMETS = ['racer', 'bee', 'ninja', 'robot', 'astro', 'bones', 'aloha', 'dino', 'shark'];
-/** The only colors the ninja's face shows below its eye band: the mask cloth. */
-const MASK_CLOTH = ['#363b72'];
 
 /** Decodes a non-interlaced 8-bit PNG (RGB, RGBA or indexed) that is 128 x 128 into RGBA. */
 function decodePng(png: Buffer): Uint8Array {
@@ -63,9 +61,6 @@ function stockAtlas() {
   return decodePng(glb.subarray(start, start + view.byteLength));
 }
 
-/** A committed mockup of one outfit, from art/rider-concepts/outfits, as RGBA. */
-const mockup = (name: string) => decodePng(readFileSync(new URL(`../art/rider-concepts/outfits/${name}.png`, import.meta.url)));
-
 const stock = stockAtlas();
 
 const inside = (boxes: Box[], at: number) => {
@@ -80,17 +75,12 @@ const changed = (a: Uint8Array, b: Uint8Array) => {
   return at;
 };
 
-const ownedBy = (id: string): Box[] => [...CLOTHES, ...(masked.includes(id) ? SKIN : [])];
-
 /** The RGBA bytes of every pixel inside the boxes, in order. */
 const pixelsIn = (atlas: Uint8Array, boxes: Box[]) => {
   const out: number[] = [];
   for (let at = 0; at < atlas.length; at += 4) if (inside(boxes, at)) out.push(...atlas.subarray(at, at + 3));
   return out;
 };
-
-const hexAt = (atlas: Uint8Array, at: number) =>
-  '#' + [0, 1, 2].map(c => atlas[at + c].toString(16).padStart(2, '0')).join('');
 
 test('every outfit paints only clothes, and skin only when masked', () => {
   assert.deepEqual(Object.keys(outfitSkins).sort(), [...OUTFITS].sort());
@@ -105,7 +95,7 @@ test('every outfit paints only clothes, and skin only when masked', () => {
   }
 });
 
-test('unmasked outfits leave the face and hands byte-identical', () => {
+test('unmasked outfits leave the hands byte-identical', () => {
   for (const id of OUTFITS.filter(id => !masked.includes(id))) {
     const copy = stock.slice();
     paintOutfit(copy, id);
@@ -153,35 +143,5 @@ test('alpha stays 255 after every outfit and helmet', () => {
     paintOutfit(copy, id);
     if (HELMETS.includes(id)) paintSkin(copy, helmetSkins[id]);
     for (let at = 3; at < copy.length; at += 4) assert.equal(copy[at], 255, id);
-  }
-});
-
-test('the ninja shows only mask cloth below the eyes', t => {
-  const copy = stock.slice();
-  paintOutfit(copy, 'ninja');
-  const below: Box[] = [[32, 117, 76, 128]];
-  const colors = new Set<string>();
-  for (let at = 0; at < copy.length; at += 4) if (inside(below, at)) colors.add(hexAt(copy, at));
-  t.diagnostic(`ninja colors at y 117..127, x 32..75: ${[...colors].join(' ')}`);
-  assert.deepEqual([...colors], MASK_CLOTH);
-});
-
-test('outfits and helmets match their committed mockups in the owned areas', () => {
-  for (const id of OUTFITS) {
-    const copy = stock.slice();
-    paintOutfit(copy, id);
-    const expected = mockup(id);
-    // The ninja's red stripes on sleeves and legs came after the mockup, so that it shows at night.
-    if (id === 'ninja') for (const x0 of [22, 38, 86, 102]) for (let y = 72; y < 88; y++) for (let x = x0; x < x0 + 4; x++) {
-      const at = (y * 128 + x) * 4;
-      assert.ok(copy[at] > 200, `stripe at ${x},${y}`);
-      copy.set(expected.subarray(at, at + 4), at);
-    }
-    assert.deepEqual(pixelsIn(copy, ownedBy(id)), pixelsIn(expected, ownedBy(id)), id);
-  }
-  for (const id of HELMETS) {
-    const copy = stock.slice();
-    paintSkin(copy, helmetSkins[id]);
-    assert.deepEqual(pixelsIn(copy, HEADGEAR), pixelsIn(mockup(id), HEADGEAR), `${id} headgear`);
   }
 });

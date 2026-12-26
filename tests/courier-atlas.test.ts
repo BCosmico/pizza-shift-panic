@@ -6,7 +6,7 @@ import { ATLAS, composeAtlas, PRINT_CENTER, prints, SLICE_BOX } from '../src/cou
 import { riderSkins } from '../src/rider-skins.ts';
 import { catalog, type CatalogItem } from '../src/unlocks.ts';
 import { hats } from '../src/wardrobe.ts';
-import { hairColors, hatColors } from '../src/wardrobe-colors.ts';
+import { hatColors } from '../src/wardrobe-colors.ts';
 
 /** The atlas the game actually loads: the PNG inside courier.glb, as RGBA. */
 function stockAtlas() {
@@ -64,7 +64,7 @@ const headgear = (x: number, y: number) => HEADGEAR.some(([x0, y0, x1, y1]) => x
 /** Hats are shapes of their own, with no painted helmet. */
 const isHat = (item: CatalogItem) => hats.includes(item.id);
 const matching = (item: CatalogItem) => !isHat(item) && !!item.unlock && 'outfit' in item.unlock;
-/** Hair and hat colors, for the wardrobe's meshes. */
+/** Hat and back spike colors, for the wardrobe's meshes. */
 const CELLS = [0, 64, 128, 72];
 const hex = (atlas: Uint8Array, x: number, y: number) =>
   Buffer.from(atlas.subarray((y * ATLAS + x) * 4, (y * ATLAS + x) * 4 + 3)).toString('hex');
@@ -223,7 +223,7 @@ test('every outfit combines with every helmet and jacket', () => {
     for (const hat of hats) for (const coat of prints) {
       // Under another outfit the print does nothing.
       expected.set(outfit === own ? coat.alone : clothes);
-      // The dino outfit's back spikes keep their colors in the hair half of the cells, whatever the headgear.
+      // The dino outfit's back spikes keep their colors in the left half of the cells, whatever the headgear.
       const [left, top, right, bottom] = CELLS;
       const middle = (left + right) / 2;
       for (const region of [...HEADGEAR, [left, top, middle, bottom], [middle, top, right, bottom]]) {
@@ -245,12 +245,11 @@ const dressed = (rider: string, hat = 'plain', outfit = 'own', coat = 'slice') =
   outfit: catalog.outfit.find(item => item.id === outfit)!, helmet: helmet(hat), jacket: jacket(coat) });
 const cell = (atlas: Uint8Array, k: number) => '#' + hex(atlas, k * 8 + 4, 68);
 
-test('a hat leaves the helmet paint alone and fills the hair and hat cells', () => {
+test('a hat leaves the helmet paint alone and fills the hat cells', () => {
   // The dino and shark headgear wear their own painted helmet, so they are checked by the test below.
   for (const item of catalog.helmet.filter(item => isHat(item) && !['dino', 'shark'].includes(item.id))) {
     const atlas = compose(item, jacket('slice'));
     for (const { x, y } of changed(stock, atlas)) assert.ok(y >= 64 && y < 72, `${item.id} at ${x},${y}`);
-    assert.equal(cell(atlas, 0), hairColors.marco[0], item.id);
     assert.equal(cell(atlas, 8), hatColors[item.id][0], item.id);
   }
 });
@@ -263,15 +262,14 @@ test('the dino and shark headgear wear their own painted helmet under the spikes
   }
 });
 
-test("Marco's own look and the original helmet need no paint, but his bare head does", () => {
+test("Marco's own look, the original helmet and his bare head need no paint", () => {
   assert.equal(dressed('marco', 'bolt'), stock);
-  assert.equal(cell(dressed('marco', 'none'), 0), hairColors.marco[0]);
+  assert.equal(dressed('marco', 'none'), stock);
 });
 
-test('every rider gets their own clothes, hair colors and no stock slice', () => {
+test('every rider gets their own clothes and no stock slice', () => {
   for (const rider of Object.keys(riderSkins)) {
     const atlas = dressed(rider);
-    assert.equal(cell(atlas, 0), hairColors[rider][0], rider);
     assert.notEqual(hex(atlas, PRINT_CENTER.x, PRINT_CENTER.y), hex(stock, PRINT_CENTER.x, PRINT_CENTER.y), rider);
   }
 });

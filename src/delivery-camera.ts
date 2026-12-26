@@ -24,6 +24,11 @@ export function closeUpAmount(time: number, gap: number) {
   return smooth((time - start) / CLOSE_TIME) * smooth((DELIVERY_CUT - time) / BEAT_SWEEP_OUT);
 }
 
+/** How far the courier turns their head to the camera in the close-up, in radians, so the grin is seen from the front. */
+export const HEAD_TURN = 0.62;
+/** Head turn toward the camera on `side`, positive to the rider's right. `amount` is closeUpAmount. */
+export const headTurn = (side: 1 | -1, amount: number) => side * HEAD_TURN * smooth(amount);
+
 /**
  * A three-quarter front view from the road. `side` is 1 when the road is on the rider's right, else -1. Landscape puts
  * the rider beside the score card, with the customer on its other side. Portrait shows both people until

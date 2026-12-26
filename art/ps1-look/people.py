@@ -1,4 +1,4 @@
-"""Paint the people: the three pedestrians' atlases and the courier's face and clothes.
+"""Paint the people: the three pedestrians' atlases and the courier's clothes.
 
     python art/ps1-look/people.py [--out DIR]
 
@@ -221,30 +221,6 @@ def pedestrian(name):
     return art.image
 
 
-# Left eye, nose on the right. The right eye is its mirror image.
-EYE = ('...wwwww..', '.wwwwwwwww', 'wwwwwkkkkw', 'wwwwkkkkkk', 'wwwwkkkkkk', 'wwwwkkkkkk',
-       'wwwwkkkkkk', 'wwwwkkkkkk', 'wwwwwkkkkw', '.wwwwwwwww', '...wwwww..')
-
-
-def courier_face():
-    """44 x 24, one facet. Tall white eyes close to the nose, with a big black pupil turned slightly inward."""
-    skin, art = rgb('dfa47c'), Art(44, 24)
-
-    def base(u, v, q):
-        if ((min(abs(u - 5), abs(u - 38)) / 5) ** 2 + ((v - 15) / 2.6) ** 2) < 1 and q < .3:
-            return mix(skin, rgb('f08a68'), .55)
-        return shade(skin, 1.1 - .008 * v - .10 * (abs(u - 21.5) / 22) ** 2 + (.5 - q) * .02)
-    art.tex(0, 0, 44, 24, base)
-    for left, brow, rows in ((9, 9, EYE), (25, 26, [row[::-1] for row in EYE])):
-        for y, row in enumerate(rows):
-            for x, char in enumerate(row):
-                if char != '.':
-                    art.px(left + x, 2 + y, WHITE if char == 'w' else (20, 16, 24))
-        art.rect(brow, 0, 9, 1, rgb('4a2c24'))
-    art.rect(16, 19, 12, 1, rgb('8a4a3c'))
-    return art.image
-
-
 def courier_clothes():
     """128 x 32: the first 12 swatches of art/courier/build_courier.py. The helmet's four stay transparent."""
     art = Art(128, 32, 'RGBA')
@@ -262,7 +238,7 @@ def main():
     parser.add_argument('--out', type=Path, default=ART, help='folder that gets pedestrians/ and courier/ (default: art)')
     out = parser.parse_args().out
     for path, image in [*((f'pedestrians/{name}.png', pedestrian(name)) for name in PEOPLE),
-                        ('courier/face.png', courier_face()), ('courier/clothes.png', courier_clothes())]:
+                        ('courier/clothes.png', courier_clothes())]:
         (out / path).parent.mkdir(parents=True, exist_ok=True)
         image.save(out / path)
         print(path)

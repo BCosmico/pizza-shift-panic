@@ -99,7 +99,9 @@ export function createWipeout(scene: Scene, material: (color: string) => Standar
     body.position.set(origin.x + center(crash.distance + riderTravel) + crash.offset + throwSide * age,
       origin.y + elevation(crash.distance + riderTravel) + 0.67 + bounceHeight(age, crash.height + 0.6, 6 + variant),
       origin.z + crash.distance + riderTravel);
-    body.rotation.set(age * (6.2 + variant * 2.4), age * 3 * crash.side, age * 5.2 * crash.side);
+    // Thrown backward, facing the chase camera: the spin builds up, so the shocked face is seen before the tumble.
+    const spin = age * Math.min(1, age / 0.35);
+    body.rotation.set(-spin * (6.2 + variant * 2.4), Math.PI + spin * 3 * crash.side, spin * 5.2 * crash.side);
     body.scaling.setAll(Math.min(1, Math.max(0, (0.67 - age) * 7)));
     limbs.forEach((limb, index) => {
       limb.rotation.x = Math.sin(age * 20 + index * 2.4) * 1.2;

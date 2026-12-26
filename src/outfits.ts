@@ -12,7 +12,7 @@ export interface Skin {
   patches: { x: number; y: number; rows: string[] }[];
 }
 
-/** The outfits that paint their hands and face. The others keep the stock skin. */
+/** The outfits that paint their hands. The masks are heads of their own (heads.glb). The others keep the stock skin. */
 export const masked: readonly string[] = ['bones', 'astro', 'ninja', 'robot'];
 
 /** Writes a skin's painted pixels into an RGBA copy of the atlas, in place. */
@@ -30,7 +30,7 @@ export function paintSkin(copy: Uint8Array, skin: Skin) {
   }
 }
 
-/** Paints an outfit's clothes, and its hands and face when it is masked, in place. Unknown ids change nothing. */
+/** Paints an outfit's clothes, and its hands when it is masked, in place. Unknown ids change nothing. */
 export function paintOutfit(copy: Uint8Array, id: string) {
   if (Object.hasOwn(outfitSkins, id)) paintSkin(copy, outfitSkins[id]);
 }

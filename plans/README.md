@@ -25,6 +25,7 @@ One row per plan. Each plan file holds its own status line, evidence and deviati
 | [Riders and hats](RIDERS_AND_HATS_PLAN.md) | v0.50.0 | R3, C1 | Owner's look |
 | [Patterned scooters](PATTERNED_SCOOTERS_PLAN.md) | v0.50.0 | R3, C1 | Browsing smoothness on a phone |
 | [Mystery Boxes](MYSTERY_BOX_PLAN.md) | v0.50.0 | R3, C1 | Listening check, new-player test |
+| [Courier rework](COURIER_REWORK_PLAN.md) | v0.51.0 | R3 | Nothing recorded |
 
 ## Test infrastructure
 

@@ -7,7 +7,7 @@ import { helmetSkins } from './outfit-skins.ts';
 import { masked, paintOutfit, paintSkin } from './outfits.ts';
 import { paintRider } from './riders.ts';
 import { wear } from './wardrobe.ts';
-import { hairColors, hatColors } from './wardrobe-colors.ts';
+import { hatColors } from './wardrobe-colors.ts';
 import { isStarter, type CatalogItem } from './unlocks.ts';
 
 export { prints };
@@ -175,7 +175,7 @@ function paintPrint(copy: Uint8Array, print: Print) {
   });
 }
 
-/** The hair and hat colors the wardrobe's meshes point at: 8 x 8 cells in row 64, hair first, then the hat. */
+/** The colors the wardrobe's meshes point at: 8 x 8 cells in row 64, the back spikes in 6 and 7, then the hat. */
 function paintCells(copy: Uint8Array, colors: string[], first: number) {
   colors.forEach((hex, k) => {
     for (let y = 64; y < 72; y++) for (let x = 0; x < 8; x++) copy.set(rgba(hex), (ATLAS * y + (first + k) * 8 + x) * 4);
@@ -191,9 +191,9 @@ export function composeAtlas(stock: Uint8Array, { rider = 'marco', outfit, helme
   const worn = wear({ rider, outfit: outfit.id, helmet: helmet.id });
   const own = isStarter(outfit);
   const print = own && !isStarter(jacket) ? prints[jacket.id] : undefined;
-  const pieces = Object.keys(worn.nodes).length > 0;
+  const { hat, back } = worn.nodes;
   const marco = worn.rider === 'marco';
-  if (marco && own && !print && !pieces && worn.helmet !== 'item') return stock;
+  if (marco && own && !print && !hat && !back && worn.helmet !== 'item') return stock;
   const copy = stock.slice();
   // Outfits hold only what differs from Marco's stock, so the rider's own clothes must not be under them.
   if (!masked.includes(outfit.id)) paintRider(copy, worn.rider, 'skin');
@@ -207,12 +207,8 @@ export function composeAtlas(stock: Uint8Array, { rider = 'marco', outfit, helme
   } else paintOutfit(copy, outfit.id);
   if (worn.helmet === 'rider') paintRider(copy, worn.rider, 'helmet');
   else if (worn.helmet === 'item') paintHelmet(copy, stock, helmet);
-  if (pieces) {
-    paintCells(copy, hairColors[worn.rider], 0);
-    const hat = worn.nodes.hat?.slice('hat.'.length);
-    if (hat) paintCells(copy, hatColors[hat], 8);
-    // The dino outfit's back spikes have cells of their own, so any headgear can go with them.
-    if (worn.nodes.back) paintCells(copy, hatColors.dino, 6);
-  }
+  if (hat) paintCells(copy, hatColors[hat.slice('hat.'.length)], 8);
+  // The dino outfit's back spikes have cells of their own, so any headgear can go with them.
+  if (back) paintCells(copy, hatColors.dino, 6);
   return copy;
 }

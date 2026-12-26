@@ -2,70 +2,28 @@
 
     python art/ps1-look/riders.py [preview.png]
 
-The paintings are the trial riders in art/rider-concepts/outfits/riders2.py, drawn again here in code. riders2.py is run
-unchanged as well, and the script stops if an owned pixel differs. A rider has four layers: the skin (hands and face),
-the own clothes, the back picture (only the pixels the emblem changes, so an equipped print replaces it) and, for roxy
-and luna, the helmet. Each layer stores only its changed pixels, '.' for the layer beneath, as outfits.py does. The
-picture is compared with the jacket beneath it, not with stock.
+The designs come from the trial riders in art/rider-concepts/outfits/riders2.py. A rider has four layers: the skin (hands),
+the own clothes, the back picture (only the pixels the emblem changes, so an equipped print replaces it) and, for roxy and
+luna, the helmet. Each layer stores only its changed pixels, '.' for the layer beneath, as outfits.py does. The picture is
+compared with the jacket beneath it, not with stock. Faces and hair are in art/courier/build_heads.py, which also holds the
+skin tones.
 """
 import sys
 from PIL import Image, ImageDraw
 
-from outfits import ROOT, GLB, MOCKUPS, ATLAS, CLOTHES, SKIN, HEADGEAR, CHARS, stock, base, shaded, star, rgb, mix, paint_skin
+from outfits import ROOT, ATLAS, CLOTHES, SKIN, HEADGEAR, CHARS, stock, base, shaded, star, rgb, mix, paint_skin
+
+sys.path.insert(0, str(ROOT / 'art/courier'))
+from build_heads import RIDERS as CAST  # noqa: E402
 
 OUT = ROOT / 'src/rider-skins.ts'
 BACK = (0, 0, 64, 64)
 HELMETS = ['roxy', 'luna']
-WOMEN = ['roxy', 'luna', 'pepper', 'bianca', 'rosa', 'coco']
 RIDERS = ['roxy', 'luna', 'pepper', 'bianca', 'rosa', 'coco', 'sal', 'otis', 'kenji', 'viggo', 'dex']
 
 
-def mockups():
-    """riders2.py as committed, run unchanged. Its glb() is replaced, so each finished atlas is kept and nothing is written."""
-    source = (MOCKUPS / 'riders2.py').read_text(encoding='utf8').split("if __name__=='__main__':")[0]
-    argv = sys.argv
-    sys.argv = ['riders2.py', str(GLB), str(MOCKUPS)]
-    namespace = {'__name__': 'riders2'}
-    try:
-        exec(compile(source, 'riders2.py', 'exec'), namespace)
-    finally:
-        sys.argv = argv
-    kept = {}
-
-    def keep(im, *args):
-        kept['im'] = im.convert('RGB').copy()
-        return b'', 0
-
-    namespace['glb'] = keep
-    images = {}
-    for name in RIDERS:
-        namespace[name]()
-        images[name] = kept['im']
-    return images
-
-
-def keep_eyes(im):
-    """Puts back the stock whites and pupils of the eyes, so that a rider's paint never covers them."""
-    for y in range(105, 118):
-        for x in range(40, 68):
-            c = stock.getpixel((x, y))
-            if min(c) > 225 or max(c) < 40: im.putpixel((x, y), c)
-
-
-def face(im, tone, lips=None, brow='#3a2018', lash=True):
-    """Hands and face. The stock eye whites and pupils stay; the women get two lashes per eye, and nothing else."""
-    paint_skin(im, tone)
-    shaded(im, (32, 104, 76, 128), tone, .12, .12)
-    d = ImageDraw.Draw(im)
-    k = rgb('#14121c')
-    keep_eyes(im)
-    for x in (41, 58): d.rectangle((x, 104, x + 8, 104), fill=rgb(brow))
-    if lash:
-        for e, o in ((40, -1), (67, 1)):
-            d.line([(e, 108), (e + 2 * o, 106)], fill=k)
-            d.line([(e, 111), (e + 2 * o, 110)], fill=k)
-        for x in (35, 68): d.rectangle((x, 117, x + 4, 118), fill=mix(rgb(tone), rgb('#ff5a70'), .4))
-    d.rectangle((49, 122, 58, 123), fill=rgb(lips) if lips else mix(rgb(tone), (60, 10, 10), .55))
+def hands(im, name):
+    paint_skin(im, '#' + CAST[name]['tone'])
 
 
 # Each painter returns the whole atlas. emblem=False leaves out only the back picture.
@@ -75,7 +33,7 @@ def roxy(emblem):
     d.rectangle((0, 17, 63, 20), fill=rgb('#ff6f4d')); d.rectangle((0, 22, 63, 24), fill=rgb('#ffc62e'))
     if emblem: d.polygon(star(31, 37, 13), fill=rgb('#ffc62e'), outline=rgb('#8a4a10'))
     for x in (74, 94, 114): d.rectangle((x - 3, 0, x + 3, 63), fill=rgb('#ffe9c4'))
-    face(im, '#eab08c', '#d83a48', '#a03818')
+    hands(im, 'roxy')
     return im
 
 
@@ -86,7 +44,7 @@ def luna(emblem):
         for x, y, r in ((40, 24, 5), (49, 38, 3), (12, 24, 3)): d.polygon(star(x, y, r), fill=(255, 255, 255))
     for x, y, r in ((70, 14, 4), (82, 34, 5), (92, 12, 5), (104, 38, 4), (118, 18, 5), (74, 48, 3), (96, 50, 4), (122, 46, 3)):
         d.polygon(star(x, y, r), fill=rgb('#ffe27a'))
-    face(im, '#d99a72', '#b83268', '#1c1836')
+    hands(im, 'luna')
     return im
 
 
@@ -95,7 +53,7 @@ def pepper(emblem):
     if emblem:
         d.ellipse((16, 16, 46, 46), fill=rgb('#ff5a3c'), outline=rgb('#8a1c14'))
         d.polygon([(31, 40), (22, 32), (22, 25), (27, 23), (31, 27), (35, 23), (40, 25), (40, 32)], fill=(255, 255, 255))
-    face(im, '#8a5236', '#c8364c', '#24140e')
+    hands(im, 'pepper')
     return im
 
 
@@ -108,7 +66,7 @@ def bianca(emblem):
             d.ellipse((x - 8, y - 6, x + 8, y + 9), fill=rgb('#e0203c'), outline=rgb('#7a0c24'))
             d.rectangle((x - 4, y - 3, x - 2, y), fill=(255, 255, 255))
         d.polygon([(30, 20), (48, 14), (46, 24), (38, 26)], fill=rgb('#46b84c'))
-    face(im, '#f2bd9a', '#e84078', '#b88028')
+    hands(im, 'bianca')
     return im
 
 
@@ -117,29 +75,26 @@ def rosa(emblem):
     for y in range(17, 54, 6):
         for x in range(2 + (y // 6 % 2) * 4, 64, 8):
             d.rectangle((x, y, x + 2, y + 2), fill=rgb('#ffd4e0')); d.point((x + 1, y + 1), fill=rgb('#ffc62e'))
-    face(im, '#eab896', '#c84a5a', '#a8a0b0')
-    d.ellipse((38, 104, 52, 117), outline=rgb('#d8a020')); d.ellipse((55, 104, 69, 117), outline=rgb('#d8a020'))
-    d.line((52, 110, 55, 110), fill=rgb('#d8a020'))
-    keep_eyes(im)  # the frame passes behind the eyes: the owner's eyes are everyone's
+    hands(im, 'rosa')
     return im
 
 
 def coco(emblem):
     im, d = base('#28242e', '#28242e', '#ff5fb0', '#ff5fb0', '#ff5fb0', '#3a5a9a', '#ff5fb0', '#ffffff', '#28242e', '#28242e')
     if emblem: d.polygon([(36, 14), (20, 34), (30, 34), (25, 50), (44, 28), (33, 28), (42, 14)], fill=rgb('#ff5fb0'), outline=(255, 255, 255))
-    face(im, '#f0c09a', '#e84a8a', '#8a3a68')
+    hands(im, 'coco')
     return im
 
 
 def sal(emblem):
     # The stripes are the jacket itself, so the back has no picture.
-    im, d = base('#f4efe4', '#f4efe4', '#d8372c', '#eab48e', '#eab48e', '#4a5a78', '#3a2a26', '#ffffff', '#ffffff', '#ffffff')
+    im, d = base('#f4efe4', '#f4efe4', '#d8372c', '#eaa67c', '#eaa67c', '#4a5a78', '#3a2a26', '#ffffff', '#ffffff', '#ffffff')
     for x in range(1, 64, 8): d.rectangle((x, 0, x + 2, 63), fill=rgb('#d8372c'))
     for x in range(77, 128, 8): d.rectangle((x, 104, x + 2, 127), fill=rgb('#d8372c'))
     for x in (12, 46): d.rectangle((x, 0, x + 5, 63), fill=rgb('#3a4866'))
     d.rectangle((0, 50, 63, 63), fill=rgb('#3a4866'))
-    face(im, '#eab48e', None, '#2c1c18', False)
-    shaded(im, (48, 72, 64, 88), '#eab48e')
+    hands(im, 'sal')
+    shaded(im, (48, 72, 64, 88), '#eaa67c')
     return im
 
 
@@ -149,7 +104,7 @@ def otis(emblem):
     if emblem:
         d.ellipse((14, 20, 48, 52), fill=rgb('#17151f')); d.ellipse((19, 25, 43, 47), outline=rgb('#3a3748'))
         d.ellipse((24, 29, 38, 43), fill=rgb('#ffd23a')); d.ellipse((30, 35, 32, 37), fill=rgb('#17151f'))
-    face(im, '#6e4028', None, '#1c1210', False)
+    hands(im, 'otis')
     return im
 
 
@@ -159,7 +114,7 @@ def kenji(emblem):
         d.ellipse((15, 18, 47, 50), fill=rgb('#e0463a'))
         for y, o in ((36, 0), (41, 4), (46, 8)):
             for x in range(15 + o, 47 - o, 8): d.arc((x, y - 3, x + 8, y + 4), 180, 360, fill=(255, 255, 255))
-    face(im, '#e6b48c', None, '#17151f', False)
+    hands(im, 'kenji')
     return im
 
 
@@ -168,7 +123,7 @@ def viggo(emblem):
     if emblem:
         d.polygon([(31, 14), (44, 22), (40, 36), (31, 48), (22, 36), (18, 22)], fill=rgb('#c8d2dc'), outline=rgb('#2a2028'))
         d.polygon([(31, 20), (36, 30), (31, 41), (26, 30)], fill=rgb('#3f7fae'))
-    face(im, '#f0c4a0', None, '#b8782a', False)
+    hands(im, 'viggo')
     return im
 
 
@@ -177,7 +132,7 @@ def dex(emblem):
     for x in range(4, 62, 7): d.rectangle((x, 13, x + 2, 15), fill=rgb('#e4ecf4'))
     if emblem:
         d.line((17, 20, 45, 48), fill=rgb('#7dff3a'), width=6); d.line((45, 20, 17, 48), fill=rgb('#7dff3a'), width=6)
-    face(im, '#e8b898', None, '#2a6a18', False)
+    hands(im, 'dex')
     return im
 
 
@@ -232,23 +187,17 @@ def layers(name):
     }
 
 
-def check(name, parts, mock):
-    """The layers, stacked, must equal the mockup in every owned area. Other changes are only counted."""
+def check(parts):
+    """The layers, stacked, must give the painting back in every owned area and touch nothing else."""
     out = stock.copy()
     for layer in ('jacket', 'picture', 'skin', 'helmet'):
         if parts[layer]: apply(out, parts[layer])
-    owned = CLOTHES + SKIN + (HEADGEAR if name in HELMETS else [])
-    def eye_white(x, y):
-        c = stock.getpixel((x, y))
-        return 105 <= y < 118 and 40 <= x < 68 and (min(c) > 225 or max(c) < 40)
-    kept = sum(1 for y in range(ATLAS) for x in range(ATLAS) if eye_white(x, y) and mock.getpixel((x, y)) != out.getpixel((x, y)))
-    wrong = sum(1 for y in range(ATLAS) for x in range(ATLAS)
-                if any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in owned)
-                and out.getpixel((x, y)) != mock.getpixel((x, y)) and not eye_white(x, y))
-    cells = sum(1 for y in range(64, 72) for x in range(ATLAS) if mock.getpixel((x, y)) != stock.getpixel((x, y)))
-    painted = sum(1 for y in range(ATLAS) for x in range(ATLAS) if out.getpixel((x, y)) != stock.getpixel((x, y)))
-    touched = sum(1 for y in range(64, 72) for x in range(ATLAS) if out.getpixel((x, y)) != stock.getpixel((x, y)))
-    return wrong, kept, cells, painted, touched
+    owned = CLOTHES + SKIN + (HEADGEAR if parts['helmet'] else [])
+    for y in range(ATLAS):
+        for x in range(ATLAS):
+            inside = any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in owned)
+            if out.getpixel((x, y)) != (parts['full'] if inside else stock).getpixel((x, y)): return False
+    return True
 
 
 def preview(images, path):
@@ -277,15 +226,10 @@ def ts_layer(label, skin):
 
 
 if __name__ == '__main__':
-    mock = mockups()
     built, failed = {}, []
     for name in RIDERS:
         parts = layers(name)
-        wrong, kept, cells, painted, touched = check(name, parts, mock[name])
-        print(f'{name}: {wrong} owned pixels differ from riders2.py, {kept} eye whites kept over the mockup, '
-              f'{painted} atlas pixels painted, {cells} mockup pixels in rows 64-71 left to the hair, {touched} of them painted')
-        if wrong or touched: failed.append(name)
-        if kept and name != 'rosa': failed.append(name + ' (eyes)')
+        if not check(parts): failed.append(name)
         if not parts['picture']['patches'] and name not in ('sal', 'rosa'): failed.append(name + ' (no picture)')
         built[name] = parts
     if failed:
@@ -293,7 +237,7 @@ if __name__ == '__main__':
 
     text = '// Generated by art/ps1-look/riders.py. Do not edit by hand.\n' \
            "import type { Skin } from './outfits.ts';\n\n" \
-           "/** Each rider's layers, each one only its changed pixels over the layer beneath: the hands and face, the own clothes, the back picture and, for roxy and luna, the helmet. */\n" \
+           "/** Each rider's layers, each one only its changed pixels over the layer beneath: the hands, the own clothes, the back picture and, for roxy and luna, the helmet. */\n" \
            'export const riderSkins: Record<string, { skin: Skin; jacket: Skin; picture: Skin; helmet?: Skin }> = {\n'
     for name in RIDERS:
         text += f'  {name}: {{\n'

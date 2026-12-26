@@ -67,7 +67,7 @@ test('the saved rider is dressed at once, and 30 more switches add no scene obje
     (window as unknown as { tryOn(items: object): void }).tryOn(items), { rider, helmet, outfit });
   await tryOn('luna', 'none');
   await expect.poll(async () => (await rig(page))?.wardrobe.nodes)
-    .toEqual({ hair: 'hair.luna', hairSwing: 'hair.luna.swing' });
+    .toEqual({ head: 'head.luna', ears: 'ears.luna', hair: 'hair.luna', hairSwing: 'hair.luna.swing' });
 
   const looks = [['marco', 'plain'], ['roxy', 'santa'], ['sal', 'dino'], ['viggo', 'chef'], ['luna', 'prop'],
     ['bianca', 'plain'], ['pepper', 'antennae'], ['rosa', 'none'], ['coco', 'checker'], ['dex', 'none']];

@@ -8,16 +8,14 @@ import { paintRider, riderShapes, shapeBody, type RiderLayer, type Shape } from 
 
 const ATLAS = 128;
 type Box = [number, number, number, number];
-const CLOTHES: Box[] = [[0, 0, 64, 64], [0, 72, 64, 88], [80, 72, 128, 88], [0, 88, 32, 104], [76, 104, 128, 128], [0, 120, 32, 128]];
-const SKIN: Box[] = [[32, 88, 64, 104], [32, 104, 76, 128]];
+const CLOTHES: Box[] = [[0, 0, 64, 64], [0, 72, 64, 88], [80, 72, 128, 88], [0, 88, 32, 104], [76, 104, 128, 128]];
+const SKIN: Box[] = [[32, 88, 64, 104]];
 const HEADGEAR: Box[] = [[64, 0, 128, 64], [64, 72, 80, 88], [64, 88, 96, 104]];
 const BACK: Box[] = [[0, 0, 64, 64]];
 const LAYER_AREA: Record<RiderLayer, Box[]> = { skin: SKIN, jacket: CLOTHES, picture: BACK, helmet: HEADGEAR };
 const LAYERS: RiderLayer[] = ['skin', 'jacket', 'picture', 'helmet'];
 const RIDERS = Object.keys(riderSkins);
-const WOMEN = ['roxy', 'luna', 'pepper', 'bianca', 'rosa', 'coco'];
 const SHAPES: Shape[] = ['regular', 'slim', 'wide', 'broad'];
-const EYES: Box = [40, 105, 68, 118];
 
 /** Decodes a non-interlaced 8-bit PNG (RGB, RGBA or indexed) that is 128 x 128 into RGBA. */
 function decodePng(png: Buffer): Uint8Array {
@@ -83,10 +81,6 @@ const changed = (a: Uint8Array, b: Uint8Array) => {
   return at;
 };
 
-const rgbAt = (atlas: Uint8Array, at: number) => [atlas[at], atlas[at + 1], atlas[at + 2]];
-const isWhite = (c: number[]) => Math.min(...c) > 225;
-const isBlack = (c: number[]) => Math.max(...c) < 40;
-
 /** Byte offsets that a skin's patches write, counting only the '.' that keep the layer beneath. */
 function paintedOffsets(skin: { patches: { x: number; y: number; rows: string[] }[] }) {
   const at: number[] = [];
@@ -124,21 +118,6 @@ test('the jacket has no emblem: the picture changes exactly its own pixels', () 
     paintRider(pictured, id, 'jacket');
     paintRider(pictured, id, 'picture');
     assert.deepEqual(changed(pictured, jacket).sort((a, b) => a - b), paintedOffsets(riderSkins[id].picture), id);
-  }
-});
-
-test('the eyes keep Marco\'s whites and pupils; the women add two lashes per eye and nothing else', () => {
-  for (const id of RIDERS) {
-    const copy = stock.slice();
-    for (const layer of LAYERS) paintRider(copy, id, layer);
-    const lashes = [0, 0];
-    for (let y = EYES[1]; y < EYES[3]; y++) for (let x = EYES[0]; x < EYES[2]; x++) {
-      const at = (ATLAS * y + x) * 4;
-      const before = rgbAt(stock, at), after = rgbAt(copy, at);
-      if (isWhite(before) || isBlack(before)) assert.deepEqual(after, before, `${id} eye pixel ${x},${y}`);
-      else if (isBlack(after)) lashes[x < 54 ? 0 : 1]++;
-    }
-    assert.deepEqual(lashes, WOMEN.includes(id) ? [2, 2] : [0, 0], id);
   }
 });
 
